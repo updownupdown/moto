@@ -43,6 +43,7 @@ void main(){
       vec3 run=uRun*(.72+.4*det.r+.18*det2.r)*(.82+.3*mac.g);
       if(uTrap>.5){ float ru=1.-smoothstep(-fd,fd,e-3.2); o=mix(o,mix(run,o,1.-ru),tr); float gv=smoothstep(-.35-fd,.35+fd,e-6.+wob)*(1.-smoothstep(-.4-fd,.4+fd,e-(ro-2.2)+wob)); vec3 gr=uGrav*(.38+.62*det.b+.42*det2.b)*(.85+.3*mac.g); gr*=.9+.16*sin(e*5.+mac.g*3.); o=mix(o,gr,gv*tr); }
       else { float ru=1.-smoothstep(-fd,fd,e-(ro-5.)); vec3 r2=run; if(uStr>.5){ float ph=fract((e+s*.0)/9.); r2=mix(r2,uS1*(.7+.4*det.r),band(ph,.12,.42,fd/9.)*step(4.,e)); r2=mix(r2,uS2*(.7+.4*det.r),band(ph,.55,.85,fd/9.)*step(4.,e)); } o=mix(o,r2,ru*tr); }
+      { float x=e-ro+(mac.r-.5)*.5; float sv=band(x,1.5,4.3,.16+fd); if(sv>.001){ vec3 q=mix(uRun*.95,uGrav*.55,smoothstep(.35,.75,mac.g+det2.r*.3))*(.62+.5*det.r); q*=1.-.22*band(abs(x-2.9),.55,.95,.2); o=mix(o,q,sv*.92); } }
       a=mix(a,o,w1); gloss=mix(1.,.15,w1);
     }
   }
