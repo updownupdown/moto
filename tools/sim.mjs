@@ -2,7 +2,7 @@
 import fs from 'fs'; import { Track } from '../src/track.js'; import { Bike, LEVELS, STEP, SPEC } from '../src/bike.js'; import { Pilot } from '../src/pilot.js';
 const only = process.argv[2] && process.argv[2] !== 'all' ? process.argv[2].split(',') : null, lvl = process.argv[3] || 'pro', pace = +(process.argv[4] || 1), dbg = process.argv[5];
 for (const f of fs.readdirSync(new URL('../src/data/tracks', import.meta.url))) {
-  const id = f.replace('.json', ''); if (id === 'index' || only && !only.includes(id)) continue; const t = new Track(JSON.parse(fs.readFileSync(new URL('../src/data/tracks/' + f, import.meta.url))));
+  const id = f.replace('.json', ''); if (!f.endsWith('.json') || id === 'index' || only && !only.includes(id)) continue; const t = new Track(JSON.parse(fs.readFileSync(new URL('../src/data/tracks/' + f, import.meta.url))));
   const b = new Bike(t, LEVELS[lvl]), p = new Pilot(b, { pace }); b.reset(0, t.off[0], 60); let T = 0, laps = [], last = 0, st = { vmax: 0, lean: 0, axmin: 0, axmax: 0, ay: 0, falls: [], slip: 0, off: 0, wh: 0, sp: 0 }, n = 0; const t0 = performance.now();
   while (T < 420 && laps.length < 2) {
     const inp = p.control(1 / 60); for (let k = 0; k < 8; k++) { b.step(STEP, inp); n++; } b.post(1 / 60); T += 1 / 60;

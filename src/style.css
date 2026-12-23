@@ -56,6 +56,10 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--hot);outline-of
 .go:active{transform:scale(.97);filter:brightness(.92)}
 .go small{display:block;font:600 14px BC;opacity:.75;margin-top:3px}
 
+.paint{position:absolute;right:calc(20px + var(--sr));bottom:calc(98px + var(--sb));display:flex;align-items:center;background:rgba(14,16,20,.5);border-radius:99px;height:40px}
+.paint button{width:44px;height:40px;font-size:26px;line-height:1;padding-bottom:4px}
+.paint span{display:flex;gap:5px}
+.paint i{width:15px;height:15px;border-radius:50%;box-shadow:0 0 0 1px rgba(243,241,236,.35)}
 /* sheets */
 .veil{position:absolute;inset:0;background:rgba(8,9,11,.62);display:grid;place-items:center;animation:in .2s;padding:10px calc(12px + var(--sr)) 10px calc(12px + var(--sl))}
 .sheet{background:#15181d;border-radius:16px;padding:16px 18px;max-height:100%;overflow:auto;width:min(600px,100%);scrollbar-width:none;touch-action:pan-y}
@@ -75,6 +79,7 @@ input[type=range]{width:100%;accent-color:var(--hot);height:32px;touch-action:no
 .res td{padding:3.5px 8px 3.5px 0;border-bottom:1px solid rgba(243,241,236,.07)}
 .res tr.me td{color:var(--hot);font-weight:600}
 .res td:nth-child(n+3){text-align:right}
+.res td:first-child{width:34px;color:var(--dim)}
 .res td i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:8px}
 .res .big{display:flex;align-items:baseline;gap:16px;margin-bottom:8px}
 .res .big b{font-weight:700;font-style:italic;font-size:44px;line-height:1}

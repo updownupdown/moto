@@ -18,8 +18,8 @@ export const torque = rpm => {  // Nm at the crank, 1000 cc V4 prototype
 export const LEVELS = {
   rookie: { name: 'Rookie', grip: 1.16, steer: .55, brake: 1, tc: 3, abs: 1, save: 2600, line: 2, pace: .80, blurb: 'Brakes help you, steering leans in, hard to fall off' },
   club: { name: 'Club', grip: 1.08, steer: .28, brake: 0, tc: 2, abs: 1, save: 1500, line: 2, pace: .88, blurb: 'You brake. Light steering help and a forgiving bike' },
-  pro: { name: 'Pro', grip: 1.0, steer: .08, brake: 0, tc: 1, abs: .8, save: 900, line: 1, pace: .95, blurb: 'Real grip, mild electronics. Crashes are on you' },
-  elite: { name: 'Elite', grip: 1.0, steer: 0, brake: 0, tc: .35, abs: .35, save: 560, line: 0, pace: 1.0, blurb: 'Full simulation. The front will tuck, the rear will spin' },
+  pro: { name: 'Pro', grip: 1.04, steer: .08, brake: 0, tc: 1, abs: .8, save: 900, line: 1, pace: .95, blurb: 'Real grip, mild electronics. Crashes are on you' },
+  elite: { name: 'Elite', grip: 1.03, steer: 0, brake: 0, tc: .62, abs: .6, save: 720, line: 0, pace: 1.0, blurb: 'Full simulation. The front will tuck, the rear will spin' },
 };
 const SURFP = [ // grip, rolling drag (m/s2), bump amplitude
   { mu: 1, rr: .0, b: 0 }, { mu: .97, rr: 0, b: .5 }, { mu: .93, rr: 0, b: .12 }, { mu: .52, rr: 1.0, b: .7 }, { mu: .56, rr: 5.2, b: 1 }];
@@ -91,6 +91,7 @@ export class Bike {
     const fyfN = min(1, abs(this.fyf || 0) / (muF * Nf + 1)), capF = muF * Nf * sqrt(max(.03, 1 - fyfN * fyfN)) * .97;
     const tip = N * S.lr / hB * (.985 - .03 * A.abs), dragNow = .5 * S.rho * S.cda * v * v; let fcap = 1e9;
     if (A.abs > 0) { fcap = capF; const lim = min(capF, max(0, tip)); Ff = Ff > lim ? lim + (Ff - lim) * (1 - A.abs) * .6 : Ff; if (stoppie) Ff *= 1 - .75 * A.abs; }
+    { const most = tip * (1.0 + .06 * (1 - A.abs)) * clamp(1 - (-this.pitch - .14) * 3.2, .2, 1); if (Ff > most && Nf > 0) Ff = most; }   // nobody holds a full stoppie on purpose
     let lock = 0; if (Ff > capF * 1.03) { lock = clamp((Ff / (capF + 1) - 1.03) * 3, 0, 1); }
     this.lock = lock; const sxF = min(3, Ff / (muF * Nf + 1)) * (1 + lock * 3);
     // --- engine and gearbox
@@ -111,9 +112,9 @@ export class Bike {
     // rider aids: traction control trims torque on slip, wheelie control on front lift
     const slipT = .10 + .10 * (1 - A.tc / 3) + .02, over = this.slipR - slipT * (1 - .35 * abs(this.phi));
     let tc = 0; if (A.tc > 0 && Te > 0) { tc = max(clamp(over * 9 * min(1, A.tc), 0, .9), clamp((this.usedR - 1.02 - .3 * (1 - A.tc / 3)) * 1.3, 0, .95) * min(1, A.tc)); const room = 1 - min(1, abs(this.fyr || 0) / (muR * Nr + 1)) ** 2, capR = muR * Nr * sqrt(max(.02, room)) * (1.02 + .16 * (1 - min(1, A.tc / 2))); const F = Te * gr * .95 / S.R; if (F > capR) tc = max(tc, (1 - capR / F) * min(1, A.tc)); }
-    if (A.tc > 0) { const cw = S.m * gz * S.lr / hB * (1.02 + .12 * (1 - min(1, A.tc / 2)) - .16 * abs(this.phi)) + .5 * S.rho * S.cda * v * v * .65, F = Te * gr * .95 / S.R; if (F > cw) Te *= 1 - (1 - cw / F) * min(1, A.tc); }
+    if (A.tc > 0) { const cw = S.m * gz * S.lr / hB * (1.02 + .12 * (1 - min(1, A.tc / 2)) - .16 * abs(this.phi)), F = Te * gr * .95 / S.R; if (F > cw) tc = max(tc, (1 - cw / F) * min(1, A.tc)); }
     const wl = clamp((this.pitch - .02 - .10 * (1 - min(1, A.tc / 2))) * 7 + this.dpitch * .55, 0, 1) * (A.tc > 0 ? clamp(.45 + A.tc * .3, 0, 1) : .25);
-    if (Te > 0) Te *= (1 - max(tc, wl)); this.tcCut = Te > 0 ? tc : 0;
+    if (Te > 0) Te *= (1 - max(tc, wl)) * clamp(1 - (this.pitch - .20) * 4.5 - max(0, this.dpitch - 1.2) * .5, 0, 1); this.tcCut = Te > 0 ? tc : 0;
     // --- rear tyre
     const om = this.w * S.R, sden = max(v, 5), kap = clamp((om - v) / sden, -1.5, 3), sy = tan(aR) / AP + cam, sx = kap / KP;
     const rho = hypot(sx, sy) + 1e-6, fr = muR * Nr * mf(rho) / rho, Fxr = fr * sx, Fyr = fr * sy;
@@ -130,14 +131,14 @@ export class Bike {
     const ax = Fx / S.m, ay = Fy / S.m; this.vx = max(0, this.vx + (ax + this.r * this.vy) * dt); this.vy += (ay - this.r * this.vx) * dt;
     this.r += (S.lf * (Fyf * cos(dl) + Fxf * sin(dl)) - S.lr * Fyr + Mz) / S.Iz * dt; this.fx = Fxr + Fxf;
     if (v < 4) { const f = exp(-dt * (4 - v) * 6); this.vy *= f; this.r = this.r * f + (1 - f) * v * tan(dl) / L; }
-    this.ax = ax - gx / S.m; this.ay = ay; this.axf += (this.ax + (Fd / S.m) * .35 - this.axf) * min(1, dt * 16);
+    this.ax = ax - gx / S.m; this.ay = ay; const axg = (Fxr + Fxf * cos(dl)) / S.m; this.axf += (axg - this.axf) * min(1, dt * 16);   // drag acts near the centre of mass, so only tyre force shifts load
     // --- lean: gravity tips it in, tyre force stands it up, the rider corrects within limits
     const tip2 = S.m * gz * S.h * sin(this.phi) - Fyt * S.h * cos(this.phi), kp = 95, kd = 17;
     let Mc = S.Ir * (kp * (this.phiT - this.phi) - kd * this.dphi) - tip2; const Mm = (A.save + 260) * clamp(v / 14, .4, 1) + (v < 9 ? 1500 * (1 - v / 9) : 0); Mc = clamp(Mc, -Mm, Mm);
     this.dphi += (tip2 + Mc) / S.Ir * dt; this.phi += this.dphi * dt;
     // --- pitch: wheelies and stoppies
-    let Mp = 0; if (Nf <= 0 || wheelie) { Mp = S.m * this.ax * hB - N * (S.lr * cos(this.pitch) - S.h * sin(this.pitch)) - down * .5 - (wl > 0 ? 0 : 0); }
-    else if (Nr <= 0 || stoppie) { Mp = S.m * this.ax * hB + N * (S.lf * cos(this.pitch) + S.h * sin(this.pitch)); }
+    let Mp = 0; if (Nf <= 0 || wheelie) { Mp = S.m * axg * hB - N * (S.lr * cos(this.pitch) - S.h * sin(this.pitch)) - down * .5 - (wl > 0 ? 0 : 0); }
+    else if (Nr <= 0 || stoppie) { Mp = S.m * axg * hB + N * (S.lf * cos(this.pitch) + S.h * sin(this.pitch)); }
     if (Mp || this.pitch) { this.dpitch += Mp / S.Iw / 2.2 * dt; this.dpitch *= exp(-dt * 1.2); const np = this.pitch + this.dpitch * dt; if (np * this.pitch < 0 || (abs(np) < .0005 && Mp * np <= 0)) { this.pitch = 0; this.dpitch = 0; } else this.pitch = np; }
     // --- move
     this.psi += this.r * dt; const c = cos(this.psi), sn = sin(this.psi); this.x += (this.vx * c - this.vy * sn) * dt; this.z += (this.vx * sn + this.vy * c) * dt;
