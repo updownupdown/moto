@@ -25,7 +25,8 @@ export function sounds(dt) {
                 d
               : 0,
           rpm: r.b.rpm,
-          thr: r.b.thr,
+          thr: r.b.shiftT > 0.035 && r.b.shiftDir < 0 ? 0.85 : r.b.thr,
+          blip: r.b.shiftT > 0.035 && r.b.shiftDir < 0 ? 1 : 0,
           kind: voice(r, G.race.spec),
           cut: r.b.shiftT > 0 && r.b.shiftDir > 0 ? 1 : 0,
           face: d > 0.5 ? -(Math.cos(r.b.psi) * x + Math.sin(r.b.psi) * z) / d : 0,
@@ -47,16 +48,20 @@ export function sounds(dt) {
     walls: b.p && Math.abs(G.race.track.runoff(b.p.s, b.p.d)) < 12 ? 0.5 : 0,
     rain: world.rainAmt,
     wet: world.wet,
+    steel: G.race.spec.id !== '1000',
   });
 }
 
 // replay sound: heard from where the camera stands
 const px = {},
   revs = new Map(); // a tape holds no gear changes, but the revs fall in one go
+// 1 as the next gear goes in, -1 for a while after going down one
 const drop = r => {
-  const was = revs.get(r) || r.b.rpm;
-  revs.set(r, r.b.rpm);
-  return r.b.thr > 0.4 && was - r.b.rpm > 350 ? 1 : 0;
+  const was = revs.get(r) || { rpm: r.b.rpm, down: 0 },
+    d = r.b.rpm - was.rpm,
+    down = r.b.thr < 0.15 && d > 300 ? 6 : Math.max(0, was.down - 1);
+  revs.set(r, { rpm: r.b.rpm, down });
+  return r.b.thr > 0.4 && d < -350 ? 1 : down ? -1 : 0;
 };
 
 export function repSounds(d) {
@@ -81,20 +86,24 @@ export function repSounds(d) {
     const x = r.b.x - C.x,
       z = r.b.z - C.z,
       q = Math.hypot(x, z);
-    if (q < 220)
+    if (q < 220) {
+      const g = drop(r);
       near.push({
         d: q,
         dx: -x * s + z * c,
         dz: x * c + z * s,
         vr: q > 0.5 ? ((r.b.vx * Math.cos(r.b.psi) - cx) * x + (r.b.vx * Math.sin(r.b.psi) - cz) * z) / q : 0,
         rpm: r.b.rpm,
-        thr: r.b.thr,
+        thr: g < 0 ? 0.85 : r.b.thr,
+        blip: g < 0 ? 1 : 0,
         kind: voice(r, G.race.spec),
-        cut: drop(r),
+        cut: g > 0 ? 1 : 0,
         face: q > 0.5 ? -(Math.cos(r.b.psi) * x + Math.sin(r.b.psi) * z) / q : 0,
       });
+    }
   }
   near.sort((a, q) => a.d - q.d);
+  const g = drop(G.rep.me);
   Object.assign(px, {
     rpm: b.rpm,
     thr: b.thr,
@@ -106,8 +115,8 @@ export function repSounds(d) {
     crashed: b.crashed,
     cv: b.cv || 0,
     slipR: 0,
-    shiftT: drop(G.rep.me),
-    shiftDir: 1,
+    shiftT: g ? 0.05 : 0,
+    shiftDir: g || 1,
     tcCut: 0,
     time: 0,
     limiter: 0,
@@ -121,5 +130,7 @@ export function repSounds(d) {
     face: kind === 'chase' ? -0.55 : kind === 'nose' ? 0.55 : 0.8,
     walls: 0.1,
     rain: world.rainAmt,
+    wet: world.wet,
+    steel: G.race.spec.id !== '1000',
   });
 }

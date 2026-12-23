@@ -1,7 +1,6 @@
-// All sound: engines, wind, tyres, surface, crashes and crowd. Nothing is sampled; no music.
+// All sound: engines, brakes, tyres, wind, surface, crashes and crowd. Nothing is sampled; no music.
+import { params } from './params.js';
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
-// a gear change cuts every spark, the limiter most of them
-const cutOf = b => (b.shiftT > 0 && b.shiftDir > 0 ? 1 : b.limiter ? 0.8 : 0);
 export class Sound {
   constructor() {
     this.ok = false;
@@ -17,7 +16,7 @@ export class Sound {
     if (!C && !ctx) return;
     const c = (this.ctx = ctx || new C({ latencyHint: 'interactive' }));
     try {
-      await c.audioWorklet.addModule(new URL('./engine-worklet.js', import.meta.url));
+      await Promise.all(['engine', 'ride'].map(n => c.audioWorklet.addModule(new URL(`./${n}-worklet.js`, import.meta.url))));
     } catch (e) {
       console.warn('no worklet', e);
       return;
@@ -102,58 +101,18 @@ export class Sound {
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
     this.nb = nb;
-    this.wind = this.noise('bandpass', 420, 0.5);
-    this.wind2 = this.noise('highpass', 2600, 0.3);
-    this.tyre = this.noise('bandpass', 850, 2.4);
-    this.squeal = this.noise('bandpass', 1450, 5);
-    // rubber letting go and grabbing again hundreds of times a second: a rough moan, lower for the rear tyre than for the front
-    const rough = c.createBufferSource(),
-      rl = c.createBiquadFilter();
-    rough.buffer = nb;
-    rough.loop = true;
-    rl.type = 'lowpass';
-    rl.frequency.value = 45;
-    rough.connect(rl);
-    rough.start();
-    this.moan = [230, 390].map(f => {
-      const o = c.createOscillator(),
-        m = c.createGain(),
-        b = c.createBiquadFilter(),
-        g = c.createGain();
-      o.type = 'sawtooth';
-      o.frequency.value = f;
-      m.gain.value = f * 2.2; // how far the pitch wanders
-      rl.connect(m);
-      m.connect(o.frequency);
-      b.type = 'bandpass';
-      b.frequency.value = f * 3;
-      b.Q.value = 0.7;
-      g.gain.value = 0;
-      o.connect(b);
-      b.connect(g);
-      g.connect(this.bus);
-      g.connect(this.verbIn);
-      o.start();
-      return { o, g, b };
-    });
-    this.dirt = this.noise('lowpass', 520, 0.4);
-    this.brake = this.noise('bandpass', 3400, 3);
-    this.scrape = this.noise('bandpass', 1900, 0.8);
+    // brakes, tyres, wind and road
+    this.ride = new AudioWorkletNode(c, 'moto-ride', { numberOfInputs: 0, outputChannelCount: [2] });
+    this.rideG = c.createGain();
+    this.rideG.gain.value = 0;
+    this.ride.connect(this.rideG);
+    this.rideG.connect(this.bus);
+    const rv = c.createGain();
+    rv.gain.value = 0.25;
+    this.rideG.connect(rv);
+    rv.connect(this.verbIn);
     this.crowd = this.noise('bandpass', 640, 0.6);
-    this.rain = this.noise('highpass', 1800, 0.2);
     this.crowdLfo = 0;
-    this.kerbO = c.createOscillator();
-    this.kerbO.type = 'sawtooth';
-    this.kerbO.frequency.value = 30;
-    this.kerbF = c.createBiquadFilter();
-    this.kerbF.type = 'lowpass';
-    this.kerbF.frequency.value = 260;
-    this.kerbG = c.createGain();
-    this.kerbG.gain.value = 0;
-    this.kerbO.connect(this.kerbF);
-    this.kerbF.connect(this.kerbG);
-    this.kerbG.connect(this.bus);
-    this.kerbO.start();
     for (let i = 0; i < 3; i++) {
       const e = this.engine(true),
         g = c.createGain(),
@@ -213,74 +172,24 @@ export class Sound {
   // b: player's bike; env: {rivals:[{dx,dz,vr,rpm,thr,id}], crowd, onboard, rain}
   update(b, env) {
     if (!this.ok) return;
-    const v = b.vx,
-      S = this.set.bind(this),
-      roll = b.crashed ? 0 : clamp(v / 9, 0, 1),
-      // the tyres talk before they let go: a low hum as the last of the grip is used, a moan once they slide
-      lean = clamp(Math.abs(b.phi) * 3 - 1, 0, 1),
-      rear = (clamp((b.usedR - 0.95) * 0.9, 0, 1) + clamp((b.usedR - 0.86) * 1.2, 0, 0.12) * lean) * roll,
-      front =
-        (clamp((b.usedF - 0.97) * 0.8, 0, 1) +
-          clamp((b.usedF - 0.84) * 1.2, 0, 0.14) * lean +
-          clamp((b.snatch || 0) - 0.15, 0, 1) * 0.5 +
-          (b.brk > 0.3 ? clamp((b.brk / (b.best || 1) - 0.8) * 0.7, 0, 0.14) : 0)) *
-        roll,
-      slide = clamp(Math.max(b.usedR - 0.85, b.usedF - 0.88) * 1.6, 0, 1) * roll,
-      road = b.surf <= 2;
-    // a gear change cuts every spark; the limiter and traction control drop some of them, which stutters
-    // so does launch control, holding the revs on the grid with the gas wide open
-    const held = v < 4 && b.thr > 0.7 && !b.crashed ? 0.62 : 0,
-      cut = cutOf(b) || held || (b.tcCut > 0.12 ? Math.min(0.85, b.tcCut * 1.4) : 0);
-    const blip = b.shiftT > 0 && b.shiftDir < 0 ? 0.75 : 0;
-    this.eng.port.postMessage([
-      b.rpm * (1 + 0.045 * blip),
-      b.crashed ? 0.02 : Math.max(b.thr, blip),
-      cut,
-      380 + v * 21,
-      1,
-      env.kind || 0,
-      env.face ?? -0.5,
-    ]);
+    const S = this.set.bind(this),
+      q = params(b, env);
+    this.eng.port.postMessage(q.engine);
+    this.ride.port.postMessage(q.ride);
+    const gear = b.shiftT > 0 ? b.shiftDir : 0;
+    if (gear && gear !== this.gear) this.ride.port.postMessage('shift');
+    this.gear = gear;
+    S(this.rideG.gain, 1, 0.05);
     S(this.engG.gain, env.engine === false ? 0 : env.onboard ? 0.8 : 0.7);
     S(this.engLP.frequency, env.onboard ? 7000 : 13000);
     S(this.echoG.gain, 0.05 + 0.2 * (env.walls || 0), 0.2);
     S(this.verbIn.gain, (env.onboard ? 0.07 : 0.11) + 0.1 * (env.walls || 0) + 0.12 * Math.min(1, env.crowd || 0), 0.25);
-    const w = clamp(v / 95, 0, 1);
-    {
-      const n = (this.gust || 0) + (Math.random() * 2 - 1) * 0.22;
-      this.gust = n * 0.93;
-      const tow = clamp((1 - (b.drag ?? 1)) * 3, 0, 1),
-        fl = 1 + this.gust * 0.5 + tow * 0.55 * Math.sin((this.bt = (this.bt || 0) + 0.9 + Math.random() * 0.5));
-      S(this.wind.g.gain, w * w * (env.onboard ? 0.62 : 0.34) * Math.max(0.2, fl) * (1 - tow * 0.25), 0.02);
-    }
-    S(this.wind.b.frequency, 260 + 760 * w);
-    S(this.wind2.g.gain, w * w * w * (env.onboard ? 0.1 : 0.05));
-    S(this.tyre.g.gain, road ? 0.05 * w + slide * 1.1 : 0);
-    S(this.tyre.b.frequency, 620 + 5 * v + 350 * slide);
-    S(this.squeal.g.gain, road && slide > 0.25 ? (slide - 0.25) * 1.1 : 0);
-    const dry = road ? 1 - 0.8 * (env.wet || 0) : 0;
-    [rear, front].forEach((q, i) => {
-      const m = this.moan[i],
-        f = (i ? 360 : 205) * (1 + 0.55 * q + v * 0.004);
-      S(m.g.gain, q > 0.02 ? dry * (Math.min(q, 0.1) * 0.5 + 0.32 * q) : 0, 0.025);
-      S(m.o.frequency, f, 0.05);
-      S(m.b.frequency, f * 3.1, 0.05);
-    });
-    S(this.squeal.b.frequency, 1050 + 260 * clamp(b.slipR * 3, 0, 1) + 3 * v);
-    const dirt = b.surf >= 3 ? clamp(v / 25, 0, 1) : 0;
-    S(this.dirt.g.gain, dirt * (b.surf === 4 ? 1.5 : 1.1));
-    S(this.dirt.b.frequency, b.surf === 4 ? 1500 : 480);
-    S(this.brake.g.gain, b.brk > 0.2 && v > 6 && !b.crashed ? 0.11 * b.brk : 0);
-    S(this.kerbG.gain, b.surf === 1 && v > 3 && !b.crashed ? 0.3 : 0, 0.012);
-    S(this.kerbO.frequency, clamp(v / 1.25, 6, 90));
-    S(this.scrape.g.gain, b.crashed && b.cv > 1 && b.surf < 3 ? clamp(b.cv / 30, 0, 1) * 0.55 : 0);
     this.crowdLfo += 0.016;
     this.joy = Math.max(0, (this.joy || 0) - 0.0028);
     const near = Math.max(env.crowd || 0, this.joy * 0.6);
     S(this.crowd.g.gain, near * (0.24 + 0.08 * Math.sin(this.crowdLfo * 1.7) + this.joy * 0.5), 0.3);
     S(this.crowd.b.frequency, 640 + this.joy * 420, 0.4);
     if (near > 0.35 && Math.random() < 0.0022 + this.joy * 0.012) this.horn(near);
-    S(this.rain.g.gain, (env.rain || 0) * 0.07, 0.3);
     const R = env.rivals || [];
     for (let i = 0; i < 3; i++) {
       const q = this.riv[i],
@@ -290,7 +199,16 @@ export class Sound {
         continue;
       }
       const d = Math.hypot(r.dx, r.dz);
-      q.e.port.postMessage([r.rpm, r.thr, r.cut || 0, 300, clamp(340 / (340 + r.vr), 0.6, 1.6), r.kind || 0, r.face || 0]);
+      q.e.port.postMessage([
+        r.rpm,
+        r.thr,
+        r.cut || 0,
+        300,
+        clamp(340 / (340 + r.vr), 0.6, 1.6),
+        r.kind || 0,
+        r.face || 0,
+        r.blip || 0,
+      ]);
       // pipes point backwards, so a bike gets louder the moment it has gone by
       const face = r.face || 0;
       S(q.g.gain, clamp((1.9 / (2.6 + d * 0.42) - 0.035) * (1 - 0.3 * face) * (env.engine === false ? 1.8 : 1), 0, 1), 0.04);
@@ -300,22 +218,7 @@ export class Sound {
   }
   quiet() {
     if (!this.ok) return;
-    for (const n of [
-      this.engG,
-      this.wind.g,
-      this.wind2.g,
-      this.tyre.g,
-      this.squeal.g,
-      ...this.moan.map(m => m.g),
-      this.dirt.g,
-      this.brake.g,
-      this.kerbG,
-      this.scrape.g,
-      this.crowd.g,
-      this.rain.g,
-      ...this.riv.map(r => r.g),
-    ])
-      this.set(n.gain, 0, 0.08);
+    for (const n of [this.engG, this.rideG, this.crowd.g, ...this.riv.map(r => r.g)]) this.set(n.gain, 0, 0.08);
   }
   // the crowd reacts: a win, a podium, a crash in front of the stands
   cheer(k = 1) {

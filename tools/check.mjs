@@ -35,7 +35,7 @@ const ok = (what, pass, more = '') => {
     noTrack = ids.filter(i => !sw.includes(i));
   const html = read('index.html'),
     slow = walk('src').filter(
-      f => f.endsWith('.js') && !f.includes('audio/engine') && !html.includes(`modulepreload" href="${f}"`),
+      f => f.endsWith('.js') && !/audio\/(engine|ride)/.test(f) && !html.includes(`modulepreload" href="${f}"`),
     );
   ok('every module is preloaded', !slow.length, slow.join(' '));
   ok('offline files exist', !gone.length, gone.join(' '));
@@ -140,6 +140,47 @@ for (const { id } of JSON.parse(read('src/data/tracks/index.json'))) {
     g = unpackGhost(packGhost({ t: 80, a }));
   const off = Math.max(...g.a.flatMap((q, i) => q.map((v, k) => Math.abs(v - a[i][k]))));
   ok('ghost laps survive packing', g.t === 80 && g.a.length === a.length && off < 1e-6);
+}
+// The sound is worked out sample by sample, so make sure a stop from top speed can be heard and never runs away.
+{
+  const { EngineCore } = await import('../src/audio/engine-core.js'),
+    { RideCore, RIDE } = await import('../src/audio/ride-core.js'),
+    { params } = await import('../src/audio/params.js'),
+    sr = 48000,
+    L = new Float32Array(800),
+    R = new Float32Array(800);
+  for (let kind = 0; kind < 7; kind++) {
+    const e = new EngineCore(sr),
+      r = new RideCore(sr),
+      loud = [0, 0, 0];
+    let peak = 0,
+      sane = true;
+    e.kind(kind);
+    for (let i = 0; i < 360; i++) {
+      const stop = i >= 120,
+        b = {
+          vx: stop ? 90 - (i - 120) * 0.3 : 90,
+          rpm: 15000 - (i % 60) * 60,
+          thr: stop ? 0 : 1,
+          brk: stop ? 1 : 0,
+          best: 1,
+          surf: i > 330 ? 4 : 0,
+        },
+        q = params({ ...b, usedF: 1, usedR: 1, slipR: -0.1, phi: 0, shiftT: i % 60 < 5 ? 0.1 : 0, shiftDir: stop ? -1 : 1 }, {});
+      [e.trpm, e.tload, e.tcut, e.gearw] = q.engine;
+      e.tblip = q.engine[7];
+      RIDE.forEach((k, j) => (r.t[k] = q.ride[j]));
+      for (const [n, c] of [e, r].entries()) {
+        n ? c.render(L, R, 800) : c.render(L, 800, R);
+        for (const x of L) {
+          sane &&= Number.isFinite(x);
+          peak = Math.max(peak, Math.abs(x));
+          if (n) loud[stop ? 1 : 0] += (x * x) / (stop ? 2 : 1);
+        }
+      }
+    }
+    ok(`engine ${kind} and brakes sound right`, sane && peak < 2 && loud[1] > loud[0] * 2, `peak ${peak.toFixed(2)}`);
+  }
 }
 // A clumsy rider, late and noisy on the controls, has to be able to finish: calm levels without a fall, Pro in the rain with few.
 for (const [id, level, skill, wet, most] of [
