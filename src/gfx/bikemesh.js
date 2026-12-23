@@ -738,7 +738,7 @@ export function buildBike(q = 1, wings = true) {
     { sub: hi ? 3 : 1, uv: (x, y, z) => sideUV(x, y, z), cap: false },
   );
   if (q < 1) screen(b, n);
-  b.box([0.958, 0.855, 0], [0.012, 0.024, 0.045], 'black');
+  b.box([0.945, 0.834, 0], [0.014, 0.011, 0.05], 'black');
   if (mid) {
     b.box([0.475, 1.005, 0], [0.01, 0.04, 0.068], 'black', 0.55);
     b.box([0.53, 0.97, 0], [0.05, 0.012, 0.1], 'carbon', -0.2);
