@@ -722,6 +722,10 @@ export class BikeView {
           b.delta * 1.6 -
             s.out * side * 0.5 +
             (b.crashed ? 0 : (b.bumpV || 0) * 0.03) +
+            // the bars go light and tremble when the front tyre is nearly out of grip
+            (b.crashed || b.vx < 12
+              ? 0
+              : Math.min(0.022, Math.max(0, (b.usedF || 0) - 0.9) * 0.12) * Math.sin(U.uTime.value * 71)) +
             s.shake * 0.045 * Math.sin(U.uTime.value * 58) * (0.7 + 0.3 * Math.sin(U.uTime.value * 7.3)),
         ),
       ),

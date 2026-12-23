@@ -29,6 +29,7 @@ export const LEVELS = {
   rookie: {
     back: 5, // rewinds in a race
     cap: 0.94,
+    sit: 0.4,
     bumps: 0.25,
     corner: 1,
     slip: 0.5,
@@ -54,6 +55,7 @@ export const LEVELS = {
   club: {
     back: 3,
     cap: 0.99,
+    sit: 0.7,
     slip: 1.2,
     hold: 0.95,
     kick: 0.5,
@@ -238,7 +240,7 @@ export class Bike {
     this.wallHit = 0;
     this.offT = 0;
     this.skid = this.skew = this.washF = this.askB = this.tired = this.snap = this.eased = this.back = this.tail = this.dtail = 0;
-    this.lock = this.fyf = this.fyr = this.fx = 0;
+    this.sit = this.lock = this.fyf = this.fyr = this.fx = 0;
     this.crashT = this.cv = this.cpsi = this.crashSide = this.cr = 0;
     this.shifted = this.legHint = this.lookYaw = this.cheer = 0;
   }
@@ -328,6 +330,14 @@ export class Bike {
       }
     }
     this.steer = lm > 0.01 ? want / lm : 0;
+    // The bike answers the gas in a lean: drive stands it up and it runs wide, a closed throttle lets it drop in and tighten its line,
+    // and a hard squeeze on the front brake makes it want to sit up.
+    if (inp.lean === undefined) {
+      const drive = clamp(this.axf / 9, 0, 1) * this.thr,
+        coast = this.thr < 0.08 && this.brk < 0.05 ? 1 : 0;
+      this.sit += (0.085 * drive + 0.075 * max(0, this.brk - 0.25) - 0.03 * coast - this.sit) * min(1, dt * 7);
+      want *= 1 - this.sit * (A.sit ?? 1) * clamp((v - 8) / 12, 0, 1);
+    }
     // How fast it leans, in radians a second. The wheels are gyroscopes, so it gets heavier with speed. A loaded front tyre makes
     // it turn in quicker, so carry a little brake into the corner; with the gas on the front goes light and the bike is slow to answer.
     const front = this.nf / (this.nf + this.nr + 1),

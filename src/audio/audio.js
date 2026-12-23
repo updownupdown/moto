@@ -221,8 +221,10 @@ export class Sound {
     const v = b.vx,
       S = this.set.bind(this),
       roll = b.crashed ? 0 : clamp(v / 9, 0, 1),
-      rear = clamp((b.usedR - 0.95) * 0.9, 0, 1) * roll,
-      front = clamp((b.usedF - 0.97) * 0.8, 0, 1) * roll,
+      // the tyres talk before they let go: a low hum as the last of the grip is used, a moan once they slide
+      lean = clamp(Math.abs(b.phi) * 3 - 1, 0, 1),
+      rear = (clamp((b.usedR - 0.95) * 0.9, 0, 1) + clamp((b.usedR - 0.86) * 1.2, 0, 0.12) * lean) * roll,
+      front = (clamp((b.usedF - 0.97) * 0.8, 0, 1) + clamp((b.usedF - 0.84) * 1.2, 0, 0.14) * lean) * roll,
       slide = clamp(Math.max(b.usedR - 0.85, b.usedF - 0.88) * 1.6, 0, 1) * roll,
       road = b.surf <= 2;
     // a gear change cuts every spark; the limiter and traction control drop some of them, which stutters
@@ -260,7 +262,7 @@ export class Sound {
     [rear, front].forEach((q, i) => {
       const m = this.moan[i],
         f = (i ? 360 : 205) * (1 + 0.55 * q + v * 0.004);
-      S(m.g.gain, q > 0.02 ? dry * (0.05 + 0.32 * q) : 0, 0.025);
+      S(m.g.gain, q > 0.02 ? dry * (Math.min(q, 0.1) * 0.5 + 0.32 * q) : 0, 0.025);
       S(m.o.frequency, f, 0.05);
       S(m.b.frequency, f * 3.1, 0.05);
     });
