@@ -621,21 +621,17 @@ export function buildBike(q = 1, wings = true, make = 'felsina') {
   b.box([hx + 0.02, hy - 0.1, 0], [0.03, 0.018, 0.12], 'alu', -DIM.rake);
   b.bone = BONE.slider;
   {
-    const net = [];
+    // from a narrow lip in front of the tyre, back over the top, with deeper sides towards the fork
+    const net = [],
+      wide = [0.56, 0.84, 0.97, 1, 1, 1, 0.92],
+      deep = [0.35, 0.7, 1, 1.3, 1.45, 1.3, 0.8];
     for (let i = 0; i <= 6; i++) {
-      const a = 0.1 + (i / 6) * 2.25,
-        r = 0.318 + (i === 0 || i === 6 ? -0.004 : 0.006);
-      const cx = fx + Math.cos(a) * r,
-        cy = fy + Math.sin(a) * r,
-        dx = Math.cos(a) * -0.05,
-        dy = Math.sin(a) * -0.05;
-      net.push([
-        [cx + dx, cy + dy, -0.078],
-        [cx + dx * 0.2, cy + dy * 0.2, -0.068],
-        [cx + Math.cos(a) * 0.012, cy + Math.sin(a) * 0.012, 0],
-        [cx + dx * 0.2, cy + dy * 0.2, 0.068],
-        [cx + dx, cy + dy, 0.078],
-      ]);
+      const a = 0.56 + (i / 6) * 1.94,
+        r = 0.314 + (i === 0 || i === 6 ? -0.002 : 0.006),
+        c = Math.cos(a),
+        d = Math.sin(a),
+        at = (h, z) => [fx + c * (r + h), fy + d * (r + h), z * wide[i]];
+      net.push([at(-0.05 * deep[i], -0.076), at(-0.012, -0.068), at(0.012, 0), at(-0.012, 0.068), at(-0.05 * deep[i], 0.076)]);
     }
     b.patch(net, n(14), n(10), 'main', { flip: true });
   }
