@@ -75,20 +75,34 @@ SKIN=[(222,182,150),(188,140,106),(122,86,62),(234,198,170)]
 def people(seed,flags=(),n=34,shade=0):
     r=np.random.default_rng(seed); S=4; im=Image.new('RGBA',(W*S,W*S),(0,0,0,0)); d=ImageDraw.Draw(im); m=W/10*S; g=W*S-4*S; P=sorted([(r.integers(0,3),r.uniform(.5,9.5)) for _ in range(n)],key=lambda q:-q[0])
     def f(c,k): return tuple(int(min(255,v*k)) for v in c)
+    def part(box,col,draw,rnd):   # one rounded piece of a person, lit from the upper left, with a soft dark rim where it turns away
+        x0,y0,x1,y1=[int(v) for v in (box[0]-6,box[1]-6,box[2]+6,box[3]+6)]; M=Image.new('L',(x1-x0,y1-y0),0); draw(ImageDraw.Draw(M),x0,y0); a=np.asarray(M).astype(np.float32)/255; b=gaussian_filter(a,rnd); gy,gx=np.gradient(b); l=1+np.clip((gx*.8+gy*.75)*rnd*1.5,-.46,.34)-.12*(1-b); L=np.zeros((*a.shape,4),np.uint8); L[...,:3]=np.clip(np.array(col)[None,None]*l[...,None]+r.normal(0,2.5,a.shape)[...,None],0,255); L[...,3]=a*255; im.alpha_composite(Image.fromarray(L,'RGBA'),(max(0,x0),max(0,y0)),(max(0,-x0),max(0,-y0)))
+    def rr(x0,y0,x1,y1,rad,c,rnd): part((x0,y0,x1,y1),c,lambda D,ox,oy:D.rounded_rectangle([x0-ox,y0-oy,x1-ox,y1-oy],radius=int(rad),fill=255),rnd)
+    def el(x0,y0,x1,y1,c,rnd): part((x0,y0,x1,y1),c,lambda D,ox,oy:D.ellipse([x0-ox,y0-oy,x1-ox,y1-oy],fill=255),rnd)
+    def ln(p,q,w,c): part((min(p[0],q[0])-w,min(p[1],q[1])-w,max(p[0],q[0])+w,max(p[1],q[1])+w),c,lambda D,ox,oy:(D.line([(p[0]-ox,p[1]-oy),(q[0]-ox,q[1]-oy)],fill=255,width=int(w)),D.ellipse([p[0]-ox-w/2,p[1]-oy-w/2,p[0]-ox+w/2,p[1]-oy+w/2],fill=255)),w*.4)
     for row in (2,1,0):
         if row==1:
             for k,(c1,c2,c3) in enumerate(flags): x=(1.6+k*3.1+r.uniform(-.5,.5))*m; y=g-r.uniform(3.4,4.6)*m; d.line([(x,g),(x+.08*m,y)],fill=(190,190,192,255),width=int(.05*m)); w=1.5*m; h=.95*m; pts=lambda a,b:[(x+.08*m+w*u,y+h*(a+(b-a)*v)+np.sin(u*5+k)*.10*m) for v,us in ((0,np.linspace(0,1,9)),(1,np.linspace(1,0,9))) for u in us]; d.polygon(pts(0,.34),fill=(*c1,255)); d.polygon(pts(.33,.67),fill=(*c2,255)); d.polygon(pts(.66,1),fill=(*c3,255))
         for q,x in P:
             if q!=row: continue
             k=(.70+.15*(2-row))*r.uniform(.9,1.08); h=r.uniform(1.58,1.86)*(.97 if row else 1); X=x*m; y=g-row*.16*m; H=h*m; c=f(PAL[r.integers(len(PAL))],k); c2=f([(44,52,74),(38,38,42),(150,138,112),(88,92,100)][r.integers(4)],k); sk=f(SKIN[r.integers(4)],k); w=.21*m*r.uniform(.9,1.2)
-            for sg in (-1,1): d.rounded_rectangle([X+sg*w*.45-w*.40,y-H*.48,X+sg*w*.45+w*.40,y],radius=int(w*.3),fill=(*c2,255))
-            d.rounded_rectangle([X-w,y-H*.83,X+w,y-H*.42],radius=int(w*.5),fill=(*c,255)); d.rectangle([X+w*.35,y-H*.78,X+w*.98,y-H*.44],fill=(*f(c,.78),255)); up=r.random()
-            for sg in (-1,1):
-                if up<.24: e=(X+sg*w*1.7,y-H*1.06)
-                elif up<.4: e=(X+sg*w*.5,y-H*.86)
-                else: e=(X+sg*w*1.18,y-H*.47)
-                d.line([(X+sg*w*.86,y-H*.77),e],fill=(*f(c,.9),255),width=int(w*.52)); d.ellipse([e[0]-w*.26,e[1]-w*.26,e[0]+w*.26,e[1]+w*.26],fill=(*sk,255))
-            d.ellipse([X-w*.56,y-H,X+w*.56,y-H*.84],fill=(*sk,255)); hr=r.random(); d.pieslice([X-w*.62,y-H*1.015,X+w*.62,y-H*.85],180,360,fill=(*(f(PAL[r.integers(len(PAL))],k) if hr<.5 else f([(40,30,24),(92,66,40),(150,120,80)][r.integers(3)],k)),255))
+            tilt=r.uniform(-.12,.12)*w; w*=r.uniform(.88,1.02)
+            for sg in (-1,1): rr(X+sg*w*(.42+r.uniform(0,.1))-w*.36,y-H*.50,X+sg*w*.46+w*.36,y-H*.03,w*.3,c2,w*.22); rr(X+sg*w*.5-w*.40,y-H*.045,X+sg*w*.5+w*.42,y,w*.14,f((60,58,60),k),w*.1)
+            up=r.random(); jacket=r.random()<.35
+            def arm(sg):
+                if up<.24: e=(X+sg*w*1.6,y-H*1.06); q=(X+sg*w*1.45,y-H*.86)
+                elif up<.4: e=(X+sg*w*.35,y-H*.88); q=(X+sg*w*1.35,y-H*.66)   # a phone or binoculars
+                elif up<.55: e=(X-sg*w*.2,y-H*.60); q=(X+sg*w*1.2,y-H*.60)   # arms folded
+                else: e=(X+sg*w*1.12,y-H*.46); q=(X+sg*w*1.2,y-H*.62)
+                ln((X+sg*w*.80,y-H*.775),q,w*.46,f(c,.92)); ln(q,e,w*.40,f(c,.88)); el(e[0]-w*.22,e[1]-w*.24,e[0]+w*.22,e[1]+w*.22,sk,w*.12)
+            rr(X-w*.94,y-H*.825,X+w*.94,y-H*.42,w*.5,c,w*.42); rr(X-w*.80,y-H*.62,X+w*.80,y-H*.42,w*.2,f(c,.93),w*.3)
+            if jacket: rr(X-w*.22,y-H*.81,X+w*.20,y-H*.44,w*.12,f(PAL[r.integers(len(PAL))],k),w*.2)
+            rr(X-w*.24,y-H*.88,X+w*.24,y-H*.79,w*.2,f(sk,.78),w*.15); hx=X+tilt; el(hx-w*.47,y-H*1.0,hx+w*.47,y-H*.845,sk,w*.3)
+            hr=r.random(); hc=f(PAL[r.integers(len(PAL))],k) if hr<.5 else f([(40,30,24),(92,66,40),(150,120,80),(28,24,24)][r.integers(4)],k)
+            part((hx-w*.56,y-H*1.02,hx+w*.56,y-H*.85),hc,lambda D,ox,oy:D.pieslice([hx-w*.54-ox,y-H*1.018-oy,hx+w*.54-ox,y-H*.865-oy],176,364,fill=255),w*.25)
+            if hr<.5: rr(hx-w*.36,y-H*.948,hx+w*.66,y-H*.932,w*.05,f(hc,.7),w*.05)
+            if r.random()<.4: rr(hx-w*.38,y-H*.93,hx+w*.40,y-H*.908,w*.05,(26,26,30),w*.05)
+            arm(-1); arm(1)
         if row==1 and shade:
             for _ in range(shade): x=r.uniform(1.5,8.5)*m; c=PAL[r.integers(len(PAL))]; y=g-2.25*m; d.line([(x,g),(x,y)],fill=(200,200,200,255),width=int(.05*m)); a=1.05*m; [d.polygon([(x-a+q*a/3,y+.34*m),(x-a+(q+1)*a/3,y+.34*m),(x,y-.25*m)],fill=(*(f(c,.95-.06*q) if q%2 else (236,234,226)),255)) for q in range(6)]
     return im.resize((W,W),Image.LANCZOS)

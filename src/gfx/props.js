@@ -184,8 +184,7 @@ export function makeAtlas(tex, theme) {
     g.fillText(n, x + w / 2, y + h / 2 + 4);
   });
   [x, y, w, h] = CELL.crowd;
-  g.drawImage(tex.crowd.image, x, y, 512, h);
-  g.drawImage(tex.crowd.image, x + 512, y, 512, h);
+  g.drawImage(tex.crowd.image, x, y, w, h);
   [x, y, w, h] = CELL.seats;
   for (let r = 0; r < 8; r++)
     for (let i = 0; i < 32; i++) {
