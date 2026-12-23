@@ -16,9 +16,9 @@ export const torque = rpm => {  // Nm at the crank, 1000 cc V4 prototype
   return x < 13 ? 66 + 68 * Math.pow((x - 3) / 10, .85) : x < 16 ? 134 - 1.0 * (x - 13) * (x - 13) * .35 : max(0, 130.8 - 3.2 * (x - 16) - 2.6 * (x - 16) * (x - 16));
 };
 export const LEVELS = {
-  rookie: { name: 'Rookie', grip: 1.16, steer: .55, brake: 1, tc: 3, abs: 1, save: 2600, line: 2, pace: .80, blurb: 'Brakes help you, steering leans in, hard to fall off' },
-  club: { name: 'Club', grip: 1.08, steer: .28, brake: 0, tc: 2, abs: 1, save: 1500, line: 2, pace: .88, blurb: 'You brake. Light steering help and a forgiving bike' },
-  pro: { name: 'Pro', grip: 1.04, steer: .08, brake: 0, tc: 1, abs: .8, save: 900, line: 1, pace: .95, blurb: 'Real grip, mild electronics. Crashes are on you' },
+  rookie: { name: 'Rookie', grip: 1.16, steer: .55, brake: 1, tc: 3, abs: 1, save: 2600, line: 2, pace: .72, blurb: 'Brakes help you, steering leans in, hard to fall off' },
+  club: { name: 'Club', grip: 1.08, steer: .28, brake: 0, tc: 2, abs: 1, save: 1500, line: 2, pace: .82, blurb: 'You brake. Light steering help and a forgiving bike' },
+  pro: { name: 'Pro', grip: 1.04, steer: .08, brake: 0, tc: 1, abs: .8, save: 900, line: 1, pace: .90, blurb: 'Real grip, mild electronics. Crashes are on you' },
   elite: { name: 'Elite', grip: 1.03, steer: 0, brake: 0, tc: .62, abs: .6, save: 720, line: 0, pace: 1.0, blurb: 'Full simulation. The front will tuck, the rear will spin' },
 };
 const SURFP = [ // grip, rolling drag (m/s2), bump amplitude
