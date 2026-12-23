@@ -11,7 +11,7 @@ export class Tape {
 const mix = (a, b, f) => a + (b - a) * f, turn = (a, b, f) => a + atan2(sin(b - a), cos(b - a)) * f;
 export class Replay {
   constructor(tape) {
-    this.tape = tape; const race = tape.race; this.track = race.track; this.t = 0; this.rate = 1; this.focus = race.riders.indexOf(race.me); this.mode = 'replay'; this.wet = race.wet;
+    this.tape = tape; const race = tape.race; this.track = race.track; this.t = 0; this.rate = 1; this.focus = race.riders.indexOf(race.me); this.mode = 'replay'; this.free = { a: .7, p: .12, d: 3.6 }; this.wet = race.wet;
     this.riders = race.riders.map(r => ({ id: r.id, team: r.team, view: r.view, hero: r.me, me: r.me, b: { ax: 0, vx: 0, rider: null, crashed: null, crashT: 0, p: {}, i: -1, heave: 0, slope: 0, bank: 0, slopeP: 0, surf: 0, usedF: 0, slipR: 0, tcCut: 0, shiftT: 0, lookYaw: 0, legHint: 0, t: race.track } })); this.me = this.riders[this.focus]; this.sample();
   }
   look(d) { const n = this.riders.length; this.focus = (this.focus + d + n) % n; this.me = this.riders[this.focus]; }

@@ -191,3 +191,4 @@ input[type=range]{width:100%;accent-color:var(--hot);height:32px;touch-action:no
 .goalsL>div{display:grid;grid-template-columns:18px 1fr;gap:9px;align-items:start;color:var(--dim);font-size:16px;line-height:1.2;padding:4px 0}.goalsL i{width:17px;height:17px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--faint);margin-top:1px}.goalsL .ok{color:var(--ink)}.goalsL .ok i{background:var(--good);box-shadow:none}.goalsL i svg{display:block;width:100%;padding:3px}.goalsL i path{fill:none;stroke:#0c1a13;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .flag.good2{background:var(--good);color:#08170f}
 @media (max-width:780px){.gapbox.b2{display:none}}
+.rep .drag{position:absolute;inset:0;touch-action:none}
