@@ -27,6 +27,11 @@ const ok = (what, pass, more = '') => {
     sw = read('sw.js'),
     left = walk('src').filter(f => f.endsWith('.js') && !listed.has(f)),
     noTrack = ids.filter(i => !sw.includes(i));
+  const html = read('index.html'),
+    slow = walk('src').filter(
+      f => f.endsWith('.js') && !f.includes('audio/engine') && !html.includes(`modulepreload" href="${f}"`),
+    );
+  ok('every module is preloaded', !slow.length, slow.join(' '));
   ok('offline files exist', !gone.length, gone.join(' '));
   ok('every module works offline', !left.length, left.join(' '));
   ok('every circuit works offline', !noTrack.length, noTrack.join(' '));
