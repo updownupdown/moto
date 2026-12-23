@@ -12,6 +12,7 @@ import { medalGhost } from './ghost.js';
 import { Coach } from './coach.js';
 import { check } from './miles.js';
 import { TRACKS, season, dare, wx, SKY } from './calendar.js';
+import { Podium } from './gfx/podium.js';
 import { records } from './records.js';
 import { $, el, seg, step, ord, MEDALS, medal, outline } from './ui.js';
 import { TEAMS, lineup } from './gfx/teams.js';
@@ -852,9 +853,24 @@ function results() {
     if (!champ) return start();
     champ && store.season.round >= store.season.cal.length ? standings() : start(1.6);
   };
+  const sheet = () => {
+    if (!race || race.me !== me || v.isConnected || (mode !== 'tv' && mode !== 'podium')) return;
+    ui.innerHTML = '';
+    ui.append(v);
+    v.querySelector('tr.me')?.scrollIntoView({ block: 'center' });
+  };
+  if (P > 3 || o.length < 4) return sheet();
+  // top three: a moment on the podium first, a tap moves on
+  mode = 'podium';
+  world.setPodium(new Podium(race.track, o.slice(0, 3), race));
+  const pod = el(
+    `<button class="pod"><b>${ord(P)}</b><span>${P === 1 ? 'Winner at' : 'On the podium at'} ${race.track.name}</span><small>Tap to continue</small></button>`,
+  );
+  pod.onclick = sheet;
   ui.innerHTML = '';
-  ui.append(v);
-  v.querySelector('tr.me')?.scrollIntoView({ block: 'center' });
+  ui.append(pod);
+  snd.cheer(P === 1 ? 1 : 0.7);
+  setTimeout(sheet, 9000);
 }
 // a stretch is over: time, medal and an instant retry
 function dareDone(k) {
@@ -1319,6 +1335,12 @@ function tick(now) {
     world.frame(Math.max(d, 1e-4), rep, mode);
     return;
   } else {
+    if (mode === 'podium') {
+      const q = world.pod;
+      snd.update(q.me.b, { engine: false, rivals: [], crowd: 0.8, walls: 0, rain: world.rainAmt });
+      world.frame(dt, q, mode);
+      return;
+    }
     race.update(dt, inp);
     if (mode === 'ride') tape?.push();
     if (race.events.length) events();
@@ -1369,7 +1391,7 @@ addEventListener('keydown', e => {
 addEventListener('popstate', () => {
   if (mode === 'ride' && !paused && race.phase !== 'end') pause(true);
   else if (mode === 'replay') $('.rep .hot')?.click();
-  else if (mode === 'tv' && !busy) $('.res .btn')?.click();
+  else if ((mode === 'tv' || mode === 'podium') && !busy) ($('.pod') || $('.res .btn'))?.click();
 });
 await world.init();
 await menu();

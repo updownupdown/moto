@@ -133,7 +133,17 @@ export class World {
     }
     U.uFogD.value *= lerp(1, 1.9, rain);
   }
+  // the podium scene takes over the first three bikes; null puts it away
+  setPodium(p) {
+    if (this.pod) {
+      this.scene.remove(this.pod.g);
+      this.pod.dispose();
+    }
+    this.pod = p;
+    if (p) this.scene.add(p.g);
+  }
   setRace(race) {
+    this.setPodium(null);
     for (const v of this.views) {
       this.scene.remove(v.g);
       v.mesh.material.dispose();
@@ -189,6 +199,8 @@ export class World {
     U.uTime.value += dt;
     this.px2 = this.px / (2 * Math.tan((this.cam.fov * PI) / 360));
     this.fx.mesh.material.uniforms.uPx.value = this.px2;
+    if (this.pod) this.pod.g.visible = mode === 'podium';
+    if (mode === 'podium') for (const v of this.views) v.g.visible = false;
     this.contacts.begin();
     for (const r of race.riders) {
       const q = r.b,
@@ -223,7 +235,10 @@ export class World {
     if (mode === 'ride') this.ride(dt, me, race);
     else if (mode === 'orbit') this.orbitCam(dt, me);
     else if (mode === 'replay') this.replayCam(dt, me, race);
-    else this.tv(dt, me);
+    else if (mode === 'podium') {
+      race.camera(dt, this.cam);
+      race.confetti(dt, this.fx);
+    } else this.tv(dt, me);
     {
       const w = innerWidth,
         h = innerHeight,

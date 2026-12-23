@@ -51,6 +51,8 @@ export class Particles {
       a[i * 4 + 2] += v[i * 5 + 2] * dt;
       a[i * 4 + 3] += v[i * 5 + 3] * dt;
       if (sp) v[i * 5 + 1] -= 9.8 * dt;
+      else if (L[1] === 0.999)
+        a[i * 4] += Math.sin(L[0] * 5 + i) * 0.5 * dt; // confetti flutters down at its own pace
       else {
         const f = Math.exp(-dt * 1.8);
         v[i * 5] *= f;
