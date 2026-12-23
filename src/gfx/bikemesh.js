@@ -17,7 +17,8 @@ export class Mesher {
   patch(net, nu, nv, mat, { uv = null, flip = false, mirror = false, weights = null, closedV = false } = {}) {
     const R = net.length, C = net[0].length, bs = (P, n, t, closed) => { const s = closed ? n : n + 1, x = t * (closed ? n : n - 1), k = Math.min(Math.floor(x), closed ? n - 1 : n - 2), f = x - k, w = [(1 - f) ** 3 / 6, (3 * f ** 3 - 6 * f * f + 4) / 6, (-3 * f ** 3 + 3 * f * f + 3 * f + 1) / 6, f ** 3 / 6], o = [0, 0, 0]; for (let j = -1; j <= 2; j++) { let id = k + j; if (closed) id = (id + n) % n; let q; if (id < 0) { const a = P(0), b = P(1); q = [2 * a[0] - b[0], 2 * a[1] - b[1], 2 * a[2] - b[2]]; } else if (id > n - 1) { const a = P(n - 1), b = P(n - 2); q = [2 * a[0] - b[0], 2 * a[1] - b[1], 2 * a[2] - b[2]]; } else q = P(id); o[0] += w[j + 1] * q[0]; o[1] += w[j + 1] * q[1]; o[2] += w[j + 1] * q[2]; } return o; };
     const sides = mirror ? [1, -1] : [1]; for (const s of sides) { const st = this.p.length / 3; for (let i = 0; i <= nu; i++) { const u = i / nu, row = c => bs(r => net[r][c], R, u, false); const cols = Array.from({ length: C }, (_, c) => row(c)); for (let j = 0; j <= nv; j++) { const v = j / nv, q = bs(c => cols[c], C, v, closedV); let U = -1, V = -1; if (uv) [U, V] = uv(q[0], q[1], q[2] * s, u, v, s); const wt = weights ? weights(u, v, q) : null; this.vert(q[0], q[1], q[2] * s, mat, U, V, wt ? wt[0] : -1, wt ? wt[1] : 0); } }
-      for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = st + i * (nv + 1) + j, b = a + nv + 1; if ((s > 0) !== flip) { this.tri(a, b, a + 1); this.tri(a + 1, b, b + 1); } else { this.tri(a, a + 1, b); this.tri(a + 1, b + 1, b); } } }
+      let dir = (s > 0) !== flip; if (mirror) { const a = (st + (nu >> 1) * (nv + 1) + (nv >> 1)) * 3, b = a + (nv + 1) * 3, c = a + 3, P = this.p, nz = (P[b] - P[a]) * (P[c + 1] - P[a + 1]) - (P[b + 1] - P[a + 1]) * (P[c] - P[a]); dir = nz * s > 0; }
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = st + i * (nv + 1) + j, b = a + nv + 1; if (dir) { this.tri(a, b, a + 1); this.tri(a + 1, b, b + 1); } else { this.tri(a, a + 1, b); this.tri(a + 1, b + 1, b); } } }
   }
   // solid from elliptical rings: {c:[x,y,z], a:[ax,ay,az] (half axis 1), b:[..] (half axis 2), e: squareness}
   rings(rs, n, mat, { uv = null, weights = null, cap = true, sub = 1 } = {}) {
@@ -45,6 +46,9 @@ const at = (r, u, v) => [r[0] + r[2] * (.01 + .98 * clamp01(u)), r[1] + r[3] * (
 const sideUV = (x, y, z) => at(z >= 0 ? REG.R : REG.L, z >= 0 ? (x + 1.0) / 2 : (1.0 - x) / 2, (y - .1) / 1.1);
 const topUV = (x, y, z) => at(REG.top, z / .6 + .5, (x + 1) / 2);
 
+// windscreen: one thin curved pane from the nose up to the rider's eyeline
+function screen(b, n) { const row = (x, y, w, d) => [[x - d, y - .075, -w], [x - d * .35, y - .022, -w * .72], [x, y, 0], [x - d * .35, y - .022, w * .72], [x - d, y - .075, w]]; b.bone = BONE.body; b.patch([row(.74, 1.005, .075, .03), row(.665, 1.052, .118, .06), row(.565, 1.10, .142, .085), row(.47, 1.142, .148, .10), row(.40, 1.172, .138, .10)], Math.max(6, n(14)), Math.max(6, n(16)), 'glass'); }
+export function buildGlass() { const b = new Mesher(); screen(b, k => k); return b.geometry(); }
 export function buildBike(q = 1) {   // q: 1 full detail, .5 rivals, .25 far away
   const b = new Mesher(), n = k => Math.max(3, Math.round(k * q)), P = { r: .16 }, hi = q > .7, mid = q > .4;
   // --- wheels
@@ -80,8 +84,8 @@ export function buildBike(q = 1) {   // q: 1 full detail, .5 rivals, .25 far awa
   b.patch(side, n(22), n(18), P, { ...uvS, mirror: true });
   // nose, screen
   const nose = (x, top, bot, w, e = 2.2) => ({ c: [x, (top + bot) / 2, 0], a: [0, 0, w], b: [0, (top - bot) / 2, 0], e }); b.rings([nose(.965, .872, .842, .03), nose(.93, .905, .805, .082), nose(.84, .965, .765, .145), nose(.72, 1.03, .745, .182), nose(.58, 1.075, .74, .205), nose(.46, 1.09, .76, .214), nose(.36, 1.06, .82, .19)], n(26), P, { sub: hi ? 3 : 1, uv: (x, y, z) => sideUV(x, y, z), cap: false });
-  b.rings([{ c: [.74, 1.005, 0], a: [0, 0, .04], b: [.015, .012, 0] }, { c: [.66, 1.045, 0], a: [0, 0, .105], b: [.02, .026, 0] }, { c: [.55, 1.085, 0], a: [0, 0, .135], b: [.012, .034, 0] }, { c: [.44, 1.120, 0], a: [0, 0, .135], b: [.006, .026, 0] }, { c: [.37, 1.142, 0], a: [0, 0, .120], b: [0, .010, 0] }], n(20), 'glass', { sub: hi ? 3 : 1 });
-  b.box([.958, .855, 0], [.012, .024, .045], 'black'); if (mid) b.box([.40, 1.02, 0], [.012, .04, .055], 'black', .5);   // intake, dash
+if (q < 1) screen(b, n);
+  b.box([.958, .855, 0], [.012, .024, .045], 'black'); if (mid) { b.box([.475, 1.005, 0], [.010, .040, .068], 'black', .55); b.box([.53, .97, 0], [.05, .012, .10], 'carbon', -.2); }   // intake, dash
   // wings
   for (const s of [-1, 1]) { const wing = (x, y, z0, z1, c, dy, dx = -.05) => b.rings([{ c: [x, y, s * z0], a: [c, -.012, 0], b: [0, .010, 0] }, { c: [x + dx * .6, y + dy * .6, s * (z0 + (z1 - z0) * .7)], a: [c * .85, -.012, 0], b: [0, .008, 0] }, { c: [x + dx, y + dy, s * z1], a: [c * .55, -.01, 0], b: [0, .004, 0] }], n(10), 'second', { sub: hi ? 2 : 1 }); wing(.74, .87, .15, .335, .075, -.035); wing(.66, .72, .17, .345, .07, .03); b.rings([{ c: [.69, .835, s * .338], a: [.055, -.01, 0], b: [0, 0, .005] }, { c: [.61, .75, s * .346], a: [.05, -.01, 0], b: [0, 0, .005] }], n(8), 'second'); if (mid) wing(.30, .30, .165, .235, .09, -.05); }
   // tank, seat, tail

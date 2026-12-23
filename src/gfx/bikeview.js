@@ -1,7 +1,7 @@
 // Draws a bike and rider: team colours, painted panels, sky reflections and a projected shadow.
 import * as T from '../../vendor/three.min.js';
 import { U, LIGHT, OUT, lin } from './common.js';
-import { buildBike, NB, REG } from './bikemesh.js'; import { makePose, poseBike, poseLoose } from './pose.js';
+import { buildBike, buildGlass, NB, REG } from './bikemesh.js'; import { makePose, poseBike, poseLoose } from './pose.js';
 import { BRANDS } from './props.js';
 const NO = 10;
 const OCC = /* glsl */`uniform vec4 uOc[${NO}]; uniform vec3 uSB; varying vec2 vA; varying vec3 vP;
@@ -16,19 +16,23 @@ void main(){
 #ifdef GHOST
  vec2 gq=floor(gl_FragCoord.xy); if(mod(gq.x+gq.y,2.)<.5||mod(gq.x+floor(gq.y*.5),2.)<.5) discard;
 #endif
- vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; vec3 a=vC.rgb; float cloth=0.; float ro=vM.x,me=vM.y;
-  if(vC.a>8.5){ vec4 L=texture2D(uLiv,vU); a=L.rgb; } else if(vC.a>.5) a=uPal[int(vC.a+.5)];
+ vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; vec3 a=vC.rgb; float cloth=0.; bool inside=!gl_FrontFacing&&vC.a>8.5&&vM.x<.4; float ro=vM.x,me=vM.y;
+  if(inside){ a=vec3(.016); ro=.8; me=0.; } else if(vC.a>8.5){ vec4 L=texture2D(uLiv,vU); a=L.rgb; } else if(vC.a>.5) a=uPal[int(vC.a+.5)];
   if((vC.a>3.5&&vC.a<8.5)||(vC.a>8.5&&ro>.4)){ cloth=1.; // leather: soft creases and seams
     float h=texture2D(uNoi,vec2(vP.x+vP.z*.8,vP.y*.5)*1.5,3.6).g*.8+texture2D(uNoi,vP.zy*vec2(2.6,1.2)+.3,3.2).r*.4; vec3 dx=dFdx(vW),dy=dFdy(vW); vec3 r1=cross(dy,n),r2=cross(n,dx); float dt=dot(dx,r1); vec3 gr=(dFdx(h)*r1+dFdy(h)*r2)*sign(dt); n=normalize(abs(dt)*n-gr*.022*smoothstep(10.,3.,D)); a*=.86+.24*h; }
   float ao=mix(.42,1.,smoothstep(.0,.75,vY))*mix(.62,1.,smoothstep(-1.,.35,n.y))*vA.x; float nl=max(dot(n,uSun),0.)*vA.y, nv=max(dot(n,-t),0.001); vec3 r=reflect(t,n);
   vec3 F0=mix(vec3(.04),a,me); float gl=1.-ro; vec3 F=F0+(max(vec3(gl),F0)-F0)*pow(1.-nv,5.); vec3 h=normalize(uSun-t); float al=ro*ro+.003, nh=max(dot(n,h),0.), dd=nh*nh*(al*al-1.)+1.; float sp=al*al/(3.14159*dd*dd)*.25/max(.12,nv*.7+.3);
   vec3 env=mix(skyRefl(r),ambient(r)*.8,smoothstep(.15,.75,ro)); vec3 c=a*(1.-me)*(uSunCol*nl*.95+ambient(n)*ao)+env*F*ao+uSunCol*nl*min(sp,14.)*F;
-  if(uHeat>.01&&vC.a<.5&&abs(vC.r-.10)<.002) c+=vec3(3.2,.55,.06)*uHeat*uHeat; if(vC.a<.5&&vC.r>.88&&vC.g<.06) c+=vec3(1.6,.05,.02)*uBrakeL;
-  c=haze(c,t,D); gl_FragColor=vec4(c,1.); ${OUT} }` });
+  if(uHeat>.01&&vC.a<.5&&abs(vC.r-.10)<.002) c+=vec3(3.2,.55,.06)*uHeat*uHeat*(.10+.9*uNight); if(vC.a<.5&&vC.r>.88&&vC.g<.06) c+=vec3(1.6,.05,.02)*uBrakeL;
+  c=haze(c,t,D);
+#ifdef GLASS
+ float f5=pow(1.-nv,3.); c=vec3(.012)+env*(.05+.5*f5)+uSunCol*nl*min(sp,14.)*.06; gl_FragColor=vec4(c,mix(.30,.80,f5)); ${OUT} return;
+#endif
+ gl_FragColor=vec4(c,1.); ${OUT} }` });
 const shadowMat = () => new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -20, stencilWrite: true, stencilFunc: T.EqualStencilFunc, stencilRef: 0, stencilZPass: T.IncrementStencilOp,
   vertexShader: VERT + `vec3 w=(modelMatrix*vec4(q,1.)).xyz; float k=(dot(w,uPl.xyz)-uPl.w)/max(.2,dot(uSun,uPl.xyz)); k=max(k,0.); vW=w-uSun*k; vK=k; gl_Position=projectionMatrix*viewMatrix*vec4(vW+uPl.xyz*.015,1.); }`.replace('vec3 w=', 'vec3 w='),
   fragmentShader: `precision mediump float; uniform float uSh; varying float vK; varying vec3 vW; void main(){ gl_FragColor=vec4(.01,.012,.02,uSh); }` });
-let GEO = {}; export const geometry = q => GEO[q] || (GEO[q] = buildBike(q), GEO[q].userData.keep = true, GEO[q]);
+let GLASS = null; let GEO = {}; export const geometry = q => GEO[q] || (GEO[q] = buildBike(q), GEO[q].userData.keep = true, GEO[q]);
 export function liveryTexture(team, size = 1024) {
   const c = document.createElement('canvas'); c.width = size; c.height = size / 2; const g = c.getContext('2d'); g.scale(size / 1024, size / 1024); const [m, s, a, ink] = [team.main, team.second, team.accent, team.ink || '#fff'];
   const side = (flip) => { g.save(); if (flip) { g.translate(1024, 0); g.scale(-1, 1); } // draw with x to the right = front
@@ -40,7 +44,7 @@ export function liveryTexture(team, size = 1024) {
     g.strokeStyle = 'rgba(8,9,11,.55)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(236, 256); g.lineTo(262, 150); g.lineTo(300, 96); g.lineTo(440, 66); g.moveTo(262, 150); g.lineTo(420, 160); g.moveTo(330, 256); g.lineTo(352, 160); g.stroke(); g.fillStyle = 'rgba(6,7,9,.92)'; for (const [x, y, w, h] of [[246, 116, 34, 8], [240, 130, 34, 8], [234, 144, 34, 8]]) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y - 6); g.lineTo(x + w - 5, y + h - 6); g.lineTo(x - 5, y + h); g.fill(); } for (const [x, y] of [[270, 236], [318, 226], [404, 150], [300, 104], [430, 74], [262, 182]]) { g.fillStyle = 'rgba(210,212,216,.9)'; g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.fill(); } { const q = g.createLinearGradient(0, 160, 0, 256); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(0,0,0,.34)'); g.fillStyle = q; g.fillRect(180, 160, 332, 96); }
     g.restore(); const T0 = flip ? 512 : 0, X = x => T0 + (flip ? 512 - x : x); // text is upright on both sides
     const txt = (t, x, y, px, col, ang = 0, w = 900) => { g.save(); g.translate(X(x), y); g.rotate(flip ? ang : -ang); g.fillStyle = col; g.font = `italic ${w} ${px}px Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 0, 0); g.restore(); };
-    txt(team.sponsor, 332, 158, team.sponsor.length > 7 ? 34 : 42, ink, -.18); txt(team.sponsor2, 306, 206, 20, ink, -.1); txt(BRANDS[6][0].split(' ')[0], 330, 236, 13, ink); g.fillStyle = team.plate || '#f4f2ea'; g.beginPath(); g.ellipse(X(455), 78, 26, 22, 0, 0, 7); g.fill(); txt(String(team.num), 455, 80, 30, team.plateInk || '#15161a', 0); txt(String(team.num), 80, 46, 34, ink, -.1); };
+    { g.font = 'italic 900 40px Arial, sans-serif'; const w = g.measureText(team.sponsor).width; txt(team.sponsor, 312, 170, Math.min(46, 40 * 168 / w), ink, -.16); } txt(team.sponsor2, 306, 208, 17, ink, -.1); txt(BRANDS[6][0].split(' ')[0], 330, 236, 13, ink); g.fillStyle = team.plate || '#f4f2ea'; g.beginPath(); g.ellipse(X(455), 78, 26, 22, 0, 0, 7); g.fill(); txt(String(team.num), 455, 80, 30, team.plateInk || '#15161a', 0); txt(String(team.num), 80, 46, 34, ink, -.1); };
   side(false); side(true);
   // top strip: x is across the bike, y runs nose (top of cell) to tail
   g.fillStyle = m; g.fillRect(0, 256, 384, 256); g.fillStyle = s; g.fillRect(150, 256, 84, 256); g.fillStyle = a; g.fillRect(144, 256, 7, 256); g.fillRect(233, 256, 7, 256); g.save(); g.translate(192, 478); g.rotate(Math.PI); g.scale(1, 1); g.restore(); g.fillStyle = ink; g.font = '900 30px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.save(); g.translate(192, 470); g.scale(1.5, .8); g.fillText(String(team.num), 0, 0); g.restore();
@@ -57,8 +61,12 @@ export class BikeView {
     this.pose = makePose(); this.g = new T.Group(); this.g.matrixAutoUpdate = false; const cv = v => { const c = lin(v); return c; };
     const u = { ...U, uB: { value: this.pose.m }, uLiv: { value: liveryTexture(team, hero ? 1024 : 512) }, uPal: { value: [new T.Vector3(1, 1, 1), cv(team.main), cv(team.second), cv(team.accent), cv(team.suit), cv(team.suit2), cv(team.boot || '#1a1b1f')] }, uHeat: { value: 0 }, uBrakeL: { value: 0 }, uPl: { value: new T.Vector4(0, 1, 0, 0) }, uSh: { value: .5 }, uOc: { value: Array.from({ length: NO }, () => new T.Vector4(0, -9, 0, .01)) }, uSB: { value: new T.Vector3(0, 1, 0) } }; this.u = u;
     const mm = mainMat(); if (ghost) mm.defines = { GHOST: 1 }; mm.uniforms = u; const sm = shadowMat(); sm.vertexShader = 'uniform vec4 uPl; uniform vec3 uSun; varying float vK;\n' + sm.vertexShader; sm.uniforms = u;
-    this.mesh = new T.Mesh(geometry(hero ? 1 : .5), mm); this.sh = new T.Mesh(geometry(hero ? .5 : .25), sm); this.sh.renderOrder = 8; this.hero = hero; for (const m of [this.mesh, this.sh]) { m.matrixAutoUpdate = false; this.g.add(m); } this.spinF = 0; this.spinR = 0; this.sm = { hang: 0, tuck: 0, brake: 0, leg: 0, look: 0 }; this.m4 = new T.Matrix4(); this.e = new T.Euler(0, 0, 0, 'YZX');
+    this.mesh = new T.Mesh(geometry(hero ? 1 : .5), mm); this.sh = new T.Mesh(geometry(hero ? .5 : .25), sm); this.sh.renderOrder = 8; this.hero = hero; const L = [this.mesh, this.sh];
+    if (hero) { const gm = mainMat(); gm.defines = { GLASS: 1 }; gm.uniforms = u; gm.transparent = true; gm.depthWrite = false; GLASS = GLASS || buildGlass(); GLASS.userData.keep = true; const gl = new T.Mesh(GLASS, gm); gl.renderOrder = 90; L.push(gl);
+      const c = this.dc = document.createElement('canvas'); c.width = 256; c.height = 128; this.dt = new T.CanvasTexture(c); this.dt.colorSpace = T.SRGBColorSpace; const pg = new T.PlaneGeometry(.118, .062), pm = this.dash = new T.Mesh(pg, new T.ShaderMaterial({ uniforms: { m: { value: this.dt } }, vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `varying vec2 v; uniform sampler2D m; void main(){ gl_FragColor=vec4(texture2D(m,v).rgb,1.); ${OUT} }` })); pm.position.set(.4605, 1.014, 0); pm.rotation.set(0, -Math.PI / 2, 0); pm.rotateX(-.55); pm.updateMatrix(); pm.visible = false; this.dT = 0; L.push(pm); }
+    for (const m of L) { m.matrixAutoUpdate = false; this.g.add(m); } this.spinF = 0; this.spinR = 0; this.sm = { hang: 0, tuck: 0, brake: 0, leg: 0, look: 0 }; this.m4 = new T.Matrix4(); this.e = new T.Euler(0, 0, 0, 'YZX');
   }
+  dashboard(b, dt) { this.dash.visible = true; if ((this.dT -= dt) > 0) return; this.dT = .09; const g = this.dc.getContext('2d'), k = Math.max(0, Math.min(1, (b.rpm - 4000) / 14000)); g.fillStyle = '#07090c'; g.fillRect(0, 0, 256, 128); g.fillStyle = '#20262d'; g.fillRect(10, 10, 236, 22); g.fillStyle = b.rpm > 16900 ? '#ff4b2e' : '#e9f0f2'; g.fillRect(10, 10, 236 * k, 22); g.fillStyle = '#e9f0f2'; g.textBaseline = 'alphabetic'; g.font = 'italic 700 92px BC, Arial'; g.textAlign = 'center'; g.fillText(b.gear, 128, 116); g.font = '600 40px BC, Arial'; g.textAlign = 'left'; g.fillText(Math.round(b.vx * 3.6), 14, 76); g.font = '500 20px BC, Arial'; g.fillStyle = '#8b98a3'; g.fillText('km/h', 14, 100); g.textAlign = 'right'; g.fillText((Math.abs(b.phi) * 57.3).toFixed(0) + '°', 242, 76); g.fillStyle = b.tcCut > .1 ? '#f4b740' : '#2b333b'; g.fillText('TC', 242, 104); this.dt.needsUpdate = true; }
   lod(d) { if (this.hero) return; const q = d < 8 ? 1 : d < 30 ? .5 : .25, g = geometry(q); if (this.mesh.geometry !== g) { this.mesh.geometry = g; this.sh.geometry = geometry(d < 16 ? .5 : .25); } this.sh.visible = d < 140; }
   // b: physics state (Bike or anything with the same fields); gy: ground height, n: ground tilt
   update(b, dt, gy = b.y) {

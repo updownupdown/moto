@@ -65,7 +65,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--hot);outline-of
 .set .seg button{font-size:16px;color:var(--dim)}
 .set .seg button.on{color:#14161a}
 input[type=range]{width:100%;accent-color:var(--hot);height:32px;touch-action:none}
-.acts{display:flex;gap:10px;margin-top:14px}
+.acts{display:flex;gap:10px;margin-top:6px}
 .btn{flex:1;height:46px;border-radius:10px;background:rgba(243,241,236,.10);font-weight:600;font-size:19px}
 .btn.hot{background:var(--hot);color:#160704}
 .pause{width:min(300px,100%);display:grid;gap:9px}
@@ -83,6 +83,11 @@ input[type=range]{width:100%;accent-color:var(--hot);height:32px;touch-action:no
 .scroll{max-height:46vh;overflow:auto;scrollbar-width:none;touch-action:pan-y}
 
 /* riding */
+.shifters{position:absolute;bottom:calc(16px + var(--sb));right:calc(47% - 178px);display:grid;gap:8px;pointer-events:auto}
+.shifters[hidden]{display:none}
+.shifters button{width:52px;height:44px;border-radius:12px;background:rgba(14,16,20,.5);font-size:26px;font-weight:600;touch-action:none}
+.shifters button:active{background:rgba(243,241,236,.3)}
+.sheet .acts{position:sticky;bottom:-16px;background:linear-gradient(0deg,#15181d 78%,transparent);padding:12px 0 4px;margin-bottom:-8px}
 #hud .tl{position:absolute;left:calc(18px + var(--sl));top:12px;display:flex;gap:18px;align-items:flex-start}
 #hud .pos{font-weight:700;font-style:italic;font-size:44px;line-height:.86}
 #hud .pos sup{font-size:20px;vertical-align:top;position:relative;top:2px;opacity:.75;margin-left:2px}

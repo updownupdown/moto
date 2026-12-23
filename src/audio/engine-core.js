@@ -11,11 +11,11 @@ export class EngineCore {
   render(out, n) {
     const sr = this.sr, k = 1 - Math.exp(-1 / (sr * .008)), kc = 1 - Math.exp(-1 / (sr * .0025)), P = this.pipe, tap = (q, d) => { const p = q.w - d + 1024, i = p | 0, f = p - i; return q.b[i & 1023] * (1 - f) + q.b[(i + 1) & 1023] * f; };
     for (let i = 0; i < n; i++) {
-      this.rpm += (this.trpm - this.rpm) * k; this.load += (this.tload - this.load) * k; this.cut += (this.tcut - this.cut) * kc; this.pitch += (this.tp - this.pitch) * k;
+      this.rpm += (this.trpm - this.rpm) * k; this.load += (this.tload - this.load) * k; if (this.wasCut && this.tcut < .5) this.kick = 3; this.wasCut = this.tcut > .5; this.cut += (this.tcut - this.cut) * kc; this.pitch += (this.tp - this.pitch) * k;
       const rpm = this.rpm * this.pitch, dph = rpm * 6 / sr * this.jit, old = this.ph; this.ph += dph; if (this.ph >= 720) { this.ph -= 720; this.jit = 1 + this.rnd() * .004; }
       const ld = this.load * (1 - this.cut), hi = Math.min(1, rpm / 17000); let e0 = 0, e1 = 0; const nz = this.rnd();
       for (let c = 0; c < 4; c++) {
-        const f = this.fire[c]; if ((old < f && this.ph >= f) || (this.ph < old && f < this.ph)) { this.x[c] = 0; this.amp[c] = this.bal[c] * (1 + this.rnd() * (.05 + .16 * (1 - ld))) * (.42 + .58 * ld) * (this.cut > .5 ? .25 : 1); if (ld < .12 && this.rpm > 6500 && this.rnd() > .955) { this.amp[c] += 1.1; this.pop = 1; } }
+        const f = this.fire[c]; if ((old < f && this.ph >= f) || (this.ph < old && f < this.ph)) { this.x[c] = 0; this.amp[c] = this.bal[c] * (1 + this.rnd() * (.05 + .16 * (1 - ld))) * (.42 + .58 * ld) * (this.cut > .5 ? .25 : 1) * (this.kick > 0 ? 1.7 : 1); if (this.kick > 0) this.kick--; if (ld < .12 && this.rpm > 6500 && this.rnd() > .955) { this.amp[c] += 1.1; this.pop = 1; } }
         const x = this.x[c]; if (x < 1.6) { // blow-down spike, then a long low push with turbulence
           const a = x < .12 ? x / .12 : Math.exp(-(x - .12) * 5.2), b = x < 1 ? Math.sin(x * 3.14159) * .42 : -.18 * Math.sin((x - 1) * 5.23); const v = this.amp[c] * (a * 1.15 + b + a * nz * (.22 + .25 * ld)); if (c === 0 || c === 3) e0 += v; else e1 += v; this.x[c] = x + dph / 120; }
       }
