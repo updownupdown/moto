@@ -79,6 +79,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--hot);outline-of
 .set .seg button{font-size:16px;color:var(--dim)}
 .set .seg button.on{color:#14161a}
 input[type=range]{width:100%;accent-color:var(--hot);height:32px;touch-action:none}
+.tag{width:100%;height:38px;border:0;border-radius:9px;background:rgba(243,241,236,.09);color:var(--ink);font-family:inherit;font-size:17px;font-weight:600;padding:0 12px;user-select:text;-webkit-user-select:text}.tag::placeholder{color:var(--dim)}.tag:focus{outline:2px solid var(--faint)}
 .acts{display:flex;gap:10px;margin-top:6px}
 .btn{flex:1;height:46px;border-radius:10px;background:rgba(243,241,236,.10);font-weight:600;font-size:19px}
 .btn.hot{background:var(--hot);color:#160704}

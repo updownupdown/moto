@@ -2,7 +2,7 @@
 import * as T from '../../vendor/three.min.js';
 import { U, LIGHT, OUT, lin } from './common.js';
 import { buildBike, buildGlass, NB, REG } from './bikemesh.js'; import { makePose, poseBike, poseLoose } from './pose.js';
-import { BRANDS } from './props.js';
+import { BRANDS } from './props.js'; import { store } from '../store.js';
 const NO = 10;
 const OCC = /* glsl */`uniform vec4 uOc[${NO}]; uniform vec3 uSB; varying vec2 vA; varying vec3 vP;
 void occl(vec3 q,vec3 n){ float a=1.,s=1.; for(int i=0;i<${NO};i++){ vec4 o=uOc[i]; vec3 d=o.xyz-q; float l=length(d), f=smoothstep(o.w*.92,o.w*1.35,l); a*=1.-f*min(.75,max(0.,dot(n,d)/l+.25)*o.w*o.w/(l*l)*.95); float t=dot(d,uSB); if(t>0.){ float h=length(d-uSB*t); s*=mix(1.,smoothstep(o.w*.55,o.w*1.12,h),f); } } vA=vec2(a,s); }
@@ -60,7 +60,7 @@ export function liveryTexture(team, size = 1024) {
   g.save(); g.fillStyle = team.plate || '#f4f2ea'; g.fillRect(148, 256, 88, 76); g.fillStyle = team.plateInk || '#15161a'; g.font = 'italic 900 50px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(team.num), 190, 287, 70); g.restore();
   // rider back
   const B = [384, 256, 256, 256]; g.fillStyle = team.suit; g.fillRect(...B); g.fillStyle = team.suit2; g.beginPath(); g.moveTo(B[0], B[1]); g.lineTo(B[0] + 256, B[1]); g.lineTo(B[0] + 256, B[1] + 74); g.lineTo(B[0] + 128, B[1] + 104); g.lineTo(B[0], B[1] + 74); g.fill(); g.fillStyle = a; g.beginPath(); g.moveTo(B[0], B[1] + 74); g.lineTo(B[0] + 128, B[1] + 104); g.lineTo(B[0] + 256, B[1] + 74); g.lineTo(B[0] + 256, B[1] + 84); g.lineTo(B[0] + 128, B[1] + 114); g.lineTo(B[0], B[1] + 84); g.fill();
-  g.fillRect(B[0] + 40, B[1] + 170, 8, 86); g.fillRect(B[0] + 208, B[1] + 170, 8, 86); g.fillStyle = team.suitInk || '#fff'; g.font = '900 74px Arial'; g.fillText(String(team.num), B[0] + 128, B[1] + 160); g.font = '900 20px Arial'; g.fillText((team.name || '').toUpperCase(), B[0] + 128, B[1] + 212);
+  g.fillRect(B[0] + 40, B[1] + 170, 8, 86); g.fillRect(B[0] + 208, B[1] + 170, 8, 86); g.fillStyle = team.suitInk || '#fff'; g.font = '900 74px Arial'; g.fillText(String(team.num), B[0] + 128, B[1] + 160); { const nm = (team.name === 'You' && store.tag || team.name || '').toUpperCase(); let px = 21; do g.font = `900 ${px--}px Arial`; while (g.measureText(nm).width > 128 && px > 9); g.fillText(nm, B[0] + 128, B[1] + 212); };
   // helmet: u around (centre = front), v bottom to top
   const Hh = [640, 256, 384, 256], hx = u => Hh[0] + u * Hh[2], hy = v => Hh[1] + (1 - v) * Hh[3]; g.save(); g.beginPath(); g.rect(...Hh); g.clip(); g.fillStyle = team.helm || m; g.fillRect(...Hh); g.fillStyle = s; g.beginPath(); g.moveTo(hx(0), hy(.62)); g.bezierCurveTo(hx(.25), hy(.95), hx(.4), hy(.70), hx(.5), hy(.98)); g.bezierCurveTo(hx(.6), hy(.70), hx(.75), hy(.95), hx(1), hy(.62)); g.lineTo(hx(1), hy(.74)); g.lineTo(hx(1), hy(1)); g.lineTo(hx(0), hy(1)); g.fill(); g.fillStyle = a; g.fillRect(hx(0), hy(.42), Hh[2], 9); g.fillStyle = team.ink2 || ink; g.font = '900 34px Arial'; g.fillText(String(team.num), hx(.16), hy(.57)); g.fillText(String(team.num), hx(.84), hy(.57));
   g.fillStyle = '#0a0c10'; g.beginPath(); g.moveTo(hx(.27), hy(.60)); g.quadraticCurveTo(hx(.5), hy(.74), hx(.73), hy(.60)); g.lineTo(hx(.71), hy(.47)); g.quadraticCurveTo(hx(.5), hy(.42), hx(.29), hy(.47)); g.fill(); const q = g.createLinearGradient(0, hy(.7), 0, hy(.45)); q.addColorStop(0, team.visor || 'rgba(60,110,190,.75)'); q.addColorStop(1, 'rgba(10,12,18,.2)'); g.fillStyle = q; g.fill(); g.restore();
