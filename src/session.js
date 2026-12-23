@@ -6,7 +6,7 @@ import { buzz } from './input.js';
 import { Tape } from './replay.js';
 import { Rewind } from './rewind.js';
 import { store, save, fmt, gap, ghostKey, saveGhost, loadGhost } from './store.js';
-import { Lesson } from './school.js';
+import { Lesson, SCHOOL } from './school.js';
 import { Stretch } from './dares.js';
 import { medalGhost } from './ghost.js';
 import { Coach } from './coach.js';
@@ -62,7 +62,7 @@ export async function start(intro = 0, show = false) {
       save();
     }
     world.both = wx() === 'mixed'; // it will rain at some point: have that sky ready as well
-    const tr = await world.load(X ? X.track : S.track, X ? X.wet : wx() === 'wet' ? 1 : 0, hour()),
+    const tr = await world.load(X ? X.track : S.track, X ? X.wet || 0 : wx() === 'wet' ? 1 : 0, hour()),
       D = X || (S.mode === 'dare' ? dare() : null),
       trial = S.mode === 'trial' || (!!D && !D.race),
       sea = G.champ ? store.season : null,
@@ -114,6 +114,7 @@ export async function start(intro = 0, show = false) {
     input.on = true;
     G.slow = 1;
     G.falls = 0;
+    G.causes = {};
     hud.show(true);
     hud.begin(G.race, input);
     if (gh?.medal) hud.say('', `The ${MEDALS[gh.medal].toLowerCase()} ghost laps in ${fmt(gh.t, 2)}`, 4);
@@ -152,6 +153,14 @@ export function drill(track, s, wet, cls) {
     wet: wet ? 1 : 0,
     cls,
   };
+  snd.pause(false);
+  ui.innerHTML = '';
+  start();
+}
+
+// straight to a lesson, from the results of a race that asked for it
+export function lesson(id) {
+  G.drill = SCHOOL.find(x => x.id === id);
   snd.pause(false);
   ui.innerHTML = '';
   start();

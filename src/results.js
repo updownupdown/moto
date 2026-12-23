@@ -15,7 +15,7 @@ import { Podium } from './gfx/podium.js';
 import { el, ord, MEDALS, medal } from './ui.js';
 import { lineup } from './gfx/teams.js';
 import { menu } from './menu.js';
-import { start, drill } from './session.js';
+import { start, drill, lesson } from './session.js';
 import { replay } from './theatre.js';
 
 // one flying lap done: work out what the others managed and show the grid
@@ -65,6 +65,12 @@ export function gridSheet(t) {
   centre(v);
 }
 
+// what falls come from, and the lesson that helps
+const CAUSE = {
+  gas: ['too much gas in a lean', 'school-drive'],
+  brake: ['braking in a lean', 'school-trail'],
+  lean: ['too much lean', 'school-lean'],
+};
 export function results() {
   G.mode = 'tv';
   input.on = false;
@@ -142,10 +148,20 @@ export function results() {
     save();
     if (up && store.streak.n === 3) stats += `<br><em>Three wins in a row. You look ready for ${LEVELS[up].name}</em>`;
   }
+  let learn = null;
   if (G.falls > 2 && !G.race.dare) {
     const L = Object.keys(LEVELS),
-      d = L[L.indexOf(G.race.level) - 1];
-    stats += `<br>${G.falls} falls. ${d ? `${LEVELS[d].name} is more forgiving, and Settings has riding help you can switch on` : 'The lessons under Challenges can help'}`;
+      d = L[L.indexOf(G.race.level) - 1],
+      [why, n] = Object.entries(G.causes).sort((a, b) => b[1] - a[1])[0] || ['', 0],
+      from = n > G.falls / 2 && CAUSE[why];
+    // when most falls have one cause, there is a lesson for exactly that
+    learn = from?.[1];
+    stats += `<br>${G.falls} falls${from ? `, ${n === G.falls ? 'all' : 'most'} from ${from[0]} <button class="lnk">Lesson</button>` : ''}`;
+    stats += d
+      ? `<br>${LEVELS[d].name} is more forgiving, and Settings has riding help`
+      : from
+        ? ''
+        : '. The lessons under Challenges can help';
   }
   // alone at the back is no fun: point to the level where there is someone to race
   else if (!G.race.dare && P === o.length && o.length > 4 && G.race.level !== 'rookie' && proj(me) - proj(o[P - 2]) > 12) {
@@ -177,7 +193,7 @@ export function results() {
   b[1].onclick = () => replay();
   const lnk = v.querySelector('.lnk'),
     ridden = G.race;
-  if (lnk) lnk.onclick = () => drill(ridden.track, top.s, ridden.wet > 0.5, ridden.spec.id);
+  if (lnk) lnk.onclick = () => (learn ? lesson(learn) : drill(ridden.track, top.s, ridden.wet > 0.5, ridden.spec.id));
   b[2].onclick = () => {
     if (!G.champ) return start();
     G.champ && store.season.round >= store.season.cal.length ? standings() : start(1.6);

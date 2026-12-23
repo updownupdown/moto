@@ -220,6 +220,10 @@ function feel(b, dt) {
     buzz([120, 40, 60]);
     const gas = b.spun > 0.12,
       brake = b.held > 0.2;
+    if (/side|spin/.test(b.crashed)) {
+      const c = gas ? 'gas' : brake ? 'brake' : 'lean';
+      G.causes[c] = (G.causes[c] || 0) + 1;
+    }
     const why = {
       'lowside-front': ['Lost the front', brake ? 'Ease the brake before you lean' : 'Too fast for that much lean'],
       lowside: [

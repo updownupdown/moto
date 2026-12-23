@@ -22,6 +22,7 @@ export const G = {
   slow: 1, // the race eases back to full speed after a rewind
   last: 0, // time of the previous frame
   falls: 0,
+  causes: {}, // what the falls came from: gas, brake or lean
 };
 export const ui = $('#ui'),
   S = store.set;
