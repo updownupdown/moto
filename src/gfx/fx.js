@@ -2,7 +2,7 @@
 import * as T from '../../vendor/three.min.js';
 import { U, LIGHT, OUT } from './common.js';
 export class Particles {
-  constructor(n = 380) {
+  constructor(n = 560) {
     this.n = n;
     this.i = 0;
     this.a = new Float32Array(n * 4);

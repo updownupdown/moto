@@ -604,9 +604,13 @@ export class BikeView {
     s.tuck = k(s.tuck, str, 3.2);
     s.brake = k(s.brake, b.brk > 0.15 ? Math.min(1, 0.4 + b.brk) : 0, 6);
     const side = Math.sign(b.phiT || ph) || 1;
-    const legT = b.brk > 0.45 && b.vx > 18 && Math.abs(ph) < 0.62 && (b.legHint || 0) !== 0 ? 1 : 0;
-    s.leg = k(s.leg, legT, 4.5);
-    if (legT) this.legSide = Math.sign(b.legHint);
+    // how far the tail hangs out, outwards positive; a big slide brings the inside foot off its peg
+    const out = b.crashed || b.vx < 7 ? 0 : -Math.atan2(b.vy || 0, b.vx) * side;
+    s.out = k(s.out || 0, Math.max(0, out - 0.03), 14);
+    const drift = s.out > 0.13 && Math.abs(ph) > 0.35 ? 1 : 0,
+      legT = drift || (b.brk > 0.45 && b.vx > 18 && Math.abs(ph) < 0.62 && (b.legHint || 0) !== 0) ? 1 : 0;
+    s.leg = k(s.leg, legT, drift ? 9 : 4.5);
+    if (legT) this.legSide = drift ? side : Math.sign(b.legHint);
     s.stand = k(s.stand || 0, b.vx < 2.6 && !b.crashed ? 1 : 0, b.vx < 2.6 ? 6 : 3.2);
     s.look = k(s.look, b.lookYaw || 0, 5);
     s.cheer = k(s.cheer || 0, b.cheer && Math.abs(ph) < 0.5 && b.brk < 0.1 ? 1 : 0, 3.5);
@@ -627,7 +631,7 @@ export class BikeView {
       leg: s.leg,
       legSide: this.legSide || 1,
       look: s.look,
-      steer: Math.max(-0.5, Math.min(0.5, b.delta * 1.6)),
+      steer: Math.max(-0.5, Math.min(0.5, b.delta * 1.6 - s.out * side * 0.5)),
       spinF: this.spinF,
       spinR: this.spinR,
       speed: b.vx,
@@ -641,7 +645,9 @@ export class BikeView {
       pit = b.pitch,
       dv = b.squat * 0.022 + b.slopeP;
     const m = this.m4;
-    m.makeRotationFromEuler(this.e.set(ph, -b.psi, pit + (b.slope || 0) * 1 - (b.crashed ? 0 : b.squat * 0.02), 'YZX'));
+    // slides are drawn a little wider than they are, or a phone screen would hide the start of one
+    const psi = b.psi + s.out * side * 0.45;
+    m.makeRotationFromEuler(this.e.set(ph, -psi, pit + (b.slope || 0) * 1 - (b.crashed ? 0 : b.squat * 0.02), 'YZX'));
     const el = m.elements,
       sz = this.spec.size;
     if (sz !== 1) for (let i = 0; i < 11; i++) el[i] *= i < 8 ? sz : sz * this.spec.slim; // the smaller classes are shorter and slimmer
@@ -649,8 +655,8 @@ export class BikeView {
     const ox = el[0] * px + el[4] * rt,
       oy = el[1] * px + el[5] * rt,
       oz = el[2] * px + el[6] * rt;
-    const c = Math.cos(b.psi),
-      sn = Math.sin(b.psi);
+    const c = Math.cos(psi),
+      sn = Math.sin(psi);
     el[12] = b.x + px * sz * c - ox;
     el[13] = gy + rt * sz + px * sz * (b.slope || 0) - oy + (b.crashed ? 0.16 * Math.abs(sph) : 0) - Math.abs(b.heave) * 0.0;
     el[14] = b.z + px * sz * sn - oz;

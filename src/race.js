@@ -97,7 +97,7 @@ export class Race {
       const team = me ? teams[0] : teams[1 + k++];
       const b = new Bike(
         track,
-        me ? { ...A, ...aids } : { ...A, tc: 3, abs: 1, save: 2600, steer: 0, brake: 0 },
+        me ? { ...A, ...aids } : { ...A, tc: 3, abs: 1, save: 2600, hold: 0, kick: 0, steer: 0, brake: 0 },
         me && !stock ? tuned(spec, setup(spec.id)) : spec,
       );
       b.wet = this.grip;

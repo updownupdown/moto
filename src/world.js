@@ -447,10 +447,33 @@ export class World {
     }
     const slideR = clamp((b.usedR - 1.0) * 0.8, 0, 1) * clamp(v / 8, 0, 1),
       slideF = clamp((b.usedF - 1.05) * 0.8, 0, 1) * clamp(v / 8, 0, 1);
-    this.skids.mark(r.id * 2, rx, y + 0.008, rz, -s, c, 0.075, road && this.wet < 0.4 ? slideR * 0.7 : 0);
-    this.skids.mark(r.id * 2 + 1, fx, y + 0.008, fz, -s, c, 0.045, road && this.wet < 0.4 ? slideF * 0.7 : 0);
-    if (road && this.wet < 0.4 && (slideR > 0.35 || slideF > 0.5) && Math.random() < dt * 40)
-      F.add(rx, y + 0.1, rz, c * v * 0.25, 0.5, s * v * 0.25, 0.25, 1.9, 0.7, 0.8, 0.8, 0.82, 0.22 * max(slideR, slideF));
+    this.skids.mark(r.id * 2, rx, y + 0.008, rz, -s, c, 0.075, road && this.wet < 0.4 ? slideR * 0.55 : 0);
+    this.skids.mark(r.id * 2 + 1, fx, y + 0.008, fz, -s, c, 0.045, road && this.wet < 0.4 ? slideF * 0.45 : 0);
+    if (road && this.wet < 0.4 && (slideR > 0.12 || slideF > 0.25)) {
+      // rubber smoke: many thin wisps strung out between this frame and the last, so that they join up into a trail
+      const f = slideF > slideR,
+        q = max(slideR, slideF);
+      for (let i = 0; i < 2; i++)
+        if (Math.random() < 0.35 + q) {
+          const u = Math.random() * v * dt,
+            j = () => (Math.random() - 0.5) * 0.22;
+          F.add(
+            (f ? fx : rx) - c * u + j(),
+            y + 0.08 + Math.random() * 0.12,
+            (f ? fz : rz) - s * u + j(),
+            c * v * 0.36 + j() * 6,
+            0.3 + Math.random() * 0.7,
+            s * v * 0.36 + j() * 6,
+            0.3 + Math.random() * 0.3,
+            1.5 + 2.2 * q * Math.random(),
+            0.45 + 0.75 * q * Math.random(),
+            0.86,
+            0.86,
+            0.88,
+            0.05 + 0.13 * q,
+          );
+        }
+    }
     if (!road && v > 6 && Math.random() < dt * 60) this.dust(rx, y, rz, b, clamp(v / 30, 0.2, 1));
     if (this.wet > 0.15 && road && v > 14 && Math.random() < dt * (r.me ? 45 : 70) * this.wet * (1 - U.uDry.value))
       F.add(
@@ -515,7 +538,12 @@ export class World {
     m.y += (b.y - m.y) * k(24);
     m.sl = lerp(m.sl || 0, b.slope, k(7));
     const w = clamp(v / 92, 0, 1);
-    m.shake = lerp(m.shake, (b.surf === 1 ? 0.5 : b.surf >= 3 ? 1 : 0) * clamp(v / 25, 0, 1) + (b.crashed ? 0.3 : 0), k(12));
+    m.shake = lerp(
+      m.shake,
+      (b.surf === 1 ? 0.5 : b.surf >= 3 ? 1 : 0) * clamp(v / 25, 0, 1) +
+        (b.crashed ? 0.3 : (b.snap || 0) * 1.6 + clamp(max(b.usedR - 1.2, b.usedF - 1.2, 0) * 0.25, 0, 0.35)),
+      k(12),
+    );
     const sh = m.shake * 0.035 + w * w * 0.007,
       t = U.uTime.value,
       jx = (sin(t * 71) + sin(t * 43.7)) * sh,

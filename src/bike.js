@@ -21,10 +21,16 @@ export const TYRES = {
   medium: { name: 'Medium', grip: 0, wear: 1, warm: 0, blurb: 'Medium tyres: steady from start to finish' },
   hard: { name: 'Hard', grip: -0.007, wear: 0.55, warm: -3, blurb: 'Hard tyres: slow to warm up, strongest in the last laps' },
 };
+// cap: how far a full thumb leans, against the lean the tyres can hold (above 1 the front starts to slide)
+// slip: how readily a tyre lets go once it is asked for too much, hold: how quickly the rider's knee and arms give up on a slide,
+// kick: how hard the bike throws you when a sliding rear tyre grips again
 export const LEVELS = {
   rookie: {
     back: 5, // rewinds in a race
-    cap: 0.9,
+    cap: 0.94,
+    slip: 0.5,
+    hold: 0,
+    kick: 0.15,
     tyre: 0.15,
     lift: 0,
     tail: 0,
@@ -32,7 +38,7 @@ export const LEVELS = {
     grip: 1.16,
     steer: 0.55,
     brake: 1,
-    tc: 3,
+    tc: 1.7,
     abs: 1,
     save: 2600,
     line: 2,
@@ -41,7 +47,10 @@ export const LEVELS = {
   },
   club: {
     back: 3,
-    cap: 0.93,
+    cap: 0.99,
+    slip: 1.2,
+    hold: 0.95,
+    kick: 0.5,
     tyre: 0.5,
     lift: 0.05,
     tail: 0.018,
@@ -49,7 +58,7 @@ export const LEVELS = {
     grip: 1.08,
     steer: 0.28,
     brake: 0,
-    tc: 2,
+    tc: 1,
     abs: 1,
     save: 1500,
     line: 2,
@@ -58,7 +67,10 @@ export const LEVELS = {
   },
   pro: {
     back: 1,
-    cap: 0.98,
+    cap: 1.03,
+    slip: 1.35,
+    hold: 1.15,
+    kick: 0.85,
     tyre: 1,
     lift: 0.05,
     tail: 0.04,
@@ -66,7 +78,7 @@ export const LEVELS = {
     grip: 1.04,
     steer: 0.08,
     brake: 0,
-    tc: 1,
+    tc: 0.6,
     abs: 0.8,
     save: 900,
     line: 1,
@@ -75,6 +87,10 @@ export const LEVELS = {
   },
   elite: {
     back: 0,
+    cap: 1.07,
+    slip: 1.7,
+    hold: 1.7,
+    kick: 1.1,
     tyre: 1,
     lift: 0.06,
     tail: 0.06,
@@ -82,7 +98,7 @@ export const LEVELS = {
     grip: 1.03,
     steer: 0,
     brake: 0,
-    tc: 0.62,
+    tc: 0.3,
     abs: 0.6,
     save: 720,
     line: 0,
@@ -201,6 +217,7 @@ export class Bike {
     this.assist = 0;
     this.wallHit = 0;
     this.offT = 0;
+    this.skid = this.skew = this.washF = this.askB = this.tired = this.snap = 0;
     this.lock = this.fyf = this.fyr = this.fx = 0;
     this.crashT = this.cv = this.cpsi = this.crashSide = this.cr = 0;
     this.shifted = this.legHint = this.lookYaw = this.cheer = 0;
@@ -257,7 +274,7 @@ export class Bike {
       lm = min(
         lm,
         atan(1.62 * A.grip * sp.mu * this.wet * (this.ty ? min(this.ty.gf, this.ty.gr) : 1) * A.cap + abs(this.bank) * 0.8),
-      ); // full thumb is as far as the tyres go, except on Elite
+      );
     let want = inp.lean !== undefined ? clamp(inp.lean, -lm, lm) : clamp(inp.steer, -1, 1) * lm;
     if (A.steer > 0 && inp.lean === undefined) {
       const near = clamp(1.6 - (abs(this.p.d) / this.t.hw) * 0.6, 0, 1),
@@ -299,8 +316,8 @@ export class Bike {
     this.nr = Nr;
     const mu = 1.62 * A.grip * sp.mu * this.wet,
       ty = this.ty,
-      muF = mu * 1.02 * (ty ? ty.gf : 1),
-      muR = mu * (ty ? ty.gr : 1);
+      muF = mu * 0.95 * (ty ? ty.gf : 1),
+      muR = mu * 1.02 * (ty ? ty.gr : 1);
     // --- slip angles
     const vs = max(v, 3),
       aF0 = atan2(this.vy + S.lf * this.r, vs),
@@ -310,7 +327,16 @@ export class Bike {
     const rBal = (gz * tan(clamp(this.phi, -1.25, 1.25))) / vs,
       Mz = this.fx * S.h * sin(this.phi),
       need = Nf > 1 ? (S.m * gz * tan(this.phi) * S.lr - Mz) / L / (muF * Nf) : 0;
-    const want_aF = clamp((mfInv(need) - cam) * AP, -AP * 1.05, AP * 1.05),
+    // asked for more than it has, the front tyre lets go bit by bit: it runs wide and folds under. Easing off brings it back.
+    const ask = hypot(need, this.askB),
+      ease1 = (this.phi - this.phiT) * sign(this.phi) > 0.02;
+    this.washF = clamp(
+      this.washF + (ask > 1 && !ease1 ? (ask - 1) * 9 * (A.slip || 0) + 0.25 * (A.slip || 0) : ease1 ? -5 : -2.2) * dt,
+      0,
+      1,
+    );
+    const big = AP * 1.05 * (1 + 2.4 * this.washF);
+    const want_aF = clamp((mfInv(need) * (1 + 2.4 * this.washF) - cam) * AP, -big, big),
       low = clamp(v / 6, 0, 1);
     const dT = clamp(aF0 + want_aF + (rBal - this.r) * clamp(9 / vs, 0.06, 0.5), -0.55, 0.55) * low;
     this.delta += clamp(dT - this.delta, -7 * dt, 7 * dt);
@@ -343,6 +369,7 @@ export class Bike {
       lock = clamp((Ff / (capF + 1) - 1.03) * 3, 0, 1);
     }
     this.lock = lock;
+    this.askB = min(1.5, Ff / (muF * Nf + 1));
     const sxF = min(3, Ff / (muF * Nf + 1)) * (1 + lock * 3);
     // --- engine and gearbox
     const gr = S.gears[this.gear],
@@ -469,7 +496,27 @@ export class Bike {
       kd = 17;
     let Mc = S.Ir * (kp * (this.phiT - this.phi) - kd * this.dphi) - tip2;
     const Mm = (((A.save + 260) * S.Ir) / 118) * clamp(v / 14, 0.4, 1) + (v < 9 ? 1500 * (1 - v / 9) : 0);
-    Mc = clamp(Mc, -Mm, Mm);
+    // A rear tyre that has been sliding sideways and suddenly grips stops the slide dead, and the bike snaps upright.
+    // Closing the gas in one go does it, easing it shut does not.
+    if (this.usedR > this.skid) {
+      this.skid = this.usedR;
+      this.skew = v * abs(aR);
+    } else this.skid += (this.usedR - this.skid) * min(1, dt * 9);
+    if (this.skid > 1.35 && this.usedR < this.skid * 0.5 && this.tilt()) {
+      const jolt = (this.skew - 1.6) * 0.8 * (A.kick || 0);
+      this.skid = this.usedR;
+      if (jolt > 0) {
+        this.snap = max(this.snap, min(1, jolt / 2.6));
+        if (jolt > 2.6) this.dphi = -sign(this.phi) * 6;
+        else this.dphi -= sign(this.phi) * jolt * 0.9;
+      }
+    }
+    this.snap = max(0, this.snap - dt * 1.7);
+    // a slide can be held up on a knee and an elbow, but not for long
+    const gone = max(this.usedF - 1.05, (this.usedR - 1.25) * 0.55, 0);
+    this.tired = clamp(this.tired + (gone > 0 && this.tilt() ? min(gone, 1.1) * (A.hold || 0) : -1.4) * dt, 0, 1);
+    const Mh = Mm * (1 - this.tired * this.tired);
+    Mc = clamp(Mc, -Mh, Mh);
     this.dphi += ((tip2 + Mc) / S.Ir) * dt;
     this.phi += this.dphi * dt;
     // --- pitch: wheelies and stoppies
@@ -502,6 +549,10 @@ export class Bike {
     this.dheave += (-this.heave * 900 - this.dheave * 26 + b * 14 + (gz - G) * -1.4) * dt;
     this.heave += this.dheave * dt;
     this.checkFall(v, tip2, Mm);
+  }
+  // leaned far enough for a slide to matter
+  tilt() {
+    return abs(this.phi) > 0.45 && this.vx > 7;
   }
   shift(d) {
     const g = this.gear + d;

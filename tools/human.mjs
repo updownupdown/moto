@@ -24,12 +24,14 @@ for (const id of ids) {
     const r = new Race(t, { mode: 'trial', level: l, teams: TEAMS, wet, cls: process.env.CLS || '1000' }),
       b = r.me.b,
       q = [],
-      falls = {};
+      falls = {},
+      late = [];
     let T = 0,
       ns = 0,
       nb = 0,
       off = 0,
       slide = 0,
+      calm = 0,
       was = false,
       s2 = 0,
       th = 0,
@@ -49,7 +51,10 @@ for (const id of ids) {
       const lk = Math.abs(b.phi) / 1.1;
       const vt = t.lerp(r.refLap, b.p.s + b.vx * 0.3) * skill;
       th = br ? 0 : cl((vt - b.vx) * 0.18, 0, 1 - lk * 0.35);
-      r.update(1 / 60, { steer: s2, thr: th, brk: br });
+      // a quarter of a second after a slide starts, both thumbs ease off
+      late.push(Math.max(b.usedF, b.usedR) > 1.3 ? 1 : 0);
+      if (late.length > 15) calm += (late.shift() - calm) * 0.12;
+      r.update(1 / 60, { steer: s2 * (1 - 0.22 * calm), thr: th * (1 - 0.6 * calm), brk: br * (1 - 0.5 * calm) });
       if (b.crashed && !was) falls[b.crashed] = (falls[b.crashed] || 0) + 1;
       was = !!b.crashed;
       if (Math.abs(b.p.d) > t.hw + 0.5) off += 1 / 60;

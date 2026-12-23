@@ -7,7 +7,7 @@ export function medalGhost(race, target, medal) {
     key = `${t.id}.${race.level}.${race.wet}.${race.spec.id}`;
   let L = cache.get(key);
   if (!L) {
-    const b = new Bike(t, { ...LEVELS[race.level], tc: 3, abs: 1, save: 2600, steer: 0, brake: 0 }, race.spec);
+    const b = new Bike(t, { ...LEVELS[race.level], tc: 3, abs: 1, save: 2600, hold: 0, kick: 0, steer: 0, brake: 0 }, race.spec);
     b.wet = race.grip;
     const p = new Pilot(b, { profile: race.refLap, pace: 0.94 }),
       dt = 1 / 60,
