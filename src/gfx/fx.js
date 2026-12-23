@@ -228,7 +228,7 @@ export class Guide {
     if (!mode) return;
     const t = this.t,
       st = 4,
-      o = {},
+      o = (this.o ||= {}),
       s0 = Math.ceil((b.p.s + 5) / st) * st,
       v = b.vx;
     for (let i = 0; i < this.N; i++) {
@@ -236,13 +236,9 @@ export class Guide {
         d = t.lerp(t.off, s),
         w = 0.13,
         k = i * 12;
-      for (const [q, ds, dd] of [
-        [0, 0, -w],
-        [3, 0, w],
-        [6, 2.5, -w],
-        [9, 2.5, w],
-      ]) {
-        t.at(s + ds, d + (ds ? t.lerp(t.off, s + ds) - d : 0) + dd, o);
+      for (let q = 0; q < 12; q += 3) {
+        const far = q > 5;
+        t.at(far ? s + 2.5 : s, (far ? t.lerp(t.off, s + 2.5) : d) + (q % 6 ? w : -w), o);
         this.p[k + q] = o.x;
         this.p[k + q + 1] = o.y + 0.02;
         this.p[k + q + 2] = o.z;
