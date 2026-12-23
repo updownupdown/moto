@@ -1,0 +1,273 @@
+// Everything shown when it is over: the grid after qualifying, race results, challenge results and the final standings.
+import { G, ui, S, world, input, snd, hud, fade } from './game.js';
+import { POINTS, paceOf, lapAt } from './race.js';
+import { LEVELS } from './bike.js';
+import { CLASSES } from './classes.js';
+import { Pilot } from './pilot.js';
+import { buzz } from './input.js';
+import { store, save, fmt } from './store.js';
+import { SCHOOL, score } from './school.js';
+import { DARES, dareKey, dareMedal } from './dares.js';
+import { check } from './miles.js';
+import { TRACKS } from './calendar.js';
+import { Podium } from './gfx/podium.js';
+import { el, ord, MEDALS, medal } from './ui.js';
+import { lineup } from './gfx/teams.js';
+import { menu } from './menu.js';
+import { start } from './session.js';
+import { replay } from './theatre.js';
+
+// one flying lap done: work out what the others managed and show the grid
+export function gridSheet(t) {
+  if (!G.race?.quali || G.mode !== 'ride') return;
+  const s = store.season;
+  t = Math.min(t, s.q ?? Infinity);
+  s.q = t;
+  G.mode = 'tv';
+  input.on = false;
+  hud.show(false);
+  G.race.auto = new Pilot(G.race.me.b, { profile: G.race.refLap });
+  snd.quiet();
+  const n = S.rivals,
+    sk = paceOf(G.race.level);
+  s.qt =
+    s.qt ||
+    lineup(store.team || 0, store.num)
+      .slice(1)
+      .map((x, i) => [i + Math.random() * 4, x])
+      .sort((a, b) => a[0] - b[0])
+      .slice(0, n)
+      .map(([, x], i) => [
+        x.name,
+        lapAt(G.race, Math.max(0.45, sk * (1.022 - (0.044 * i) / Math.max(1, n - 1)) * (1 + (Math.random() - 0.5) * 0.012))),
+      ]);
+  const L = [...s.qt.map(([name, q]) => ({ name, t: q })), { name: 'You', t, me: 1 }].sort((a, b) => a.t - b.t),
+    P = L.findIndex(x => x.me),
+    T = lineup(store.team || 0, store.num);
+  s.grid = null;
+  if (!P) check({ race: G.race, me: G.race.me, pole: 1 });
+  const v = el(
+      `<div class="veil" style="background:linear-gradient(90deg,rgba(8,9,11,.78),rgba(8,9,11,.25))"><div class="sheet res" style="background:rgba(18,21,26,.90)"><div class="big"><b>${ord(P + 1)}</b><span>on the grid at ${G.race.track.name}</span></div><div class="scroll"><table>${L.map((x, i) => `<tr class="${x.me ? 'me' : ''}"><td class="num">${i + 1}</td><td><i style="background:${T.find(q => q.name === x.name)?.main}"></i>${x.name}</td><td class="num">${i ? '+' + (x.t - L[0].t).toFixed(2) : fmt(x.t, 2)}</td></tr>`).join('')}</table></div><div class="acts"><button class="btn">Menu</button><button class="btn">Another lap</button><button class="btn hot">Race</button></div></div></div>`,
+    ),
+    b = v.querySelectorAll('.btn');
+  b[0].onclick = () => fade(menu);
+  b[1].onclick = () => start();
+  b[2].onclick = () => {
+    s.grid = { slot: P, order: L.filter(x => !x.me).map(x => x.name) };
+    s.q = s.qt = null;
+    save();
+    start();
+  };
+  save();
+  ui.innerHTML = '';
+  ui.append(v);
+  v.querySelector('tr.me')?.scrollIntoView({ block: 'center' });
+}
+
+export function results() {
+  G.mode = 'tv';
+  input.on = false;
+  hud.show(false);
+  const me = G.race.me,
+    proj = r =>
+      r.done
+        ? r.time
+        : G.race.t + (G.race.laps * G.race.track.len - r.prog) / Math.max(30, (G.race.track.len / G.race.refTime) * G.race.skill),
+    o = [...G.race.order].sort((a, b) => proj(a) - proj(b)),
+    P = o.indexOf(me) + 1,
+    lead = o[0];
+  const st = me.stat;
+  let stats = st
+    ? `<br>${Math.round(st.v * (S.units === 'mph' ? 2.23694 : 3.6))} ${S.units === 'mph' ? 'mph' : 'km/h'} top speed, ${Math.round(st.lean * 57.3)}° of lean${st.up ? `, ${st.up} place${st.up > 1 ? 's' : ''} gained on track` : ''}`
+    : '';
+  if (G.back?.used) stats += `, ${G.back.used} rewind${G.back.used > 1 ? 's' : ''} used`;
+  if (me.pen) stats += `<br>${me.pen} second penalty for track limits`;
+  let html = '',
+    pts = null;
+  o.forEach((r, i) => {
+    const T = proj(r),
+      T0 = proj(lead);
+    html += `<tr class="${r.me ? 'me' : ''}"><td class="num">${i + 1}</td><td><i style="background:${r.team.main}"></i>${r.team.name}${G.race.dot(r) ? `<u class="cp ${G.race.dot(r)}"></u>` : ''}</td><td class="num">${i ? '+' + Math.max(0.01, T - T0).toFixed(2) : fmt(T, 2)}</td><td class="num${r.id === G.race.quickId ? ' fl' : ''}">${isFinite(r.best) ? fmt(r.best, 2) : ''}</td>${G.champ ? `<td class="num">+${POINTS[i] || 0}</td>` : ''}</tr>`;
+  });
+  if (G.race.dare) {
+    const d = G.race.dare,
+      m = dareMedal(d.goal, P),
+      k = dareKey(d, G.race.level),
+      b = store.dares[k];
+    if (!b || P < b.x) {
+      store.dares[k] = { x: P, m: Math.max(m, b?.m || 0) };
+      save();
+    }
+    let run = '';
+    if (d.daily) {
+      const D = store.days || { last: '', n: 0 },
+        y = new Date();
+      y.setDate(y.getDate() - 1);
+      if (D.last !== d.id) {
+        D.n =
+          D.last === `day-${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`
+            ? D.n + 1
+            : 1;
+        D.last = d.id;
+        store.days = D;
+        for (const q in store.dares) if (q.startsWith('day-') && !q.startsWith(d.id)) delete store.dares[q];
+        save();
+      }
+      if (D.n > 1) run = `, ${D.n} days in a row`;
+    }
+    stats = `<br>${m ? `${medal(m)}${MEDALS[m]}` : `Bronze needs ${ord(d.goal[0])} or better`}${run}${stats}`;
+  }
+  const got = check({
+    race: G.race,
+    me,
+    end: 1,
+    P,
+    n: o.length,
+    margin: o[1] ? proj(o[1]) - proj(o[0]) : 9,
+    late: world.hour === 'late',
+    dawn: world.hour === 'dawn',
+    tracks: TRACKS,
+  });
+  if (got.length)
+    stats += `<br><em>${got.length > 1 ? 'Milestones' : 'Milestone'}: ${got.slice(0, 2).join(', ')}${got.length > 2 ? ` and ${got.length - 2} more` : ''}</em>`;
+  // three wins in a row against a real field: suggest the next level, once
+  if (!G.race.dare && o.length > 4) {
+    const L = Object.keys(LEVELS),
+      up = L[L.indexOf(G.race.level) + 1],
+      w = store.streak?.level === G.race.level ? store.streak.n : 0;
+    store.streak = { level: G.race.level, n: P === 1 ? w + 1 : 0 };
+    save();
+    if (up && store.streak.n === 3) stats += `<br><em>Three wins in a row. You look ready for ${LEVELS[up].name}</em>`;
+  }
+  if (G.falls > 2 && !G.race.dare) {
+    const L = Object.keys(LEVELS),
+      d = L[L.indexOf(G.race.level) - 1];
+    stats += `<br>${G.falls} falls. ${d ? `${LEVELS[d].name} is more forgiving, and you can switch any time` : 'The lessons under Challenges can help'}`;
+  }
+  if (got.paint.length) stats += `<br><em>New paint: ${got.paint.join(' and ')}</em>`;
+  let next = 'Race again';
+  if (G.champ) {
+    const s = store.season;
+    o.forEach((r, i) => {
+      s.pts[r.team.name] = (s.pts[r.team.name] || 0) + (POINTS[i] || 0);
+    });
+    s.round++;
+    s.grid = null;
+    save();
+    next = s.round >= s.cal.length ? 'Final standings' : 'Next round';
+  }
+  const v = el(
+      `<div class="veil" style="background:linear-gradient(90deg,rgba(8,9,11,.78),rgba(8,9,11,.25))"><div class="sheet res" style="background:rgba(18,21,26,.90)"><div class="big"><b>${ord(P)}</b><span>${G.race.track.name}, best lap <em class="num">${fmt(me.best, 2)}</em>${stats}</span></div><div class="scroll"><table>${html}</table></div><div class="acts"><button class="btn">Menu</button><button class="btn">Replay</button><button class="btn hot">${next}</button></div></div></div>`,
+    ),
+    b = v.querySelectorAll('.btn');
+  b[0].onclick = () => (G.champ && store.season.round >= store.season.cal.length ? standings() : fade(menu));
+  b[1].onclick = () => replay();
+  b[2].onclick = () => {
+    if (!G.champ) return start();
+    G.champ && store.season.round >= store.season.cal.length ? standings() : start(1.6);
+  };
+  const sheet = () => {
+    if (!G.race || G.race.me !== me || v.isConnected || (G.mode !== 'tv' && G.mode !== 'podium')) return;
+    ui.innerHTML = '';
+    ui.append(v);
+    v.querySelector('tr.me')?.scrollIntoView({ block: 'center' });
+  };
+  if (P > 3 || o.length < 4) return sheet();
+  // top three: a moment on the podium first, a tap moves on
+  G.mode = 'podium';
+  world.setPodium(new Podium(G.race.track, o.slice(0, 3), G.race));
+  const pod = el(
+    `<button class="pod"><b>${ord(P)}</b><span>${P === 1 ? 'Winner at' : 'On the podium at'} ${G.race.track.name}</span><small>Tap to continue</small></button>`,
+  );
+  pod.onclick = sheet;
+  ui.innerHTML = '';
+  ui.append(pod);
+  snd.cheer(P === 1 ? 1 : 0.7);
+  setTimeout(sheet, 9000);
+}
+
+// a stretch is over: time, medal and an instant retry
+export function dareDone(k) {
+  const st = G.race.stretch,
+    d = G.race.dare,
+    ok = k === 'done',
+    les = d.lesson,
+    x = les ? st.x : st.t,
+    m = ok ? (les ? st.medal : dareMedal(st.goals, st.t)) : 0,
+    key = dareKey(d, G.race.level),
+    b = store.dares[key],
+    better = (p, q) => (d.more ? p > q : p < q),
+    say = v => (les ? score(d, v, S.units === 'mph') : v.toFixed(2)),
+    rec = ok && (!b || (les && m > b.m) || (better(x, b.x) && (!les || m >= b.m)));
+  if (rec) {
+    store.dares[key] = { x, m: Math.max(m, b?.m || 0) };
+    save();
+  }
+  if (ok) {
+    check({ race: G.race, me: G.race.me });
+    buzz(m ? [30, 40, 30] : 30);
+    if (m) snd.cheer(m / 3);
+  }
+  const R = G.race;
+  setTimeout(
+    () => {
+      if (G.race !== R || G.mode !== 'ride') return;
+      G.mode = 'tv';
+      input.on = false;
+      hud.show(false);
+      snd.quiet();
+      G.race.auto = G.race.auto || new Pilot(G.race.me.b, { profile: G.race.refLap, pace: 0.8 });
+      const nx = m < 3 ? (les ? st.marks : st.goals)[m] : null,
+        L = les ? SCHOOL : DARES,
+        i = L.indexOf(d);
+      const v = el(
+          `<div class="veil" style="background:linear-gradient(90deg,rgba(8,9,11,.78),rgba(8,9,11,.25))"><div class="sheet res" style="background:rgba(18,21,26,.90)"><div class="big"><b>${ok ? say(x) : k === 'wide' ? 'Off track' : 'Down'}</b><span>${d.name}${ok ? `, ${m ? `${medal(m)}${MEDALS[m].toLowerCase()}` : 'no medal yet'}` : ''}<br>${ok ? (nx ? (les ? `${MEDALS[m + 1]} is ${say(nx)}${st.slow ? ', at a better pace' : ''}` : `${MEDALS[m + 1]} is ${nx.toFixed(2)}, ${(st.t - nx).toFixed(2)} to find`) : les ? 'You have this one' : `${(st.goals[2] - st.t).toFixed(2)} under gold`) : `Stay between the lines to ${les ? 'finish the lesson' : 'set a time'}`}${rec && b ? `<br><em>New best${les ? '' : ` by ${(b.x - st.t).toFixed(2)}`}</em>` : ''}</span></div><div class="acts"><button class="btn">Menu</button><button class="btn">Next ${les ? 'lesson' : 'challenge'}</button><button class="btn hot">Try again</button></div></div></div>`,
+        ),
+        q = v.querySelectorAll('.btn');
+      q[0].onclick = () => fade(menu);
+      q[1].onclick = () => {
+        S.dare = les ? (i + 1 < L.length ? 101 + i : 0) : (i + 1) % L.length;
+        save();
+        start();
+      };
+      q[2].onclick = () => start();
+      ui.innerHTML = '';
+      ui.append(v);
+    },
+    ok ? 1100 : 1500,
+  );
+  if (ok) hud.say(say(x), m ? `${medal(m)}${MEDALS[m]}` : '', 1.6);
+}
+
+function standings() {
+  const L = Object.entries(store.season.pts).sort((a, b) => b[1] - a[1]),
+    P = L.findIndex(x => x[0] === 'You') + 1;
+  if (P === 1) check({ champ: 1 });
+  // the three classes work like a ladder: a good season on a smaller bike earns an offer from the next one
+  const all = Object.keys(CLASSES),
+    now = store.season.cls || '1000',
+    next = P <= 3 ? all[all.indexOf(now) + 1] : null;
+  if (!store.season.kept) {
+    store.season.kept = 1;
+    store.seasons = [
+      ...store.seasons,
+      { P, pts: store.season.pts.You || 0, cls: now, level: store.season.level || S.level, n: store.season.cal.length },
+    ].slice(-40);
+    save();
+  }
+  const v = el(
+    `<div class="veil"><div class="sheet res"><div class="big"><b>${P === 1 ? 'Champion' : 'P' + P}</b><span>after ${store.season.cal.length} rounds on the ${now}${next ? `<br>A ${next} team wants you for next season` : ''}</span></div><div class="scroll"><table>${L.map(([n, p], i) => `<tr class="${n === 'You' ? 'me' : ''}"><td>${i + 1}</td><td><i style="background:${lineup(store.team || 0, store.num).find(t => t.name === n)?.main}"></i>${n}</td><td class="num">${p}</td></tr>`).join('')}</table></div><div class="acts"><button class="btn${next ? '' : ' hot'}">Done</button>${next ? `<button class="btn hot">Move up to the ${next}</button>` : ''}</div></div></div>`,
+  );
+  store.season = null;
+  save();
+  const b = v.querySelectorAll('.btn');
+  b[0].onclick = () => fade(menu);
+  if (next)
+    b[1].onclick = () => {
+      S.cls = next;
+      save();
+      fade(menu);
+    };
+  ui.innerHTML = '';
+  ui.append(v);
+}

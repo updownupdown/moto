@@ -34,7 +34,9 @@ No build step. `src/` holds plain ES modules, `vendor/` a trimmed copy of three.
 | `src/pacing.js` | How riders of different ability get round a lap, so rivals match the player |
 | `src/rewind.js` | Keeps the last seconds of a race so a fall can be undone |
 | `src/replay.js` | Records and plays back a session |
-| `src/main.js`, `src/calendar.js`, `src/ui.js` | Menus, seasons, challenges, results |
+| `src/main.js`, `src/game.js` | The frame loop, and the state every screen shares |
+| `src/menu.js`, `src/session.js`, `src/results.js`, `src/theatre.js` | One file per screen: front page, race, results, replay |
+| `src/calendar.js`, `src/dares.js`, `src/school.js` | Seasons, challenges and lessons |
 | `src/audio/` | Engine synthesis and the rest of the sound |
 | `src/gfx/` | Land, props, sky, bike and rider meshes, posing, effects |
 | `tools/` | Track and texture builders, lap and race simulators |
