@@ -82,7 +82,7 @@ void main(){
   if(gloss>.02){ float near=1.-smoothstep(6.,38.,dist); vec3 m=normalize(n+vec3(det.r-.5,0.,det.b-.5)*(.16+.30*near)), h=normalize(uSun-toP);
     float al=mix(.34,.23,polish), a2=al*al, nh=max(dot(m,h),0.), q=nh*nh*(a2-1.)+1., s1=max(nl,.02), v1=max(nv,.012);
     float lobe=a2/(q*q)*.5/(s1*(v1*(1.-al)+al)+v1*(s1*(1.-al)+al)), F=.04+.96*pow(1.-max(dot(uSun,h),0.),5.);
-    float tw=.80; if(near>.01) tw+=near*(1.9*smoothstep(.52,.80,textureGrad(uDet,uv*1.9,gx*1.9,gy*1.9).b)+.5*smoothstep(.5,.85,det.b)-.35);
+    float tw=.80; if(near>.01) tw+=near*(1.15*smoothstep(.50,.84,textureGrad(uDet,uv*1.9,gx*1.9,gy*1.9).b)+.25*smoothstep(.5,.85,det.b)-.22);
     c+=gloss*(1.-wet*.7)*(fr*.20*uHor+uSunCol*L*glint(lobe*F*nl*tw)*mix(.8,.36,smoothstep(.45,.8,uCloud))); }
   if(wet>.01){ vec3 rn=normalize(vec3(r.x+(det.r-.5)*.12*(1.-puddle),abs(r.y)+.02,r.z)); float f2=(.09+.85*fr)*wet*min(1.,gloss*1.5); c=mix(c,skyRefl(rn)*(.75+.25*puddle),clamp(f2*(.55+.45*puddle),0.,.9)); c+=uSunCol*pow(max(dot(rn,uSun),0.),180.)*.5*wet*gloss*(1.-.95*uRain*(1.-uNight)); }
   // the nearest floodlights stand in the road as long streaks

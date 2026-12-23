@@ -23,7 +23,8 @@ export const TYRES = {
 };
 // cap: how far a full thumb leans, against the lean the tyres can hold (above 1 the front starts to slide)
 // slip: how readily a tyre lets go once it is asked for too much, hold: how quickly the rider's knee and arms give up on a slide,
-// kick: how hard the bike throws you when a sliding rear tyre grips again
+// kick: how hard the bike throws you when a sliding rear tyre grips again,
+// enter: how far the rider lets the light rear tyre step out while braking into a corner
 export const LEVELS = {
   rookie: {
     back: 5, // rewinds in a race
@@ -31,6 +32,7 @@ export const LEVELS = {
     slip: 0.5,
     hold: 0,
     kick: 0.15,
+    enter: 0,
     tyre: 0.15,
     lift: 0,
     tail: 0,
@@ -51,6 +53,7 @@ export const LEVELS = {
     slip: 1.2,
     hold: 0.95,
     kick: 0.5,
+    enter: 0.35,
     tyre: 0.5,
     lift: 0.05,
     tail: 0.018,
@@ -71,6 +74,7 @@ export const LEVELS = {
     slip: 1.35,
     hold: 1.15,
     kick: 0.85,
+    enter: 0.6,
     tyre: 1,
     lift: 0.05,
     tail: 0.04,
@@ -91,6 +95,7 @@ export const LEVELS = {
     slip: 1.7,
     hold: 1.7,
     kick: 1.1,
+    enter: 0.55,
     tyre: 1,
     lift: 0.06,
     tail: 0.06,
@@ -217,7 +222,7 @@ export class Bike {
     this.assist = 0;
     this.wallHit = 0;
     this.offT = 0;
-    this.skid = this.skew = this.washF = this.askB = this.tired = this.snap = 0;
+    this.skid = this.skew = this.washF = this.askB = this.tired = this.snap = this.eased = this.back = this.tail = this.dtail = 0;
     this.lock = this.fyf = this.fyr = this.fx = 0;
     this.crashT = this.cv = this.cpsi = this.crashSide = this.cr = 0;
     this.shifted = this.legHint = this.lookYaw = this.cheer = 0;
@@ -347,6 +352,21 @@ export class Bike {
       stop = v < 0.6 ? v / 0.6 : 1;
     let Ff = brk * S.m * G * 1.28 * stop,
       Fr = brk * S.m * G * 0.22 * stop * clamp(Nr / (N * 0.5), 0, 1);
+    // backing it in: under braking the rear is light, and a little more of it on the way into the lean swings the tail out
+    const swing =
+        (A.enter || 0) *
+        clamp((brk - 0.25) * 2.5, 0, 1) *
+        clamp(abs(this.phi) * 4, 0, 1) *
+        clamp((1 - abs(this.phi)) * 4, 0, 1) *
+        clamp(2.4 - this.usedF, 0, 1) *
+        clamp((v - 14) / 10, 0, 1) *
+        (this.surf < 3 ? 1 : 0),
+      tail = -atan2(this.vy, vs) * sign(this.phi);
+    this.dtail += (clamp((tail - this.tail) / dt, -3, 3) - this.dtail) * min(1, dt * 30);
+    this.tail = tail;
+    const left = swing * 0.1 - tail - this.dtail * 0.22; // how much further it may go, looking a moment ahead
+    this.back = swing > 0.02 ? clamp(0.55 + left * 11, 0, 1.2) * (this.slipR > -0.2 ? 1 : 0.3) : 0;
+    if (swing > 0.02) Fr = left < -0.03 ? 0 : max(Fr, muR * Nr * this.back);
     const fyfN = min(1, abs(this.fyf) / (muF * Nf + 1)),
       capF = muF * Nf * sqrt(max(0.03, 1 - fyfN * fyfN)) * 0.97;
     const tf = (A.tail || 0) * clamp(1 - abs(this.phi) * 3.5, 0, 1) * clamp((v - 14) / 10, 0, 1),
@@ -400,6 +420,7 @@ export class Bike {
     {
       const l = ((S.clutch || 1) * muR * Nr * S.R * (0.1 + 0.22 * (1 - min(1, A.tc / 2)))) / (gr * 0.95);
       if (eb < -l) eb = -l;
+      if (this.eased > 0 && this.tail > 0.1) eb *= clamp(1 - (this.tail - 0.1) * 12, 0, 1); // the clutch comes in before the tail comes round
     } // slipper clutch
     let Te =
       (cut
@@ -448,7 +469,7 @@ export class Bike {
       k1 =
         max(0, (((muR * Nr * (mf(rho + 0.02) - mf(max(0, rho - 0.02)))) / 0.04 / KP) * S.R) / sden) +
         (((fr / KP) * S.R) / sden) * 0.3;
-    const Tw = Te * gr * 0.95 - min(Fr * S.R, muR * Nr * S.R * 0.35) * (this.w > 0 ? 1 : 0);
+    const Tw = Te * gr * 0.95 - min(Fr * S.R, muR * Nr * S.R * max(0.35, this.back)) * (this.w > 0 ? 1 : 0);
     this.w += ((dt / Ieff) * (Tw - S.R * Fxr)) / (1 + (dt / Ieff) * S.R * k1);
     if (this.w < 0) this.w = 0;
     this.slipR = kap;
@@ -498,7 +519,10 @@ export class Bike {
     const Mm = (((A.save + 260) * S.Ir) / 118) * clamp(v / 14, 0.4, 1) + (v < 9 ? 1500 * (1 - v / 9) : 0);
     // A rear tyre that has been sliding sideways and suddenly grips stops the slide dead, and the bike snaps upright.
     // Closing the gas in one go does it, easing it shut does not.
-    if (this.usedR > this.skid) {
+    this.eased = swing > 0.02 ? 0.45 : max(0, this.eased - dt * (thr > 0.35 ? 2.5 : 1));
+    if (this.eased > 0)
+      this.skid = min(1, this.usedR); // a braked tyre that grips again only settles the bike
+    else if (this.usedR > this.skid) {
       this.skid = this.usedR;
       this.skew = v * abs(aR);
     } else this.skid += (this.usedR - this.skid) * min(1, dt * 9);
@@ -513,7 +537,7 @@ export class Bike {
     }
     this.snap = max(0, this.snap - dt * 1.7);
     // a slide can be held up on a knee and an elbow, but not for long
-    const gone = max(this.usedF - 1.05, (this.usedR - 1.25) * 0.55, 0);
+    const gone = max(this.usedF - 1.05, this.eased > 0 ? 0 : (this.usedR - 1.25) * 0.55, 0);
     this.tired = clamp(this.tired + (gone > 0 && this.tilt() ? min(gone, 1.1) * (A.hold || 0) : -1.4) * dt, 0, 1);
     const Mh = Mm * (1 - this.tired * this.tired);
     Mc = clamp(Mc, -Mh, Mh);

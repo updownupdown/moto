@@ -87,7 +87,7 @@ function feel(b, dt) {
   // the first few times, say how to catch it; after that, only credit the big ones
   {
     const f = b.crashed || b.vx < 12 || Math.abs(b.phi) < 0.25 ? 0 : b.usedF - 1.12,
-      r = b.crashed || b.vx < 8 ? 0 : b.usedR - 1.45,
+      r = b.crashed || b.vx < 8 || b.back ? 0 : b.usedR - 1.45, // a tail hung out on the brakes is meant
       on = f > 0 || r > 0;
     slip = on ? slip + dt : Math.max(0, slip - dt * 2);
     if (on) wild = Math.max(wild, Math.max(f, r * 0.6) * Math.min(1, slip * 2));
