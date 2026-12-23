@@ -199,7 +199,11 @@ function feel(b, dt) {
       teach('paint', 2, 'Slippery paint', 'Kerbs and white lines have less grip in the rain', 2.2);
     }
     if (!slip) {
-      if (wild > 0.55 && !b.crashed) hud.flag('Caught it', 1);
+      // praise that comes every few seconds means nothing
+      if (wild > 0.55 && !b.crashed && G.race.t - (G.race.caught ?? -99) > 20) {
+        G.race.caught = G.race.t;
+        hud.flag('Caught it', 1);
+      }
       wild = 0;
       told = false;
     }
@@ -214,11 +218,16 @@ function feel(b, dt) {
     G.falls++;
     snd.hit(1, 60);
     buzz([120, 40, 60]);
+    const gas = b.spun > 0.12,
+      brake = b.held > 0.2;
     const why = {
-      'lowside-front': ['Lost the front', 'Ease the brake before you lean'],
-      lowside: ['Lowside', 'Too much lean for the grip'],
-      highside: ['Highside', 'The rear slid, then gripped'],
-      spin: ['Lost the rear', 'Be gentler on the gas while leaned'],
+      'lowside-front': ['Lost the front', brake ? 'Ease the brake before you lean' : 'Too fast for that much lean'],
+      lowside: [
+        'Lost the rear',
+        gas ? 'Too much gas while leaned' : brake ? 'Let go of the brake as you lean' : 'Too much lean for the grip',
+      ],
+      highside: ['Highside', gas ? 'The gas spun the rear, then it gripped' : 'The rear slid, then gripped'],
+      spin: ['Lost the rear', gas ? 'Be gentler on the gas while leaned' : 'Too much brake while leaned'],
       over: ['Over the front', 'Brake a little softer'],
       loop: ['Looped it', 'Ease the gas in low gear'],
       wall: ['Into the barrier', 'Brake earlier'],

@@ -252,6 +252,7 @@ export class Bike {
     this.rider = null;
     this.slipR = 0;
     this.slipF = 0;
+    this.spun = this.held = 0;
     this.aR = 0;
     this.aF = 0;
     this.surf = 0;
@@ -863,6 +864,12 @@ export class Bike {
   // call once per frame after stepping: track position, walls
   post(dt) {
     this.project();
+    if (!this.crashed) {
+      // what the last half second held, so that a fall can be explained: wheelspin, and brake
+      const f = exp(-dt * 2.5);
+      this.spun = max(this.spun * f, this.slipR);
+      this.held = max(this.held * f, this.brk);
+    }
     if (this.crashed && this.rider) {
       const r = this.rider,
         q = this.t.project(r.x, r.z, this.i, this._rq || (this._rq = {})),
