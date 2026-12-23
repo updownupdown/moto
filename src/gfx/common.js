@@ -1,0 +1,28 @@
+// Shared look: light, haze and colour for every surface in the game. One set of uniforms drives all shaders.
+import * as T from '../../vendor/three.min.js';
+export const lin = h => { const c = new T.Color(h); return new T.Vector3(c.r, c.g, c.b); };
+const v3 = (x = 0, y = 0, z = 0) => ({ value: new T.Vector3(x, y, z) }), f = (v = 0) => ({ value: v });
+export const U = {
+  uSun: v3(0, 1, 0), uSunCol: v3(1, 1, 1), uSky: v3(.3, .4, .6), uGnd: v3(.2, .2, .15), uFogCol: v3(.6, .7, .8), uFogSun: v3(1, .9, .7), uFogD: f(.0006), uTime: f(0), uWet: f(0), uSpeed: f(0), uNight: f(0),
+  uDet: f(null), uNoi: f(null), uZen: v3(.1, .25, .6), uHor: v3(.6, .7, .85), uCloud: f(.4), uExp: f(1), uHead: v3(1, 0, 0), uRain: f(0),
+};
+export const LIGHT = /* glsl */`
+uniform vec3 uSun,uSunCol,uSky,uGnd,uFogCol,uFogSun,uZen,uHor,uHead; uniform float uFogD,uTime,uWet,uSpeed,uNight,uExp,uRain;
+vec3 ambient(vec3 n){ return mix(uGnd,uSky,n.y*.5+.5); }
+vec3 skyRefl(vec3 r){ float h=max(r.y,0.); vec3 c=mix(uHor,uZen,pow(h,.55)); return mix(c,uGnd*.9,smoothstep(.02,-.06,r.y)); }
+vec3 haze(vec3 c,vec3 toP,float dist){ float a=1.-exp(-pow(dist*uFogD,1.25)); float s=pow(max(dot(toP,uSun),0.),6.); return mix(c,mix(uFogCol,uFogSun,s*.75),a); }
+`;
+export const OUT = /* glsl */`
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+`;
+export function loadTextures() {
+  const L = new T.TextureLoader(), g = (n, srgb, rep, an = 4) => L.loadAsync(new URL('../../assets/' + n, import.meta.url).href).then(t => { t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = an; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; return t; });
+  return Promise.all([g('detail.webp', 0, 1, 8), g('noise.webp', 0, 1, 4), g('trees.webp', 1, 0, 2), g('crowd.webp', 1, 1, 4)]).then(([detail, noise, trees, crowd]) => { U.uDet.value = detail; U.uNoi.value = noise; return { detail, noise, trees, crowd }; });
+}
+export const rng = seed => { let s = seed >>> 0 || 1; return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+export const smooth = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+// value noise for terrain
+const P = new Uint8Array(512); { const r = rng(99); for (let i = 0; i < 256; i++) P[i] = P[i + 256] = r() * 256; }
+export const vnoise = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), u = x - xi, v = y - yi, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), h = (i, j) => P[P[(xi + i) & 255] + ((yi + j) & 255)] / 255; return (h(0, 0) * (1 - a) + h(1, 0) * a) * (1 - b) + (h(0, 1) * (1 - a) + h(1, 1) * a) * b; };
+export const fbm2 = (x, y, o = 4) => { let s = 0, a = .5, n = 0; for (let i = 0; i < o; i++) { s += a * vnoise(x, y); n += a; x = x * 2.03 + 17; y = y * 2.03 + 9; a *= .5; } return s / n; };

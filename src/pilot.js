@@ -1,0 +1,18 @@
+// The rider brain used by rivals, demo laps and tests: follows the racing line, brakes from a grip-based speed profile.
+const { min, max, abs } = Math, clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+export class Pilot {
+  constructor(bike, { pace = 1, profile } = {}) {
+    this.b = bike; this.pace = pace; this.offset = 0; this.offT = 0; this.vt = 0; this.wob = Math.random() * 100; this.out = { steer: 0, thr: 0, brk: 0, lean: 0 };
+    this.prof = profile || bike.t.speedProfile({ mu: 1.5 * bike.a.grip * bike.wet, brake: 1.12, power: 212e3, cda: .295 });
+  }
+  control(dt) {
+    const b = this.b, t = b.t, v = b.vx, o = this.out; this.offT += clamp(this.offset - this.offT, -2.6 * dt, 2.6 * dt);
+    o.lean = b.lineLean(this.offT);
+    const err = b.p.d - (t.lerp(t.off, b.p.s) + this.offT); const s = b.p.s + v * .10 + 1; let vt = t.lerp(this.prof, s) * this.pace;
+    vt *= 1 - clamp((abs(err) - 1.2) * .03, 0, .15); vt = min(vt, this.limit ?? 1e9); this.vt = vt; const e = vt - v;
+    // feed-forward from the profile slope + error feedback
+    const a = (t.lerp(this.prof, s + 6) ** 2 - t.lerp(this.prof, s - 3) ** 2) / 18 * this.pace * this.pace, D = .5 * 1.18 * .295 * v * v / 246;
+    const want = a + e * 2.2 + D; if (want > 0) { o.thr = clamp(want * 246 * max(v, 14) / 205e3 * 1.0 + .05 + (e > 2 ? 1 : 0), 0, 1); o.brk = 0; } else { o.thr = 0; o.brk = clamp(-want / 9.81 / 1.35, 0, 1); }
+    return o;
+  }
+}

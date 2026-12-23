@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#000}canvas{display:block}</style><canvas id="c"></canvas>
+<script type="module">
+import * as T from './vendor/three.min.js'; import { Track } from './src/track.js'; import { THEMES } from './src/gfx/themes.js'; import { loadTextures, U } from './src/gfx/common.js'; import { Land, buildLand } from './src/gfx/land.js'; import { applyTheme, buildSky } from './src/gfx/sky.js'; import { buildProps } from './src/gfx/props.js';
+const q = new URLSearchParams(location.search), id = q.get('t') || 'mugello'; const r = new T.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true }); r.setSize(innerWidth, innerHeight); r.toneMapping = T.NeutralToneMapping;
+const tex = await loadTextures(), tr = new Track(await (await fetch(`src/data/tracks/${id}.json`)).json()), th = THEMES[tr.data.theme]; let t0 = performance.now(); const L = (n) => { const t = performance.now(); console.log(n, (t - t0).toFixed(0) + 'ms'); t0 = t; };
+applyTheme(th); r.toneMappingExposure = th.exp; const sc = new T.Scene(), land = new Land(tr, th); sc.add(buildLand(tr, th, land)); L('land'); sc.add(buildProps(tr, th, land, tex)); L('props'); sc.add(buildSky(th)); L('sky');
+const cam = new T.PerspectiveCamera(62, innerWidth / innerHeight, .3, 4000);
+window.shot = (s, d, h, look = 25, dh = 0, sp = 0) => { const p = tr.at(s, d, {}), a = tr.at(s + look, d * .5, {}); cam.position.set(p.x, p.y + h, p.z); cam.lookAt(a.x, a.y + h * .6 + dh, a.z); U.uSpeed.value = sp; r.render(sc, cam); return r.info.render.calls + ' calls ' + r.info.render.triangles + ' tris'; };
+window.aerial = h => { const [a, b, c, d] = land.box; cam.position.set((a + b) / 2 - 200, h, (c + d) / 2 + h * .8); cam.lookAt((a + b) / 2, 0, (c + d) / 2); r.render(sc, cam); return r.info.render.calls + ' ' + r.info.render.triangles; };
+window.ready = 1;
+</script>

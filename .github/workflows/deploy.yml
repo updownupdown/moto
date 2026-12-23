@@ -23,7 +23,8 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html .nojekyll _site/
-          for d in manifest.webmanifest sw.js src vendor icons; do [ -e "$d" ] && cp -r "$d" _site/ || true; done
+          for d in manifest.webmanifest sw.js src vendor assets icons; do [ -e "$d" ] && cp -r "$d" _site/ || true; done
+          sed -i "s/__BUILD__/${GITHUB_SHA::10}/" _site/sw.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

@@ -1,0 +1,32 @@
+import * as T from '../../vendor/three.min.js';
+import { U, LIGHT, OUT, lin, fbm2 } from './common.js';
+export function applyTheme(th) {
+  const a = th.sun[0] * Math.PI / 180, e = th.sun[1] * Math.PI / 180; U.uSun.value.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
+  const s = (k, h, m = 1) => U[k].value.copy(lin(h)).multiplyScalar(m); s('uSunCol', th.sunCol, th.sunI); s('uSky', th.sky, th.skyI); s('uGnd', th.gnd, .42 * th.skyI); s('uZen', th.zen, 1.0); s('uHor', th.hor, 1.0); s('uFogCol', th.fogC, 1); s('uFogSun', th.fogS, 1.12);
+  U.uFogD.value = th.fog; U.uCloud.value = th.cloud; U.uNight.value = th.night ? 1 : 0;
+}
+export function buildSky(th) {
+  const g = new T.Group(), geo = new T.BufferGeometry(), P = [], I = [], A = 40, B = 16;
+  for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) { const y = -.12 + 1.12 * Math.pow(j / B, 1.5), r = Math.sqrt(Math.max(0, 1 - Math.min(1, y * y))), a = i / A * 6.28319; P.push(Math.cos(a) * r, y, Math.sin(a) * r); }
+  for (let j = 0; j < B; j++) for (let i = 0; i < A; i++) { const p = j * (A + 1) + i, q = p + A + 1; I.push(p, p + 1, q, p + 1, q + 1, q); } geo.setAttribute('position', new T.Float32BufferAttribute(P, 3)); geo.setIndex(I);
+  const m = new T.Mesh(geo, new T.ShaderMaterial({ uniforms: U, side: T.DoubleSide, depthWrite: false, vertexShader: `varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position*100.,1.); gl_Position=p.xyww; }`,
+    fragmentShader: /* glsl */`precision highp float; ${LIGHT} uniform sampler2D uNoi; uniform float uCloud; varying vec3 vD;
+void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); vec3 c=mix(uHor,uZen,pow(h,.52)); float sd=max(dot(d,uSun),0.); c=mix(c,uFogCol,exp(-h*16.)*.8);
+  if(uNight<.5){ c+=uFogSun*(pow(sd,9.)*.20+pow(sd,90.)*.35)*(1.-uCloud*.5); }
+  vec2 uv=d.xz/(d.y+.16); vec4 n1=texture2D(uNoi,uv*.075+uTime*.00035), n2=texture2D(uNoi,uv*.21-uTime*.0005), n3=texture2D(uNoi,uv*.55+.2);
+  float den=n1.r*.62+n2.g*.28+n3.g*.10; float cl=smoothstep(1.-uCloud*.92-.12,1.-uCloud*.92+.20,den+.12)*smoothstep(.015,.16,d.y);
+  float th=smoothstep(.45,.95,den); vec3 lit=uNight>.5?uHor*1.6:mix(uSunCol*.30+uSky*.45,uSky*.55+uFogCol*.18,th*.8)+uSunCol*pow(sd,5.)*.12;
+  c=mix(c,lit,cl*.86); if(uNight<.5) c+=uSunCol*smoothstep(.99955,.99985,sd)*6.*(1.-cl*.96);
+  else { float st=texture2D(uNoi,uv*3.1).g*texture2D(uNoi,uv*2.3+.5).r; c+=vec3(.7,.8,1.)*smoothstep(.50,.62,st)*.35*smoothstep(.1,.5,d.y)*(1.-cl); }
+  c=mix(c,vec3(dot(c,vec3(.33)))*.62,uRain*.75);
+  gl_FragColor=vec4(c,1.); ${OUT} }` })); m.frustumCulled = false; m.renderOrder = 50; g.add(m);
+  // distant ridges
+  th.hills.forEach(([col, H, fr, R, snow], k) => {
+    const N = 300, p = [], c = [], ix = [], base = lin(col), hz = lin(th.fogC), S = 3; const hh = i => { const a = i / N * 6.28319, x = Math.cos(a) * fr * 2 + k * 9, y = Math.sin(a) * fr * 2 + k * 5; return Math.max(.03, (fbm2(x + 30, y + 30, 5) - .28) * 1.5) * H; };
+    for (let i = 0; i <= N; i++) { const a = i / N * 6.28319, h = hh(i % N), dh = hh((i + 1) % N) - hh((i + N - 1) % N), sl = Math.max(-1, Math.min(1, dh / H * 9)); for (let j = 0; j <= S; j++) { const v = j / S; p.push(Math.cos(a) * R, h * Math.pow(v, .8) - (j ? 0 : 160), Math.sin(a) * R); const l = .86 + .20 * sl * v, f = (1 - v) * .45 + .12 + k * .16; let r = base.clone().multiplyScalar(l); if (snow && v > .6 && h > H * .5) r.lerp(new T.Vector3(.8, .84, .9), (v - .6) * 1.6 * Math.min(1, (h / H - .5) * 3)); r.lerp(hz, Math.min(.8, f)); c.push(r.x, r.y, r.z); } }
+    for (let i = 0; i < N; i++) for (let j = 0; j < S; j++) { const a = i * (S + 1) + j, b = a + S + 1; ix.push(a, a + 1, b, b, a + 1, b + 1); }
+    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(p, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(c, 3)); geo.setIndex(ix);
+    const m = new T.Mesh(geo, new T.ShaderMaterial({ uniforms: U, side: T.DoubleSide, depthWrite: false, vertexColors: true, vertexShader: `varying vec3 vC,vD; void main(){ vC=color; vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*(position-vec3(0.,cameraPosition.y*.9,0.)),1.); gl_Position=p.xyww; }`, fragmentShader: `precision mediump float; ${LIGHT} varying vec3 vC,vD; void main(){ float s=pow(max(dot(normalize(vD),uSun),0.),4.); vec3 c=mix(vC,uFogSun,s*.45); c=mix(c,uFogCol*.62,uRain*.7); gl_FragColor=vec4(c,1.); ${OUT} }` })); m.frustumCulled = false; m.renderOrder = 60 - k; g.add(m);
+  });
+  return g;
+}
