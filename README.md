@@ -9,12 +9,14 @@ Realistic motorcycle racing in the browser, made for a phone held sideways. **[P
 | ![Riders leaning into a corner under a low sun](docs/morning.webp) | ![Bikes reflected in a wet road](docs/rain.webp) | ![The pack under floodlights](docs/night.webp) |
 
 - **Controls:** left thumb slides sideways to lean, right thumb slides up for gas and down for brake. Keyboard (arrows) and gamepad work too.
-- **Riding model:** lean angle, load transfer, combined-slip tyres, wheelspin, slides, highsides, tyre temperature and wear, wheelies and stoppies are simulated 480 times a second. Rivals ride the same model you do.
+- **Riding model:** lean angle, load transfer, combined-slip tyres, wheelspin, slides, highsides, tyre temperature and wear, wheelies and stoppies are simulated 480 times a second. Brake into a corner and the loaded front turns in quicker, open the gas and it goes light. Rivals ride the same model you do.
 - **Circuits:** twenty-four, from public centreline data with hand-written elevation.
 - **Makes:** five invented factories, each with its own shape, engine note, strength and price. Felsina has power, Hamana turns, Mattig brakes, Veneta is slippery, Akatsuki has no weakness.
 - **Bikes:** three classes with their own weight, power, gearing, sound and records: a 250 single (60 hp), a 765 triple (140 hp) and the 1000 prototype (290 hp).
 - **Garage:** gearing, wings, ride height and engine braking for each bike, with top speed, acceleration and braking measured on the spot by the same riding model.
 - **Tyres:** soft, medium or hard for dry races. Soft is quickest early and fades, hard comes good late, and rivals make their own choice.
+- **Help:** five separate switches (staying on the road, braking, steering, slides, traction control), all set by level unless you choose. Bars by the thumbs show gas, brake and lean: what you ask for, what the bike gets, and in blue when help steps in.
+- **Sky:** every circuit and hour has its own clouds, worked out once by following light through a volume of cloud on the graphics chip.
 - **Levels:** Rookie, Club, Pro and Elite, plus race, time trial with medal ghosts and a coach, thirty-four short challenges and a new race every day, and a season of four to twenty-four rounds with qualifying. A records page keeps best laps, medals and milestones, and some milestones earn a special paint scheme. Dry, misty morning, sunset, floodlit night, rain, or weather that changes mid-race, when the racing line dries first and you gamble on slicks or wets before the start.
 - **Riding school:** four short lessons on braking, leaning, gas and linking corners, each scored by the skill it teaches.
 - **Circuit pages:** tap the chosen circuit for its map, height profile and a little history, and drag along the lap to explore it.

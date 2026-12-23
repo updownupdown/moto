@@ -721,6 +721,7 @@ export class BikeView {
           0.5,
           b.delta * 1.6 -
             s.out * side * 0.5 +
+            (b.crashed ? 0 : (b.bumpV || 0) * 0.03) +
             s.shake * 0.045 * Math.sin(U.uTime.value * 58) * (0.7 + 0.3 * Math.sin(U.uTime.value * 7.3)),
         ),
       ),

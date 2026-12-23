@@ -650,7 +650,9 @@ export class World {
     m.shake = lerp(
       m.shake,
       (b.surf === 1 ? 0.5 : b.surf >= 3 ? 1 : 0) * clamp(v / 25, 0, 1) +
-        (b.crashed ? 0.3 : (b.snap || 0) * 1.6 + clamp(max(b.usedR - 1.2, b.usedF - 1.2, 0) * 0.25, 0, 0.35)),
+        (b.crashed
+          ? 0.3
+          : (b.snap || 0) * 1.6 + clamp(max(b.usedR - 1.2, b.usedF - 1.2, 0) * 0.25, 0, 0.35) + abs(b.bumpV || 0) * 0.3),
       k(12),
     );
     // a gear change is a nudge, not a shake; air torn up by the bike ahead comes in slow heaves

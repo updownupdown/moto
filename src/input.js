@@ -44,7 +44,7 @@ export class Input {
     });
   }
   get travel() {
-    return { x: 66 / store.set.sens, y: 58 / Math.sqrt(store.set.sens) };
+    return { x: 66 / store.set.sens, y: 66 / Math.sqrt(store.set.sens) };
   }
   down(e) {
     if (!this.on) return;
@@ -91,7 +91,7 @@ export class Input {
     }
     if (this.R) {
       const u = clamp((this.R.y0 - this.R.y) / t.y, -1, 1);
-      if (u > 0.08) th = Math.pow((u - 0.08) / 0.92, 0.9);
+      if (u > 0.08) th = Math.pow((u - 0.08) / 0.92, 1.12);
       else if (u < -0.08) br = Math.pow((-u - 0.08) / 0.92, 1.15);
     }
     const kx = (k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0);

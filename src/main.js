@@ -67,6 +67,7 @@ function events() {
 }
 let wasSurf = 0,
   pulse = 0,
+  faint = 0,
   wasCrash = false,
   slip = 0, // how long a tyre has been sliding
   wild = 0,
@@ -81,6 +82,14 @@ function feel(b, dt) {
   if (b.time > pulse || b.time < pulse - 1) {
     const slide = b.crashed || b.vx < 8 ? 0 : Math.max(b.usedR - 1, b.usedF - 0.96);
     if (slide > 0.04) buzz(Math.round(10 + Math.min(1, slide * 2) * 22));
+    else if (
+      !b.crashed &&
+      b.vx > 14 &&
+      Math.abs(b.phi) > 0.5 &&
+      Math.max(b.usedF - 0.88, b.usedR - 0.94) > 0 &&
+      ++faint % 3 === 0
+    )
+      buzz(8); // a light, slow tick: nearly at the limit
     else if (b.surf === 1 && b.vx > 6) buzz(9);
     pulse = b.time + 0.1;
   }

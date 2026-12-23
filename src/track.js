@@ -2,10 +2,30 @@
 // Convention: ground plane is (x,z), y is up. Tangent t=(cos h, sin h), right-hand normal r=(-sin h, cos h). Right-positive everywhere.
 export const SURF = { ROAD: 0, KERB: 1, RUNOFF: 2, GRASS: 3, GRAVEL: 4 };
 const G = 9.81;
+// how bumpy the tarmac is: some circuits stand on soft ground or carry heavy traffic, others were laid last year
+const ROUGH = {
+  cota: 1.6,
+  interlagos: 1.45,
+  rio: 1.4,
+  zandvoort: 1.15,
+  watkinsglen: 1.2,
+  montreal: 1.2,
+  sepang: 1.1,
+  silverstone: 0.95,
+  estoril: 1,
+  kyalami: 0.9,
+  spa: 0.7,
+  mugello: 0.6,
+  ricard: 0.4,
+  lusail: 0.45,
+  spielberg: 0.55,
+  portimao: 0.7,
+};
 export class Track {
   constructor(d) {
     this.data = d;
     this.id = d.id;
+    this.rough = ROUGH[d.id] ?? 0.75;
     this.name = d.name;
     this.n = d.n;
     this.len = d.len;

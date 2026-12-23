@@ -29,6 +29,7 @@ export const LEVELS = {
   rookie: {
     back: 5, // rewinds in a race
     cap: 0.94,
+    bumps: 0.25,
     corner: 1,
     slip: 0.5,
     hold: 0,
@@ -65,6 +66,7 @@ export const LEVELS = {
     name: 'Club',
     grip: 1.08,
     corner: 0.5,
+    bumps: 0.6,
     steer: 0.15,
     brake: 0,
     tc: 1,
@@ -78,6 +80,7 @@ export const LEVELS = {
     back: 1,
     cap: 1.03,
     corner: 0.2,
+    bumps: 1,
     slip: 1.35,
     hold: 1.15,
     kick: 0.85,
@@ -99,6 +102,7 @@ export const LEVELS = {
     blurb: 'Real grip, mild electronics. Crashes are on you',
   },
   elite: {
+    bumps: 1.2,
     back: 0,
     cap: 1.07,
     slip: 1.7,
@@ -324,10 +328,25 @@ export class Bike {
       }
     }
     this.steer = lm > 0.01 ? want / lm : 0;
-    const rate = (2.9 - 1.15 * clamp(v / 85, 0, 1)) * S.flick; // rad/s, heavier at speed (gyroscopic)
+    // How fast it leans, in radians a second. The wheels are gyroscopes, so it gets heavier with speed. A loaded front tyre makes
+    // it turn in quicker, so carry a little brake into the corner; with the gas on the front goes light and the bike is slow to answer.
+    const front = this.nf / (this.nf + this.nr + 1),
+      eager = clamp(1 + 0.62 * (front - 0.5) - 1.9 * max(0, front - 0.8), 0.8, 1.2),
+      rate = (3.15 - 1.75 * clamp(v / 85, 0, 1)) * S.flick * eager;
     this.phiT = ease(this.phiT, want, rate, rate);
     // --- vertical load, gravity along the road
-    const gz = max(1.5, G + v * v * this.kv + this.bumpV * 0),
+    // bumps: patches of worn tarmac that load and unload the tyres, worst at speed
+    {
+      const s = this.p.s || 0,
+        patch = clamp(0.35 + 0.65 * sin(s * 0.0137 + 1.7 * sin(s * 0.0041)), 0, 1);
+      this.bumpV =
+        (A.bumps || 0) *
+        (this.t.rough || 0) *
+        patch *
+        clamp(v / 55, 0, 1) *
+        (0.62 * sin(s * 0.71 + 1.9 * sin(s * 0.093)) + 0.38 * sin(s * 1.83 + 0.7));
+    }
+    const gz = max(1.5, (G + v * v * this.kv) * (1 + 0.085 * this.bumpV)),
       hB = S.h * cos(this.phi),
       N = S.m * gz;
     this.load = gz / G;

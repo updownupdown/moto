@@ -751,7 +751,7 @@ export class Race {
 }
 // Rival pace that would match a lap ridden at this share of the reference speed. Measured: lap time follows pace almost exactly, and
 // falls a little behind near the limit. Rivals then ease off a touch on the lower levels, so that a rider having a normal day can win.
-const EASE = { rookie: 0.95, club: 0.962, pro: 0.978, elite: 1 };
+const EASE = { rookie: 0.95, club: 0.972, pro: 0.972, elite: 1 };
 const match = (level, x) => clamp((x - max(0, x - 0.7) * 0.055) * EASE[level], 0.45, 1.02);
 export const paceFor = (race, lap) => match(race.level, race.refTime / lap);
 // the pace to expect of the player: what the last laps showed, or, on a level not raced yet, a little above the level below
