@@ -7,6 +7,7 @@ import { U, loadTextures } from './gfx/common.js';
 import { Land, buildLand } from './gfx/land.js';
 import { applyTheme, buildSky, night } from './gfx/sky.js';
 import { buildProps, shadeAt } from './gfx/props.js';
+import { Grass } from './gfx/grass.js';
 import { BikeView, geometry } from './gfx/bikeview.js';
 import { Particles, Skids, Guide, Rain, Drops, Contacts, Flags, PitBoard } from './gfx/fx.js';
 import { TEAMS } from './gfx/teams.js';
@@ -123,7 +124,9 @@ export class World {
     this.contacts = new Contacts();
     this.flags = new Flags();
     this.board = new PitBoard(tr.board);
+    this.grass = new Grass(tr, th);
     g.add(
+      this.grass.mesh,
       this.board.mesh,
       this.flags.mesh,
       this.contacts.mesh,
@@ -264,6 +267,8 @@ export class World {
       if (d < 90) this.effects(r, dt);
     }
     this.contacts.end();
+    this.grass.mesh.visible = store.set.gfx !== 'low' && me.p.s !== undefined;
+    if (this.grass.mesh.visible) this.grass.update(me.p.s, me.x, me.y, me.z);
     this.flags.update(this.track, race.riders);
     if (race.order) this.board.update(race, this.track);
     const hide = mode === 'ride' && store.set.cam >= 2 && !me.crashed;
