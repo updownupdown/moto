@@ -25,7 +25,7 @@ export class Sound {
     // a light hand: slow enough to let the crack of a gear change through, and loud stays louder than quiet
     comp.threshold.value = -13;
     comp.knee.value = 14;
-    comp.ratio.value = 2.4;
+    comp.ratio.value = 2;
     comp.attack.value = 0.014;
     comp.release.value = 0.22;
     this.master = c.createGain();

@@ -168,7 +168,7 @@ export class RideCore {
       a.mid.tune(300 + 620 * w * (0.85 + 0.15 * g));
       a.low.tune(70 + 60 * w);
     }
-    this.gRoad = roll * (0.2 * w + 0.04) * (1 + 0.6 * p.wet);
+    this.gRoad = roll * (0.13 * w + 0.03) * (1 + 0.9 * p.wet);
     this.gSpray = roll * p.wet * w * 0.6 + p.rain * 0.05;
     this.drops = p.rain * (0.35 + 0.65 * p.onboard);
     const s = t.surf | 0;
@@ -202,9 +202,9 @@ export class RideCore {
           st = p.steel;
         let d = (C[0].run(bite) * 0.9 + C[1].run(bite) * 0.8 + C[2].run(bite) * 0.5) * (1 - 0.45 * st);
         if (st > 0.01) d += (M[0].run(bite) * 0.7 + M[1].run(bite) * 0.8 + M[2].run(bite) * 0.5) * st;
-        const h = (holes + 0.35 * Math.sin(a * 48 + 0.6 + sl * 1.7)) * (0.35 + 0.5 * wave) + nz * 2.2,
+        const h = (holes + 0.35 * Math.sin(a * 48 + 0.6 + sl * 1.7)) * (0.35 + 0.5 * wave) + nz * 1.8,
           hw = this.howl[0].run(h) + this.howl[1].run(h) * 0.55;
-        mid += d * this.gDisc * 0.85 + hw * this.gHowl * 0.5 + this.pad.run(bite) * this.gHiss * 0.32;
+        mid += d * this.gDisc * 0.4 + hw * this.gHowl * 0.4 + this.pad.run(bite) * this.gHiss * 0.08;
         if (this.gGroan > 0.001) mid += Math.tanh(this.carbon[0].lo * 3 + Math.sin(a * 7) * 0.6) * this.gGroan * 0.2;
         this.knock *= 0.9965;
         mid += this.knock * (nz * 0.12 + 0.2 * Math.sin(this.knock * 40));
@@ -212,7 +212,7 @@ export class RideCore {
       // --- front tyre
       if (this.gGrowl > 0.001) {
         const tear = this.grain.run(nz) * (0.7 + 1.5 * Math.abs(this.rb[0].a)); // rough, never steady
-        mid += (tear * 0.36 + this.fb[2].run(n2) * 0.09) * this.gGrowl; // and the hiss of rubber peeling off stone
+        mid += (tear * 0.25 + this.fb[2].run(n2) * 0.05) * this.gGrowl; // and the hiss of rubber peeling off stone
         low += this.grain.lo * this.gGrowl * 0.25;
       }
       if (this.gFront > 0.002) {
@@ -282,7 +282,7 @@ export class RideCore {
         const s = A[q],
           x = q ? n2 : nz * 0.35 + rnd() * 0.75;
         s.n += (x - s.n) * 0.12;
-        const w = s.low.run(s.n * 7) * this.gLow * 0.42 + s.mid.run(x) * this.gMid * 1.1 + s.top.run(x) * this.gTop,
+        const w = s.low.run(s.n * 7) * this.gLow * 0.38 + s.mid.run(x) * this.gMid * 0.52 + s.top.run(x) * this.gTop * 0.3,
           y = w + this.road[q].run(x) * this.gRoad + (this.gSpray > 0.001 ? (q ? n2 : nz) * this.gSpray * 0.12 : 0),
           z = y + mid + low;
         (q ? R : L)[i] = z * 0.5;
