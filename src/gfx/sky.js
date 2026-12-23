@@ -151,7 +151,7 @@ void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); float away=(1.-uTint.z)*
   float den=n1.r*.62+n2.g*.28+n3.g*.10; float cl=smoothstep(1.-uCloud*.92-.12,1.-uCloud*.92+.20,den+.12)*smoothstep(.015,.16,d.y);
   float th=smoothstep(.45,.95,den); vec3 lit=uNight>.5?uHor*1.6:mix(uSunCol*.30+uSky*.45,uSky*.55+uFogCol*.18,th*.8)+uSunCol*pow(sd,5.)*.12;
   lit*=mix(1.,.70+.52*smoothstep(.25,.75,n1.g*.55+n2.r*.45)-.10*n3.r,smoothstep(.35,.8,uCloud)); // heavy cloud has bellies and bright gaps
-  c=mix(c,lit,cl*.86); if(uNight<.5) c+=uSunCol*smoothstep(.99955,.99985,sd)*6.*(1.-cl*.96)+uFogSun*(1.-uTint.z)*(pow(sd,900.)*2.2+pow(sd,20.)*.24)*(1.-cl*.6);
+  c=mix(c,lit,cl*.86); if(uNight<.5) c+=uSunCol*smoothstep(.99972,.99994,sd)*6.*(1.-cl*.96)+uFogSun*(1.-uTint.z)*(pow(sd,900.)*2.2+pow(sd,20.)*.24)*(1.-cl*.6);
   else { vec3 g=d*190.; vec3 id=floor(g); float h3=fract(sin(dot(id,vec3(12.9,78.2,37.7)))*43758.5); float r=length(fract(g)-.5); c+=vec3(.75,.85,1.)*step(.9962,h3)*(1.-smoothstep(.0,.34,r))*.8*smoothstep(.12,.6,d.y)*(1.-cl); c+=vec3(.10,.085,.07)*exp(-h*7.); }
   if(uMist.x>0.) c=mix(c,mix(uFogCol,uFogSun,pow(sd,6.)*.6),.6*mist(d,1500.));
   c=mix(c,vec3(dot(c,vec3(.33)))*.62,uRain*.75);
@@ -170,9 +170,13 @@ void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); float away=(1.-uTint.z)*
         transparent: true,
         depthTest: false,
         depthWrite: false,
-        blending: 2,
+        blending: 5, // like light on film: it brightens without burning out to yellow
+        blendSrc: 201,
+        blendDst: 203,
         vertexShader: `uniform vec3 uSun; varying vec2 v; void main(){ v=position.xy; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*uSun*100.,1.); p.xyz/=max(p.w,1e-3); float a=projectionMatrix[1][1]/projectionMatrix[0][0]; gl_Position=p.w>0.?vec4(p.xy+position.xy*vec2(1./a,1.)*.95,0.,1.):vec4(9.,9.,9.,1.); }`,
-        fragmentShader: `precision highp float; ${LIGHT} uniform vec3 uTint; uniform float uCloud; varying vec2 v; void main(){ float r=length(v); if(r>1.) discard; float k=(1.-r)*(1.-r); gl_FragColor=vec4(uFogSun*(k*.10+k*k*k*k*.22)*(.35+2.6*(1.-uTint.z))*(1.-uRain)*(1.-uCloud*.5),1.); ${OUT.replace('#include <tonemapping_fragment>', '')} }`,
+        fragmentShader: `precision highp float; ${LIGHT} uniform vec3 uTint; uniform float uCloud; varying vec2 v; void main(){ float r=length(v); if(r>1.) discard; float k=(1.-r)*(1.-r); gl_FragColor=vec4(uFogSun*(k*.20+k*k*k*k*.62)*(.35+2.6*(1.-uTint.z))*(1.-uRain)*(1.-uCloud*.5),1.); 
+#include <colorspace_fragment>
+}`,
       }),
     );
     m.frustumCulled = false;

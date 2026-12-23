@@ -21,14 +21,14 @@ export class Grass {
       f = [],
       g = new T.InstancedBufferGeometry();
     // a tuft: thin blades, each one triangle, leaning every way
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 26; i++) {
       const a = r() * 6.283,
         q = Math.sqrt(r()) * 0.42,
         x = Math.cos(a) * q,
         z = Math.sin(a) * q,
         b = r() * 6.283,
-        w = 0.011 + r() * 0.009,
-        h = 0.055 + r() * 0.075,
+        w = 0.006 + r() * 0.006,
+        h = 0.045 + r() * 0.075,
         l = h * (0.25 + r() * 0.7),
         c = r() * 6.283;
       f.push(-Math.cos(b), -Math.sin(b), Math.cos(b), Math.sin(b), 0, 0);
@@ -57,18 +57,18 @@ export class Grass {
         side: T.DoubleSide,
         uniforms: { ...U, uG1: { value: lin(theme.grass[0]) }, uG2: { value: lin(theme.grass[1]) }, uMe: this.me },
         // aT: where the tuft stands, then its size in whole thousandths plus how much shade it is in
-        vertexShader: /* glsl */ `precision highp float; attribute vec4 aT; uniform sampler2D uNoi; uniform vec3 uMe; uniform float uTime,uCloud,uNight,uRain; varying float vCl; ${DRIFT}
+        vertexShader: /* glsl */ `precision highp float; attribute vec4 aT; uniform sampler2D uNoi; uniform vec3 uMe; uniform float uTime,uCloud,uNight,uRain,uMove; varying float vCl; ${DRIFT}
  varying vec3 vW,vC; varying float vSh; uniform vec3 uG1,uG2; attribute vec2 aS;
 void main(){
   float size=floor(aT.w)*.001, sh=fract(aT.w); vec3 o=aT.xyz; float D=distance(o,cameraPosition);
-  size*=1.-smoothstep(34.,58.,D);
+  size*=(1.-smoothstep(34.,58.,D))*(1.-.6*smoothstep(18.,60.,uMove)*(1.-smoothstep(5.,16.,D))); // close by, speed smears the blades into the turf
   float an=fract(o.x*3.7+o.z*5.3)*6.283, c=cos(an), s=sin(an); vec3 q=position*size; q.xz+=aS*D*.0007*step(.01,size); // far blades stay about a pixel wide, or they would shimmer
   q.xz=mat2(c,-s,s,c)*q.xz;
   float up=position.y*8.;
   q.x+=up*up*size*.02*sin(uTime*2.6+o.x*.6+o.z*.4);
   vec2 aw=o.xz-uMe.xz; float l=length(aw); q.xz+=aw/max(l,.1)*up*.07*size*(1.-smoothstep(.6,2.4,l)); q.y*=1.-.45*(1.-smoothstep(.5,2.,l));
   vW=o+q; vec4 mac=textureLod(uNoi,o.xz*.011,0.), m2=textureLod(uNoi,o.xz*.0023+.4,1.);
-  float gm=clamp(mac.r*.75+m2.g*.85-.3,0.,1.); vC=mix(uG1,uG2,clamp(gm+(fract(an*7.)-.5)*.5,0.,1.))*mix(.84,1.28,clamp(up,0.,1.));
+  float gm=clamp(mac.r*.75+m2.g*.85-.3,0.,1.); vC=mix(uG1,uG2,clamp(gm+(fract(an*7.)-.5)*.3,0.,1.))*mix(1.,1.34,clamp(up,0.,1.));
   vCl=drift(o.xz); vSh=sh; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
 }`,
         fragmentShader: /* glsl */ `precision highp float; ${LIGHT} varying vec3 vW,vC; varying float vSh,vCl;
