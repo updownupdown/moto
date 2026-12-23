@@ -5,7 +5,7 @@ export const POINTS = [25, 20, 16, 13, 11, 10, 9, 8, 7, 6, 5, 4];
 // is somebody pushing this rider? 1 when a bike sits right behind
 const near2 = (R, r) => { for (const o of R.riders) if (o !== r) { const d = r.prog - o.prog; if (d > 0 && d < 12) return 1; } return 0; };
 export class Race {
-  constructor(track, { mode = 'race', level = 'club', laps = 3, rivals = 11, wet = 0, mixed = false, teams, aids = {}, slot: grid = null } = {}) {
+  constructor(track, { mode = 'race', level = 'club', laps = 3, rivals = 11, wet = 0, mixed = false, teams, aids = {}, slot: grid = null, intro = 0 } = {}) {
     Object.assign(this, { track, mode, level, laps, wet }); const A = LEVELS[level]; this.t = 0; this.phase = mode === 'race' ? 'grid' : 'go'; this.count = 0; this.riders = []; this.events = []; this.mixed = mixed; this.rain = wet; this.fast = 1; if (mixed) { this.toRain = random() < .6; this.rain = this.wet = this.toRain ? 0 : 1; this.gripRef = 1; } this.grip = 1 - .28 * this.wet; const nR = mode === 'race' ? rivals : 0;
     const ref = this.refLap = track.speedProfile({ mu: 1.5 * A.grip * (mixed ? 1 : this.grip), brake: 1.12, power: 212e3, cda: .295 }); this.refTime = ref.lap * 1.03; if (mixed) { this.turnAt = this.refTime * laps * (.16 + .34 * random()); this.fast = Math.sqrt(this.grip); } const skill = store.skill[level] ?? A.pace; this.skill = skill; { const n = track.n, c = this.refCum = new Float32Array(n + 1); for (let i = 0; i < n; i++) c[i + 1] = c[i] + track.ds / max(8, ref[i]); }
     // the player starts mid-grid; rivals are spread around the player's own recent pace
@@ -13,7 +13,7 @@ export class Race {
       if (mode === 'race') { const s = gridSlot(g, track); b.reset(s.s, s.d, 0); r.prog0 = s.s; } else { b.reset(-220, track.lerp(track.off, -220), 45); r.prog0 = -220; }
       r.prog = r.prog0; if (!me) { const u = nR > 1 ? (g < slot ? g / nR : (g - 1) / nR) : .5; r.talent = 1.022 - .044 * clamp(u + (random() - .5) * .5, 0, 1); r.pilot = new Pilot(b, { profile: ref }); r.base = (random() - .5) * .8; r.react = .12 + random() * .28; b.power = clamp(.90 + (skill - .75) * .45, .88, 1.0); } else { this.me = r; b.fitTyres(mode === 'trial'); } this.riders.push(r); }
     this.seed = floor(random() * 3); this.auto = null; this.order = [...this.riders];
-    if (mode === 'race') { this.lights = 0; this.lightAt = 1.4; this.goAt = 1.4 + 5 * .62 + .7 + random() * 1.3; }
+    if (mode === 'race') { this.lights = 0; this.intro = intro; this.lightAt = 1.4 + intro; this.goAt = this.lightAt + 5 * .62 + .7 + random() * 1.3; }
     this.rec = null; this.line = store.set.line === 'auto' ? A.line : store.set.line === 'on' ? 2 : 0;
   }
   emit(t, d) { this.events.push([t, d]); }
