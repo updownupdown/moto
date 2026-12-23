@@ -14,6 +14,13 @@ const C = 1.45,
   CG = 0.062; // tyre shape, peak slip ratio, peak slip angle, camber gain
 const mf = r => sin(C * atan(B * r));
 const mfInv = f => tan(Math.asin(clamp(f, -0.985, 0.985)) / C) / B; // stable side only
+export const WORN = 0.07; // grip lost by a finished tyre
+// Tyre compounds against the medium: grip, rate of wear, and how readily they warm up
+export const TYRES = {
+  soft: { name: 'Soft', grip: 0.014, wear: 1.75, warm: 5, blurb: 'Soft tyres: the most grip early on, fading before the end' },
+  medium: { name: 'Medium', grip: 0, wear: 1, warm: 0, blurb: 'Medium tyres: steady from start to finish' },
+  hard: { name: 'Hard', grip: -0.007, wear: 0.55, warm: -3, blurb: 'Hard tyres: slow to warm up, strongest in the last laps' },
+};
 export const LEVELS = {
   rookie: {
     cap: 0.9,
@@ -104,8 +111,8 @@ export class Bike {
     this.a = { ...a };
   }
   // Tyres: temperature (front, rear) and wear. Off the warmers they need a few corners; sliding heats and wears them, rain cools them.
-  fitTyres(fresh) {
-    this.ty = { fresh, tf: fresh ? 98 : 82, tr: fresh ? 100 : 84, wf: 0, wr: 0, gf: 1, gr: 1 };
+  fitTyres(fresh, c = TYRES.medium, rate = 1) {
+    this.ty = { fresh, c, rate, tf: fresh ? 98 : 82, tr: fresh ? 100 : 84, wf: 0, wr: 0, gf: 1, gr: 1 };
     this.tyres(0);
   }
   tyres(dt) {
@@ -114,7 +121,7 @@ export class Bike {
       k = this.a.tyre ?? 1,
       rain = 1 - this.wet,
       amb = 45 - 50 * rain,
-      lo = 90 - 110 * rain,
+      lo = 90 - 110 * rain - y.c.warm,
       n = (this.S.m * G) / 2;
     if (!this.crashed) {
       const heat = (u, N, sl) => min(1.4, u) ** 1.4 * (N / n) * (0.35 + v / 90) * 6.8 + sl,
@@ -124,13 +131,13 @@ export class Bike {
       y.tf += (qf - cool(y.tf)) * dt;
       y.tr += (qr - cool(y.tr)) * dt;
       if (!y.fresh) {
-        const w = (q, T) => q * (1 + max(0, T - 118) * 0.05) * dt * 1.15e-4;
+        const w = (q, T) => q * (1 + max(0, T - 118) * 0.05) * dt * 1.15e-4 * y.c.wear * y.rate;
         y.wf = min(1, y.wf + w(qf, y.tf));
         y.wr = min(1, y.wr + w(qr, y.tr) * 1.15);
       }
     }
     const g = (T, w) =>
-      1 - k * (0.05 * clamp((lo - T) / 40, 0, 1) ** 1.3 + 0.03 * clamp((T - 124) / 30, 0, 1) + 0.07 * w ** 1.25);
+      1 + k * (y.c.grip - 0.05 * clamp((lo - T) / 40, 0, 1) ** 1.3 - 0.03 * clamp((T - 124) / 30, 0, 1) - WORN * w ** 1.25);
     y.gf = g(y.tf, y.wf);
     y.gr = g(y.tr, y.wr);
   }

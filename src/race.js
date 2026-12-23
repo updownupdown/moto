@@ -1,5 +1,5 @@
 // A session on track: riders, traffic, laps, positions, ghosts. Knows nothing about drawing.
-import { Bike, LEVELS, STEP } from './bike.js';
+import { Bike, LEVELS, STEP, TYRES, WORN } from './bike.js';
 import { CLASSES, TOP, forProfile } from './classes.js';
 import { Pilot } from './pilot.js';
 import { gridSlot } from './gfx/land.js';
@@ -31,6 +31,7 @@ export class Race {
       slot: grid = null,
       intro = 0,
       cls = '1000',
+      tyre = null,
     } = {},
   ) {
     Object.assign(this, { track, mode, level, laps, wet });
@@ -51,6 +52,13 @@ export class Race {
     }
     this.grip = 1 - 0.28 * this.wet;
     const nR = mode === 'race' ? rivals : 0;
+    // a choice of tyres for dry races above Rookie. Wear is scaled so that a medium is well used by the flag, however short the race
+    this.choice = !!tyre && mode === 'race' && level !== 'rookie' && !wet && !mixed;
+    const pick = () => {
+        const u = random();
+        return u < 0.38 ? 'soft' : u < 0.74 ? 'medium' : 'hard';
+      },
+      rate = clamp({ rookie: 1, club: 170000, pro: 118000, elite: 71000 }[level] / (laps * track.len), 1, 16);
     const ref = (this.refLap = track.speedProfile({
       mu: 1.5 * A.grip * (mixed ? 1 : this.grip),
       brake: 1.12,
@@ -113,8 +121,9 @@ export class Race {
         b.power = clamp(0.9 + (skill - 0.75) * 0.45, 0.88, 1.0);
       } else {
         this.me = r;
-        b.fitTyres(mode === 'trial');
+        b.fitTyres(mode === 'trial', TYRES[this.choice ? tyre : 'medium'], wet || mixed ? 1 : rate);
       }
+      r.tyre = this.choice ? (me ? tyre : pick()) : 'medium';
       this.riders.push(r);
     }
     this.seed = floor(random() * 3);
@@ -262,6 +271,10 @@ export class Race {
       }
       if (b.crashed) me.ever = true;
     }
+    if (this.choice && !this.worn && max(me.b.ty.wf, me.b.ty.wr) > 0.75) {
+      this.worn = true;
+      if (!me.done) this.emit('worn', me.b.ty.wr >= me.b.ty.wf);
+    }
     this.record(dt);
   }
   book(r) {
@@ -369,6 +382,14 @@ export class Race {
       this.emit('back', 1);
     }
   }
+  // what a rival's tyres are worth at this point of the race, from the same figures as the player's
+  fade(r) {
+    if (this.mode !== 'race') return 1;
+    const c = TYRES[r.tyre],
+      w = min(1, 0.75 * c.wear * (0.85 + (r.id % 5) * 0.075) * clamp(r.prog / (this.laps * this.track.len), 0, 1)),
+      k = (this.wet || this.mixed ? 0.25 : 0.5) * (LEVELS[this.level].tyre ?? 1);
+    return 1 + k * (c.grip - WORN * w ** 1.25);
+  }
   matchPace(dt) {
     const me = this.me,
       m = this.mp || (this.mp = { p: me.prog, t: this.t, bad: 1 });
@@ -419,7 +440,7 @@ export class Race {
     p.pace =
       clamp(this.skill * r.talent * (1 + lead * band + 0.013 * sin(this.t / (9 + r.id) + r.id * 2.1)), 0.5, 1.03) *
       this.fast *
-      (1 - 0.0011 * r.laps.length * (0.5 + (r.id % 5) * 0.25));
+      this.fade(r);
     p.limit = 1e9;
     if (r.done) {
       r.cool = max(0.66, (r.cool ?? 1) - dt * 0.05);

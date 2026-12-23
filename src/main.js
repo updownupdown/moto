@@ -1,6 +1,6 @@
 import { World, CAMS } from './world.js';
 import { Race, POINTS, paceFor, targets, medalFor } from './race.js';
-import { LEVELS } from './bike.js';
+import { LEVELS, TYRES } from './bike.js';
 import { CLASSES } from './classes.js';
 import { Pilot } from './pilot.js';
 import { Input, buzz } from './input.js';
@@ -136,6 +136,8 @@ async function menu() {
     rowA.hidden = S.mode === 'trial' || S.mode === 'dare';
     rowA.children[1].hidden = S.mode === 'season';
     rowA.children[2].hidden = S.mode !== 'season' || season().round > 0 || !!season().grid;
+    rowA.children[3].dataset.t = S.tyre;
+    rowA.children[3].hidden = S.level === 'rookie' || wx() === 'wet' || wx() === 'mixed';
     goals.hidden = S.mode === 'race';
     aims();
     m.querySelector('.tracks').style.opacity = S.mode === 'season' ? 0.45 : 1;
@@ -193,6 +195,16 @@ async function menu() {
         toRound();
       },
       v => `${v} rounds`,
+    ),
+    step(
+      () => S.tyre,
+      d => {
+        const L = Object.keys(TYRES);
+        S.tyre = L[(L.indexOf(S.tyre) + d + 3) % 3];
+        blurb.textContent = TYRES[S.tyre].blurb;
+        rowA.children[3].dataset.t = S.tyre;
+      },
+      v => `${TYRES[v].name} tyres`,
     ),
   );
   const toRound = async () => {
@@ -441,6 +453,7 @@ async function start(intro = 0) {
       teams: T,
       aids: help(),
       cls: machine(),
+      tyre: D ? null : S.tyre,
       intro,
     });
     race.quali = quali;
@@ -835,7 +848,7 @@ function results() {
   o.forEach((r, i) => {
     const T = proj(r),
       T0 = proj(lead);
-    html += `<tr class="${r.me ? 'me' : ''}"><td class="num">${i + 1}</td><td><i style="background:${r.team.main}"></i>${r.team.name}</td><td class="num">${i ? '+' + Math.max(0.01, T - T0).toFixed(2) : fmt(T, 2)}</td><td class="num">${isFinite(r.best) ? fmt(r.best, 2) : ''}</td>${champ ? `<td class="num">+${POINTS[i] || 0}</td>` : ''}</tr>`;
+    html += `<tr class="${r.me ? 'me' : ''}"><td class="num">${i + 1}</td><td><i style="background:${r.team.main}"></i>${r.team.name}${race.choice ? `<u class="cp ${r.tyre}"></u>` : ''}</td><td class="num">${i ? '+' + Math.max(0.01, T - T0).toFixed(2) : fmt(T, 2)}</td><td class="num">${isFinite(r.best) ? fmt(r.best, 2) : ''}</td>${champ ? `<td class="num">+${POINTS[i] || 0}</td>` : ''}</tr>`;
   });
   if (race.dare) {
     const d = race.dare,
@@ -1323,6 +1336,7 @@ function events() {
         d ? 'Brake earlier as the track gets wet' : 'Grip comes back as it dries',
         3.2,
       );
+    else if (t === 'worn') hud.say('', `Your ${d ? 'rear' : 'front'} tyre is going off`, 2.4);
     else if (t === 'down') {
       const at = cornerAt(race.track, d.b.p.s);
       hud.flag(`${d.team.name} is down${at ? ` at ${at}` : d.prog > race.me.prog ? ' ahead' : ''}`);

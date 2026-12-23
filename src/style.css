@@ -1151,6 +1151,37 @@ input[type='range'] {
   display: none;
 }
 
+/* compounds: red for soft, yellow for medium, white for hard */
+[data-t='soft'],
+.cp.soft {
+  --cp: #f0483c;
+}
+[data-t='medium'],
+.cp.medium {
+  --cp: #f2c230;
+}
+[data-t='hard'],
+.cp.hard {
+  --cp: #f3f1ec;
+}
+.tyres[data-t] {
+  padding-left: 5px;
+  border-left: 2px solid var(--cp);
+}
+.step[data-t] span::after,
+.gk[data-t]::after,
+.gk2[data-t]::after,
+.cp {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 7px;
+  border-radius: 50%;
+  background: var(--cp);
+  vertical-align: 1px;
+}
+
 /* helmet view: the bike's own display takes over */
 .cockpit .rev,
 .cockpit .gr,

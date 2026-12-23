@@ -80,6 +80,10 @@ export class Hud {
       this[k].textContent = v;
     }
   }
+  // mark an element with a tyre compound, or clear it
+  shoe(e, c) {
+    if ((e.dataset.t || '') !== (c || '')) c ? (e.dataset.t = c) : delete e.dataset.t;
+  }
   show(v) {
     this.el.hidden = !v;
   }
@@ -89,6 +93,9 @@ export class Hud {
     this.t = {};
     this.lapbox.style.display = race.stretch ? 'none' : '';
     this.ty.hidden = race.level === 'rookie';
+    this.shoe(this.ty, race.choice && race.me.tyre);
+    this.shoe(this.gk, 0);
+    this.shoe(this.gk2, 0);
     this.shifters.hidden = store.set.gears !== 'manual';
     this.shifters.classList.toggle('l', !store.set.swap);
     this.pos.style.display = race.mode === 'race' ? '' : 'none';
@@ -295,10 +302,12 @@ export class Hud {
       if (q && race.phase !== 'grid') {
         const T = (q.prog - m.prog) / Math.max(12, (q === ah ? b : q.b).vx);
         this.txt('gk', `${q === ah ? 'Ahead' : 'Behind'}: ${q.team.name}`);
+        this.shoe(this.gk, race.choice && q.tyre);
         this.txt('gv', Math.abs(T).toFixed(1));
       }
       const z = ah && !ah.done && bh && race.phase !== 'grid' ? bh : null;
       this.txt('gk2', z ? `Behind: ${z.team.name}` : '');
+      this.shoe(this.gk2, race.choice && z?.tyre);
       this.txt('gv2', z ? Math.abs((m.prog - z.prog) / Math.max(12, z.b.vx)).toFixed(1) : '');
     } else if (st) {
       const G = st.done ? null : st.gap(),
