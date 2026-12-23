@@ -88,6 +88,10 @@ input[type=range]{width:100%;accent-color:var(--hot);height:32px;touch-action:no
 .scroll{max-height:46vh;overflow:auto;scrollbar-width:none;touch-action:pan-y}
 
 /* riding */
+.tow{position:absolute;left:calc(100% + 12px);bottom:2px;font-size:15px;color:var(--good);opacity:0;transition:opacity .3s;white-space:nowrap}
+.tow.on{opacity:1}
+.pos.up{animation:pu .9s}.pos.down{animation:pd .9s}
+@keyframes pu{0%,60%{color:var(--good)}}@keyframes pd{0%,60%{color:var(--hot)}}
 .shifters{position:absolute;bottom:calc(16px + var(--sb));right:calc(47% - 178px);display:grid;gap:8px;pointer-events:auto}
 .shifters[hidden]{display:none}
 .shifters button{width:52px;height:44px;border-radius:12px;background:rgba(14,16,20,.5);font-size:26px;font-weight:600;touch-action:none}

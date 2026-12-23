@@ -2,8 +2,8 @@
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 export class Sound {
   constructor() { this.ok = false; this.vol = 1; this.muted = false; this.riv = []; }
-  async init() {
-    if (this.ctx) { this.ctx.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; const c = this.ctx = new C({ latencyHint: 'interactive' });
+  async init(ctx) {
+    if (this.ctx) { this.ctx.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C && !ctx) return; const c = this.ctx = ctx || new C({ latencyHint: 'interactive' });
     try { await c.audioWorklet.addModule(new URL('./engine-worklet.js', import.meta.url)); } catch (e) { console.warn('no worklet', e); return; }
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = .004; comp.release.value = .16; this.master = c.createGain(); this.master.gain.value = 0; this.bus = c.createGain(); this.bus.connect(comp); comp.connect(this.master); this.master.connect(c.destination);
     // engine: near-field voice with a touch of slap-back from the track walls
@@ -13,7 +13,7 @@ export class Sound {
     this.wind = this.noise('bandpass', 420, .5); this.wind2 = this.noise('highpass', 2600, .3); this.tyre = this.noise('bandpass', 850, 2.4); this.squeal = this.noise('bandpass', 1450, 14); this.dirt = this.noise('lowpass', 520, .4); this.brake = this.noise('bandpass', 3400, 3); this.scrape = this.noise('bandpass', 1900, .8); this.crowd = this.noise('bandpass', 640, .6); this.rain = this.noise('highpass', 1800, .2);
     this.crowdLfo = 0; this.kerbO = c.createOscillator(); this.kerbO.type = 'sawtooth'; this.kerbO.frequency.value = 30; this.kerbF = c.createBiquadFilter(); this.kerbF.type = 'lowpass'; this.kerbF.frequency.value = 260; this.kerbG = c.createGain(); this.kerbG.gain.value = 0; this.kerbO.connect(this.kerbF); this.kerbF.connect(this.kerbG); this.kerbG.connect(this.bus); this.kerbO.start();
     for (let i = 0; i < 3; i++) { const e = this.engine(true), g = c.createGain(), p = c.createStereoPanner ? c.createStereoPanner() : null, f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 5000; g.gain.value = 0; e.connect(f); f.connect(g); if (p) { g.connect(p); p.connect(this.bus); } else g.connect(this.bus); this.riv.push({ e, g, p, f, id: -1 }); }
-    this.ok = true; this.setVolume(this.vol); if (c.state !== 'running') c.resume();
+    this.ok = true; this.setVolume(this.vol); if (!ctx && c.state !== 'running') c.resume();
   }
   engine(lite) { return new AudioWorkletNode(this.ctx, 'moto-engine', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: { lite } }); }
   noise(type, f, q) { const c = this.ctx, s = c.createBufferSource(); s.buffer = this.nb; s.loop = true; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(b); b.connect(g); g.connect(this.bus); s.start(0, Math.random() * 2); return { b, g, s }; }
