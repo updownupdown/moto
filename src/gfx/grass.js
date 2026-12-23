@@ -68,11 +68,11 @@ void main(){
   q.x+=up*up*size*.02*sin(uTime*2.6+o.x*.6+o.z*.4);
   vec2 aw=o.xz-uMe.xz; float l=length(aw); q.xz+=aw/max(l,.1)*up*.07*size*(1.-smoothstep(.6,2.4,l)); q.y*=1.-.45*(1.-smoothstep(.5,2.,l));
   vW=o+q; vec4 mac=textureLod(uNoi,o.xz*.011,0.), m2=textureLod(uNoi,o.xz*.0023+.4,1.);
-  float gm=clamp(mac.r*.75+m2.g*.85-.3,0.,1.); vC=mix(uG1,uG2,clamp(gm+(fract(an*7.)-.5)*.5,0.,1.))*mix(1.02,1.55,clamp(up,0.,1.));
+  float gm=clamp(mac.r*.75+m2.g*.85-.3,0.,1.); vC=mix(uG1,uG2,clamp(gm+(fract(an*7.)-.5)*.5,0.,1.))*mix(.84,1.28,clamp(up,0.,1.));
   vCl=drift(o.xz); vSh=sh; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
 }`,
         fragmentShader: /* glsl */ `precision highp float; ${LIGHT} varying vec3 vW,vC; varying float vSh,vCl;
-void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float L=lamps(vW), nl=lit(vec3(0.,1.,0.),L)*vCl; vec3 c=vC*(1.-.05*uWet)*(uSunCol*nl*(1.+1.1*pow(max(dot(t,uSun),0.),3.))+ambient(vec3(0.,1.,0.))*dim(L))*(1.-.33*vSh*(1.-.85*uRain)); if(uWet>.01) c=mix(c,skyRefl(vec3(t.x,abs(t.y)+.02,t.z))*.8,(.09+.85*pow(max(1.+t.y,0.),5.))*uWet*.21); gl_FragColor=vec4(haze(c,t,D),1.); ${OUT} }`,
+void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float L=lamps(vW), nl=lit(vec3(0.,1.,0.),L)*vCl; vec3 c=vC*(1.-.05*uWet)*(uSunCol*nl*(1.+1.1*pow(max(dot(t,uSun),0.),3.))+ambient(vec3(0.,1.,0.))*dim(L))*(1.-.66*vSh*(1.-.85*uRain)); if(uWet>.01) c=mix(c,skyRefl(vec3(t.x,abs(t.y)+.02,t.z))*.8,(.09+.85*pow(max(1.+t.y,0.),5.))*uWet*.21); gl_FragColor=vec4(haze(c,t,D),1.); ${OUT} }`,
       }),
     );
     this.mesh.frustumCulled = false;
@@ -105,7 +105,9 @@ void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float L=lamps(vW
           p[i] = o.x;
           p[i + 1] = o.y - 0.012;
           p[i + 2] = o.z;
-          p[i + 3] = Math.floor((0.62 + hash(k, e + 9) * 0.7) * 1000) + Math.min(0.98, Math.max(0, shadeAt(t, o)));
+          p[i + 3] =
+            Math.floor((0.62 + hash(k, e + 9) * 0.7) * 1000) +
+            Math.min(0.98, Math.max(0, Math.max(shadeAt(t, o, t.hard), shadeAt(t, o) * 0.3)));
         }
       }
       lo = Math.min(lo, j);

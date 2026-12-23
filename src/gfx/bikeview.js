@@ -803,7 +803,9 @@ export class BikeView {
       l = Math.hypot(nx, 1, nz);
     this.u.uFoot.value = gy;
     this.u.uPl.value.set(nx / l, 1 / l, nz / l, (nx * b.x + gy + nz * b.z) / l);
-    this.u.uSh.value = U.uNight.value ? 0.42 : 0.6 * (1 - U.uCloud.value * 0.45) * (1 - U.uRain.value * 0.7);
+    this.u.uSh.value = U.uNight.value
+      ? 0.42
+      : 0.6 * (1 - U.uCloud.value * 0.45) * (1 - U.uRain.value * 0.7) * (1 - 0.8 * this.u.uShade.value); // in the shade of a stand or a tree there is little sun left to block
     this.u.uHeat.value = k(this.u.uHeat.value, b.brk > 0.3 && b.vx > 20 ? 1 : 0, b.brk > 0.3 ? 0.9 : 0.45);
     this.u.uBrakeL.value = b.brk > 0.05 ? 1.4 : U.uWet.value > 0.3 ? 0.8 : 0; // rain light
   }

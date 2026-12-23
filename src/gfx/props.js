@@ -1253,6 +1253,7 @@ export function buildProps(track, theme, land, tex) {
   const cm = casts?.mesh();
   if (cm) g.add(cm);
   g.add(buildTrees(track, theme, land, tex, taken, R));
+  if (casts) shadeStrips(track, casts);
   return g;
 }
 // The light on the ground, drawn once from above: a wide pool in front of every mast, nothing out in the fields.
@@ -1521,8 +1522,49 @@ function shadeRoad(t, casts, sun) {
     }
   }
 }
-export function shadeAt(t, b) {
-  const S = t.shade;
+// the same for the shadows of stands, walls and gantries, from the strips laid on the ground
+function shadeStrips(t, c) {
+  const M = 9,
+    S = t.shade,
+    H = (t.hard = new Float32Array(S.length)), // these alone: they are solid, where trees let light through
+    W = t.shadeW,
+    G = 12,
+    cell = new Map(),
+    { p, e, i: ix } = c;
+  for (let i = 0; i < t.n; i++)
+    for (let j = 0; j < M; j++) {
+      const d = ((j / (M - 1)) * 2 - 1) * W,
+        x = t.x[i] - t.tz[i] * d,
+        z = t.z[i] + t.tx[i] * d,
+        k = `${Math.floor(x / G)},${Math.floor(z / G)}`;
+      if (!cell.has(k)) cell.set(k, []);
+      cell.get(k).push([x, z, i * M + j]);
+    }
+  for (let q = 0; q < ix.length; q += 3) {
+    const [A, B, C] = [ix[q], ix[q + 1], ix[q + 2]],
+      ax = p[A * 3],
+      az = p[A * 3 + 2],
+      bx = p[B * 3] - ax,
+      bz = p[B * 3 + 2] - az,
+      cx = p[C * 3] - ax,
+      cz = p[C * 3 + 2] - az,
+      D = bx * cz - bz * cx;
+    if (Math.abs(D) < 1e-6) continue;
+    const X = [0, bx, cx].map(v => v + ax),
+      Z = [0, bz, cz].map(v => v + az);
+    for (let gx = Math.floor(Math.min(...X) / G); gx <= Math.max(...X) / G; gx++)
+      for (let gz = Math.floor(Math.min(...Z) / G); gz <= Math.max(...Z) / G; gz++)
+        for (const [x, z, k] of cell.get(`${gx},${gz}`) || []) {
+          const u = ((x - ax) * cz - (z - az) * cx) / D,
+            v = (bx * (z - az) - bz * (x - ax)) / D;
+          if (u < 0 || v < 0 || u + v > 1) continue;
+          const edge = e[A * 2] * (1 - u - v) + e[B * 2] * u + e[C * 2] * v;
+          H[k] = Math.max(H[k], Math.min(1, edge / Math.max(0.05, e[A * 2 + 1])));
+          S[k] = Math.max(S[k], H[k]);
+        }
+  }
+}
+export function shadeAt(t, b, S = t.shade) {
   if (!S || b.i < 0 || b.i === undefined) return 0;
   const i = b.i % t.n,
     X = b.x - t.x[i],
