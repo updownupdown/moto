@@ -1,5 +1,5 @@
 // Two thumbs: left slides sideways to lean, right slides up for gas and down for brake. The neutral point is wherever the thumb
-// lands, and it follows a thumb that runs past the end of travel, so changing your mind is always immediate.
+// lands (or fixed, if chosen in Settings), and it follows a thumb that runs past the end of travel, so changing your mind is always immediate.
 import { store } from './store.js';
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 export class Input {
@@ -44,7 +44,11 @@ export class Input {
     });
   }
   get travel() {
-    return { x: 66 / store.set.sens, y: 66 / Math.sqrt(store.set.sens) };
+    return { x: 66 / store.set.sens, y: store.set.slider ? 92 : 66 / Math.sqrt(store.set.sens) };
+  }
+  // the fixed slider for gas and brake: always in the same place, so the thumb learns it like a real grip
+  get slot() {
+    return { x0: store.set.swap ? 104 : innerWidth - 104, y0: Math.round(innerHeight * 0.56), fixed: 1 };
   }
   down(e) {
     if (!this.on) return;
@@ -56,7 +60,7 @@ export class Input {
       this.el.setPointerCapture(e.pointerId);
     } catch {}
     if (left) this.L = p;
-    else this.R = p;
+    else this.R = store.set.slider ? Object.assign(p, this.slot) : p;
   }
   move(e) {
     const p = this.L?.id === e.pointerId ? this.L : this.R?.id === e.pointerId ? this.R : null;
@@ -68,7 +72,7 @@ export class Input {
     if (p === this.L) {
       if (p.x - p.x0 > t.x) p.x0 = p.x - t.x;
       if (p.x0 - p.x > t.x) p.x0 = p.x + t.x;
-    } else {
+    } else if (!p.fixed) {
       if (p.y - p.y0 > t.y) p.y0 = p.y - t.y;
       if (p.y0 - p.y > t.y) p.y0 = p.y + t.y;
     }

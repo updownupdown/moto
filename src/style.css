@@ -1245,6 +1245,9 @@ input[type='range'] {
 .pad.on {
   opacity: 0.85;
 }
+.pad.rest.on {
+  opacity: 0.5;
+}
 .pad .kn {
   position: absolute;
   width: 34px;

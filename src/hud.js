@@ -151,7 +151,7 @@ export class Hud {
       }
     }
     // beside the thumbs: a bar from the middle to where the thumb is
-    if (input.R) {
+    if (input.R || store.set.slider) {
       const [f, m] = this.gb.firstChild.children,
         g = ask[1] > 0 ? ask[1] : -ask[0],
         d = ask[1] > 0 ? s[1] : -s[0];
@@ -284,7 +284,12 @@ export class Hud {
     const tr = input.travel,
       cl = (v, l) => Math.max(-l, Math.min(l, v));
     pad(this.st, input.L, input.L ? cl(input.L.x - input.L.x0, tr.x) : 0, 0);
-    pad(this.gb, input.R, 0, input.R ? cl(input.R.y - input.R.y0, tr.y) : 0);
+    const rest = !input.R && store.set.slider && input.used !== 'mouse';
+    pad(this.gb, rest ? input.slot : input.R, 0, input.R ? cl(input.R.y - input.R.y0, tr.y) : 0);
+    if (rest !== this.t.rest) {
+      this.t.rest = rest;
+      this.gb.classList.toggle('rest', rest);
+    }
     // each thumb is told about its own tyre: the front answers to steering, the rear to gas and brake
     const grip = (el, k, u, a, z) => {
       const g = b.crashed || b.vx < 8 ? 0 : u > z ? 2 : u > a ? 1 : 0;

@@ -1,5 +1,5 @@
 // The settings sheet.
-import { G, ui, S, world, snd, hud } from './game.js';
+import { G, ui, S, world, snd, hud, input } from './game.js';
 import { CAMS } from './world.js';
 import { LEVELS } from './bike.js';
 import { store, save } from './store.js';
@@ -75,6 +75,18 @@ export function settings() {
   );
   g.append(el('<h3>Controls and view</h3>'));
   add('Thumb sensitivity', range('sens', 0.6, 1.6));
+  add(
+    'Gas and brake thumb',
+    seg(
+      'slider',
+      [
+        [false, 'Anywhere'],
+        [true, 'Fixed slider'],
+      ],
+      () => hud.el.style.setProperty('--ty', `${input.travel.y}px`),
+    ),
+    'Start from wherever the thumb lands, or from a slider that stays put',
+  );
   add(
     'Sound volume',
     range('vol', 0, 1, () => snd.setVolume(S.vol)),
