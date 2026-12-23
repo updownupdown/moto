@@ -1,4 +1,5 @@
 // What to hear: passes the state of the bikes around you, or around the replay camera, to the sound engine.
+import { voice } from './makes.js';
 import { G, S, world, snd } from './game.js';
 const near = [];
 
@@ -25,7 +26,7 @@ export function sounds(dt) {
               : 0,
           rpm: r.b.rpm,
           thr: r.b.thr,
-          kind: G.race.spec.voice ?? r.id % 3,
+          kind: voice(r, G.race.spec),
         });
     }
   near.sort((a, q) => a.d - q.d);
@@ -36,7 +37,7 @@ export function sounds(dt) {
     cr = Math.max(cr, 1 - q / 160);
   }
   snd.update(b, {
-    kind: G.race.spec.voice ?? S.engine,
+    kind: voice(G.race.me, G.race.spec),
     rivals: near,
     crowd: cr,
     onboard: S.cam >= 2,
@@ -79,7 +80,7 @@ export function repSounds(d) {
         vr: q > 0.5 ? ((r.b.vx * Math.cos(r.b.psi) - cx) * x + (r.b.vx * Math.sin(r.b.psi) - cz) * z) / q : 0,
         rpm: r.b.rpm,
         thr: r.b.thr,
-        kind: G.race.spec.voice ?? (r.me && r.hero ? +S.engine : r.id % 3),
+        kind: voice(r, G.race.spec),
       });
   }
   near.sort((a, q) => a.d - q.d);
@@ -101,7 +102,7 @@ export function repSounds(d) {
     limiter: 0,
   });
   snd.update(px, {
-    kind: G.race.spec.voice ?? (G.rep.me.hero ? S.engine : G.rep.me.id % 3),
+    kind: voice(G.rep.me, G.race.spec),
     rivals: near,
     crowd: 0.25,
     onboard: kind === 'nose',

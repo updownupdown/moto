@@ -1,9 +1,9 @@
 // Draws a bike and rider: team colours, painted panels, sky reflections and a projected shadow.
+import { MAKES } from '../makes.js';
 import * as T from '../../vendor/three.min.js';
 import { U, LIGHT, OUT, lin } from './common.js';
 import { buildBike, buildGlass, NB } from './bikemesh.js';
 import { makePose, poseBike, poseLoose } from './pose.js';
-import { BRANDS } from './props.js';
 import { store } from '../store.js';
 import { TOP } from '../classes.js';
 const NO = 10;
@@ -309,8 +309,8 @@ export function liveryTexture(team, size = 1024) {
       const w = g.measureText(team.sponsor).width;
       txt(team.sponsor, 312, 170, Math.min(46, (40 * 168) / w), ink, -0.16);
     }
-    txt(team.sponsor2, 306, 208, 17, ink, -0.1);
-    txt(BRANDS[6][0].split(' ')[0], 330, 236, 13, ink);
+    txt((MAKES[team.make] || MAKES.felsina).name.toUpperCase(), 306, 208, 21, ink, -0.1);
+    txt(team.sponsor2, 330, 236, 13, ink);
     txt(String(team.num), 80, 46, 34, ink, -0.1);
   };
   side(false);

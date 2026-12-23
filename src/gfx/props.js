@@ -5,14 +5,14 @@ import { U, LIGHT, OUT, lin, rng, fbm2 } from './common.js';
 export const BRANDS = [
   ['NORVANE', '#0e2a5c', '#ffffff'],
   ['QUILLON', '#d9e021', '#17181c'],
-  ['TORVEX', '#b3161b', '#ffffff'],
+  ['TORVANE', '#b3161b', '#ffffff'],
   ['HALDREN', '#f2f2ee', '#12306b'],
   ['ZEPHRA', '#0b7a6f', '#ffffff'],
-  ['LUMARK', '#f26a1b', '#ffffff'],
+  ['LUMAREL', '#f26a1b', '#ffffff'],
   ['PARALLAX TYRES', '#17181c', '#ffd21f'],
   ['OSTERA FUEL', '#ffffff', '#c3141c'],
   ['KESTRAN', '#3b1a66', '#ffffff'],
-  ['BRIOVA', '#cfe3ee', '#0d3a57'],
+  ['BRIOLENE', '#cfe3ee', '#0d3a57'],
   ['VANTRO OIL', '#ffd21f', '#1b1b1b'],
   ['MOTO', '#101114', '#ff4b2e'],
 ];

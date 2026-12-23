@@ -1,7 +1,9 @@
-// Invented teams and riders.
+// Invented riders, sponsors and paint. Each rides one of the makes in makes.js.
+import { mine } from '../makes.js';
 export const TEAMS = [
   {
     name: 'You',
+    make: 'felsina',
     num: 27,
     main: '#c8161d',
     second: '#16171b',
@@ -17,6 +19,7 @@ export const TEAMS = [
   },
   {
     name: 'Ferrano',
+    make: 'hamana',
     num: 8,
     main: '#0d3b9e',
     second: '#f2c21a',
@@ -31,13 +34,14 @@ export const TEAMS = [
   },
   {
     name: 'Ibarrola',
+    make: 'mattig',
     num: 61,
     main: '#f26a1b',
     second: '#ffffff',
     accent: '#17181c',
     suit: '#f26a1b',
     suit2: '#17181c',
-    sponsor: 'LUMARK',
+    sponsor: 'LUMAREL',
     sponsor2: 'ZEPHRA',
     pattern: 0,
     helm: '#17181c',
@@ -46,6 +50,7 @@ export const TEAMS = [
   },
   {
     name: 'Kvist',
+    make: 'veneta',
     num: 34,
     main: '#101318',
     second: '#16b3a6',
@@ -59,6 +64,7 @@ export const TEAMS = [
   },
   {
     name: 'Tanemura',
+    make: 'hamana',
     num: 45,
     main: '#f3f3ef',
     second: '#d11f2d',
@@ -68,20 +74,21 @@ export const TEAMS = [
     suit2: '#12306b',
     suitInk: '#12306b',
     sponsor: 'HALDREN',
-    sponsor2: 'TORVEX',
+    sponsor2: 'TORVANE',
     pattern: 1,
     helm: '#12306b',
     ink2: '#fff',
   },
   {
     name: 'Okonjo',
+    make: 'akatsuki',
     num: 19,
     main: '#1c7a3a',
     second: '#d9e021',
     accent: '#0c1f12',
     suit: '#1c7a3a',
     suit2: '#0c1f12',
-    sponsor: 'BRIOVA',
+    sponsor: 'BRIOLENE',
     sponsor2: 'NORVANE',
     pattern: 2,
     helm: '#d9e021',
@@ -89,6 +96,7 @@ export const TEAMS = [
   },
   {
     name: 'Delacroix',
+    make: 'felsina',
     num: 72,
     main: '#5a2a9c',
     second: '#ff7ab0',
@@ -96,13 +104,14 @@ export const TEAMS = [
     suit: '#5a2a9c',
     suit2: '#22123f',
     sponsor: 'KESTRAN',
-    sponsor2: 'LUMARK',
+    sponsor2: 'LUMAREL',
     pattern: 0,
     helm: '#ff7ab0',
     ink2: '#5a2a9c',
   },
   {
     name: 'Marchetti',
+    make: 'felsina',
     num: 5,
     main: '#f2c21a',
     second: '#17181c',
@@ -119,19 +128,21 @@ export const TEAMS = [
   },
   {
     name: 'Halloran',
+    make: 'akatsuki',
     num: 88,
     main: '#7c8791',
     second: '#101318',
     accent: '#e23b2e',
     suit: '#7c8791',
     suit2: '#101318',
-    sponsor: 'TORVEX',
+    sponsor: 'TORVANE',
     sponsor2: 'HALDREN',
     pattern: 2,
     helm: '#e23b2e',
   },
   {
     name: 'Sundaram',
+    make: 'mattig',
     num: 13,
     main: '#0b5f8a',
     second: '#ff8a1f',
@@ -146,6 +157,7 @@ export const TEAMS = [
   },
   {
     name: 'Lindqvist',
+    make: 'veneta',
     num: 52,
     main: '#e8edf0',
     second: '#1aa0d8',
@@ -154,12 +166,13 @@ export const TEAMS = [
     suit: '#1aa0d8',
     suit2: '#e8edf0',
     sponsor: 'NORVANE',
-    sponsor2: 'BRIOVA',
+    sponsor2: 'BRIOLENE',
     pattern: 3,
     helm: '#1aa0d8',
   },
   {
     name: 'Reyes',
+    make: 'felsina',
     num: 23,
     main: '#8c1230',
     second: '#e8c66a',
@@ -290,7 +303,7 @@ export const SPECIAL = [
 export const PAINTS = [...TEAMS, ...SPECIAL];
 // the player's look first, everyone else after
 export const lineup = (i, num = PAINTS[i].num) => [
-  { ...PAINTS[i], name: 'You', num },
+  { ...PAINTS[i], name: 'You', make: mine(), num },
   ...TEAMS.map((t, k) => {
     const o = k === 0 ? { ...t, name: 'Castellan' } : { ...t };
     if (o.num === num) o.num = PAINTS[i].num === num ? 99 : PAINTS[i].num;

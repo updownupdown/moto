@@ -424,6 +424,18 @@ input:focus-visible {
 .sheet.garage {
   width: min(760px, 100%);
 }
+.garage h2 small {
+  margin-left: 10px;
+  color: var(--dim);
+  font:
+    500 16px 'Barlow Condensed',
+    sans-serif;
+}
+.garage .what {
+  margin: 0;
+  color: var(--dim);
+  font-size: 16px;
+}
 .garage .figs {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

@@ -13,6 +13,7 @@ import { TRACKS, season, dare, wx, hour, machine, SKY } from './calendar.js';
 import { records } from './records.js';
 import { circuit } from './circuit.js';
 import { garage, setup } from './garage.js';
+import { MAKES, mine } from './makes.js';
 import { el, seg, step, ord, MEDALS, medal, outline } from './ui.js';
 import { PAINTS, lineup } from './gfx/teams.js';
 import { start } from './session.js';
@@ -45,7 +46,12 @@ export async function menu() {
       blurb.textContent = CLASSES[c].blurb;
     };
   // the name of the bike opens the garage, except in challenges, where every bike is standard
-  bikes.children[1].onclick = () => garage(machine(), sub);
+  bikes.children[1].onclick = () =>
+    garage(machine(), () => {
+      sub();
+      G.race.riders[0].team = lineup(store.team || 0, store.num)[0];
+      world.setRace(G.race);
+    });
   bikes.children[0].onclick = () => swap(-1);
   bikes.children[2].onclick = () => swap(1);
   const aims = () => {
@@ -105,7 +111,7 @@ export async function menu() {
     bikes.hidden = S.mode === 'dare';
     // a season is ridden on one class of bike
     bikes.children[0].disabled = bikes.children[2].disabled = S.mode === 'season' && (season().round > 0 || !!season().grid);
-    bikes.children[1].innerHTML = `${CLASSES[machine()].name}<small>${Object.values(setup(machine())).some(x => x) ? 'Your setup' : 'Garage'}</small>`;
+    bikes.children[1].innerHTML = `${MAKES[mine()].name} ${machine()}<small>${Object.values(setup(machine())).some(x => x) ? 'Your setup' : 'Garage'}</small>`;
     rowA.hidden = S.mode === 'trial' || S.mode === 'dare';
     rowA.children[1].hidden = S.mode === 'season';
     rowA.children[2].hidden = S.mode !== 'season' || season().round > 0 || !!season().grid;

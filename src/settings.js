@@ -57,14 +57,6 @@ export function settings() {
     ]),
   );
   add(
-    'Engine',
-    seg('engine', [
-      [0, 'V4'],
-      [1, 'Crossplane'],
-      [2, 'Screamer'],
-    ]),
-  );
-  add(
     'Braking line',
     seg(
       'line',

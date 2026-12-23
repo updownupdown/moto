@@ -46,6 +46,26 @@ const KINDS = [
     box: 255,
     gain: 1.3,
   },
+  // 5: a V4 that fires in two close pairs: a loping thud that hardens into a rasp
+  {
+    fire: [0, 90, 360, 450],
+    bank: [0, 1, 0, 1],
+    pipe: [0.00108, 0.00114, 0.0011, 0.00117],
+    tail: [0.0015, 0.00155],
+    top: 17000,
+    box: 290,
+    gain: 1.1,
+  },
+  // 6: a V4 with its firings spread wide: smoother, with a growl under it
+  {
+    fire: [0, 180, 450, 630],
+    bank: [0, 0, 1, 1],
+    pipe: [0.00101, 0.00104, 0.00106, 0.00103],
+    tail: [0.00142, 0.0017],
+    top: 17000,
+    box: 325,
+    gain: 1.2,
+  },
 ];
 const N = 512,
   M = N - 1;

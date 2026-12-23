@@ -1,7 +1,8 @@
-// The garage: four adjustments to your own bike, each a trade. Rivals ride the standard machine.
+// The garage: who built your bike, and four adjustments to it. Each is a trade.
 import { Bike, LEVELS, STEP } from './bike.js';
 import { CLASSES } from './classes.js';
 import { store, save } from './store.js';
+import { MAKES, mine } from './makes.js';
 import { $, el, step } from './ui.js';
 
 // Every adjustment has five settings, from -2 to 2, and 0 is how the bike arrives.
@@ -45,8 +46,8 @@ export const PARTS = [
   },
 ];
 export const setup = cls => store.setup[cls] || {};
-export const tuned = (spec, set) => {
-  let s = spec;
+export const tuned = (spec, set, make) => {
+  let s = make ? { ...spec, ...MAKES[make].fit(spec) } : spec;
   for (const p of PARTS) if (set[p.id] && (!p.only || p.only(spec))) s = { ...s, ...p.fit(s, set[p.id]) };
   return s;
 };
@@ -101,11 +102,11 @@ export function garage(cls, done) {
     std = figures(base),
     mph = store.set.units === 'mph',
     v = el(
-      `<div class="veil"><div class="sheet garage"><h2>${base.name}</h2><div class="figs"></div><div class="parts"></div><div class="acts"><button class="btn">Back to standard</button><button class="btn hot">Done</button></div></div></div>`,
+      `<div class="veil"><div class="sheet garage"><h2></h2><div class="seg makes" role="group"></div><p class="what"></p><div class="figs"></div><div class="parts"></div><div class="acts"><button class="btn">Back to standard</button><button class="btn hot">Done</button></div></div></div>`,
     ),
     list = v.querySelector('.parts');
   const show = () => {
-    const f = figures(tuned(base, set)),
+    const f = figures(tuned(base, set, mine())),
       cell = (name, a, b, dec, unit, up) => {
         const d = +(a - b).toFixed(dec);
         return `<div><small>${name}</small><b class="num">${a.toFixed(dec)} <i>${unit}</i></b><em class="num ${d && up !== null ? (d > 0 === up ? 'up' : 'dn') : ''}">${d ? (d > 0 ? '+' : '−') + Math.abs(d).toFixed(dec) : 'standard'}</em></div>`;
@@ -152,6 +153,26 @@ export function garage(cls, done) {
     }
     show();
   };
+  const makes = v.querySelector('.makes'),
+    brand = () => {
+      const M = MAKES[mine()];
+      v.querySelector('h2').innerHTML = `${M.name} ${cls}<small>${M.from}</small>`;
+      v.querySelector('.what').textContent = `${cls === '1000' ? `${M.engine}. ` : ''}${M.what}`;
+      [...makes.children].forEach(
+        b => (b.classList.toggle('on', b.dataset.k === mine()), b.setAttribute('aria-pressed', b.dataset.k === mine())),
+      );
+    };
+  for (const k in MAKES) {
+    const b = el(`<button data-k="${k}">${MAKES[k].name}</button>`);
+    b.onclick = () => {
+      store.make = k;
+      save();
+      brand();
+      show();
+    };
+    makes.append(b);
+  }
+  brand();
   const [reset, ok] = v.querySelectorAll('.acts .btn');
   reset.onclick = () => {
     for (const k in set) delete set[k];

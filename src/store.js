@@ -36,6 +36,7 @@ const KEY = 'moto.v1',
     days: null,
     seen: {},
     team: 0,
+    make: '', // which factory built your bike
     miles: {},
     tag: '',
     km: 0,

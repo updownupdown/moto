@@ -242,7 +242,7 @@ export const DARES = [
   },
   {
     id: 'midnight',
-    name: 'Midnight at Suzuka',
+    name: 'Midnight at Ise Bay',
     track: 'suzuka',
     race: 1,
     night: 1,

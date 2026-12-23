@@ -1,3 +1,4 @@
+// Circuits go by the town, lake or valley they stand in, not by the name they trade under.
 // A page about one circuit: a map coloured by speed, the height profile and a line of history. Drag along the lap to explore it.
 import { store, fmt, rank, ghostKey, loadGhost } from './store.js';
 import { CLASSES, forProfile } from './classes.js';
@@ -6,36 +7,34 @@ import { cornerAt } from './corners.js';
 import { compare, parked, rivals } from './laps.js';
 import { $, el, medal } from './ui.js';
 const ABOUT = {
-  mugello: 'Home of the Italian motorcycle Grand Prix, folded into a Tuscan valley and owned by Ferrari since 1988.',
+  mugello: 'Folded into a Tuscan valley, with a straight long enough for 350 km/h and hardly a flat metre anywhere else.',
   catalunya:
     'Opened in 1991, a year before the Olympics came to Barcelona. The long corners are hard on the right side of the tyre.',
   spa: 'What is left of a 14 km course on public roads. The motorcycle Grand Prix last came here in 1990.',
   portimao:
     'Opened in 2008 and soon called the rollercoaster: hardly any of the lap is flat, and several corners hide behind a crest.',
-  cota: 'Opened in 2012. The climb to turn one is its signature, and the esses after it borrow from Silverstone’s.',
+  cota: 'Opened in 2012. The climb to turn one is its signature, and the esses after it borrow from an old English airfield.',
   kyalami:
     'North of Johannesburg, more than 1,500 m above the sea. Motorcycle Grands Prix ran here from 1983 to 1985, and once more in 1992.',
-  spielberg: 'Built as the Österreichring in the Styrian hills. Grand Prix bikes returned in 2016 after 19 years away.',
+  spielberg: 'Laid out in the Styrian hills in 1969. Grand Prix bikes returned in 2016 after 19 years away.',
   istanbul: 'Hosted motorcycle Grands Prix from 2005 to 2007. Turn 8 is one long left with four apexes.',
-  nurburgring: 'Opened in 1984 beside the old Nordschleife, below the ruined castle that gave the place its name.',
+  nurburgring: 'Opened in 1984 beside a far older and longer lap through the forest, below a ruined castle.',
   silverstone: 'A wartime airfield that turned into a circuit in 1948. Much of the lap still follows the old perimeter roads.',
   zandvoort: 'Laid through the dunes beside the North Sea in 1948. Two corners were rebuilt in 2020 with 18 degrees of banking.',
   monza: 'Built in 1922. The steep oval that once joined the lap still stands among the trees of the park.',
   montreal: 'On an island in the St Lawrence made for the 1967 world’s fair, with walls close to the road.',
   watkinsglen: 'Racing moved here in 1956 from the streets of the village. The boot was added in 1971.',
-  estoril:
-    'Close to the Atlantic, where the wind changes from lap to lap. Hosted the Portuguese motorcycle Grand Prix from 2000 to 2012.',
+  estoril: 'Close to the Atlantic, where the wind changes from lap to lap. Grand Prix bikes raced here from 2000 to 2012.',
   sepang: 'Opened in 1999 next to Kuala Lumpur’s airport. Two long straights lie back to back, with a hairpin between them.',
   suzuka:
     'Drawn as a test track in 1962 and still the only great circuit shaped like a figure of eight. Home of an eight hour motorcycle race every summer.',
-  ricard:
-    'Opened in 1970 on a plateau above Toulon by the pastis maker it is named after. The blue and red stripes mark run-offs that take the place of gravel.',
+  ricard: 'Opened in 1970 on a plateau above Toulon The blue and red stripes mark run-offs that take the place of gravel.',
   shanghai:
     'Its outline follows the first character of the city’s name. Built on marshland, it held the Chinese motorcycle Grand Prix from 2005 to 2008.',
   rio: 'Rio’s motorcycle Grand Prix ran here from 1995 to 2004. The circuit was pulled down in 2012 for the Olympic Park, and this is its older, longer lap.',
-  magnycours: 'Its corners are named after famous ones elsewhere: Adelaide, Estoril, Nürburgring, Imola.',
-  interlagos: 'The name means between the lakes. It runs anticlockwise round a natural bowl in the south of São Paulo.',
-  imola: 'Named after Enzo Ferrari and his son Dino, and run anticlockwise over the hills beside the Santerno river.',
+  magnycours: 'Smooth as a table and exactly in the middle of France. Several of its corners copy famous ones elsewhere.',
+  interlagos: 'Between two lakes. It runs anticlockwise round a natural bowl in the south of São Paulo.',
+  imola: 'Run anticlockwise over the hills beside the Santerno river.',
   lusail: 'In the desert north of Doha. In 2008 it held the first motorcycle Grand Prix under floodlights.',
 };
 export function circuit(track, cls, ride) {
