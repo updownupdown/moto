@@ -18,6 +18,7 @@ export function groundMaterial(theme, track) {
     uS2: { value: lin(theme.stripe ? theme.stripe[1] : theme.runoff) },
     uStr: { value: theme.stripe ? 1 : 0 },
     uTrap: { value: track.gravel ? 1 : 0 },
+    uRough: { value: track.rough || 0 }, // see bike.js: bumps
     uLand: { value: lin(theme.ground2 || theme.grass[1]) },
     uLandM: { value: theme.ground2 ? 1 : 0 },
   };
@@ -27,7 +28,7 @@ export function groundMaterial(theme, track) {
 attribute vec4 aG; attribute vec4 aH; attribute vec2 aK; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN,vS; uniform sampler2D uNoi; uniform float uTime,uCloud,uNight,uRain; ${DRIFT}
 void main(){ vS=vec3(textureLod(uNoi,position.xz*.0023+.4,1.).rg,drift(position.xz)); vG=aG; vH=aH; vK=aK; vW=position; vN=normal; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
     fragmentShader: /* glsl */ `precision highp float; ${LIGHT} ${PICTURE}
-uniform sampler2D uDet,uNoi; uniform vec4 uMast[6]; uniform float uHW,uStr,uTrap,uLandM,uCloud; uniform vec3 uAsph,uG1,uG2,uGrav,uRun,uK1,uK2,uS1,uS2,uLand; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN,vS;
+uniform sampler2D uDet,uNoi; uniform vec4 uMast[6]; uniform float uHW,uStr,uTrap,uLandM,uCloud,uRough; uniform vec3 uAsph,uG1,uG2,uGrav,uRun,uK1,uK2,uS1,uS2,uLand; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN,vS;
 float band(float x,float a,float b,float w){ return smoothstep(a-w,a+w,x)*(1.-smoothstep(b-w,b+w,x)); }
 // vS: slow variation of the ground, and the shadows of clouds
 float glint(float x){ return x/(1.+.34*x); }
@@ -59,6 +60,8 @@ void main(){
     float sg=s*.0043+.37, si=floor(sg), sh=fract(sin(si*12.9898+4.1)*437.5453), sj=fract(sh*17.31), fs=(abs(dFdx(s))+abs(dFdy(s)))*.0043;
     float sp1=fract(sin((si+1.)*12.9898+4.1)*437.5453); road*=mix(.90+.17*sh,.90+.17*sp1,smoothstep(1.-fs-.0002,1.,fract(sg)));
     road*=1.-band(abs(d+(sj-.5)*uHW*1.1),.0,.035,fd)*.35*step(.42,sh);
+    // worn patches, the same ones the riding model feels: polished crests, dirty hollows
+    if(uRough>0.){ float pt=clamp(.35+.65*sin(s*.0137+1.7*sin(s*.0041)),0.,1.)*uRough; float rp=.62*sin(s*.71+1.9*sin(s*.093))+.38*sin(s*1.83+.7); road*=1.+pt*(.15*rp*(.55+.45*wide)-.07)+pt*.10*(det2.g-.5); }
     float rub=(line*.62+wide*.22)*(.35+.65*vG.w)*(.55+.75*str); road=mix(road,vec3(.018,.018,.020),clamp(rub,0.,.8)); gloss=1.; polish=clamp(rub*1.1,0.,1.);
     float wl=band(ad,uHW-.34,uHW-.18,fd*.7); road=mix(road,vec3(.66)*(.75+.35*det.r)*(.78+.3*str),wl*(1.-.35*line));
     a=road;
