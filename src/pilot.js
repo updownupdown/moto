@@ -14,6 +14,7 @@ export class Pilot {
     this.lost = false;
     this.wob = Math.random() * 100;
     this.out = { steer: 0, thr: 0, brk: 0, lean: 0 };
+    this.loose = 0;
     this.pacing = pacing; // with this, pace is a share of the corner speed; without, of the whole profile
     this.prof = profile || bike.t.speedProfile({ mu: 1.5 * bike.a.grip * bike.wet, brake: 1.12, ...forProfile(bike.S) });
   }
@@ -48,6 +49,8 @@ export class Pilot {
     if (want > 0) {
       o.thr = clamp((want * b.S.m * max(v, 14)) / (0.967 * b.S.power) + 0.05 + (e > 2 ? 1 : 0), 0, 1);
       o.brk = 0;
+      // some like to open the gas early and steer with the rear
+      if (this.loose && abs(b.phi) > 0.35 && abs(b.phi) < 0.85 && v > 18) o.thr = min(1, o.thr * (1 + this.loose));
     } else {
       o.thr = 0;
       o.brk = clamp(-want / 9.81 / 1.35, 0, 1);

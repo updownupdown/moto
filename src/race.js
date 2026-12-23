@@ -155,6 +155,8 @@ export class Race {
         const u = nR > 1 ? (g < slot ? g / nR : (g - 1) / nR) : 0.5;
         r.talent = 1.022 - 0.044 * clamp(u + (random() - 0.5) * 0.5, 0, 1) + r.way.talent;
         r.pilot = new Pilot(b, { profile: ref, pacing: this.pacing });
+        r.pilot.loose = r.way.loose;
+        if (r.way.loose) b.a.tc = 1.3;
         r.base = (random() - 0.5) * 0.8;
         r.react = { rookie: 0.12, club: 0.06, pro: 0.02, elite: 0 }[level] + random() * 0.2; // thumbs already on the gas
         r.react = max(0, r.react + r.way.start);

@@ -67,9 +67,12 @@ function events() {
 }
 let wasSurf = 0,
   pulse = 0,
-  wasCrash = false;
+  wasCrash = false,
+  slip = 0, // how long a tyre has been sliding
+  wild = 0,
+  told = false;
 
-function feel(b) {
+function feel(b, dt) {
   if (b.surf !== wasSurf) {
     if (b.surf >= 3) buzz(40);
     wasSurf = b.surf;
@@ -80,6 +83,37 @@ function feel(b) {
     if (slide > 0.04) buzz(Math.round(10 + Math.min(1, slide * 2) * 22));
     else if (b.surf === 1 && b.vx > 6) buzz(9);
     pulse = b.time + 0.1;
+  }
+  // the first few times, say how to catch it; after that, only credit the big ones
+  {
+    const f = b.crashed || b.vx < 12 || Math.abs(b.phi) < 0.25 ? 0 : b.usedF - 1.12,
+      r = b.crashed || b.vx < 8 ? 0 : b.usedR - 1.45,
+      on = f > 0 || r > 0;
+    slip = on ? slip + dt : Math.max(0, slip - dt * 2);
+    if (on) wild = Math.max(wild, Math.max(f, r * 0.6) * Math.min(1, slip * 2));
+    if (slip > 0.22 && !told && G.race.phase !== 'end' && !G.race.stretch) {
+      const k = f > r * 0.6 ? 'front' : 'rear',
+        n = store.seen[k] || 0;
+      told = true;
+      if (n < 3) {
+        store.seen[k] = n + 1;
+        hud.say(
+          k === 'front' ? 'The front is sliding' : 'The rear is sliding',
+          k === 'front'
+            ? 'Steer a little less and it grips again'
+            : b.brk > 0.1
+              ? 'Brake more gently'
+              : 'Ease off the gas, but not all at once',
+          1.9,
+        );
+      }
+    }
+    if (!slip) {
+      if (wild > 0.55 && !b.crashed) hud.flag('Caught it', 1);
+      wild = 0;
+      told = false;
+    }
+    if (b.crashed) wild = 0;
   }
   if (b.wallHit > 2) {
     snd.hit(b.wallHit / 14, 70);
@@ -157,7 +191,7 @@ function tick(now) {
     }
     if (G.race.events.length) events();
     if (G.mode === 'ride') {
-      feel(G.race.me.b);
+      feel(G.race.me.b, dt * G.slow);
       {
         const w = G.race.coach?.tick();
         if (w) {
