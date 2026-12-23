@@ -18,6 +18,14 @@ void main(){
 #endif
  vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; vec3 a=vC.rgb; float cloth=0.; bool inside=!gl_FrontFacing&&vC.a>8.5&&vM.x<.4; float ro=vM.x,me=vM.y;
   if(inside){ a=vec3(.016); ro=.8; me=0.; } else if(vC.a>8.5){ vec4 L=texture2D(uLiv,vU); a=L.rgb; if(ro<.4&&vP.x>.66){ vec2 q=vec2(-vP.z/.118,(vP.y-.892)/.078); float e=dot(q,q); if(e<1.1) a=mix(a,textureLod(uLiv,vec2((192.+q.x*40.)/1024.,1.-(294.-q.y*36.)/512.),0.).rgb,1.-smoothstep(.94,1.02,e)); } if(uCock>.5&&ro<.4&&vP.x>.28&&vP.y>.93){ float b=1.-smoothstep(.62,.63,vP.x); a=mix(a,vec3(.014),b); ro=mix(ro,.85,b); } } else if(vC.a>.5) a=uPal[int(vC.a+.5)];
+  float rib=0.; if(vU.x>1.5&&vC.a>3.5&&vC.a<8.5){ // sleeves and legs: side stripe, ribbed stretch panels, stitched seams. vU = along the limb, around it (outer side .25)
+    bool leg=vU.x>3.5; float f=vU.x-(leg?4.:2.), v=vU.y, wf=fwidth(f)*1.2+.002, wv=fwidth(v)*1.2+.004, o=abs(v-.25), in1=abs(v-.75), bk=leg?abs(v-.5):min(v,1.-v);
+    #define BND(x,a) (1.-smoothstep((a)-wv,(a)+wv,x))
+    #define RNG(a,b) (smoothstep((a)-wf,(a)+wf,f)*(1.-smoothstep((b)-wf,(b)+wf,f)))
+    float st=leg?BND(o,.035+.05*smoothstep(.10,.44,f))*RNG(.05,.45):BND(o,.05-.03*smoothstep(.3,.9,f))*RNG(.33,.90);
+    float s2=max(leg?BND(bk,.12)*RNG(.40,.60):BND(bk,.13)*RNG(.40,.62),BND(in1,.10)*RNG(leg?.02:.0,.40)); float fade=1.-smoothstep(.25,.8,fwidth(f)*(leg?46.:58.)); rib=s2*fade*sin(f*(leg?289.:364.));
+    float sm=max(max(BND(abs(v-.42),.004),BND(abs(v-.08),.004)),max(BND(abs(o-(leg?.035+.05*smoothstep(.10,.44,f):.05-.03*smoothstep(.3,.9,f))),.003)*st,0.));
+    a=mix(a,uPal[3],st); a=mix(a,mix(uPal[5]*.45,vec3(.02),.6),s2); a*=1.-.45*sm*(1.-s2)*smoothstep(7.,3.,D); a*=1.+.35*rib; ro=mix(ro,.7,s2); }
   if((vC.a>3.5&&vC.a<8.5)||(vC.a>8.5&&ro>.4)){ cloth=1.; // leather: soft creases and seams
     float h=texture2D(uNoi,vec2(vP.x+vP.z*.8,vP.y*.5)*1.5,3.6).g*.8+texture2D(uNoi,vP.zy*vec2(2.6,1.2)+.3,3.2).r*.4; vec3 dx=dFdx(vW),dy=dFdy(vW); vec3 r1=cross(dy,n),r2=cross(n,dx); float dt=dot(dx,r1); vec3 gr=(dFdx(h)*r1+dFdy(h)*r2)*sign(dt); n=normalize((abs(dt)+1e-9)*n-gr*.022*smoothstep(10.,3.,D)); a*=.86+.24*h; }
   float ao=mix(.42,1.,smoothstep(.0,.75,vY))*mix(.62,1.,smoothstep(-1.,.35,n.y))*vA.x; float nl=max(dot(n,uSun),0.)*vA.y, nv=max(dot(n,-t),0.001); vec3 r=reflect(t,n);
