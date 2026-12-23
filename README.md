@@ -12,6 +12,7 @@ Realistic motorcycle racing in the browser, made for a phone held sideways. **[P
 - **Riding model:** lean angle, load transfer, combined-slip tyres, wheelspin, tyre temperature and wear, wheelies and stoppies are simulated 480 times a second. Rivals ride the same model you do.
 - **Circuits:** twenty-four, from public centreline data with hand-written elevation.
 - **Bikes:** three classes with their own weight, power, gearing, sound and records: a 250 single (60 hp), a 765 triple (140 hp) and the 1000 prototype (290 hp).
+- **Garage:** gearing, wings, ride height and engine braking for each bike, with top speed, acceleration and braking measured on the spot by the same riding model.
 - **Tyres:** soft, medium or hard for dry races. Soft is quickest early and fades, hard comes good late, and rivals make their own choice.
 - **Levels:** Rookie, Club, Pro and Elite, plus race, time trial with medal ghosts and a coach, thirty-four short challenges and a new race every day, and a season of four to twenty-four rounds with qualifying. A records page keeps best laps, medals and milestones, and some milestones earn a special paint scheme. Dry, misty morning, sunset, floodlit night, rain, or weather that changes mid-race, when the racing line dries first and you gamble on slicks or wets before the start.
 - **Riding school:** four short lessons on braking, leaning, gas and linking corners, each scored by the skill it teaches.
@@ -31,7 +32,7 @@ No build step. `src/` holds plain ES modules, `vendor/` a trimmed copy of three.
 
 | Path | What it does |
 | --- | --- |
-| `src/bike.js`, `src/classes.js` | Motorcycle dynamics, rider aids and the three machines |
+| `src/bike.js`, `src/classes.js`, `src/garage.js` | Motorcycle dynamics, rider aids, the three machines and their setup |
 | `src/race.js`, `src/pilot.js`, `src/field.js` | Sessions, traffic, rival riders and their habits |
 | `src/pacing.js` | How riders of different ability get round a lap, so rivals match the player |
 | `src/laps.js`, `src/coach.js` | Compare two laps, and point out where time is lost |

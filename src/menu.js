@@ -12,6 +12,7 @@ import { owned, price } from './miles.js';
 import { TRACKS, season, dare, wx, hour, machine, SKY } from './calendar.js';
 import { records } from './records.js';
 import { circuit } from './circuit.js';
+import { garage, setup } from './garage.js';
 import { el, seg, step, ord, MEDALS, medal, outline } from './ui.js';
 import { PAINTS, lineup } from './gfx/teams.js';
 import { start } from './session.js';
@@ -27,7 +28,7 @@ export async function menu() {
   G.mode = 'orbit';
   ui.innerHTML = '';
   const m = el(
-      `<div class="menu"><div class="top"><div class="mark">Moto</div><div class="icons"><button class="ic" id="rec" aria-label="Records">${ICON.cup}</button><button class="ic" id="fs" aria-label="Full screen">${ICON.full}</button><button class="ic" id="cfg" aria-label="Settings">${ICON.gear}</button></div></div><div class="opts"></div><div class="paint bike"><button aria-label="Smaller bike">‹</button><span></span><button aria-label="Bigger bike">›</button></div><div class="paint colour"><button aria-label="Previous colours">‹</button><span></span><button aria-label="Next colours">›</button></div><div class="foot"><div class="tracks"></div><button class="go">Ride<small></small></button></div></div>`,
+      `<div class="menu"><div class="top"><div class="mark">Moto</div><div class="icons"><button class="ic" id="rec" aria-label="Records">${ICON.cup}</button><button class="ic" id="fs" aria-label="Full screen">${ICON.full}</button><button class="ic" id="cfg" aria-label="Settings">${ICON.gear}</button></div></div><div class="opts"></div><div class="paint bike"><button aria-label="Smaller bike">‹</button><button class="shop"></button><button aria-label="Bigger bike">›</button></div><div class="paint colour"><button aria-label="Previous colours">‹</button><span></span><button aria-label="Next colours">›</button></div><div class="foot"><div class="tracks"></div><button class="go">Ride<small></small></button></div></div>`,
     ),
     o = m.querySelector('.opts'),
     blurb = el('<div class="blurb"></div>'),
@@ -43,6 +44,8 @@ export async function menu() {
       sub();
       blurb.textContent = CLASSES[c].blurb;
     };
+  // the name of the bike opens the garage, except in challenges, where every bike is standard
+  bikes.children[1].onclick = () => garage(machine(), sub);
   bikes.children[0].onclick = () => swap(-1);
   bikes.children[2].onclick = () => swap(1);
   const aims = () => {
@@ -99,8 +102,10 @@ export async function menu() {
     m.querySelector('.go small').textContent =
       S.mode === 'season' ? `Round ${season().round + 1} of ${season().cal.length}` : S.mode === 'dare' ? dare().name : tk.name;
     if (G.race?.demo && G.race.spec.id !== machine()) stage(G.race.track);
-    bikes.hidden = S.mode === 'dare' || (S.mode === 'season' && (season().round > 0 || !!season().grid));
-    bikes.children[1].textContent = CLASSES[machine()].name;
+    bikes.hidden = S.mode === 'dare';
+    // a season is ridden on one class of bike
+    bikes.children[0].disabled = bikes.children[2].disabled = S.mode === 'season' && (season().round > 0 || !!season().grid);
+    bikes.children[1].innerHTML = `${CLASSES[machine()].name}<small>${Object.values(setup(machine())).some(x => x) ? 'Your setup' : 'Garage'}</small>`;
     rowA.hidden = S.mode === 'trial' || S.mode === 'dare';
     rowA.children[1].hidden = S.mode === 'season';
     rowA.children[2].hidden = S.mode !== 'season' || season().round > 0 || !!season().grid;

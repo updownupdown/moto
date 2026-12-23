@@ -5,6 +5,8 @@ import { Bike, LEVELS, STEP } from '../src/bike.js';
 import { CLASSES } from '../src/classes.js';
 import { Race } from '../src/race.js';
 import { TEAMS } from '../src/gfx/teams.js';
+import { store } from '../src/store.js';
+if (process.env.SETUP) store.setup[process.env.CLS || '1000'] = JSON.parse(process.env.SETUP); // garage settings, such as {"gears":2}
 globalThis.localStorage = { getItem() {}, setItem() {} };
 const ids = (process.argv[2] || 'mugello,catalunya,cota,portimao').split(','),
   lv = (process.argv[3] || 'rookie,club,pro,elite').split(','),

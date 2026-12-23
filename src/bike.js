@@ -274,7 +274,7 @@ export class Bike {
     this.load = gz / G;
     const L = S.lf + S.lr,
       dN = (S.m * this.axf * hB) / L,
-      down = 0.5 * S.rho * 0.07 * v * v;
+      down = 0.5 * S.rho * 0.07 * S.wing * v * v;
     let Nf = (N * S.lr) / L - dN + down * 0.75,
       Nr = (N * S.lf) / L + dN + down * 0.25;
     const wheelie = this.pitch > 0.002,
@@ -371,7 +371,7 @@ export class Bike {
       (v > 4 ? 1 : v / 4) *
       (1 - 0.55 * min(1, A.tc) * clamp(abs(this.phi), 0, 1));
     {
-      const l = (muR * Nr * S.R * (0.1 + 0.22 * (1 - min(1, A.tc / 2)))) / (gr * 0.95);
+      const l = ((S.clutch || 1) * muR * Nr * S.R * (0.1 + 0.22 * (1 - min(1, A.tc / 2)))) / (gr * 0.95);
       if (eb < -l) eb = -l;
     } // slipper clutch
     let Te =

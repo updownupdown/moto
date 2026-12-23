@@ -27,6 +27,7 @@ export const CLASSES = {
     R: 0.3,
     Iwheel: 0.42,
     Ieng: 0.006,
+    wing: 1, // downforce, against the standard wings
     cda: 0.195,
     rho: 1.18,
     gears: [0, 14.4, 11.3, 9.3, 7.85, 6.8, 6.02],
@@ -63,6 +64,7 @@ export const CLASSES = {
     R: 0.322,
     Iwheel: 0.57,
     Ieng: 0.014,
+    wing: 1,
     cda: 0.256,
     rho: 1.18,
     gears: [0, 13.3, 10.5, 8.65, 7.3, 6.32, 5.6],
@@ -99,6 +101,7 @@ export const CLASSES = {
     R: 0.325,
     Iwheel: 0.62,
     Ieng: 0.021,
+    wing: 1,
     cda: 0.295,
     rho: 1.18,
     gears: [0, 13.55, 10.75, 9.05, 7.85, 6.98, 6.32],

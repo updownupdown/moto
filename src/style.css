@@ -402,10 +402,91 @@ input:focus-visible {
 .paint.bike {
   bottom: calc(146px + var(--sb));
 }
-.paint.bike span {
-  min-width: 104px;
-  justify-content: center;
+.paint .shop {
+  width: auto;
+  min-width: 112px;
+  padding: 0;
   font-size: 17px;
+  font-weight: 600;
+  line-height: 17px;
+}
+.paint .shop small {
+  display: block;
+  color: var(--dim);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 15px;
+}
+.paint button:disabled {
+  opacity: 0.2;
+}
+/* the garage */
+.sheet.garage {
+  width: min(760px, 100%);
+}
+.garage .figs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.garage .figs div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  padding: 6px 10px 7px;
+  border-radius: 9px;
+  background: rgba(243, 241, 236, 0.06);
+}
+.garage .figs small {
+  grid-column: 1 / -1;
+  color: var(--dim);
+  font-size: 15px;
+}
+.garage .figs b {
+  font-size: 21px;
+  line-height: 1.1;
+}
+.garage .figs i {
+  color: var(--dim);
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 500;
+}
+.garage .figs em {
+  color: var(--dim);
+  font-size: 15px;
+  font-style: normal;
+}
+.garage .figs .up {
+  color: var(--good);
+}
+.garage .figs .dn {
+  color: var(--warn);
+}
+.garage .parts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 22px;
+  margin: 12px 0 2px;
+}
+.garage .parts > div {
+  display: grid;
+  grid-template-columns: 1fr 176px;
+  gap: 2px 10px;
+  align-items: center;
+}
+.garage .parts b {
+  font-weight: 600;
+}
+.garage .parts p {
+  grid-column: 1 / -1;
+  min-height: 38px;
+  color: var(--dim);
+  font-size: 16px;
+  line-height: 1.18;
+}
+.garage .btn:disabled {
+  opacity: 0.4;
 }
 .paint.locked span {
   opacity: 0.45;

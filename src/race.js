@@ -1,5 +1,6 @@
 // A session on track: riders, traffic, laps, positions, ghosts. Knows nothing about drawing.
 import { way } from './field.js';
+import { setup, tuned } from './garage.js';
 import { Bike, LEVELS, STEP, TYRES, WORN } from './bike.js';
 import { CLASSES, TOP, forProfile } from './classes.js';
 import { Pilot } from './pilot.js';
@@ -38,6 +39,7 @@ export class Race {
       intro = 0,
       cls = '1000',
       tyre = null,
+      stock = false, // ride the standard bike whatever the garage says
     } = {},
   ) {
     Object.assign(this, { track, mode, level, laps, wet });
@@ -93,7 +95,11 @@ export class Race {
     for (let g = 0; g <= nR; g++) {
       const me = g === slot;
       const team = me ? teams[0] : teams[1 + k++];
-      const b = new Bike(track, me ? { ...A, ...aids } : { ...A, tc: 3, abs: 1, save: 2600, steer: 0, brake: 0 }, spec);
+      const b = new Bike(
+        track,
+        me ? { ...A, ...aids } : { ...A, tc: 3, abs: 1, save: 2600, steer: 0, brake: 0 },
+        me && !stock ? tuned(spec, setup(spec.id)) : spec,
+      );
       b.wet = this.grip;
       const r = {
         b,

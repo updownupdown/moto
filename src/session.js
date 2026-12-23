@@ -87,6 +87,7 @@ export async function start(intro = 0) {
       aids: { ...help(), ...D?.aids },
       cls: machine(),
       tyre: D ? null : S.tyre,
+      stock: !!D, // challenges are the same for everyone
       intro: !solo && (sea || D) ? Math.max(intro, 1.2) : intro, // time to read what is at stake before the lights
     });
     G.race.quali = quali;
