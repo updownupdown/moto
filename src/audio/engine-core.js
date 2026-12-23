@@ -6,6 +6,8 @@ export class EngineCore {
     this.fire = [0, 90, 290, 380]; this.amp = [1, .94, 1.03, .9]; this.env = [0, 0, 0, 0]; this.x = [9, 9, 9, 9]; this.bal = [1, .93, 1.05, .97]; this.pipe = [0, 1].map(i => ({ b: new Float32Array(1024), w: 0, d: sr * [.00235, .00305][i], lp: 0, r: -.58 })); this.air = { b: new Float32Array(1024), w: 0, d: sr * .00118, lp: 0 };
     this.n1 = 0; this.n2 = 0; this.hp = 0; this.hx = 0; this.pop = 0; this.popT = 0; this.wh = 0; this.wh2 = 0; this.bq = [this.peak(210, .8, -5), this.peak(1050, .9, 6.5), this.peak(2500, 1.0, 9), this.peak(5000, 1.0, 5)]; this.s = 22222; this.lim = 0; this.dc = 0; this.y1 = 0; this.jit = 1;
   }
+  // 0: 90 degree V4 with twin-pulse firing. 1: crossplane inline four, deep and uneven. 2: evenly firing four, a pure high scream.
+  kind(k) { if (k === this.k) return; this.k = k; this.fire = [[0, 90, 290, 380], [0, 270, 450, 540], [0, 180, 360, 540]][k]; const d = [[.00235, .00305], [.00285, .00360], [.00205, .00215]][k]; this.pipe.forEach((p, i) => { p.d = this.sr * d[i]; }); this.bal = [[1, .93, 1.05, .97], [1.04, .92, 1.0, .96], [.87, .86, .88, .87]][k]; this.air.d = this.sr * [.00118, .00132, .00105][k]; }
   peak(f, q, g) { const A = Math.pow(10, g / 40), w = 2 * Math.PI * f / this.sr, a = Math.sin(w) / (2 * q), c = Math.cos(w), a0 = 1 + a / A; return { b0: (1 + a * A) / a0, b1: -2 * c / a0, b2: (1 - a * A) / a0, a1: -2 * c / a0, a2: (1 - a / A) / a0, z1: 0, z2: 0 }; }
   rnd() { this.s = (this.s * 1664525 + 1013904223) | 0; return this.s / 2147483648; }
   render(out, n) {
