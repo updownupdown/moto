@@ -1,7 +1,7 @@
 // Trackside: barriers, tyre walls, fences, boards, stands, pit building, gantries, trees and their shadows.
 import * as T from '../../vendor/three.min.js';
 import { Casts, SHADE, DARKEN } from './casts.js';
-import { U, LIGHT, DRIFT, OUT, lin, rng, fbm2 } from './common.js';
+import { U, LIGHT, HEAT, DRIFT, OUT, lin, rng, fbm2 } from './common.js';
 // Invented sponsors only.
 export const BRANDS = [
   ['NORVANE', '#0e2a5c', '#ffffff'],
@@ -323,8 +323,8 @@ export const propMaterial = atlas =>
   new T.ShaderMaterial({
     uniforms: { ...U, uMap: { value: atlas } },
     side: T.DoubleSide,
-    vertexShader: `precision highp float; uniform sampler2D uNoi; uniform float uTime,uCloud,uNight,uRain; varying float vCl; ${DRIFT}
-attribute vec4 aC; varying vec4 vC; varying vec2 vU; varying vec3 vN,vW; void main(){ vC=aC; vU=uv; vN=normal; vW=(modelMatrix*vec4(position,1.)).xyz; vCl=drift(vW.xz); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
+    vertexShader: `precision highp float; uniform sampler2D uNoi; uniform float uTime,uCloud,uNight,uRain; varying float vCl; ${DRIFT} ${HEAT}
+attribute vec4 aC; varying vec4 vC; varying vec2 vU; varying vec3 vN,vW; void main(){ vC=aC; vU=uv; vN=normal; vW=(modelMatrix*vec4(position,1.)).xyz; vCl=drift(vW.xz); gl_Position=hot(projectionMatrix*viewMatrix*vec4(vW,1.),vW); }`,
     fragmentShader: `precision highp float; ${LIGHT} varying float vCl; uniform sampler2D uMap; varying vec4 vC; varying vec2 vU; varying vec3 vN,vW; void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 n=normalize(vN); bool bk=dot(n,t)>0.; if(bk) n=-n; vec2 U2=vU, gx=dFdx(vU), gy=dFdy(vU); vec3 fl=vec3(0.);
  if(!bk&&vU.x<.5&&vU.y<.414&&vU.y>.023&&abs(n.y)<.35){ // the crowd: people shift about, and a camera goes off here and there
   vec2 id=floor(vec2(vU.x*104.,vW.y*1.9)); U2.y+=(sin(uTime*(4.+fract(id.x*.37)*3.)+id.x*2.3+id.y)*.5+.5)*.0022; float h=fract(sin(dot(vec3(id.x+floor(vW.x*.09)*7.,floor(vW.z*.09),id.y+floor(uTime*7.)*.31),vec3(12.99,78.23,37.72)))*43758.5); fl=vec3(1.,1.,1.05)*step(.9982,h)*(1.-smoothstep(.10,.5,length(vec2(fract(vU.x*104.),fract(vW.y*1.9))-.5)))*(1.+3.*uNight)*(1.-smoothstep(40.,400.,D)); }
@@ -1593,7 +1593,7 @@ function buildTrees(t, th, land, tex, taken, R) {
 #ifdef SH
 attribute vec4 iH0; attribute vec4 iH1; attribute vec4 iH2; attribute vec4 iH3;
 #endif
-varying vec2 vU,vL; varying float vT,vH,vC; varying vec3 vW; uniform vec3 uSun; uniform float uTime; ${DRIFT}
+varying vec2 vU,vL; varying float vT,vH,vC; varying vec3 vW; uniform vec3 uSun; uniform float uTime; ${DRIFT} ${HEAT}
 void main(){ vec3 p; vCl=drift(iA.xz); vec2 q=position.xy; if(iB.x>11.5) q.y*=.52; else if(iB.x>8.5&&iB.x<10.5) q.y*=.5; vH=q.y;
 #ifdef SH
  float sq=floor(position.y*7.+.5); vec2 sd=-normalize(uSun.xz), sr=vec2(-sd.y,sd.x); float L=iA.w/max(.35,uSun.y)*length(uSun.xz); p=vec3(iA.x+sr.x*q.x*iA.w+sd.x*q.y*L,mix(sq<3.5?iH0[int(sq)]:iH1[int(sq)-4],sq<3.5?iH2[int(sq)]:iH3[int(sq)-4],q.x*1.25+.5),iA.z+sr.y*q.x*iA.w+sd.y*q.y*L);
@@ -1601,7 +1601,7 @@ void main(){ vec3 p; vCl=drift(iA.xz); vec2 q=position.xy; if(iB.x>11.5) q.y*=.5
  vec2 v=normalize(cameraPosition.xz-iA.xz); vec2 r=vec2(v.y,-v.x); float sw=iB.x>11.5?0.:sin(uTime*1.3+iA.x*.3)*.012*q.y*q.y; p=vec3(iA.x+r.x*(q.x+sw)*iA.w,iA.y+q.y*iA.w,iA.z+r.y*(q.x+sw)*iA.w);
  vec2 sh=normalize(uSun.xz+1e-4); vL=iB.x>11.5||uNight>.5?vec2(0.):vec2(dot(sh,r)*q.x*2.6,dot(sh,v)); // which side of the crown the sun is on
 #endif
- float c=iB.x; vC=c; vec2 u=vec2((q.x*iB.z+.5)*.984+.008,q.y*.984+.008); vU=vec2((mod(c,4.)+u.x)/4.,1.-(floor(c/4.)+1.-u.y)/4.); vT=iB.y; vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+ float c=iB.x; vC=c; vec2 u=vec2((q.x*iB.z+.5)*.984+.008,q.y*.984+.008); vU=vec2((mod(c,4.)+u.x)/4.,1.-(floor(c/4.)+1.-u.y)/4.); vT=iB.y; vW=p; gl_Position=hot(projectionMatrix*viewMatrix*vec4(p,1.),p); }`,
         fragmentShader: `precision highp float; ${LIGHT} uniform float uCloud; ${SHADE} uniform sampler2D uMap; uniform vec3 uLeaf; varying vec2 vU,vL; varying float vT,vH,vC,vCl; varying vec3 vW; void main(){ vec4 x=texture2D(uMap,vU); vec3 t=vW-cameraPosition; float D=length(t); t/=D;
 #ifdef SH
  // the higher the branch, the softer its shadow. Coverage counts each sample once, so shadows that overlap don't add up

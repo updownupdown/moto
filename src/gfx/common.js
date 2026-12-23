@@ -50,6 +50,7 @@ export const U = {
   uSkyA: f(null), // the clouds worked out for this place and hour
   uSkyB: f(null), // and the same place in the rain
   uSkyK: v3(0, 0, 0), // how far each of them shows, and how far the clouds have drifted
+  uSwim: f(0), // how much the air over the hot road shivers
   uExp: f(1),
   uHead: v3(1, 0, 0),
   uRain: f(0),
@@ -60,6 +61,9 @@ export const U = {
   uMast: { value: Array.from({ length: 6 }, () => new T.Vector4()) }, // the lamps nearest the eye, and how strongly each shows
   uMist: v3(0, 0, 1), // ground mist: density, the height it lies at, how quickly it thins above that
 };
+// Hot air bends the light that skims over the road, so things far off swim a little, more the longer the lens. Wraps the final position of a vertex; needs uTime declared before it.
+export const HEAT = /* glsl */ `uniform float uSwim; vec4 hot(vec4 p,vec3 w){ if(uSwim>0.){ vec3 t=w-cameraPosition; float d=length(t), k=uSwim*smoothstep(70.,420.,d)*exp(-abs(t.y)/d*26.);
+ p.xy+=k*.0011*p.w*projectionMatrix[1][1]*vec2(sin(uTime*7.3+w.y*4.1+w.x*.09)+.6*sin(uTime*12.1-w.y*7.3+w.z*.11),.9*sin(uTime*9.1+w.x*.21+w.z*.17)); } return p; }`;
 export const LIGHT = /* glsl */ `${PLAIN ? '\n#define PLAIN\n#define textureGrad(s,u,x,y) texture2D(s,u)' : ''}
 uniform vec3 uSun,uSunCol,uSky,uGnd,uFogCol,uFogSun,uZen,uMid,uHor,uHead,uMist; uniform float uFogD,uTime,uWet,uDry,uSpeed,uMove,uNight,uExp,uRain;
 uniform sampler2D uLamp; uniform vec4 uLampB;

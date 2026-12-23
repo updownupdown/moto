@@ -290,6 +290,7 @@ export class World {
     const me = race.me.b,
       tr = this.track;
     U.uTime.value += dt;
+    U.uSwim.value = U.uNight.value > 0.5 ? 0 : clamp(1.15 - U.uCloud.value, 0, 1) * (1 - min(1, this.wet * 4));
     if (!PLAIN) {
       this.clouds.step(mode === 'ride' ? 2 : 4);
       const k = U.uSkyK.value,
@@ -563,13 +564,13 @@ export class World {
             c * v * 0.36 + j() * 6,
             0.3 + Math.random() * 0.7,
             s * v * 0.36 + j() * 6,
-            0.3 + Math.random() * 0.3,
-            1.5 + 2.2 * q * Math.random(),
-            0.45 + 0.75 * q * Math.random(),
+            0.3 + Math.random() * 0.35,
+            1.5 + 2 * q * Math.random(),
+            0.5 + (0.6 + 1.1 * q * q) * Math.random(),
             0.86,
             0.86,
             0.88,
-            (0.02 + 0.13 * q * q) * min(1, 2.6 / n),
+            (0.04 + 0.24 * q * q) * min(1, 2.6 / n),
           );
         }
     }

@@ -1,7 +1,7 @@
 // Draws a bike and rider: team colours, painted panels, sky reflections and a projected shadow.
 import { MAKES } from '../makes.js';
 import * as T from '../../vendor/three.min.js';
-import { U, LIGHT, DRIFT, PICTURE, OUT, lin } from './common.js';
+import { U, LIGHT, HEAT, DRIFT, PICTURE, OUT, lin } from './common.js';
 import { buildBike, buildGlass, NB } from './bikemesh.js';
 import { VISOR } from './ridermesh.js';
 import { makePose, poseBike, poseLoose } from './pose.js';
@@ -20,11 +20,11 @@ const mainMat = () =>
     vertexShader:
       OCC +
       // seen from the helmet, head and torso are left out of the picture but keep their shadow
-      ('uniform float uNoHead; ' + VERT).replace(
+      ('uniform float uNoHead,uTime; ' + HEAT + VERT).replace(
         'HEAD',
         'if(uNoHead>.5){ if(abs(aB.x-5.)<1.5) b0*=0.; if(abs(aB.y-5.)<1.5) b1*=0.; }',
       ) +
-      `occl(q,normalize(n)); vP=position; vC=aC; vM=aM; vU=uv; vN=mat3(modelMatrix)*n; vW=(modelMatrix*vec4(q,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
+      `occl(q,normalize(n)); vP=position; vC=aC; vM=aM; vU=uv; vN=mat3(modelMatrix)*n; vW=(modelMatrix*vec4(q,1.)).xyz; gl_Position=hot(projectionMatrix*viewMatrix*vec4(vW,1.),vW); }`,
     fragmentShader: /* glsl */ `precision highp float; ${LIGHT} uniform sampler2D uLiv; uniform vec3 uPal[7]; uniform float uTread,uHeat,uBrakeL,uCock,uShade,uMet,uFoot; uniform vec3 uBand; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW,vP; varying vec2 vA; varying float vY; uniform sampler2D uNoi,uTurf; uniform float uCloud,uLean; uniform vec4 uMast[6]; ${DRIFT} ${PICTURE}
 // what polished paint reflects: clouds above, a ragged line of trees and stands around, and the road running by underneath
 vec3 world(vec3 r,float ro,float D){ vec3 c=skyRefl(r);

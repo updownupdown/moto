@@ -9,7 +9,8 @@ export class Particles {
     this.c = new Float32Array(n * 4);
     this.v = new Float32Array(n * 5);
     const g = (this.geo = new T.BufferGeometry());
-    g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3));
+    // a number of its own for each puff: which way round it lies and how it curls
+    g.setAttribute('position', new T.BufferAttribute(Float32Array.from({ length: n * 3 }, Math.random), 3));
     this.pa = new T.BufferAttribute(this.a, 4).setUsage(T.DynamicDrawUsage);
     this.pc = new T.BufferAttribute(this.c, 4).setUsage(T.DynamicDrawUsage);
     g.setAttribute('aP', this.pa);
@@ -21,8 +22,11 @@ export class Particles {
         uniforms: { ...U, uPx: { value: 400 } },
         transparent: true,
         depthWrite: false,
-        vertexShader: `attribute vec4 aP,aC; varying vec4 vC; uniform float uPx; void main(){ vC=aC; vec4 p=viewMatrix*vec4(aP.xyz,1.); gl_Position=projectionMatrix*p; gl_PointSize=min(uPx*aP.w/max(.4,-p.z),220.); if(aC.a<.99) vC.a*=smoothstep(1.,5.,-p.z); if(aC.a<=0.) gl_Position=vec4(2.,2.,2.,1.); }`,
-        fragmentShader: `precision highp float; ${LIGHT} varying vec4 vC; void main(){ vec2 q=gl_PointCoord-.5; float r=length(q)*2.; if(vC.a>2.5){ float s=pow(max(0.,1.-r),1.6); gl_FragColor=vec4(mix(vec3(3.2,.95,.18),vec3(2.4,2.5,3.2),smoothstep(.40,.95,s)),min(1.,s*1.3)); } else if(vC.a>1.5){ float s=smoothstep(1.,.0,r); gl_FragColor=vec4(vec3(1.,.62,.22)*2.5,s); } else { float s=smoothstep(1.,.15,r); vec3 c=vC.rgb*(uSunCol*.34+uSky*.75); gl_FragColor=vec4(c,vC.a*s); } ${OUT} }`,
+        vertexShader: `attribute vec4 aP,aC; varying vec4 vC; varying vec3 vR,vL; uniform vec3 uSun; uniform float uPx; void main(){ vC=aC; vR=vec3(cos(position.x*6.28),sin(position.x*6.28),position.y*7.+position.z); vL=mat3(viewMatrix)*uSun; vec4 p=viewMatrix*vec4(aP.xyz,1.); gl_Position=projectionMatrix*p; gl_PointSize=min(uPx*aP.w/max(.4,-p.z),220.); if(aC.a<.99) vC.a*=smoothstep(1.,5.,-p.z); if(aC.a<=0.) gl_Position=vec4(2.,2.,2.,1.); }`,
+        fragmentShader: `precision highp float; ${LIGHT} varying vec4 vC; varying vec3 vR,vL; uniform sampler2D uNoi; void main(){ vec2 q=gl_PointCoord-.5; float r=length(q)*2.; if(vC.a>2.5){ float s=pow(max(0.,1.-r),1.6); gl_FragColor=vec4(mix(vec3(3.2,.95,.18),vec3(2.4,2.5,3.2),smoothstep(.40,.95,s)),min(1.,s*1.3)); } else if(vC.a>1.5){ float s=smoothstep(1.,.0,r); gl_FragColor=vec4(vec3(1.,.62,.22)*2.5,s); } else if(vC.a>.985) { vec3 c=vC.rgb*(uSunCol*.34+uSky*.75); gl_FragColor=vec4(c,vC.a*smoothstep(1.,.15,r)); }
+ // a puff of smoke or spray: torn at the edges, thick in places, bright on the side the sun is on, and lit through when the sun is behind it
+ else { vec2 p=vec2(q.x*vR.x-q.y*vR.y,q.x*vR.y+q.y*vR.x); vec4 k=texture2D(uNoi,p*.16+vR.z*.37); float b=k.r*.6+k.b*.4, s=smoothstep(1.,.25,r+(b-.5)*1.1)*smoothstep(1.,.86,r)*(.45+1.1*b);
+ float l=uNight>.5?.5:clamp(.5+.9*(q.x*vL.x-q.y*vL.y)+.35*vL.y+(b-.5)*.5,0.,1.), t=uNight>.5?0.:pow(max(-vL.z,0.),4.)*.6; vec3 c=vC.rgb*(uSunCol*(.10+.42*l+t)+uSky*(.55+.3*b)); gl_FragColor=vec4(c,vC.a*s); } ${OUT} }`,
       }),
     );
     this.mesh.frustumCulled = false;
