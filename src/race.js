@@ -25,6 +25,7 @@ const PUSH = { rookie: 0.05, club: 0.042, pro: 0.02, elite: 0 }, // how much the
 const GUM = { same: [1, 0.28], slick: [1, 0.3], rain: [0.94, 0.17] };
 // after rain the racing line dries before the rest of the road: 0 is no difference, 1 is bone dry
 export const dryLine = (wet, rain) => clamp(1 - rain * 3.4, 0, 1) * clamp((1 - wet) * 1.9, 0, 0.88);
+const EDGE = 1; // how far inside the white line rivals aim to keep their wheels, in metres
 export class Race {
   constructor(
     track,
@@ -575,6 +576,7 @@ export class Race {
       r.fast *
       this.fade(r);
     p.limit = 1e9;
+    p.edge = r.err > 0 ? 0 : EDGE;
     if (r.done) {
       r.cool = max(0.66, r.cool - dt * 0.05);
       p.pace *= r.cool;

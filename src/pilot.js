@@ -1,6 +1,6 @@
 // The rider brain used by rivals, demo laps and tests: follows the racing line, brakes from a grip-based speed profile.
 import { forProfile } from './classes.js';
-const { min, max, abs } = Math,
+const { min, max, abs, sin, tan, atan2 } = Math,
   clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 export class Pilot {
   constructor(bike, { pace = 1, profile, pacing = null } = {}) {
@@ -12,6 +12,7 @@ export class Pilot {
     this.limit = 1e9;
     this.d0 = NaN; // last frame's offset, unknown at first
     this.lost = false;
+    this.edge = 0; // how far inside the white line to stay, in metres; 0: ride the line as it is
     this.wob = Math.random() * 100;
     this.out = { steer: 0, thr: 0, brk: 0, lean: 0 };
     this.loose = 0;
@@ -29,6 +30,14 @@ export class Pilot {
       o = this.out;
     this.offT += clamp(this.offset - this.offT, -2.6 * dt, 2.6 * dt);
     o.lean = b.lineLean(this.offT);
+    // nobody drops a wheel on the grass on purpose: look most of a second ahead, and bend the path back before the edge
+    if (!this.lost && this.edge && v > 12) {
+      const T = 0.7,
+        run = v * sin(b.hrel + atan2(b.vy, v)),
+        then = b.p.d + run * T + 0.5 * (9.81 * tan(o.lean) - v * v * t.lerp(t.k, b.p.s + v * T * 0.5)) * T * T,
+        over = abs(then) - t.hw + this.edge;
+      if (over > 0) o.lean = clamp(o.lean - (then < 0 ? -1 : 1) * min(0.3, over * 0.16), -1.08, 1.08);
+    }
     const err = b.p.d - (t.lerp(t.off, b.p.s) + this.offT);
     const s = b.p.s + v * 0.1 + 1;
     let vt = this.look(s);
