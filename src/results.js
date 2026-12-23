@@ -144,7 +144,7 @@ export function results() {
   if (G.falls > 2 && !G.race.dare) {
     const L = Object.keys(LEVELS),
       d = L[L.indexOf(G.race.level) - 1];
-    stats += `<br>${G.falls} falls. ${d ? `${LEVELS[d].name} is more forgiving, and you can switch any time` : 'The lessons under Challenges can help'}`;
+    stats += `<br>${G.falls} falls. ${d ? `${LEVELS[d].name} is more forgiving, and Settings has riding help you can switch on` : 'The lessons under Challenges can help'}`;
   }
   if (got.paint.length) stats += `<br><em>New paint: ${got.paint.join(' and ')}</em>`;
   let next = 'Race again';

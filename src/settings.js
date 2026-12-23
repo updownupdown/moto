@@ -8,10 +8,23 @@ import { PAINTS, lineup } from './gfx/teams.js';
 import { chase } from './session.js';
 
 // riding help chosen by hand wins over the level's own
+const pick = (k, on, off) => (S[k] === 'on' ? on : S[k] === 'off' ? off : {});
 export const help = () => ({
-  ...(S.aBrake === 'auto' ? {} : { brake: S.aBrake === 'on' ? 1 : 0 }),
-  ...(S.aSteer === 'auto' ? {} : { steer: S.aSteer === 'on' ? 0.55 : 0 }),
+  ...pick('aRoad', { guard: 0.9 }, { guard: 0 }),
+  ...pick('aBrake', { brake: 1 }, { brake: 0 }),
+  ...pick('aSteer', { steer: 0.55 }, { steer: 0 }),
+  ...pick(
+    'aSlide',
+    { corner: 1, kick: 0.15, hold: 0.5, slip: 0.6, save: 1700, cap: 0.97 },
+    { corner: 0, kick: 0.85, hold: 1.15, slip: 1.35, save: 900, cap: 1.03 },
+  ),
+  ...{ high: { tc: 1.7 }, low: { tc: 0.6 }, off: { tc: 0 } }[S.aTc],
 });
+// put a change to work on the bike being ridden
+const refit = () => {
+  const b = G.race?.me?.b;
+  if (b && !G.race.demo) b.setAids({ ...LEVELS[G.race.level], ...help() });
+};
 let numT = 0;
 
 export function settings() {
@@ -19,8 +32,8 @@ export function settings() {
       '<div class="veil"><div class="sheet"><h2>Settings</h2><div class="set"></div><div class="acts"><button class="btn hot">Done</button></div></div></div>',
     ),
     g = v.querySelector('.set'),
-    add = (t, n) => {
-      const l = el(`<label><span>${t}</span></label>`);
+    add = (t, n, why) => {
+      const l = el(`<label><span>${t}${why ? `<small>${why}</small>` : ''}</span></label>`);
       l.append(n);
       g.append(l);
     },
@@ -33,6 +46,34 @@ export function settings() {
       };
       return r;
     };
+  const three = [
+    ['auto', 'By level'],
+    ['on', 'On'],
+    ['off', 'Off'],
+  ];
+  g.append(el('<h3>Riding help</h3>'));
+  for (const [k, t, why] of [
+    ['aRoad', 'Stay on the road', 'A nudge when you are about to run wide'],
+    ['aBrake', 'Braking help', 'Slows you for corners you reach too fast'],
+    ['aSteer', 'Steering help', 'Leans a little towards the best line'],
+    ['aSlide', 'Slide help', 'Slides build slowly, and the bike runs wide before it falls'],
+  ])
+    add(t, seg(k, three, refit), why);
+  add(
+    'Traction control',
+    seg(
+      'aTc',
+      [
+        ['auto', 'By level'],
+        ['high', 'High'],
+        ['low', 'Low'],
+        ['off', 'Off'],
+      ],
+      refit,
+    ),
+    'Holds the gas back when the rear wheel spins',
+  );
+  g.append(el('<h3>Controls and view</h3>'));
   add('Thumb sensitivity', range('sens', 0.6, 1.6));
   add(
     'Sound volume',
@@ -81,25 +122,6 @@ export function settings() {
       },
     ),
   );
-  for (const [k, t] of [
-    ['aBrake', 'Braking help'],
-    ['aSteer', 'Steering help'],
-  ])
-    add(
-      t,
-      seg(
-        k,
-        [
-          ['auto', 'By level'],
-          ['on', 'On'],
-          ['off', 'Off'],
-        ],
-        () => {
-          const b = G.race?.me?.b;
-          if (b && !G.race.demo) b.setAids({ ...LEVELS[G.race.level], ...help() });
-        },
-      ),
-    );
   add(
     'Your number',
     step(

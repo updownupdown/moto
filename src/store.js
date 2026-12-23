@@ -2,7 +2,7 @@
 const KEY = 'moto.v1',
   def = {
     set: {
-      level: 'rookie',
+      level: 'club',
       mode: 'race',
       track: 'mugello',
       laps: 3,
@@ -23,6 +23,9 @@ const KEY = 'moto.v1',
       gauge: true, // bars that show gas, brake and lean
       aBrake: 'auto',
       aSteer: 'auto',
+      aRoad: 'auto',
+      aSlide: 'auto',
+      aTc: 'auto',
       quali: true,
       engine: 0,
       cls: '1000',
