@@ -25,8 +25,9 @@ export const BONE = {
   blurF: 19,
   blurR: 20,
   swing: 21,
+  slider: 22, // the lower half of the fork, with the fender and brakes: it follows the wheel
 };
-export const NB = 22;
+export const NB = 23;
 export const DIM = {
   rw: [-0.715, 0.325],
   fw: [0.735, 0.3],
@@ -541,7 +542,8 @@ export function buildBike(q = 1, wings = true, make = 'felsina') {
       ax = [fx - 0.02, fy];
     const L = f => [top[0] + (ax[0] - top[0]) * f, top[1] + (ax[1] - top[1]) * f, z];
     b.tube(L(0), L(0.55), 0.029, 0.029, n(12), 'gold');
-    b.tube(L(0.5), L(0.98), 0.023, 0.021, n(12), 'dark');
+    b.bone = BONE.slider;
+    b.tube(L(0.45), L(0.98), 0.023, 0.021, n(12), 'dark');
     b.box([fx - 0.01, fy + 0.01, z], [0.035, 0.045, 0.016], 'dark');
     b.lathe(
       s > 0
@@ -562,6 +564,7 @@ export function buildBike(q = 1, wings = true, make = 'felsina') {
       fy,
     );
     b.box([fx - 0.135, fy + 0.075, s * 0.078], [0.028, 0.055, 0.024], 'gold', -0.5);
+    b.bone = BONE.steer;
     if (mid) {
       b.tube([hx - 0.03, hy - 0.01, s * 0.1], [hx - 0.1, hy - 0.035, s * 0.335], 0.013, 0.013, n(8), 'dark');
       b.tube([hx - 0.075, hy - 0.025, s * 0.235], [hx - 0.1, hy - 0.035, s * 0.345], 0.018, 0.018, n(10), 'black');
@@ -616,6 +619,7 @@ export function buildBike(q = 1, wings = true, make = 'felsina') {
     );
   }
   b.box([hx + 0.02, hy - 0.1, 0], [0.03, 0.018, 0.12], 'alu', -DIM.rake);
+  b.bone = BONE.slider;
   {
     const net = [];
     for (let i = 0; i <= 6; i++) {
@@ -946,7 +950,7 @@ export function buildBike(q = 1, wings = true, make = 'felsina') {
         { sub: hi ? 3 : 2 },
       );
       // ducts that cool the front brakes, and covers over the fork feet
-      b.bone = BONE.steer;
+      b.bone = BONE.slider;
       b.rings(
         [
           { c: [DIM.fw[0] + 0.05, DIM.fw[1] + 0.175, s * 0.105], a: [0, 0.03, 0], b: [0, 0, 0.018], e: 3 },

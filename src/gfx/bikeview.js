@@ -642,6 +642,7 @@ export class BikeView {
       pm.rotateX(-0.42);
       pm.updateMatrix();
       pm.visible = false;
+      this.dash0 = pm.matrix.clone();
       this.dT = 0;
       L.push(pm);
     }
@@ -809,9 +810,17 @@ export class BikeView {
       spinF: this.spinF,
       spinR: this.spinR,
       speed: b.vx,
-      dive: b.squat,
-      bob: -b.heave * 0.012,
+      dive: b.crashed ? 0 : b.squat,
+      sink: b.crashed ? 0 : 0.026 * Math.min(1, 1 / Math.max(0.4, Math.cos(ph)) - 1), // a corner presses the bike into its springs
+      bump: b.crashed ? 0 : (b.bumpV || 0) * 0.014 * Math.min(1, b.vx / 30),
     });
+    if (this.dash?.visible) {
+      const { pt, down } = this.pose;
+      this.dash.matrix
+        .makeRotationZ(pt)
+        .setPosition(0.45 * Math.sin(pt), 0.45 - 0.45 * Math.cos(pt) + down, 0)
+        .multiply(this.dash0);
+    }
     // placement: roll on the round tyre, pitch about the loaded wheel
     const rt = 0.085,
       cph = Math.cos(ph),
@@ -821,7 +830,7 @@ export class BikeView {
     const m = this.m4;
     // slides are drawn a little wider than they are, or a phone screen would hide the start of one
     const psi = b.psi + s.out * side * 0.45;
-    m.makeRotationFromEuler(this.e.set(ph, -psi, pit + (b.slope || 0) * 1 - (b.crashed ? 0 : b.squat * 0.02), 'YZX'));
+    m.makeRotationFromEuler(this.e.set(ph, -psi, pit + (b.slope || 0) * 1, 'YZX'));
     const el = m.elements,
       sz = this.spec.size;
     if (sz !== 1) for (let i = 0; i < 11; i++) el[i] *= i < 8 ? sz : sz * this.spec.slim; // the smaller classes are shorter and slimmer

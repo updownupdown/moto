@@ -133,10 +133,29 @@ export function poseBike(P, st) {
     s = h < 0 ? -1 : 1,
     tk = st.tuck * (1 - a * 0.85),
     br = st.brake;
-  put(o, B.body, I, J, K, V(0, 0, 0));
+  // Suspension: the chassis sinks and pitches over wheels that stay on the road. How far each end has gone down, in metres:
+  const dv = st.dive || 0,
+    all = (st.sink || 0) + (st.bump || 0),
+    cf = 0.056 * max(0, dv) + 0.034 * Math.min(0, dv) + all,
+    sunk = -0.034 * max(0, dv) - 0.03 * Math.min(0, dv) + all * 0.8,
+    [fx, fy] = DIM.fw,
+    [bx, by] = DIM.rw,
+    pt = (sunk - cf) / (fx - bx),
+    ct = cos(pt),
+    sn0 = sin(pt),
+    down = -(cf * -bx + sunk * fx) / (fx - bx),
+    tip = v => V(v[0] * ct - v[1] * sn0, v[0] * sn0 + v[1] * ct, v[2]),
+    ride = p => V(p[0] * ct - (p[1] - 0.45) * sn0, p[0] * sn0 + (p[1] - 0.45) * ct + 0.45 + down, p[2]);
+  P.pt = pt;
+  P.down = down;
+  put(o, B.body, tip(I), tip(J), K, ride(V(0, 0, 0)));
   {
-    const sq = st.squat || 0;
-    put(o, B.swing, I, J, K, V(0, 0, 0));
+    // the swingarm turns about its pivot until its end is back at the axle
+    const a = (ride(V(bx, by, 0))[1] - by) / (-0.1 - bx),
+      c = cos(a + pt),
+      d = sin(a + pt),
+      q = ride(V(-0.1, 0.41, 0));
+    put(o, B.swing, V(c, d, 0), V(-d, c, 0), K, V(q[0] - (c * -0.1 - d * 0.41), q[1] - (d * -0.1 + c * 0.41), 0));
   }
   // steering about the raked axis through the head
   const ax = norm(V(-sin(DIM.rake), cos(DIM.rake), 0)),
@@ -152,21 +171,28 @@ export function poseBike(P, st) {
       );
     };
   const hp = V(DIM.head[0], DIM.head[1], 0),
-    fd = -(st.dive || 0) * 0.035,
-    X = rot(I),
-    Y = rot(J),
-    Z = rot(K),
+    X = tip(rot(I)),
+    Y = tip(rot(J)),
+    Z = tip(rot(K)),
     sp = v => {
       const r = rot(sub(v, hp));
       return V(r[0] + hp[0], r[1] + hp[1], r[2] + hp[2]);
     };
-  const org = sp(V(0, 0, 0));
-  put(o, B.steer, X, Y, Z, org);
+  const up0 = ride(sp(V(0, 0, 0)));
+  put(o, B.steer, X, Y, Z, up0);
+  // the lower half of the fork slides along it until the axle is where the road holds it
+  const org = V(up0[0], up0[1], up0[2]);
+  {
+    const ux = 0.398,
+      uy = -0.917,
+      d = (X[1] * fx + Y[1] * fy + up0[1] - fy) / (X[1] * ux + Y[1] * uy);
+    for (let q = 0; q < 3; q++) org[q] -= (X[q] * ux + Y[q] * uy) * d;
+  }
+  put(o, B.slider, X, Y, Z, org);
   const blur = st.speed > 13;
   {
     const cw = cos(st.spinF),
       sw = sin(st.spinF),
-      [fx, fy] = DIM.fw,
       lx = V(cw, sw, 0),
       ly = V(-sw, cw, 0),
       q = V(fx - cw * fx + sw * fy, fy - sw * fx - cw * fy, 0);
@@ -179,7 +205,7 @@ export function poseBike(P, st) {
       t = R(q);
     put(o, B.wf, R(lx), R(ly), Z, V(t[0] + org[0], t[1] + org[1], t[2] + org[2]));
     if (blur) put(o, B.blurF, X, Y, Z, org);
-    else put(o, B.blurF, V(0, 0, 0), V(0, 0, 0), V(0, 0, 0), sp(V(fx, fy, 0)));
+    else put(o, B.blurF, V(0, 0, 0), V(0, 0, 0), V(0, 0, 0), org);
   }
   spinZ(o, B.wr, st.spinR, ...DIM.rw);
   if (blur) put(o, B.blurR, I, J, K, V(0, 0, 0));
@@ -283,5 +309,20 @@ export function poseBike(P, st) {
     );
     put(o, R ? B.ftR : B.ftL, fb.x, fb.y, fb.z, V(kn.t[0], kn.t[1], kn.t[2]));
   }
+  // the rider goes with the chassis
+  if (pt || down)
+    for (let i = B.pelvis; i <= B.ftR; i++) {
+      const k = i * 16;
+      for (let q = 0; q < 12; q += 4) {
+        const x = o[k + q],
+          y = o[k + q + 1];
+        o[k + q] = x * ct - y * sn0;
+        o[k + q + 1] = x * sn0 + y * ct;
+      }
+      const x = o[k + 12],
+        y = o[k + 13] - 0.45;
+      o[k + 12] = x * ct - y * sn0;
+      o[k + 13] = x * sn0 + y * ct + 0.45 + down;
+    }
   return P;
 }
