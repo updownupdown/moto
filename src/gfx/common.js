@@ -30,6 +30,7 @@ export const U = {
   uTint: v3(1, 1, 1),
   uLamp: f(null), // light from the masts on the ground, seen from above (night only)
   uLampB: { value: new T.Vector4(0, 0, 1, 1) }, // where that picture lies: corner, and one over its size
+  uMast: { value: Array.from({ length: 6 }, () => new T.Vector4()) }, // the lamps nearest the eye, and how strongly each shows
   uMist: v3(0, 0, 1), // ground mist: density, the height it lies at, how quickly it thins above that
 };
 export const LIGHT = /* glsl */ `

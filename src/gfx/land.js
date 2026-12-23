@@ -27,7 +27,7 @@ export function groundMaterial(theme, track) {
 attribute vec4 aG; attribute vec4 aH; attribute vec2 aK; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN;
 void main(){ vG=aG; vH=aH; vK=aK; vW=position; vN=normal; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
     fragmentShader: /* glsl */ `precision highp float; ${LIGHT}
-uniform sampler2D uDet,uNoi; uniform float uHW,uStr,uTrap,uLandM; uniform vec3 uAsph,uG1,uG2,uGrav,uRun,uK1,uK2,uS1,uS2,uLand; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN;
+uniform sampler2D uDet,uNoi; uniform vec4 uMast[6]; uniform float uHW,uStr,uTrap,uLandM,uCloud; uniform vec3 uAsph,uG1,uG2,uGrav,uRun,uK1,uK2,uS1,uS2,uLand; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN;
 float band(float x,float a,float b,float w){ return smoothstep(a-w,a+w,x)*(1.-smoothstep(b-w,b+w,x)); }
 void main(){
   vec3 toP=vW-cameraPosition; float dist=length(toP); toP/=dist; vec3 n=normalize(vN);
@@ -36,7 +36,7 @@ void main(){
   vec2 uv=land?vW.xz:vec2(d,s); vec2 gx=dFdx(uv),gy=dFdy(uv); if(!land){ float sm=uSpeed*.011/(1.+dist*.02); gy.y+=(gy.y<0.?-1.:1.)*sm; }
   vec3 det=textureGrad(uDet,uv*.25,gx*.25,gy*.25).rgb, det2=textureGrad(uDet,uv*.071+.3,gx*.071,gy*.071).rgb;
   vec4 mac=texture2D(uNoi,vW.xz*.011), mac2=textureLod(uNoi,vW.xz*.0023+.4,1.);
-  float fd=abs(dFdx(d))+abs(dFdy(d))+1e-4, ad=abs(d), e=ad-uHW, gloss=0.; vec3 a;
+  float fd=abs(dFdx(d))+abs(dFdy(d))+1e-4, ad=abs(d), e=ad-uHW, gloss=0., polish=0.; vec3 a;
   float gm=clamp(mac.r*.75+mac2.g*.85-.3,0.,1.);
   vec3 grass=mix(uG1,uG2,gm)*(.42+.72*det.g+.42*det2.g);
   if(land){ if(uLandM>.5) grass=uLand*(.6+.45*det2.b+.35*mac.r); a=grass; }
@@ -52,7 +52,7 @@ void main(){
     float sg=s*.0043+.37, si=floor(sg), sh=fract(sin(si*12.9898+4.1)*437.5453), sj=fract(sh*17.31), fs=(abs(dFdx(s))+abs(dFdy(s)))*.0043;
     float sp1=fract(sin((si+1.)*12.9898+4.1)*437.5453); road*=mix(.90+.17*sh,.90+.17*sp1,smoothstep(1.-fs-.0002,1.,fract(sg)));
     road*=1.-band(abs(d+(sj-.5)*uHW*1.1),.0,.035,fd)*.35*step(.42,sh);
-    float rub=(line*.62+wide*.22)*(.35+.65*vG.w)*(.55+.75*str); road=mix(road,vec3(.018,.018,.020),clamp(rub,0.,.8)); gloss=1.;
+    float rub=(line*.62+wide*.22)*(.35+.65*vG.w)*(.55+.75*str); road=mix(road,vec3(.018,.018,.020),clamp(rub,0.,.8)); gloss=1.; polish=clamp(rub*1.1,0.,1.);
     float wl=band(ad,uHW-.34,uHW-.18,fd*.7); road=mix(road,vec3(.66)*(.75+.35*det.r)*(.78+.3*str),wl*(1.-.35*line));
     a=road;
     if(e>-.6){
@@ -71,10 +71,20 @@ void main(){
   float wet=uWet; if(uDry>.01&&kind<.5){ float q=(d-vG.z)/1.9, l=exp(-q*q)*smoothstep(-.35,.45,mac.r+.6*det2.r)*(1.-smoothstep(-.3,.1,e)), k=min(1.,uDry*1.5)*smoothstep(0.,.35,uWet); wet*=1.-uDry*l; a=mix(a*(1.-.6*k*gloss),uAsph*(1.12+.45*det.r),k*l*.9); }
   float puddle=0.; if(wet>.01&&gloss>.05){ puddle=smoothstep(.62-.25*wet,.80,mac.g*.6+mac2.r*.5)*wet; a*=mix(1.,.55,wet*min(1.,gloss*1.5)); }
   float L=lamps(vW), nl=lit(n,L); vec3 c=a*(uSunCol*nl+ambient(n)*dim(L));
-  // low-angle sheen
-  float nv=max(dot(n,-toP),0.), fr=pow(max(1.-nv,0.),5.); vec3 r=reflect(toP,n); float sp=pow(max(dot(r,uSun),0.),24.);
-  c+=gloss*(fr*.20*uHor+uSunCol*L*sp*.045*(.4+1.2*det.r))*(1.-wet*.5);
-  if(wet>.01){ vec3 rn=normalize(vec3(r.x+(det.r-.5)*.12*(1.-puddle),abs(r.y)+.02,r.z)); float f2=(.09+.85*fr)*wet*min(1.,gloss*1.5); c=mix(c,skyRefl(rn)*(.75+.25*puddle),clamp(f2*(.55+.45*puddle),0.,.9)); c+=uSunCol*pow(max(dot(rn,uSun),0.),180.)*.5*wet*gloss*(1.-.95*uRain*(1.-uNight)); if(uNight>.5){ float ls=abs(fract(s/29.+toP.x*.0)-.5)*2.; float lamp=smoothstep(.35,1.,ls)*smoothstep(uHW*.1,uHW*1.1,ad+(mac.r-.5)*4.); c+=uSunCol*gloss*wet*(.02+fr*(.10+.55*lamp))*(.55+.9*det.g); } }
+  // Sun on tarmac: stone chips polished by tyres throw it back at a low angle, so the road ahead lights up when you ride towards it.
+  // The racing line, coated in rubber, is smoother than the rest. Single chips twinkle close by.
+  float nv=max(dot(n,-toP),0.), fr=pow(max(1.-nv,0.),5.); vec3 r=reflect(toP,n);
+  if(gloss>.02){ float near=1.-smoothstep(6.,38.,dist); vec3 m=normalize(n+vec3(det.r-.5,0.,det.b-.5)*(.16+.30*near)), h=normalize(uSun-toP);
+    float al=mix(.34,.23,polish), a2=al*al, nh=max(dot(m,h),0.), q=nh*nh*(a2-1.)+1., s1=max(nl,.02), v1=max(nv,.012);
+    float lobe=a2/(q*q)*.5/(s1*(v1*(1.-al)+al)+v1*(s1*(1.-al)+al)), F=.04+.96*pow(1.-max(dot(uSun,h),0.),5.);
+    float tw=.72+near*1.5*smoothstep(.50,.85,det.b);
+    c+=gloss*(1.-wet*.7)*(fr*.20*uHor+uSunCol*L*min(lobe*F*nl*tw,3.)*mix(.8,.36,smoothstep(.45,.8,uCloud))); }
+  if(wet>.01){ vec3 rn=normalize(vec3(r.x+(det.r-.5)*.12*(1.-puddle),abs(r.y)+.02,r.z)); float f2=(.09+.85*fr)*wet*min(1.,gloss*1.5); c=mix(c,skyRefl(rn)*(.75+.25*puddle),clamp(f2*(.55+.45*puddle),0.,.9)); c+=uSunCol*pow(max(dot(rn,uSun),0.),180.)*.5*wet*gloss*(1.-.95*uRain*(1.-uNight)); }
+  // the nearest floodlights stand in the road as long streaks
+  if(uNight>.5&&gloss>.05){ float al=mix(mix(.36,.24,polish),mix(.17,.08,puddle),wet), a2=al*al, m=0.; vec3 k=normalize(n+vec3(det.r-.5,0.,det.b-.5)*mix(.14,.05,wet));
+    for(int i=0;i<6;i++){ vec3 l=uMast[i].xyz-vW; float ll=dot(l,l); l*=inversesqrt(ll); vec3 h=normalize(l-toP); float nh=max(dot(k,h),0.), q=nh*nh*(a2-1.)+1., s1=max(dot(n,l),.02), v1=max(nv,.012);
+      m+=uMast[i].w/(1.+ll*.0012)*a2/(q*q)*.5/(s1*(v1*(1.-al)+al)+v1*(s1*(1.-al)+al))*(.04+.96*pow(1.-max(dot(l,h),0.),5.))*s1; }
+    c+=uSunCol*gloss*min(m*.55,2.)*(.7+.6*det.g); }
   c=haze(c,toP,dist); gl_FragColor=vec4(c,1.); ${OUT} }`,
   });
 }

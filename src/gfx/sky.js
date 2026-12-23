@@ -79,7 +79,7 @@ export function applyTheme(th0, hour, track) {
   else if (th.dawn) U.uTint.value.set(1, 0.95, 0.89);
   else U.uTint.value.set(1, 1, 1);
   const a = (th.sun[0] * Math.PI) / 180,
-    e = (th.sun[1] * Math.PI) / 180;
+    e = (th.sun[1] * (th.night || th.dusk || th.dawn ? 1 : 0.8) * Math.PI) / 180; // by day, a sun low enough to light up the road ahead
   U.uSun.value.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
   const s = (k, h, m = 1) => U[k].value.copy(lin(h)).multiplyScalar(m);
   s('uSunCol', th.sunCol, th.sunI);

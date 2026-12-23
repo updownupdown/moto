@@ -111,6 +111,7 @@ export class World {
     const props = buildProps(tr, th, land, this.tex);
     g.add(props);
     this.lamps = props.userData.lamps || null;
+    this.near = null;
     this.sky = buildSky(th);
     g.add(this.sky);
     this.fx = new Particles();
@@ -312,8 +313,22 @@ export class World {
       z += dz * w;
     }
     const l = hypot(x, z);
-    if (l < 1e-6) return;
-    U.uSun.value.set((x / l) * 0.58, 0.8146, (z / l) * 0.58);
+    if (l > 1e-6) U.uSun.value.set((x / l) * 0.58, 0.8146, (z / l) * 0.58);
+    // the six nearest to the eye, fading out before another takes their place
+    const c = this.cam.position,
+      d = p => (p[0] - c.x) ** 2 + (p[2] - c.z) ** 2;
+    if (!this.near || this.nearN++ > 9) {
+      this.nearN = 0;
+      this.near = [...this.lamps].sort((a, b) => d(a) - d(b)).slice(0, 7);
+    }
+    let far = 1;
+    for (const p of this.near) far = max(far, d(p));
+    const L = U.uMast.value;
+    for (let i = 0; i < 6; i++) {
+      const p = this.near[i];
+      if (p) L[i].set(p[0], p[1] + 0.5, p[2], 1 - (d(p) / far) ** 2);
+      else L[i].w = 0;
+    }
   }
   // where the ghost was at this point of the lap: seconds ahead (+) or behind (-)
   ghostGap(race) {
