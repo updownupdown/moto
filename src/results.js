@@ -147,6 +147,11 @@ export function results() {
       d = L[L.indexOf(G.race.level) - 1];
     stats += `<br>${G.falls} falls. ${d ? `${LEVELS[d].name} is more forgiving, and Settings has riding help you can switch on` : 'The lessons under Challenges can help'}`;
   }
+  // alone at the back is no fun: point to the level where there is someone to race
+  else if (!G.race.dare && P === o.length && o.length > 4 && G.race.level !== 'rookie' && proj(me) - proj(o[P - 2]) > 12) {
+    const L = Object.keys(LEVELS);
+    stats += `<br>The field got away. Riders on ${LEVELS[L[L.indexOf(G.race.level) - 1]].name} are closer to this pace`;
+  }
   const top = G.race.study?.top;
   if (top && P > 1 && G.falls < 3) {
     const at = cornerAt(G.race.track, top.s, 10, 10);
