@@ -15,7 +15,7 @@ export class Track {
       this.tx[i] = dx / l; this.tz[i] = dz / l; this.slope[i] = (this.y[b] - this.y[a]) / (2 * this.ds);
     }
     for (let i = 0; i < n; i++) { let s = 0; for (let j = -4; j <= 4; j++) s += (this.slope[(i + j + 1 + n) % n] - this.slope[(i + j - 1 + n) % n]) / (2 * this.ds); this.kv[i] = s / 9; }
-    this.gravel = d.theme !== 'texas' && d.theme !== 'desertnight';
+    this.gravel = !['texas', 'desertnight', 'laurentian'].includes(d.theme);
     this._o = {};
   }
   wrap(s) { s %= this.len; return s < 0 ? s + this.len : s; }

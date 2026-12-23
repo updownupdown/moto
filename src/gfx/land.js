@@ -69,7 +69,7 @@ export class Land {
   }
   h(x, z, r = this.near(x, z)) {
     const f = smooth(8, 260, r.out), th = this.th; const hill = (fbm2(x * th.freq + 40, z * th.freq + 11, 4) - .46) * 2.0 * th.amp, big = (fbm2(x / 1500 + 7, z / 1500 + 3, 3) - .45) * th.amp * 1.5 * smooth(150, 900, r.out);
-    return r.h - .3 - .02 * Math.max(0, Math.min(r.out, 30)) + f * hill + big + smooth(2, 26, r.out) * (fbm2(x / 45, z / 45, 2) - .5) * 1.6;
+    return r.h - .3 - .02 * Math.max(0, Math.min(r.out, 30)) + f * hill + big + smooth(2, 26, r.out) * (fbm2(x / 45, z / 45, 2) - .5) * 1.6 - (th.water ? smooth(55, 135, r.out + fbm2(x / 170, z / 170, 3) * 90 - 45) * 9 : 0);
   }
 }
 
@@ -114,6 +114,8 @@ export function buildLand(track, theme, land) {
     const b = mk(), w = Math.min(TC, nx - ci), h = Math.min(TC, nz - cj); for (let j = 0; j <= h; j++) for (let i = 0; i <= w; i++) { const x = X0 + (ci + i) * cell, z = Z0 + (cj + j) * cell; b.p.push(x, H[(cj + j) * (nx + 1) + ci + i], z); b.g.push(999, 0, 0, 0); b.h.push(0, 0, 0, 0); b.k.push(3, 0); }
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const p = j * (w + 1) + i, q = p + w + 1; b.ix.push(p, q, p + 1, p + 1, q, q + 1); } fin(b);
   }
+  if (theme.water) { const w = new T.Mesh(new T.PlaneGeometry(16000, 16000).rotateX(-Math.PI / 2), waterMaterial()); w.position.set((x0 + x1) / 2, theme.water, (z0 + z1) / 2); w.renderOrder = 40; group.add(w); }
   return group;
 }
+const waterMaterial = () => new T.ShaderMaterial({ uniforms: U, vertexShader: `varying vec3 vW; void main(){ vW=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`, fragmentShader: `precision highp float; ${LIGHT} uniform sampler2D uNoi; varying vec3 vW; void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec2 q=vW.xz; vec2 r=(texture2D(uNoi,q*.021+uTime*.012).rg+texture2D(uNoi,q.yx*.053-uTime*.017).gr-1.)*.16/(1.+D*.004); vec3 n=normalize(vec3(r.x,1.,r.y)); float f=.03+.97*pow(1.-max(dot(n,-t),0.),5.); vec3 R=reflect(t,n); R.y=abs(R.y); vec3 c=mix(vec3(.018,.045,.05)*uSky*2.,skyRefl(R),f)+uSunCol*pow(max(dot(R,uSun),0.),220.)*1.6; c=haze(c,t,D*.6); gl_FragColor=vec4(c,1.); ${OUT} }` });
 export function gridSlot(i, t) { const row = i / 3 | 0, col = i % 3, pole = t.lerp(t.off, 0) >= 0 ? 1 : -1; return { s: -9 - row * 9 - col * 3, d: pole * (1 - col) * Math.min(3.6, t.hw * .55) }; }

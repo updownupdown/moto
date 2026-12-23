@@ -61,3 +61,7 @@ export class Race {
 }
 // rival pace that would match a given lap time
 export const paceFor = (race, lap) => clamp(pow(race.refTime / lap, 1.25), .55, 1.02);
+// medal times for a circuit and level: bronze, silver, gold
+const MEDAL = { rookie: [.72, .81, .90], club: [.79, .87, .94], pro: [.86, .92, .97], elite: [.88, .935, .98] };
+export const targets = (track, level, wet) => { const ref = track.speedProfile({ mu: 1.5 * LEVELS[level].grip * (wet ? .72 : 1), brake: 1.12, power: 212e3, cda: .295 }).lap * 1.03; return MEDAL[level].map(p => ref / pow(p, 1 / 1.25)); };
+export const medalFor = (T, t) => T.reduce((n, x) => n + (t <= x ? 1 : 0), 0);
