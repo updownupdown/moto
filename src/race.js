@@ -51,6 +51,8 @@ export class Race {
     this.lost = this.wide = this.rest = this.turned = 0;
     this.worn = this.helping = false;
     this.cool = 1;
+    this.quick = Infinity; // fastest lap of the race so far, and who holds it
+    this.quickId = -1;
     if (mixed) {
       this.toRain = random() < 0.6;
       this.rain = this.wet = this.toRain ? 0 : 1;
@@ -332,6 +334,11 @@ export class Race {
         r.laps.push(T);
         const clean = !r.dirty;
         if (T < r.best) r.best = T;
+        if (this.mode === 'race' && T < this.quick && !(r.me && r.again)) {
+          this.quick = T;
+          this.quickId = r.id;
+          if (r.laps.length > 1 && this.laps > 2) this.emit('quick', { r, t: T });
+        }
         if (r.me) this.emit('lap', { t: T, n: r.lap, clean, rec: this.rec, again: r.again });
         if (this.mode === 'race' && r.laps.length >= this.laps) {
           r.done = true;
@@ -542,7 +549,8 @@ export class Race {
         r.hold = 1.5 + random();
       }
       const room = near.me ? 4.6 : 3.4;
-      if (lat < (near.me ? 1.3 : 0.95) && nd < room + 1.6 + max(0, cl) * (near.me ? 1.35 : 1.1)) p.limit = o.vx + (nd - room) * 1.1;
+      if (lat < (near.me ? 1.3 : 0.95) && nd < room + 1.6 + max(0, cl) * (near.me ? 1.35 : 1.1))
+        p.limit = o.vx + (nd - room) * 1.1;
     } else if (r.hold <= 0 && this.t > 7) {
       p.offset += (r.base - p.offset) * min(1, dt * 0.7);
     }

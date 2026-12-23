@@ -880,7 +880,7 @@ function results() {
   o.forEach((r, i) => {
     const T = proj(r),
       T0 = proj(lead);
-    html += `<tr class="${r.me ? 'me' : ''}"><td class="num">${i + 1}</td><td><i style="background:${r.team.main}"></i>${r.team.name}${race.choice ? `<u class="cp ${r.tyre}"></u>` : ''}</td><td class="num">${i ? '+' + Math.max(0.01, T - T0).toFixed(2) : fmt(T, 2)}</td><td class="num">${isFinite(r.best) ? fmt(r.best, 2) : ''}</td>${champ ? `<td class="num">+${POINTS[i] || 0}</td>` : ''}</tr>`;
+    html += `<tr class="${r.me ? 'me' : ''}"><td class="num">${i + 1}</td><td><i style="background:${r.team.main}"></i>${r.team.name}${race.choice ? `<u class="cp ${r.tyre}"></u>` : ''}</td><td class="num">${i ? '+' + Math.max(0.01, T - T0).toFixed(2) : fmt(T, 2)}</td><td class="num${r.id === race.quickId ? ' fl' : ''}">${isFinite(r.best) ? fmt(r.best, 2) : ''}</td>${champ ? `<td class="num">+${POINTS[i] || 0}</td>` : ''}</tr>`;
   });
   if (race.dare) {
     const d = race.dare,
@@ -1386,6 +1386,9 @@ function events() {
     else if (t === 'down') {
       const at = cornerAt(race.track, d.b.p.s);
       hud.flag(`${d.team.name} is down${at ? ` at ${at}` : d.prog > race.me.prog ? ' ahead' : ''}`);
+    } else if (t === 'quick') {
+      if (d.r.me) setTimeout(() => mode === 'ride' && hud.flag('Fastest lap of the race', 1), 900);
+      else if (!race.me.done) hud.flag(`Fastest lap: ${d.r.team.name} ${fmt(d.t, 2)}`);
     } else if (t === 'limits') {
       if (d.n) hud.say('', `Track limits, warning ${d.n} of 3`, 2);
       else {

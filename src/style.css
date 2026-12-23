@@ -606,6 +606,10 @@ input[type='range'] {
   border-radius: 2px;
   margin-right: 8px;
 }
+.res tr td.fl {
+  color: #c9a2ff;
+  font-weight: 600;
+}
 .res .big {
   display: flex;
   align-items: baseline;

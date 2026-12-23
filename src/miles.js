@@ -15,6 +15,7 @@ export const MILES = [
   ['win', 'Win a race against five or more', win],
   ['clean', 'Win without leaving the track or falling', c => win(c) && !c.me.ever],
   ['close', 'Win by less than a quarter of a second', c => win(c) && c.margin < 0.25],
+  ['quick', 'Set the fastest lap of a race', c => c.end && c.n > 4 && c.race.quickId === c.me.id],
   ['six', 'Gain six places in one race', c => c.end && c.me.stat.up >= 6],
   ['rain', 'Win in the rain', c => win(c) && c.race.rain > 0.5 && !c.race.mixed],
   ['mixed', 'Win a race with changing weather', c => win(c) && c.race.mixed],
