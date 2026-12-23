@@ -135,11 +135,15 @@ export class RideCore {
     const road = p.surf < 2.5 && p.fall < 0.5 ? 1 : 0,
       dry = 1 - 0.72 * p.wet,
       roll = ease(2, 9, v) * road;
-    this.gGrowl = roll * dry * clamp(q * 0.9 + p.lean * 0.35 * p.usedF, 0, 1) * (0.45 + 0.55 * Math.min(1, v / 60));
+    this.gGrowl =
+      roll *
+      dry *
+      clamp(q * 0.9 + (p.lean / 1.05) ** 1.6 * (0.5 + 0.9 * Math.min(1, Math.max(p.usedF, p.usedR)) ** 2), 0, 1) *
+      (0.6 + 0.4 * Math.min(1, v / 60)); // the tyres are heard all through a corner, the more of their grip it takes
     const edge = Math.max(ease(0.72, 1.06, p.lim) * 0.6, ease(0.9, 1.35, p.usedF)),
       slip = clamp(Math.max(p.slipF * 4, (p.snatch - 0.12) * 1.1), 0, 1);
     // and long before that, a hum as the last of the grip is used in a lean
-    const hum = ease(0.72, 1, Math.max(p.usedF, p.usedR)) * ease(0.35, 0.8, p.lean) * 0.3;
+    const hum = ease(0.72, 1, Math.max(p.usedF, p.usedR)) * ease(0.35, 0.8, p.lean) * 0.5;
     this.gFront = roll * dry * clamp(edge * 0.55 + slip + hum, 0, 1);
     this.fFront = (330 + 190 * edge + 240 * slip + v * 1.1) * (1 - 0.15 * p.wet);
     this.skip = slip;
@@ -208,7 +212,7 @@ export class RideCore {
       // --- front tyre
       if (this.gGrowl > 0.001) {
         const tear = this.grain.run(nz) * (0.7 + 1.5 * Math.abs(this.rb[0].a)); // rough, never steady
-        mid += tear * this.gGrowl * 0.36;
+        mid += (tear * 0.36 + this.fb[2].run(n2) * 0.09) * this.gGrowl; // and the hiss of rubber peeling off stone
         low += this.grain.lo * this.gGrowl * 0.25;
       }
       if (this.gFront > 0.002) {

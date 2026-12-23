@@ -318,7 +318,7 @@ export class EngineCore {
         y +=
           (Math.sin(this.w1 * TAU) * 0.007 * hi + Math.sin(this.w2 * TAU) * 0.011 * (0.4 + 0.6 * ld + 0.9 * this.coast)) *
             (0.3 + 0.7 * hi) +
-          (nz - this.n2) * (0.006 + 0.04 * tick) * (0.4 + 0.6 * hi);
+          (nz - this.n2) * (0.014 + 0.07 * tick) * (0.55 + 0.45 * hi);
       }
       // the road under the bike sends a copy back a moment later, and that moment keeps changing
       this.sway += 0.9 / sr;
@@ -326,8 +326,8 @@ export class EngineCore {
       const w1 = Math.sin(this.sway),
         w2 = Math.sin(this.sway * 2.7),
         slow = Math.max(0, 1 - hi * 2.4),
-        dull = (0.24 + 0.46 * (0.5 * Math.max(ld, 0.75 * this.coast, slow) + 0.5 * hi)) * (1 - 0.22 * fc), // duller at a low, steady gas
-        loud = (0.5 + 2.2 * slow + 0.3 * ld + 0.45 * hi + 0.28 * this.coast + 0.5 * this.blip) * K.gain * (1 + 0.09 * strain);
+        dull = (0.36 + 0.36 * (0.5 * Math.max(ld, 0.75 * this.coast, slow) + 0.5 * hi)) * (1 - 0.22 * fc), // duller at a low, steady gas
+        loud = (0.66 + 2.2 * slow + 0.3 * ld + 0.29 * hi + 0.28 * this.coast + 0.5 * this.blip) * K.gain * (1 + 0.09 * strain);
       // two ears: each tailpipe leans to its own side, and the copy off the road reaches one ear before the other
       this.wide += ((this.two ? wd : 0) * 0.2 - this.wide) * 0.6;
       for (let q = 0; q < (right ? 2 : 1); q++) {
