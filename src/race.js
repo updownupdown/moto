@@ -2,6 +2,8 @@
 import { Bike, LEVELS, STEP } from './bike.js'; import { Pilot } from './pilot.js'; import { gridSlot } from './gfx/land.js'; import { store } from './store.js';
 const { abs, max, min, sin, cos, hypot, sign, round, floor, random, pow } = Math, clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 export const POINTS = [25, 20, 16, 13, 11, 10, 9, 8, 7, 6, 5, 4];
+// is somebody pushing this rider? 1 when a bike sits right behind
+const near2 = (R, r) => { for (const o of R.riders) if (o !== r) { const d = r.prog - o.prog; if (d > 0 && d < 12) return 1; } return 0; };
 export class Race {
   constructor(track, { mode = 'race', level = 'club', laps = 3, rivals = 11, wet = 0, mixed = false, teams, order } = {}) {
     Object.assign(this, { track, mode, level, laps, wet }); const A = LEVELS[level]; this.t = 0; this.phase = mode === 'race' ? 'grid' : 'go'; this.count = 0; this.riders = []; this.events = []; this.mixed = mixed; this.rain = wet; this.fast = 1; if (mixed) { this.toRain = random() < .6; this.rain = this.wet = this.toRain ? 0 : 1; this.gripRef = 1; } this.grip = 1 - .28 * this.wet; const nR = mode === 'race' ? rivals : 0;
@@ -9,7 +11,7 @@ export class Race {
     // the player starts mid-grid; rivals are spread around the player's own recent pace
     const slot = mode === 'race' ? min(nR, floor(nR * .6)) : 0; let k = 0; for (let g = 0; g <= nR; g++) { const me = g === slot; const team = me ? teams[0] : teams[1 + k++]; const b = new Bike(track, me ? A : { ...A, tc: 3, abs: 1, save: 2600, steer: 0, brake: 0 }); b.wet = this.grip; const r = { b, team, me, prog0: 0, prog: 0, lap: 0, lapStart: 0, laps: [], best: Infinity, done: false, time: 0, pos: g + 1, id: g, sect: [], hold: 0, contact: 0, safe: 0 };
       if (mode === 'race') { const s = gridSlot(g, track); b.reset(s.s, s.d, 0); r.prog0 = s.s; } else { b.reset(-220, track.lerp(track.off, -220), 45); r.prog0 = -220; }
-      r.prog = r.prog0; if (!me) { const u = nR > 1 ? (g < slot ? g / nR : (g - 1) / nR) : .5; r.talent = 1.045 - .10 * u + (random() - .5) * .012; r.pilot = new Pilot(b, { profile: ref }); r.base = (random() - .5) * .8; r.react = .12 + random() * .28; b.power = clamp(.90 + (skill - .75) * .45, .88, 1.0); } else this.me = r; this.riders.push(r); }
+      r.prog = r.prog0; if (!me) { const u = nR > 1 ? (g < slot ? g / nR : (g - 1) / nR) : .5; r.talent = 1.022 - .044 * clamp(u + (random() - .5) * .5, 0, 1); r.pilot = new Pilot(b, { profile: ref }); r.base = (random() - .5) * .8; r.react = .12 + random() * .28; b.power = clamp(.90 + (skill - .75) * .45, .88, 1.0); } else this.me = r; this.riders.push(r); }
     this.auto = null; this.order = [...this.riders];
     if (mode === 'race') { this.lights = 0; this.lightAt = 1.4; this.goAt = 1.4 + 5 * .62 + .7 + random() * 1.3; }
     this.rec = null; this.line = store.set.line === 'auto' ? A.line : store.set.line === 'on' ? 2 : 0;
@@ -46,7 +48,11 @@ export class Race {
   recover(r, dt) { const q = r.b; if (q.crashT > (r.me ? 3.1 : 3.4) && (q.cv < 6 || q.crashT > 4.5)) { const s = q.p.s, k = this.track.lerp(this.track.kl, s + 10); let d = this.track.lerp(this.track.off, s + 6); if (!r.me) d *= .6; const dist = q.dist, i = q.i; const g = Math.max(12, Math.min(26, this.track.lerp(this.refLap, s + 40) * .55)); const old = q.p.s; q.reset(s + 4, d, g); q.dist = dist + 4; r.safe = 2.5; if (r.me) { r.dirty = true; this.emit('back'); } } }
   // simple racecraft: look for gaps, don't run into people, hold a side once chosen
   brain(r, dt) {
-    const q = r.b, p = r.pilot, t = this.track, me = this.me; const band = this.level === 'elite' ? .0 : this.level === 'pro' ? .012 : .028; const lead = me.done ? 0 : clamp((me.prog - r.prog) / 500, -1, 1); p.pace = clamp(this.skill * r.talent * (1 + lead * band), .5, 1.03) * this.fast; p.limit = 1e9; if (r.done) p.pace *= .8;
+    const q = r.b, p = r.pilot, t = this.track, me = this.me; const band = this.level === 'elite' ? .0 : this.level === 'pro' ? .012 : .028; const lead = me.done ? 0 : clamp((me.prog - r.prog) / 500, -1, 1); p.pace = clamp(this.skill * r.talent * (1 + lead * band + .013 * sin(this.t / (9 + r.id) + r.id * 2.1)), .5, 1.03) * this.fast; p.limit = 1e9; if (r.done) p.pace *= .8;
+    // everyone gets it wrong now and then: too deep into a corner, or over the limit
+    if (r.err > 0) { r.err -= dt; p.pace *= 1.0 + .07 * min(1, r.err); r.hold = max(r.hold, .2); const o = sign(t.lerp(t.kl, q.p.s + 20)) || 1; p.offset += (-o * 3.4 - p.offset) * min(1, dt * 1.2); if (r.err <= 0) p.offset *= .5; }
+    else if (q.brk > .5 && q.vx > 30) { if (!r.zone) { r.zone = 1; const wild = .5 + this.wet + abs(near2(this, r)) * .8, u = random(); if (this.t > 12 && u < .0012 * wild) { r.fall = .9 + random() * .8; } else if (this.t > 12 && u < .016 * wild) r.err = 2.2; } } else if (q.brk < .1 && q.vx > 45) r.zone = 0;
+    if (r.fall > 0) { r.fall -= dt; if (r.fall <= 0 && abs(q.phi) > .5) { q.crash(random() < .6 ? 'lowside-front' : 'lowside'); if (!me.done && abs(me.prog - r.prog) < 700) this.emit('down', r); } else if (r.fall <= 0) r.fall = r.fall > -.05 && q.vx > 20 ? .3 : 0; }
     r.hold -= dt; const ln = t.lerp(t.off, q.p.s + 8); let near = null, nd = 1e9; for (const o of this.riders) if (o !== r && !o.b.crashed) { let ds = (o.prog - r.prog) % t.len; if (ds < -t.len / 2) ds += t.len; if (ds > t.len / 2) ds -= t.len; if (ds > .2 && ds < 6 + q.vx * .55 && ds < nd && abs(o.b.p.d - q.p.d) < 3) { nd = ds; near = o; } }
     if (this.t < 7) { p.offset = clamp(q.p.d - ln, -5, 5) * (this.t < 3.2 ? 1 : .985 ** (this.t * 2)); }
     if (near) { const o = near.b, cl = q.vx - o.vx, lat = abs(o.p.d - q.p.d); if (r.hold <= 0 && (cl > .4 || nd < 9) && nd < 5 + max(3, cl) * 2.2) { const k = t.lerp(t.kl, q.p.s + 30 + q.vx * .5), lim = t.hw - .9, a = o.p.d - 1.75, c = o.p.d + 1.75; let ca = abs(a - ln) + (a < -lim ? 9 : 0) + k * 60 + abs(a - q.p.d) * .4, cc = abs(c - ln) + (c > lim ? 9 : 0) - k * 60 + abs(c - q.p.d) * .4; p.offset = (ca < cc ? a : c) - ln; r.hold = 1.5 + random(); } if (lat < .95 && nd < 3.5 + max(0, cl) * .9) p.limit = o.vx - .5 + (nd - 2.4) * .8; }

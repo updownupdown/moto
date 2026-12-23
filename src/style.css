@@ -112,6 +112,8 @@ input[type=range]{width:100%;accent-color:var(--hot);height:32px;touch-action:no
 .tl2 svg{position:absolute;left:8px;right:8px;width:calc(100% - 16px);top:3px;height:10px}
 .rep .tm{min-width:44px;font-weight:600}
 /* riding */
+.flag{position:absolute;left:calc(18px + var(--sl));top:66px;padding:4px 11px 5px;border-radius:6px;background:#f4c330;color:#17130a;font-weight:600;font-size:17px;opacity:0;transition:opacity .25s;text-shadow:none!important}
+.flag.on{opacity:1}
 .fps{position:absolute;right:calc(14px + var(--sr));top:112px;font-size:14px;color:var(--dim)}
 .tow{position:absolute;left:calc(100% + 12px);bottom:2px;font-size:15px;color:var(--good);opacity:0;transition:opacity .3s;white-space:nowrap}
 .tow.on{opacity:1}
