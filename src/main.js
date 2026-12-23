@@ -426,6 +426,16 @@ function chase() {
   const T = race.goals || (race.goals = targets(race.track, race.level, race.wet, race.spec.id));
   return medalGhost(race, T[have], have + 1) || mine;
 }
+// what this round means for the season
+function stakes(pts) {
+  const L = Object.entries(pts).sort((a, b) => b[1] - a[1]),
+    i = L.findIndex(x => x[0] === 'You'),
+    n = x => `${x} point${x === 1 ? '' : 's'}`;
+  if (i < 0) return '';
+  if (i === 0)
+    return L[1] ? (L[0][1] > L[1][1] ? `You lead ${L[1][0]} by ${n(L[0][1] - L[1][1])}` : `Level on points with ${L[1][0]}`) : '';
+  return `${ord(i + 1)} in the season, ${n(L[i - 1][1] - L[i][1])} behind ${L[i - 1][0]}`;
+}
 // ---------- session
 async function start(intro = 0) {
   if (busy) return;
@@ -470,7 +480,7 @@ async function start(intro = 0) {
       aids: { ...help(), ...D?.aids },
       cls: machine(),
       tyre: D ? null : S.tyre,
-      intro,
+      intro: !solo && (sea || D) ? Math.max(intro, 1.2) : intro, // time to read what is at stake before the lights
     });
     race.quali = quali;
     race.dare = D;
@@ -490,7 +500,9 @@ async function start(intro = 0) {
     hud.show(true);
     hud.begin(race);
     if (gh?.medal) hud.say('', `The ${MEDALS[gh.medal].toLowerCase()} ghost laps in ${fmt(gh.t, 2)}`, 4);
-    if (D) hud.say(D.name, D.about, 3.2);
+    if (D) hud.say(D.name, D.about, race.lightAt ? race.lightAt - 0.3 : 3.2);
+    if (sea && !quali && !race.gamble)
+      hud.say(`Round ${sea.round + 1} of ${sea.cal.length}`, stakes(sea.pts), race.lightAt - 0.3);
     if (quali) hud.say('Qualifying', 'One flying lap sets your place on the grid', 4.5);
     world.r.compile(world.scene, world.cam);
     hold = race.gamble;

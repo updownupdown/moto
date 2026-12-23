@@ -199,7 +199,7 @@ export class Hud {
       this.t.lc = lc;
       this.leanD.setAttribute('fill', lc);
     }
-    if (race.phase === 'grid' && race.intro && !this.t.lit && race.count > race.intro + 0.9) {
+    if (race.phase === 'grid' && race.intro && !this.t.lit && race.count > race.intro + 1.1) {
       this.t.lit = 1;
       this.setLights(race.lights);
     }
