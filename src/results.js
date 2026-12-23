@@ -190,6 +190,11 @@ export function results() {
 
 // a stretch is over: time, medal and an instant retry
 export function dareDone(k) {
+  if (G.show) {
+    const R = G.race;
+    hud.say('Your turn', '', 1.4);
+    return setTimeout(() => G.race === R && G.mode === 'ride' && start(), 1300);
+  }
   const st = G.race.stretch,
     d = G.race.dare,
     ok = k === 'done',
@@ -223,16 +228,18 @@ export function dareDone(k) {
         L = les ? SCHOOL : DARES,
         i = L.indexOf(d);
       const v = el(
-          `<div class="veil" style="background:linear-gradient(90deg,rgba(8,9,11,.78),rgba(8,9,11,.25))"><div class="sheet res" style="background:rgba(18,21,26,.90)"><div class="big"><b>${ok ? say(x) : k === 'wide' ? 'Off track' : 'Down'}</b><span>${d.name}${ok ? `, ${m ? `${medal(m)}${MEDALS[m].toLowerCase()}` : 'no medal yet'}` : ''}<br>${ok ? (nx ? (les ? `${MEDALS[m + 1]} is ${say(nx)}${st.slow ? ', at a better pace' : ''}` : `${MEDALS[m + 1]} is ${nx.toFixed(2)}, ${(st.t - nx).toFixed(2)} to find`) : les ? 'You have this one' : `${(st.goals[2] - st.t).toFixed(2)} under gold`) : `Stay between the lines to ${les ? 'finish the lesson' : 'set a time'}`}${rec && b ? `<br><em>New best${les ? '' : ` by ${(b.x - st.t).toFixed(2)}`}</em>` : ''}</span></div><div class="acts"><button class="btn">Menu</button><button class="btn">Next ${les ? 'lesson' : 'challenge'}</button><button class="btn hot">Try again</button></div></div></div>`,
+          `<div class="veil" style="background:linear-gradient(90deg,rgba(8,9,11,.78),rgba(8,9,11,.25))"><div class="sheet res" style="background:rgba(18,21,26,.90)"><div class="big"><b>${ok ? say(x) : k === 'wide' ? 'Off track' : 'Down'}</b><span>${d.name}${ok ? `, ${m ? `${medal(m)}${MEDALS[m].toLowerCase()}` : 'no medal yet'}` : ''}<br>${ok ? (nx ? (les ? `${MEDALS[m + 1]} is ${say(nx)}${st.slow ? ', at a better pace' : ''}` : `${MEDALS[m + 1]} is ${nx.toFixed(2)}, ${(st.t - nx).toFixed(2)} to find`) : les ? 'You have this one' : `${(st.goals[2] - st.t).toFixed(2)} under gold`) : `Stay between the lines to ${les ? 'finish the lesson' : 'set a time'}`}${rec && b ? `<br><em>New best${les ? '' : ` by ${(b.x - st.t).toFixed(2)}`}</em>` : ''}</span></div><div class="acts"><button class="btn">Menu</button><button class="btn">Show me how</button><button class="btn">Next ${les ? 'lesson' : 'challenge'}</button><button class="btn hot">Try again</button></div></div></div>`,
         ),
         q = v.querySelectorAll('.btn');
       q[0].onclick = () => fade(menu);
-      q[1].onclick = () => {
+      q[1].hidden = m > 2;
+      q[1].onclick = () => start(0, true);
+      q[2].onclick = () => {
         S.dare = les ? (i + 1 < L.length ? 101 + i : 0) : (i + 1) % L.length;
         save();
         start();
       };
-      q[2].onclick = () => start();
+      q[3].onclick = () => start();
       ui.innerHTML = '';
       ui.append(v);
     },

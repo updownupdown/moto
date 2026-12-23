@@ -50,9 +50,21 @@ export class Input {
   get slot() {
     return { x0: store.set.swap ? 104 : innerWidth - 104, y0: Math.round(innerHeight * 0.56), fixed: 1 };
   }
+  // a demonstration: the thumbs on screen follow the controls given
+  play(o) {
+    const t = this.travel,
+      x0 = innerWidth * (store.set.swap ? 0.83 : 0.17),
+      y = innerHeight * 0.66,
+      { y0 } = this.slot;
+    this.L = { id: -1, x0, y0: y, x: x0 + o.steer * t.x, y };
+    this.R = { id: -1, ...this.slot, x: 0, y: y0 + (o.brk - o.thr) * t.y };
+    this.o = o;
+    return o;
+  }
   down(e) {
     if (!this.on) return;
     e.preventDefault();
+    if (this.tap) return this.tap();
     this.used = e.pointerType === 'mouse' ? 'mouse' : 'touch';
     const left = e.clientX < innerWidth / 2 !== store.set.swap,
       p = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };

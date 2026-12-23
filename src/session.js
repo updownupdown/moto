@@ -10,6 +10,7 @@ import { Lesson } from './school.js';
 import { Stretch } from './dares.js';
 import { medalGhost } from './ghost.js';
 import { Coach } from './coach.js';
+import { Show } from './show.js';
 import { compare, rivals } from './laps.js';
 import { check } from './miles.js';
 import { cornerAt } from './corners.js';
@@ -44,7 +45,8 @@ function stakes(pts) {
   return `${ord(i + 1)} in the season, ${n(L[i - 1][1] - L[i][1])} behind ${L[i - 1][0]}`;
 }
 
-export async function start(intro = 0) {
+// with show, an expert rides the challenge first
+export async function start(intro = 0, show = false) {
   if (G.busy) return;
   await fade(async () => {
     G.champ = S.mode === 'season';
@@ -79,13 +81,13 @@ export async function start(intro = 0) {
     G.race = new Race(tr, {
       mode: solo ? 'trial' : 'race',
       slot: D ? D.slot : sea?.grid?.slot,
-      level: S.level,
+      level: show ? 'club' : S.level,
       laps: D?.laps || S.laps,
       rivals: D?.rivals || (G.champ ? 11 : S.rivals),
       wet: wx() === 'wet' ? 1 : 0,
       mixed: wx() === 'mixed' && !solo,
       teams: T,
-      aids: { ...help(), ...D?.aids },
+      aids: { ...(show ? {} : help()), ...D?.aids },
       cls: machine(),
       tyre: D ? null : S.tyre,
       stock: !!D, // challenges are the same for everyone
@@ -94,8 +96,11 @@ export async function start(intro = 0) {
     G.race.quali = quali;
     G.race.dare = D;
     G.race.stretch = D && !D.race ? new (D.lesson ? Lesson : Stretch)(D, G.race) : null;
+    G.show = show && G.race.stretch ? new Show(G.race) : null;
+    input.L = input.R = null;
+    input.tap = G.show ? () => start() : null;
     G.race.coach = trial && !D ? new Coach(G.race) : null;
-    G.race.me.b.manual = S.gears === 'manual';
+    G.race.me.b.manual = S.gears === 'manual' && !G.show;
     G.tape = new Tape(G.race);
     G.back = G.race.mode === 'race' && !D ? new Rewind(G.race, LEVELS[S.level].back) : null;
     world.setRace(G.race);
@@ -110,7 +115,8 @@ export async function start(intro = 0) {
     hud.show(true);
     hud.begin(G.race, input);
     if (gh?.medal) hud.say('', `The ${MEDALS[gh.medal].toLowerCase()} ghost laps in ${fmt(gh.t, 2)}`, 4);
-    if (D) hud.say(D.name, D.about, G.race.lightAt ? G.race.lightAt - 0.3 : 3.2);
+    if (G.show) hud.say('Watch the thumbs', 'Tap the screen when you want to try', 4);
+    else if (D) hud.say(D.name, D.about, G.race.lightAt ? G.race.lightAt - 0.3 : 3.2);
     if (sea && !quali && !G.race.gamble)
       hud.say(`Round ${sea.round + 1} of ${sea.cal.length}`, stakes(sea.pts), G.race.lightAt - 0.3);
     if (!solo && !sea && !D && store.km && intro > 1 && !G.race.gamble) {
@@ -137,7 +143,7 @@ export function pause(p) {
     input.L = input.R = null;
     snd.pause(true);
     const v = el(
-        `<div class="veil"><div class="sheet pause"><h2>Paused</h2><button class="btn hot">Resume</button><button class="btn">${G.race.quali ? 'Skip to the race' : 'Restart'}</button><button class="btn">Rewind${G.back ? ` <small>${G.back.left} left</small>` : ''}</button><button class="btn">Replay</button><button class="btn">Study the lap</button><button class="btn">Settings</button><button class="btn">Quit to menu</button></div></div>`,
+        `<div class="veil"><div class="sheet pause"><h2>Paused</h2><button class="btn hot">Resume</button><button class="btn">${G.race.quali ? 'Skip to the race' : 'Restart'}</button><button class="btn">Rewind${G.back ? ` <small>${G.back.left} left</small>` : ''}</button><button class="btn">Replay</button><button class="btn">Study the lap</button><button class="btn">Show me how</button><button class="btn">Settings</button><button class="btn">Quit to menu</button></div></div>`,
       ),
       b = v.querySelectorAll('button');
     b[0].onclick = () => {
@@ -161,8 +167,14 @@ export function pause(p) {
     const laps = G.race.coach && rivals(G.race, G.race.lastLap);
     b[4].hidden = !laps;
     b[4].onclick = () => compare(G.race.track, laps.mine, laps.out);
-    b[5].onclick = () => settings();
-    b[6].onclick = () => {
+    b[5].hidden = !G.race.stretch || !!G.show;
+    b[5].onclick = () => {
+      snd.pause(false);
+      ui.innerHTML = '';
+      start(0, true);
+    };
+    b[6].onclick = () => settings();
+    b[7].onclick = () => {
       snd.pause(false);
       snd.quiet();
       fade(menu);

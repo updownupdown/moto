@@ -1299,7 +1299,7 @@ input[type='range'] {
   background: rgba(243, 241, 236, 0.5);
   border: 2px solid rgba(243, 241, 236, 0.9);
   transition:
-    box-shadow 0.12s,
+    outline-color 0.12s,
     border-color 0.12s;
 }
 /* a gauge next to each thumb, clear of the hand: beside the right one, above the left */
@@ -1388,15 +1388,13 @@ input[type='range'] {
 /* how much grip is left shows as a ring round the thumb: a thin one near the limit, a thick one past it */
 .pad.near .kn {
   border-color: var(--warn);
-  box-shadow:
-    0 0 0 22px rgba(244, 183, 64, 0.08),
-    0 0 0 24px rgba(244, 183, 64, 0.65);
+  outline: 2px solid rgba(244, 183, 64, 0.7);
+  outline-offset: 20px;
 }
 .pad.over .kn {
   border-color: var(--warn);
-  box-shadow:
-    0 0 0 22px rgba(244, 183, 64, 0.22),
-    0 0 0 29px rgba(244, 183, 64, 0.95);
+  outline: 7px solid rgba(244, 183, 64, 0.95);
+  outline-offset: 20px;
 }
 /* brake and gas beside the speed. The bar is what the bike gets, the notch what the thumb asks for */
 .ped {

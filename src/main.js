@@ -199,7 +199,7 @@ function tick(now) {
   if (!G.race || (G.busy && G.mode !== 'ride')) return;
   world.pace(ms);
   if (G.paused) return;
-  const inp = input.read(dt);
+  const inp = G.show && G.mode === 'ride' ? input.play(G.show.ride(dt)) : input.read(dt);
   if (G.race.demo) {
     if (G.mode === 'orbit') {
       G.race.me.b.rpm = 4200;
@@ -241,7 +241,7 @@ function tick(now) {
     }
     if (G.race.events.length) events();
     if (G.mode === 'ride') {
-      feel(G.race.me.b, dt * G.slow);
+      if (!G.show) feel(G.race.me.b, dt * G.slow);
       {
         const w = G.race.coach?.tick();
         if (w) {
@@ -257,10 +257,10 @@ function tick(now) {
         const k = G.race.stretch.tick();
         if (k === 'go') {
           if (!G.race.dare.lesson) hud.say('Go', '', 0.9);
-          buzz(30);
+          if (!G.show) buzz(30);
         } else if (k) dareDone(k);
         const h = !G.race.stretch.done && G.race.stretch.hint?.();
-        if (h) hud.say(h[1], h[2], 2.8);
+        if (h && !G.show) hud.say(h[1], h[2], 2.8);
       }
       sounds(dt);
       hud.update(dt, G.race, input);
