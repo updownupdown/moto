@@ -7,7 +7,7 @@ import { Land, buildLand } from './gfx/land.js';
 import { applyTheme, buildSky } from './gfx/sky.js';
 import { buildProps, shadeAt } from './gfx/props.js';
 import { BikeView } from './gfx/bikeview.js';
-import { Particles, Skids, Guide, Rain, Drops, Contacts } from './gfx/fx.js';
+import { Particles, Skids, Guide, Rain, Drops, Contacts, Flags } from './gfx/fx.js';
 import { TEAMS } from './gfx/teams.js';
 import { store, save, fmt } from './store.js';
 const { sin, cos, abs, max, min, atan2, hypot, exp, sign, PI } = Math,
@@ -98,7 +98,8 @@ export class World {
     this.rain = new Rain();
     this.drops = new Drops();
     this.contacts = new Contacts();
-    g.add(this.contacts.mesh, this.skids.mesh, this.guide.mesh, this.fx.mesh, this.rain.mesh, this.drops.mesh);
+    this.flags = new Flags();
+    g.add(this.flags.mesh, this.contacts.mesh, this.skids.mesh, this.guide.mesh, this.fx.mesh, this.rain.mesh, this.drops.mesh);
     this.scene.add(g);
     g.updateMatrixWorld(true);
     this.setWet(wet);
@@ -206,6 +207,7 @@ export class World {
       if (d < 90) this.effects(r, dt);
     }
     this.contacts.end();
+    this.flags.update(this.track, race.riders);
     const hide = mode === 'ride' && store.set.cam >= 2 && !me.crashed;
     {
       const m = race.me.view.pose.m;

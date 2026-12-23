@@ -576,6 +576,23 @@ export function buildProps(track, theme, land, tex) {
     }
   }
   // --- marshal posts
+  t.posts = []; // where a flag can be waved: position and road direction
+  const marshal = (s, d, col) => {
+    const u = at(s, d),
+      tt = [o.tx, o.tz],
+      rr = [-o.tz, o.tx],
+      b = ch(Math.round(t.wrap(s) / t.ds) % t.n),
+      y = u[1];
+    b.box([u[0] - tt[0] * 0.1, y, u[2] - tt[1] * 0.1], tt, rr, 0.15, 0.84, 0.17, [0.1, 0.1, 0.13]);
+    b.box([u[0] + tt[0] * 0.1, y, u[2] + tt[1] * 0.1], tt, rr, 0.15, 0.84, 0.17, [0.1, 0.1, 0.13]);
+    b.box([u[0], y + 0.82, u[2]], tt, rr, 0.44, 0.6, 0.24, col);
+    b.box([u[0] - tt[0] * 0.29, y + 0.86, u[2] - tt[1] * 0.29], tt, rr, 0.11, 0.54, 0.14, col);
+    b.box([u[0] + tt[0] * 0.29, y + 0.86, u[2] + tt[1] * 0.29], tt, rr, 0.11, 0.54, 0.14, col);
+    b.box([u[0], y + 1.45, u[2]], tt, rr, 0.2, 0.25, 0.21, [0.7, 0.52, 0.4]);
+    b.box([u[0], y + 1.64, u[2]], tt, rr, 0.23, 0.09, 0.25, [0.85, 0.85, 0.82]);
+    return { s: t.wrap(s), p: u, side: Math.sign(d), tx: tt[0], tz: tt[1] };
+  };
+  t.finishPost = marshal(7, -pitSide * Math.min(lim(2, -pitSide) - 0.7, hw + 2.6), [0.86, 0.87, 0.88]);
   for (const c of t.data.corners) {
     const s = c.a - 10,
       i = Math.round(t.wrap(s) / t.ds) % t.n,
@@ -586,22 +603,8 @@ export function buildProps(track, theme, land, tex) {
     ch(i).box(p, tt, rr, 2.2, 2.7, 2.0, [0.75, 0.3, 0.06]);
     ch(i).box(up(p, 2.7), tt, rr, 2.8, 0.15, 2.6, [0.8, 0.8, 0.8]);
     taken.push([p[0], p[2], 5]);
-    {
-      const m = (dx, col) => {
-        const u = at(s + dx, sd * (lim(i, sd) + 1.1)),
-          b = ch(i),
-          y = u[1];
-        b.box([u[0] - tt[0] * 0.1, y, u[2] - tt[1] * 0.1], tt, rr, 0.15, 0.84, 0.17, [0.1, 0.1, 0.13]);
-        b.box([u[0] + tt[0] * 0.1, y, u[2] + tt[1] * 0.1], tt, rr, 0.15, 0.84, 0.17, [0.1, 0.1, 0.13]);
-        b.box([u[0], y + 0.82, u[2]], tt, rr, 0.44, 0.6, 0.24, col);
-        b.box([u[0] - tt[0] * 0.29, y + 0.86, u[2] - tt[1] * 0.29], tt, rr, 0.11, 0.54, 0.14, col);
-        b.box([u[0] + tt[0] * 0.29, y + 0.86, u[2] + tt[1] * 0.29], tt, rr, 0.11, 0.54, 0.14, col);
-        b.box([u[0], y + 1.45, u[2]], tt, rr, 0.2, 0.25, 0.21, [0.7, 0.52, 0.4]);
-        b.box([u[0], y + 1.64, u[2]], tt, rr, 0.23, 0.09, 0.25, [0.85, 0.85, 0.82]);
-      };
-      m(4.2, [0.92, 0.32, 0.05]);
-      if (R() < 0.6) m(5.6, [0.92, 0.32, 0.05]);
-    }
+    t.posts.push(marshal(s + 4.2, sd * (lim(i, sd) + 1.1), [0.92, 0.32, 0.05]));
+    if (R() < 0.6) marshal(s + 5.6, sd * (lim(i, sd) + 1.1), [0.92, 0.32, 0.05]);
     if (R() < 0.55) {
       const q = at(c.s + 12, sd * (lim(i, sd) + 6.5)),
         t2 = [o.tx, o.tz],

@@ -347,3 +347,82 @@ export class Rain {
     this.o.z -= 0.6 * dt;
   }
 }
+
+// Flags in the hands of marshals: yellow before a fallen rider, chequered once the winner is home.
+export class Flags {
+  constructor() {
+    const v = [],
+      ix = [],
+      W = 10,
+      H = 4;
+    for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) v.push(i / W, j / H, 0);
+    for (let j = 0; j < H; j++)
+      for (let i = 0; i < W; i++) {
+        const a = j * (W + 1) + i;
+        ix.push(a, a + 1, a + W + 2, a, a + W + 2, a + W + 1);
+      }
+    const n = v.length / 3; // the stick
+    for (const [x, y] of [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ])
+      v.push(x, y, 1);
+    ix.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(v, 3));
+    geo.setIndex(ix);
+    geo.boundingSphere = new T.Sphere(new T.Vector3(), 1e9);
+    this.mesh = new T.Group();
+    this.list = [0, 0, 1].map(kind => {
+      const m = new T.Mesh(
+        geo,
+        new T.ShaderMaterial({
+          side: T.DoubleSide,
+          uniforms: { ...U, uP: { value: new T.Vector3() }, uD: { value: new T.Vector3(1, 0, 1) }, uK: { value: kind } },
+          vertexShader: `uniform vec3 uP,uD; uniform float uTime; varying vec2 vU; varying float vS,vL; varying vec3 vW;
+void main(){ float w=uTime*5.5, a=sin(w)*.62; vec2 side=vec2(-uD.y,uD.x)*-uD.z; // swings between the road and straight up
+ vec2 stick=vec2(sin(a+.35),cos(a+.35)); vS=position.z; vU=position.xy; vec2 q;
+ if(position.z>.5) q=stick*(position.y*1.55)+vec2(stick.y,-stick.x)*(position.x-.5)*.035;
+ else { float x=position.x; vec2 trail=vec2(cos(a),-sin(a))*mix(-1.,1.,smoothstep(-.6,.6,-cos(w))); q=stick*(.72+position.y*.80)+trail*x*1.05+vec2(0.,-.35*x*x); }
+ float r=position.z>.5?0.:sin(position.x*7.-uTime*13.)*.10*position.x; vL=.82+.9*r/.1*.16; vec3 p=uP+vec3(side.x*q.x,1.25+q.y,side.y*q.x)+vec3(uD.x,0.,uD.y)*r; vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+          fragmentShader: `precision highp float; ${LIGHT} uniform float uK; varying vec2 vU; varying float vS,vL; varying vec3 vW; void main(){ vec3 a=vS>.5?vec3(.55):vec3(.95,.66,.02); if(vS<.5&&uK>.5){ vec2 g=floor(vU*vec2(6.,5.)); a=mod(g.x+g.y,2.)<.5?vec3(.02):vec3(.85); } vec3 t=vW-cameraPosition; float D=length(t); vec3 c=a*vL*(uSunCol*.42+uSky*.75+vec3(.06)); c=haze(c,t/D,D); gl_FragColor=vec4(c,1.); ${OUT} }`,
+        }),
+      );
+      m.frustumCulled = false;
+      m.visible = false;
+      this.mesh.add(m);
+      return m;
+    });
+  }
+  place(m, q) {
+    m.visible = !!q;
+    if (!q) return;
+    m.material.uniforms.uP.value.fromArray(q.p);
+    m.material.uniforms.uD.value.set(q.tx, q.tz, q.side);
+  }
+  update(track, riders) {
+    const L = track.len,
+      hit = [];
+    let won = false;
+    for (const r of riders) {
+      if (r.done) won = true;
+      if (!r.b.crashed || hit.length > 1 || !track.posts?.length) continue;
+      const s = r.b.p.s ?? 0;
+      let best = null,
+        bd = 1e9;
+      for (const q of track.posts) {
+        const d = (s - q.s - 15 + 2 * L) % L;
+        if (d < bd) {
+          bd = d;
+          best = q;
+        }
+      }
+      if (best && !hit.includes(best)) hit.push(best);
+    }
+    this.place(this.list[0], hit[0]);
+    this.place(this.list[1], hit[1]);
+    this.place(this.list[2], won ? track.finishPost : null);
+  }
+}
