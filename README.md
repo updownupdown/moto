@@ -4,9 +4,9 @@ Realistic motorcycle racing in the browser, made for a phone held sideways. **[P
 
 ![A pack of bikes leaning through a corner](docs/race.webp)
 
-| Misty morning | Rain |
-| --- | --- |
-| ![Riders leaning into a corner under a low sun](docs/morning.webp) | ![Bikes reflected in a wet road](docs/rain.webp) |
+| Misty morning | Rain | Night |
+| --- | --- | --- |
+| ![Riders leaning into a corner under a low sun](docs/morning.webp) | ![Bikes reflected in a wet road](docs/rain.webp) | ![The pack under floodlights](docs/night.webp) |
 
 - **Controls:** left thumb slides sideways to lean, right thumb slides up for gas and down for brake. Keyboard (arrows) and gamepad work too.
 - **Riding model:** lean angle, load transfer, combined-slip tyres, wheelspin, tyre temperature and wear, wheelies and stoppies are simulated 480 times a second. Rivals ride the same model you do.
