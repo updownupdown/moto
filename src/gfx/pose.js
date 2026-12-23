@@ -226,7 +226,7 @@ export function poseBike(P, st) {
       ins = r * hh,
       inn = max(0, ins),
       out = max(0, -ins);
-    const sh = loc(ch, V(0.005, 0.425, r * 0.165)),
+    const sh = loc(ch, V(0.005, 0.41, r * 0.18)),
       S = V(cb[0] + sh[0], cb[1] + sh[1], cb[2] + sh[2]),
       g = sp(V(DIM.head[0] - 0.088, DIM.head[1] - 0.028, r * 0.285)),
       wr = V(g[0] - 0.055, g[1] + 0.022, g[2] + r * 0.012);

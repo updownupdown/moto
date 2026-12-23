@@ -1,6 +1,7 @@
 // The motorcycle and rider as one posable mesh. Bike space: x forward, y up, z right, origin on the ground between the wheels.
 // Every vertex follows one or two "bones"; bone matrices are computed in pose.js and passed straight to the shader.
 import * as T from '../../vendor/three.min.js';
+import { rider } from './ridermesh.js';
 export const BONE = {
   body: 0,
   steer: 1,
@@ -105,7 +106,7 @@ export class Mesher {
       }
     } else {
       this.c.push(1, 1, 1, 9);
-      this.m.push(mat.r ?? 0.2, 0.12);
+      this.m.push(mat.r ?? 0.2, mat.m ?? 0.12);
     }
     this.b.push(this.bone, b2 < 0 ? this.bone : b2, w);
     this.u.push(u, v);
@@ -390,28 +391,28 @@ export const REG = {
   back: [0.375, 0, 0.25, 0.5],
   helm: [0.625, 0, 0.375, 0.5],
 };
-const at = (r, u, v) => [r[0] + r[2] * (0.01 + 0.98 * clamp01(u)), r[1] + r[3] * (0.01 + 0.98 * clamp01(v))];
+export const at = (r, u, v) => [r[0] + r[2] * (0.01 + 0.98 * clamp01(u)), r[1] + r[3] * (0.01 + 0.98 * clamp01(v))];
 // fairing sides are painted by looking at the bike side-on: x from -1.0 to 1.0, y from .1 to 1.2
 const sideUV = (x, y, z) => at(z >= 0 ? REG.R : REG.L, z >= 0 ? (x + 1.0) / 2 : (1.0 - x) / 2, (y - 0.1) / 1.1);
 const topUV = (x, y, z) => at(REG.top, z / 0.6 + 0.5, (x + 1) / 2);
 
 // windscreen: one thin curved pane from the nose up to the rider's eyeline
 function screen(b, n) {
-  const row = (x, y, w, d) => [
-    [x - d, y - 0.075, -w],
-    [x - d * 0.35, y - 0.022, -w * 0.72],
+  const row = (x, y, w, d, h) => [
+    [x - d, y - h, -w],
+    [x - d * 0.35, y - h * 0.32, -w * 0.78],
     [x, y, 0],
-    [x - d * 0.35, y - 0.022, w * 0.72],
-    [x - d, y - 0.075, w],
+    [x - d * 0.35, y - h * 0.32, w * 0.78],
+    [x - d, y - h, w],
   ];
   b.bone = BONE.body;
   b.patch(
     [
-      row(0.74, 1.005, 0.075, 0.03),
-      row(0.665, 1.052, 0.118, 0.06),
-      row(0.565, 1.1, 0.142, 0.085),
-      row(0.47, 1.142, 0.148, 0.1),
-      row(0.4, 1.172, 0.138, 0.1),
+      row(0.81, 0.945, 0.07, 0.03, 0.03),
+      row(0.72, 1.003, 0.13, 0.06, 0.062),
+      row(0.6, 1.068, 0.165, 0.075, 0.1),
+      row(0.49, 1.125, 0.175, 0.075, 0.13),
+      row(0.415, 1.16, 0.165, 0.065, 0.145),
     ],
     Math.max(6, n(14)),
     Math.max(6, n(16)),
@@ -761,18 +762,26 @@ export function buildBike(q = 1, wings = true, make = 'felsina') {
       [0.06, 0.87, 0.165],
     ],
     [
-      [0.875, 0.8, 0.085],
-      [0.67, 0.8, 0.19],
-      [0.43, 0.8, 0.25],
-      [0.2, 0.78, 0.245],
-      [0.0, 0.735, 0.195],
+      [0.875, 0.81, 0.085],
+      [0.67, 0.815, 0.2],
+      [0.43, 0.82, 0.258],
+      [0.2, 0.8, 0.252],
+      [0.01, 0.755, 0.2],
+    ],
+    // tucked in under the shoulder, to carry air back along the side
+    [
+      [0.75, 0.735, 0.1],
+      [0.6, 0.72, 0.165],
+      [0.4, 0.71, 0.198],
+      [0.175, 0.69, 0.198],
+      [-0.03, 0.66, 0.165],
     ],
     [
-      [0.64, 0.665, 0.15],
-      [0.54, 0.63, 0.205],
-      [0.37, 0.6, 0.24],
-      [0.15, 0.58, 0.238],
-      [-0.07, 0.565, 0.19],
+      [0.61, 0.62, 0.155],
+      [0.52, 0.595, 0.212],
+      [0.36, 0.575, 0.25],
+      [0.14, 0.56, 0.246],
+      [-0.075, 0.55, 0.195],
     ],
     [
       [0.53, 0.47, 0.14],
@@ -796,18 +805,36 @@ export function buildBike(q = 1, wings = true, make = 'felsina') {
       [-0.18, 0.185, 0],
     ],
   ];
-  b.patch(side, n(22), n(18), P, { ...uvS, mirror: true });
+  b.patch(side, n(26), n(18), P, { ...uvS, mirror: true });
+  if (mid) {
+    // the shoulder overhangs a duct that lets warm air out along the side
+    const duct = (h, z) => [
+      [0.6, 0.735 + h * 0.2, 0.178 + z],
+      [0.5, 0.728 + h * 0.8, 0.196 + z],
+      [0.38, 0.722 + h, 0.214 + z],
+      [0.25, 0.712 + h, 0.22 + z],
+      [0.13, 0.7 + h * 0.8, 0.216 + z],
+      [0.05, 0.688 + h * 0.2, 0.2 + z],
+    ];
+    b.patch([duct(0.028, 0.012), duct(0.006, 0.002), duct(-0.02, 0.006)], n(6), n(16), 'black', { mirror: true });
+    // radiator, seen past the front wheel
+    b.box([0.47, 0.5, 0], [0.012, 0.17, 0.15], 'dark', 0.28);
+    for (let i = 0; i < (hi ? 9 : 3); i++) {
+      const f = hi ? i / 8 : i / 2;
+      b.box([0.438 + f * 0.09, 0.37 + f * 0.28, 0], [0.006, 0.0035, 0.145], 'alu', 0.28);
+    }
+  }
   // nose, screen
   const nose = (x, top, bot, w, e = 2.2) => ({ c: [x, (top + bot) / 2, 0], a: [0, 0, w], b: [0, (top - bot) / 2, 0], e });
   b.rings(
     [
-      nose(0.965, 0.872, 0.842, 0.03),
-      nose(0.93, 0.905, 0.805, 0.082),
-      nose(0.84, 0.965, 0.765, 0.145),
-      nose(0.72, 1.03, 0.745, 0.182),
-      nose(0.58, 1.075, 0.74, 0.205),
-      nose(0.46, 1.09, 0.76, 0.214),
-      nose(0.36, 1.06, 0.82, 0.19),
+      nose(0.965, 0.872, 0.836, 0.036),
+      nose(0.935, 0.896, 0.8, 0.088),
+      nose(0.84, 0.94, 0.758, 0.148, 2.4),
+      nose(0.72, 0.985, 0.74, 0.186, 2.5),
+      nose(0.58, 1.022, 0.735, 0.21, 2.6),
+      nose(0.47, 1.036, 0.755, 0.216, 2.6),
+      nose(0.41, 1.03, 0.79, 0.206, 2.6),
     ],
     n(26),
     P,
@@ -860,12 +887,12 @@ export function buildBike(q = 1, wings = true, make = 'felsina') {
       // one ribbon that leaves the nose, turns down and comes back to the fairing
       b.rings(
         [
-          { c: [0.76, 0.9, s * 0.13], a: [0.07, -0.012, 0], b: [0, 0.008, 0] },
-          { c: [0.72, 0.905, s * 0.25], a: [0.066, -0.012, 0], b: [0, 0.008, 0] },
-          { c: [0.69, 0.86, s * 0.33], a: [0.062, -0.012, 0], b: [0, 0.004, s * 0.007] },
-          { c: [0.665, 0.77, s * 0.335], a: [0.06, -0.012, 0], b: [0, 0.002, s * 0.008] },
-          { c: [0.64, 0.7, s * 0.27], a: [0.06, -0.012, 0], b: [0, -0.007, s * 0.004] },
-          { c: [0.62, 0.68, s * 0.18], a: [0.062, -0.012, 0], b: [0, -0.008, 0] },
+          { c: [0.76, 0.885, s * 0.13], a: [0.062, -0.01, 0], b: [0, 0.006, 0] },
+          { c: [0.725, 0.878, s * 0.25], a: [0.052, -0.01, 0], b: [0, 0.006, 0] },
+          { c: [0.695, 0.845, s * 0.315], a: [0.045, -0.01, 0], b: [0, 0.003, s * 0.005] },
+          { c: [0.67, 0.775, s * 0.318], a: [0.043, -0.01, 0], b: [0, 0.001, s * 0.006] },
+          { c: [0.645, 0.725, s * 0.265], a: [0.045, -0.01, 0], b: [0, -0.005, s * 0.003] },
+          { c: [0.62, 0.71, s * 0.17], a: [0.05, -0.01, 0], b: [0, -0.006, 0] },
         ],
         n(8),
         'second',
@@ -1086,200 +1113,6 @@ export function buildBike(q = 1, wings = true, make = 'felsina') {
       'ti',
     );
   }
-  // ===== rider =====
-  // torso: bind space origin at the hips, +y along the spine, x towards the chest
-  b.bone = BONE.pelvis;
-  const wT = f => {
-    const w = Math.max(0, Math.min(1, (f - 0.22) / 0.5));
-    return [BONE.chest, w * w * (3 - 2 * w)];
-  };
-  b.rings(
-    [
-      { c: [-0.02, -0.1, 0], a: [0, 0, 0.105], b: [0.085, 0, 0], e: 2.3 },
-      { c: [-0.035, -0.02, 0], a: [0, 0, 0.168], b: [0.125, 0, 0], e: 2.4 },
-      { c: [-0.02, 0.08, 0], a: [0, 0, 0.165], b: [0.118, 0, 0], e: 2.4 },
-      { c: [0, 0.2, 0], a: [0, 0, 0.152], b: [0.108, 0, 0], e: 2.4 },
-      { c: [0, 0.32, 0], a: [0, 0, 0.182], b: [0.12, 0, 0], e: 2.4 },
-      { c: [-0.005, 0.42, 0], a: [0, 0, 0.195], b: [0.118, 0, 0], e: 2.5 },
-      { c: [-0.01, 0.485, 0], a: [0, 0, 0.135], b: [0.095, 0, 0], e: 2.2 },
-      { c: [0, 0.53, 0], a: [0, 0, 0.062], b: [0.062, 0, 0] },
-    ],
-    n(26),
-    P0,
-    {
-      sub: hi ? 3 : 1,
-      weights: wT,
-      uv: (x, y, z) => at(REG.back, x < 0 ? 0.5 + (z / 0.42) * 0.9 : 0.02, x < 0 ? (y + 0.12) / 0.66 : (y + 0.12) / 0.66),
-    },
-  );
-  b.bone = BONE.chest;
-  b.rings(
-    [
-      { c: [-0.095, 0.28, 0], a: [0, 0, 0.05], b: [0.01, 0, 0] },
-      { c: [-0.115, 0.36, 0], a: [0, 0, 0.078], b: [0.032, 0, 0] },
-      { c: [-0.115, 0.46, 0], a: [0, 0, 0.072], b: [0.055, 0, 0] },
-      { c: [-0.09, 0.56, 0], a: [0, 0, 0.045], b: [0.045, 0, 0] },
-      { c: [-0.07, 0.6, 0], a: [0, 0, 0.015], b: [0.02, 0, 0] },
-    ],
-    n(16),
-    'suit2',
-    { sub: hi ? 3 : 1 },
-  );
-  // helmet: origin at the base of the skull
-  b.bone = BONE.head;
-  {
-    const st = b.p.length / 3,
-      A = n(36),
-      B = n(24),
-      H = [0.02, 0.115, 0];
-    for (let j = 0; j <= B; j++) {
-      const v = j / B,
-        ph = (v - 0.5) * Math.PI;
-      for (let i = 0; i <= A; i++) {
-        const u = i / A,
-          th = (u - 0.5) * 6.28319;
-        let x = Math.cos(th) * Math.cos(ph),
-          y = Math.sin(ph),
-          z = Math.sin(th) * Math.cos(ph);
-        const front = Math.max(0, x),
-          chin = Math.max(0, -y);
-        let rx = 0.152 + 0.03 * front * chin * 1.6,
-          rz = 0.124,
-          r2 = 0.14;
-        if (y < 0) r2 = 0.128;
-        const back = Math.max(0, -x);
-        y = y * r2 + back * back * 0.018 * (y > 0 ? 1 : 0);
-        b.vert(H[0] + x * rx + back * -0.012, H[1] + Math.max(y, -0.115), H[2] + z * rz, { r: 0.1 }, ...at(REG.helm, 1 - u, v));
-      }
-    }
-    for (let j = 0; j < B; j++)
-      for (let i = 0; i < A; i++) {
-        const a = st + j * (A + 1) + i,
-          c = a + A + 1;
-        b.tri(a, c, a + 1);
-        b.tri(a + 1, c, c + 1);
-      }
-    b.rings(
-      [
-        { c: [-0.06, 0.225, 0], a: [0, 0, 0.07], b: [0.02, 0.012, 0] },
-        { c: [-0.15, 0.205, 0], a: [0, 0, 0.062], b: [0.02, 0.012, 0] },
-        { c: [-0.205, 0.185, 0], a: [0, 0, 0.045], b: [0.004, 0.006, 0] },
-      ],
-      n(12),
-      'accent',
-      { sub: 2 },
-    );
-  }
-  // limbs: bind space joint at origin, pointing down -y; second segment follows the lower bone
-  const limb = (bu, bl, L1, L2, rs, mat, blend, tag, s) => {
-    b.bone = bu;
-    const tot = L1 + L2;
-    b.rings(
-      rs.map(([f, a, c, ox = 0, oz = 0]) => ({ c: [ox, -f * tot, oz], a: [a, 0, 0], b: [0, 0, c], e: 2.15 })),
-      n(16),
-      mat,
-      {
-        sub: hi ? 3 : 1,
-        uv: (x, y, z, f, v) => [tag - y / tot, s > 0 ? v : 1 - v],
-        weights: (f, q2) => {
-          const w = Math.max(0, Math.min(1, (-q2[1] - L1 + blend) / (2 * blend)));
-          return [bl, w * w * (3 - 2 * w)];
-        },
-      },
-    );
-  };
-  for (const s of [-1, 1]) {
-    const Rr = s > 0;
-    limb(
-      Rr ? BONE.uaR : BONE.uaL,
-      Rr ? BONE.faR : BONE.faL,
-      DIM.L1a,
-      DIM.L2a,
-      [
-        [-0.05, 0.035, 0.035],
-        [0.0, 0.066, 0.062],
-        [0.12, 0.064, 0.058],
-        [0.32, 0.054, 0.05],
-        [0.5, 0.049, 0.047],
-        [0.6, 0.052, 0.048],
-        [0.78, 0.043, 0.041],
-        [1.0, 0.033, 0.032],
-      ],
-      f => (f < 0.3 ? 'suit2' : 'suit'),
-      0.06,
-      2,
-      s,
-    );
-    limb(
-      Rr ? BONE.thR : BONE.thL,
-      Rr ? BONE.shR : BONE.shL,
-      DIM.L1l,
-      DIM.L2l,
-      [
-        [-0.05, 0.06, 0.06],
-        [0.0, 0.098, 0.092],
-        [0.14, 0.098, 0.09],
-        [0.32, 0.08, 0.074],
-        [0.47, 0.062, 0.06],
-        [0.53, 0.061, 0.058],
-        [0.64, 0.064, 0.056, -0.012],
-        [0.8, 0.05, 0.046, -0.008],
-        [0.95, 0.04, 0.038],
-      ],
-      f => (f > 0.47 && f < 0.6 ? 'suit2' : f > 0.74 ? 'boot' : 'suit'),
-      0.07,
-      4,
-      s,
-    );
-    b.bone = Rr ? BONE.shR : BONE.shL;
-    b.rings(
-      [
-        { c: [0.005, -DIM.L1l - 0.02, s * 0.052], a: [0.036, 0, 0], b: [0, 0.055, 0], e: 2.6 },
-        { c: [0.005, -DIM.L1l - 0.02, s * 0.078], a: [0.028, 0, 0], b: [0, 0.044, 0], e: 2.6 },
-      ],
-      n(12),
-      'puck',
-    );
-    if (mid)
-      b.rings(
-        [
-          { c: [0.052, -DIM.L1l - 0.1, 0], a: [0.012, 0, 0], b: [0, 0, 0.034] },
-          { c: [0.056, -DIM.L1l - 0.22, 0], a: [0.014, 0, 0], b: [0, 0, 0.032] },
-          { c: [0.044, -DIM.L1l - 0.36, 0], a: [0.012, 0, 0], b: [0, 0, 0.026] },
-        ],
-        n(8),
-        'boot',
-        { sub: 2 },
-      );
-    b.bone = Rr ? BONE.ftR : BONE.ftL;
-    b.rings(
-      [
-        { c: [-0.055, -0.035, 0], a: [0, 0.025, 0], b: [0, 0, 0.025] },
-        { c: [-0.035, -0.02, 0], a: [0, 0.05, 0], b: [0, 0, 0.036] },
-        { c: [0.03, -0.018, 0], a: [0, 0.055, 0], b: [0, 0, 0.04] },
-        { c: [0.11, -0.038, 0], a: [0, 0.036, 0], b: [0, 0, 0.044] },
-        { c: [0.18, -0.048, 0], a: [0, 0.026, 0], b: [0, 0, 0.04] },
-        { c: [0.215, -0.05, 0], a: [0, 0.014, 0], b: [0, 0, 0.022] },
-      ],
-      n(14),
-      'boot',
-      { sub: hi ? 2 : 1 },
-    );
-    b.box([0.07, -0.072, 0], [0.13, 0.006, 0.036], 'black');
-    b.bone = Rr ? BONE.haR : BONE.haL;
-    b.rings(
-      [
-        { c: [-0.05, 0.01, 0], a: [0, 0.032, 0], b: [0, 0, 0.034] },
-        { c: [0, 0.012, 0], a: [0, 0.036, 0], b: [0, 0, 0.046] },
-        { c: [0.042, 0.0, 0], a: [0, 0.034, 0], b: [0, 0, 0.046] },
-        { c: [0.05, -0.035, 0], a: [0.02, 0.016, 0], b: [0, 0, 0.042] },
-        { c: [0.018, -0.045, 0], a: [0.006, 0.012, 0], b: [0, 0, 0.036] },
-      ],
-      n(12),
-      'glove',
-      { sub: hi ? 2 : 1 },
-    );
-  }
+  rider(b, n, hi, mid);
   return b.geometry();
 }
-const P0 = { r: 0.46 };

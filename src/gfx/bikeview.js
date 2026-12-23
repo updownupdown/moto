@@ -3,6 +3,7 @@ import { MAKES } from '../makes.js';
 import * as T from '../../vendor/three.min.js';
 import { U, LIGHT, DRIFT, PICTURE, OUT, lin } from './common.js';
 import { buildBike, buildGlass, NB } from './bikemesh.js';
+import { VISOR } from './ridermesh.js';
 import { makePose, poseBike, poseLoose } from './pose.js';
 import { store } from '../store.js';
 import { TOP } from '../classes.js';
@@ -130,6 +131,109 @@ const dark = c => {
   const v = lin(c);
   return v.x * 0.3 + v.y * 0.6 + v.z * 0.1 < 0.2;
 };
+// mirror coatings that visors come in: blue, bronze, smoke, red and green
+const COATS = ['#8a5a1e', '#5a5d64', '#3a62a0', '#7a2026', '#28694e'];
+// The helmet's paint, unrolled: u runs around the head (the middle is the front), v from the rim to the crown.
+function paintHelmet(g, team, s, a, ink) {
+  const H = [640, 256, 384, 256],
+    X = u => H[0] + u * H[2],
+    Y = v => H[1] + (1 - v) * H[3],
+    shape = (col, ...p) => {
+      g.fillStyle = col;
+      g.beginPath();
+      p.forEach((q, i) =>
+        q.length === 2
+          ? g[i ? 'lineTo' : 'moveTo'](X(q[0]), Y(q[1]))
+          : g.bezierCurveTo(X(q[0]), Y(q[1]), X(q[2]), Y(q[3]), X(q[4]), Y(q[5])),
+      );
+      g.fill();
+    },
+    both = (col, ...p) => {
+      shape(col, ...p);
+      shape(col, ...p.map(q => q.map((x, i) => (i % 2 ? x : 1 - x))));
+    };
+  g.save();
+  g.beginPath();
+  g.rect(...H);
+  g.clip();
+  g.fillStyle = team.helm || team.main;
+  g.fillRect(...H);
+  // crown and a sweep down behind the visor
+  shape(
+    s,
+    [0, 0.74],
+    [0.12, 0.8, 0.2, 0.62, 0.3, 0.64],
+    [0.4, 0.68, 0.45, 0.72, 0.5, 0.72],
+    [0.55, 0.72, 0.6, 0.68, 0.7, 0.64],
+    [0.8, 0.62, 0.88, 0.8, 1, 0.74],
+    [1, 1],
+    [0, 1],
+  );
+  both(s, [0, 0.0], [0, 0.3], [0.08, 0.26, 0.16, 0.12, 0.3, 0.1], [0.38, 0.09, 0.42, 0.06, 0.44, 0]);
+  both(
+    a,
+    [0, 0.3],
+    [0.08, 0.26, 0.16, 0.12, 0.3, 0.1],
+    [0.36, 0.093, 0.4, 0.07, 0.43, 0.03],
+    [0.4, 0.1, 0.36, 0.13, 0.3, 0.14],
+    [0.18, 0.16, 0.09, 0.31, 0, 0.345],
+  );
+  both(
+    a,
+    [0, 0.74],
+    [0.12, 0.8, 0.2, 0.62, 0.3, 0.64],
+    [0.4, 0.68, 0.45, 0.72, 0.5, 0.72],
+    [0.5, 0.7],
+    [0.45, 0.7, 0.4, 0.655, 0.3, 0.612],
+    [0.2, 0.59, 0.11, 0.76, 0, 0.705],
+  );
+  g.fillStyle = team.ink2 || ink;
+  g.font = 'italic 900 38px Arial';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  for (const u of [0.135, 0.865]) g.fillText(String(team.num), X(u), Y(0.42));
+  // the seal around the visor, then the visor itself: a mirrored coating, darker towards the lower edge
+  const edge = o => {
+    g.beginPath();
+    for (let k = 0; k <= 40; k++) {
+      const t = k / 20 - 1;
+      g.lineTo(X(0.5 + (t * (VISOR.half + o * 1.5)) / 6.283), Y(VISOR.high(t) + o));
+    }
+    for (let k = 40; k >= 0; k--) {
+      const t = k / 20 - 1;
+      g.lineTo(X(0.5 + (t * (VISOR.half + o * 1.5)) / 6.283), Y(VISOR.low(t) - o));
+    }
+    g.closePath();
+  };
+  g.fillStyle = '#08090b';
+  edge(0.022);
+  g.fill();
+  edge(0);
+  const q = g.createLinearGradient(0, Y(0.57), 0, Y(0.26)),
+    tint = team.visor || COATS[(team.num || 0) % COATS.length];
+  g.fillStyle = '#07090d';
+  g.fill();
+  q.addColorStop(0, tint);
+  q.addColorStop(0.45, tint);
+  q.addColorStop(1, 'rgba(8,10,14,.35)');
+  g.fillStyle = q;
+  g.fill();
+  // intakes: a slot in the chin, one at each side of it, and two above the brow
+  const slot = (u, v, w, h) => {
+    g.fillStyle = '#060708';
+    g.beginPath();
+    g.roundRect(X(u) - w / 2, Y(v) - h / 2, w, h, h / 2);
+    g.fill();
+  };
+  slot(0.48, 0.155, 11, 6);
+  slot(0.52, 0.155, 11, 6);
+  for (const d of [-1, 1]) {
+    slot(0.5 + d * 0.1, 0.14, 15, 4);
+    slot(0.5 + d * 0.055, 0.665, 14, 4);
+    slot(0.5 + d * 0.38, 0.62, 16, 4);
+  }
+  g.restore();
+}
 export function liveryTexture(team, size = 1024) {
   const c = document.createElement('canvas');
   c.width = size;
@@ -426,44 +530,7 @@ export function liveryTexture(team, size = 1024) {
     while (g.measureText(nm).width > 128 && px > 9);
     g.fillText(nm, B[0] + 128, B[1] + 212);
   }
-  // helmet: u around (centre = front), v bottom to top
-  const Hh = [640, 256, 384, 256],
-    hx = u => Hh[0] + u * Hh[2],
-    hy = v => Hh[1] + (1 - v) * Hh[3];
-  g.save();
-  g.beginPath();
-  g.rect(...Hh);
-  g.clip();
-  g.fillStyle = team.helm || m;
-  g.fillRect(...Hh);
-  g.fillStyle = s;
-  g.beginPath();
-  g.moveTo(hx(0), hy(0.62));
-  g.bezierCurveTo(hx(0.25), hy(0.95), hx(0.4), hy(0.7), hx(0.5), hy(0.98));
-  g.bezierCurveTo(hx(0.6), hy(0.7), hx(0.75), hy(0.95), hx(1), hy(0.62));
-  g.lineTo(hx(1), hy(0.74));
-  g.lineTo(hx(1), hy(1));
-  g.lineTo(hx(0), hy(1));
-  g.fill();
-  g.fillStyle = a;
-  g.fillRect(hx(0), hy(0.42), Hh[2], 9);
-  g.fillStyle = team.ink2 || ink;
-  g.font = '900 34px Arial';
-  g.fillText(String(team.num), hx(0.16), hy(0.57));
-  g.fillText(String(team.num), hx(0.84), hy(0.57));
-  g.fillStyle = '#0a0c10';
-  g.beginPath();
-  g.moveTo(hx(0.27), hy(0.6));
-  g.quadraticCurveTo(hx(0.5), hy(0.74), hx(0.73), hy(0.6));
-  g.lineTo(hx(0.71), hy(0.47));
-  g.quadraticCurveTo(hx(0.5), hy(0.42), hx(0.29), hy(0.47));
-  g.fill();
-  const q = g.createLinearGradient(0, hy(0.7), 0, hy(0.45));
-  q.addColorStop(0, team.visor || 'rgba(60,110,190,.75)');
-  q.addColorStop(1, 'rgba(10,12,18,.2)');
-  g.fillStyle = q;
-  g.fill();
-  g.restore();
+  paintHelmet(g, team, s, a, ink);
   const t = new T.CanvasTexture(c);
   t.colorSpace = T.SRGBColorSpace;
   t.anisotropy = size > 600 ? 4 : 1;
