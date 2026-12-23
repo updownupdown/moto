@@ -39,6 +39,7 @@ export const LEVELS = {
     tail: 0,
     name: 'Rookie',
     grip: 1.16,
+    guard: 0.9,
     steer: 0.55,
     brake: 1,
     tc: 1.7,
@@ -46,7 +47,7 @@ export const LEVELS = {
     save: 2600,
     line: 2,
     pace: 0.68,
-    blurb: 'Brakes help you, steering leans in, hard to fall off',
+    blurb: 'Helps you brake and stay on the road. Hard to fall off',
   },
   club: {
     back: 3,
@@ -62,6 +63,7 @@ export const LEVELS = {
     tail: 0.018,
     name: 'Club',
     grip: 1.08,
+    guard: 0.35,
     steer: 0.28,
     brake: 0,
     tc: 1,
@@ -306,6 +308,13 @@ export class Bike {
       const near = clamp(1.6 - (abs(this.p.d) / this.t.hw) * 0.6, 0, 1),
         as = this.assist;
       want = clamp(want * (1 - A.steer * 0.25) + as * A.steer * near, -lm, lm);
+      if (A.guard) {
+        // a hand on your shoulder: if the bike is about to run out of road, the help grows until it isn't
+        const T = 0.85,
+          run = v * sin(this.hrel + atan2(this.vy, v)),
+          then = this.p.d + run * T + 0.5 * (G * tan(want) - v * v * this.t.lerp(this.t.k, this.p.s + v * T * 0.5)) * T * T;
+        want += (as - want) * A.guard * clamp((abs(then) - this.t.hw + 0.9) / 1.8, 0, 1);
+      }
     }
     this.steer = lm > 0.01 ? want / lm : 0;
     const rate = (2.9 - 1.15 * clamp(v / 85, 0, 1)) * S.flick; // rad/s, heavier at speed (gyroscopic)
