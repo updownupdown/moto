@@ -34,7 +34,7 @@ void main(){
   vec3 toP=vW-cameraPosition; float dist=length(toP); toP/=dist; vec3 n=normalize(vN);
   float d=vG.x,s=vG.y,kind=vK.x; bool land=kind>2.5;
   // speed smears the surface along the direction of travel
-  vec2 uv=land?vW.xz:vec2(d,s); vec2 gx=dFdx(uv),gy=dFdy(uv); if(!land){ float sm=uSpeed*.011/(1.+dist*.02); gy.y+=(gy.y<0.?-1.:1.)*sm; }
+  vec2 uv=land?vW.xz:vec2(d,s); vec2 gx=dFdx(uv),gy=dFdy(uv); if(!land){ float sm=uMove*.011/(1.+dist*.02); gy.y+=(gy.y<0.?-1.:1.)*sm; }
   vec3 det=textureGrad(uDet,uv*.25,gx*.25,gy*.25).rgb, det2=textureGrad(uDet,uv*.071+.3,gx*.071,gy*.071).rgb;
   vec4 mac=texture2D(uNoi,vW.xz*.011), mac2=textureLod(uNoi,vW.xz*.0023+.4,1.);
   float fd=abs(dFdx(d))+abs(dFdy(d))+1e-4, ad=abs(d), e=ad-uHW, gloss=0., polish=0.; vec3 a;
@@ -43,10 +43,10 @@ void main(){
   if(land){ if(uLandM>.5) grass=uLand*(.6+.45*det2.b+.35*mac.r); a=grass; }
   else if(kind>1.5){ a=vec3(.72)*(.72+.45*det.r)*mix(.55,1.,smoothstep(.25,.6,mac.g+det2.r*.4)); gloss=.5; }
   else if(kind>.5){ // kerb
-    float fs=abs(dFdx(s))+abs(dFdy(s))+uSpeed*.006; float q=sin(s*3.14159/1.25); float w=smoothstep(-fs*2.6,fs*2.6,q); a=mix(uK1,uK2,mix(w,.5,clamp(fs*.55,0.,1.)));
+    float fs=abs(dFdx(s))+abs(dFdy(s))+uMove*.006; float q=sin(s*3.14159/1.25); float w=smoothstep(-fs*2.6,fs*2.6,q); a=mix(uK1,uK2,mix(w,.5,clamp(fs*.55,0.,1.)));
     a*=(.72+.4*det.r)*(.8+.3*mac.g); a=mix(a,vec3(.035),.55*(1.-smoothstep(.0,.75,vK.y))*vG.w*texture2D(uNoi,vec2(d*.7,s*.01)).b); gloss=.6;
     // cast concrete: sawtooth ridges across the kerb, worn bright on top and dirty in the grooves
-    { vec3 p1=dFdx(vW),p2=dFdy(vW); float s1=dFdx(s),s2=dFdy(s); vec3 tg=s1*cross(p2,n)+s2*cross(n,p1); float tl=length(tg); float rd=fract(s*1.6), k=1.-smoothstep(.10,.34,(abs(s1)+abs(s2)+uSpeed*.006)*1.6);
+    { vec3 p1=dFdx(vW),p2=dFdy(vW); float s1=dFdx(s),s2=dFdy(s); vec3 tg=s1*cross(p2,n)+s2*cross(n,p1); float tl=length(tg); float rd=fract(s*1.6), k=1.-smoothstep(.10,.34,(abs(s1)+abs(s2)+uMove*.006)*1.6);
       if(tl>1e-9&&k>.01){ tg/=tl; float up=smoothstep(.0,.72,rd)*(1.-smoothstep(.80,1.,rd)); float sl=rd<.76?-.22:.9; n=normalize(n+tg*sl*k*sign(dot(cross(p1,p2),n))); a*=mix(1.,.66+.42*up,k); }
       a=mix(a,a*vec3(.72,.68,.62),(1.-smoothstep(.25,.6,mac2.r+det2.g*.3))*.5); } }
   else {

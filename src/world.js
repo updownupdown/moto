@@ -249,6 +249,7 @@ export class World {
     this.fx.mesh.material.uniforms.uPx.value = this.px2;
     if (this.pod) this.pod.g.visible = mode === 'podium';
     if (mode === 'podium') for (const v of this.views) v.g.visible = false;
+    this.riding = mode === 'ride';
     this.contacts.begin();
     for (const r of race.riders) {
       const q = r.b,
@@ -312,6 +313,14 @@ export class World {
       this.rain.update(dt, this.rvx, this.rvz);
     }
     U.uSpeed.value = lerp(U.uSpeed.value, mode === 'ride' ? me.vx : me.vx * 0.5, 0.2);
+    {
+      // a camera standing by the track sees the road sharp; one that rides along sees it streak
+      const p = this.cam.position,
+        o = (this.eye ||= p.clone()),
+        e = mode === 'ride' ? me.vx : dt > 0 ? min(100, hypot(p.x - o.x, p.z - o.z) / dt) : 0;
+      o.copy(p);
+      U.uMove.value = lerp(U.uMove.value, e, mode === 'ride' ? 0.2 : 0.35);
+    }
     // the eye adapts: it closes a little when the sun is in the picture, and opens in the shade of the trees
     if (!this.theme.night) {
       const m = this.cam.matrixWorld.elements,
@@ -508,22 +517,27 @@ export class World {
       this.dust(rx, y, rz, b, clamp(v / 30, 0.2, 1));
       this.clod(rx, y, rz, b.psi, v * 0.5, b.surf === 4);
     }
-    if (this.wet > 0.15 && road && v > 14 && Math.random() < dt * (r.me ? 45 : 70) * this.wet * (1 - U.uDry.value))
+    if (this.wet > 0.15 && road && v > 14 && Math.random() < dt * (r.me ? 45 : 70) * this.wet * (1 - U.uDry.value)) {
+      // a plume off the back wheel: it climbs, spreads and hangs in the air for whoever is behind
+      const k = clamp((v - 14) / 50, 0, 1),
+        own = r.me && this.riding, // your own must not hide the road from you
+        u = Math.random() * v * dt;
       F.add(
-        rx - c * 0.3,
-        y + 0.15,
-        rz - s * 0.3,
-        c * v * 0.55 + (Math.random() - 0.5) * 2,
-        1.4,
-        s * v * 0.55 + (Math.random() - 0.5) * 2,
-        0.3,
-        2.6,
-        0.5,
+        rx - c * (0.35 + u),
+        y + 0.2 + 0.25 * k,
+        rz - s * (0.35 + u),
+        c * v * (own ? 0.55 : 0.32) + (Math.random() - 0.5) * 3,
+        1.3 + 2.2 * k * Math.random(),
+        s * v * (own ? 0.55 : 0.32) + (Math.random() - 0.5) * 3,
+        0.35,
+        own ? 2.6 : 2.6 + 3 * k,
+        own ? 0.5 : 0.6 + 0.6 * k,
         0.85,
         0.88,
         0.92,
-        0.12 * clamp(v / 40, 0.3, 1),
+        own ? 0.12 * clamp(v / 40, 0.3, 1) : 0.12 + 0.22 * k,
       );
+    }
     if (r.me && abs(b.phi) > 1.06 && v > 18 && Math.random() < dt * 14) {
       const g = sign(b.phi);
       F.add(b.x - s * g * 0.55, y + 0.02, b.z + c * g * 0.55, c * v * 0.5, 1, s * v * 0.5, 0.02, 0, 0.25, 1, 1, 1, 2);

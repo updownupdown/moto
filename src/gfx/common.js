@@ -18,6 +18,7 @@ export const U = {
   uWet: f(0),
   uDry: f(0), // how far the racing line has dried ahead of the rest
   uSpeed: f(0),
+  uMove: f(0), // how fast the eye itself passes over the ground
   uNight: f(0),
   uDet: f(null),
   uNoi: f(null),
@@ -34,7 +35,7 @@ export const U = {
   uMist: v3(0, 0, 1), // ground mist: density, the height it lies at, how quickly it thins above that
 };
 export const LIGHT = /* glsl */ `
-uniform vec3 uSun,uSunCol,uSky,uGnd,uFogCol,uFogSun,uZen,uHor,uHead,uMist; uniform float uFogD,uTime,uWet,uDry,uSpeed,uNight,uExp,uRain;
+uniform vec3 uSun,uSunCol,uSky,uGnd,uFogCol,uFogSun,uZen,uHor,uHead,uMist; uniform float uFogD,uTime,uWet,uDry,uSpeed,uMove,uNight,uExp,uRain;
 uniform sampler2D uLamp; uniform vec4 uLampB;
 // strength of the floodlights at a point: 1 is well lit, 0 is out in the dark
 float lamps(vec3 w){ return uNight>.5?texture2D(uLamp,(w.xz-uLampB.xy)*uLampB.zw).r*2.:1.; }
