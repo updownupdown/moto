@@ -2,11 +2,11 @@
 
 Realistic motorcycle racing in the browser, made for a phone held sideways. **[Play it](https://updownupdown.github.io/moto/)**
 
-![A pack of bikes leaning through a corner](docs/race.webp)
+![A pack of bikes leaning through a corner at sunset](docs/race.webp)
 
 | Misty morning | Rain | Night |
 | --- | --- | --- |
-| ![Riders leaning into a corner under a low sun](docs/morning.webp) | ![Bikes reflected in a wet road](docs/rain.webp) | ![The pack under floodlights](docs/night.webp) |
+| ![A rider at full lean on a misty morning](docs/morning.webp) | ![Bikes reflected in a wet road](docs/rain.webp) | ![The pack under floodlights](docs/night.webp) |
 
 - **Controls:** left thumb slides sideways to lean, right thumb slides up for gas and down for brake. Keyboard (arrows) and gamepad work too.
 - **Riding model:** lean angle, load transfer, combined-slip tyres, wheelspin, slides, highsides, tyre temperature and wear, wheelies and stoppies are simulated 480 times a second. Brake into a corner and the loaded front turns in quicker, open the gas and it goes light. Rivals ride the same model you do.
