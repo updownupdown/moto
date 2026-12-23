@@ -551,7 +551,7 @@ export function liveryTexture(team, size = 1024) {
 // the marking on the sidewall tells the compound
 const BAND = { soft: '#d8202a', medium: '#f0c21c', hard: '#e9e9e4', wet: '#2f7fe0' };
 export class BikeView {
-  constructor(team, { hero = false, ghost = false, spec = TOP } = {}) {
+  constructor(team, { hero = false, ghost = false, spec = TOP, fine = false } = {}) {
     this.spec = spec;
     this.wings = spec === TOP;
     this.make = MAKES[team.make] ? team.make : 'felsina';
@@ -565,7 +565,7 @@ export class BikeView {
     const u = {
       ...U,
       uB: { value: this.pose.m },
-      uLiv: { value: liveryTexture(team, hero ? 1024 : 512) },
+      uLiv: { value: liveryTexture(team, (hero ? 1024 : 512) * (fine ? 2 : 1)) },
       uPal: {
         value: [
           new T.Vector3(1, 1, 1),

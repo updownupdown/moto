@@ -231,8 +231,9 @@ export class World {
       this.scene.remove(v.g);
       for (const m of v.g.children) retire(m.material, this.r);
     }
+    const fine = !this.lean() && store.set.gfx !== 'medium'; // paint that stays crisp when a bike is right beside you
     this.views = race.riders.map(r => {
-      const v = new BikeView(r.team, { hero: r.me, spec: race.spec });
+      const v = new BikeView(r.team, { hero: r.me, spec: race.spec, fine });
       v.shoe(race.wet || r.gum === 'rain' ? 'wet' : r.tyre);
       this.scene.add(v.g);
       r.view = v;

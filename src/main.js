@@ -153,7 +153,7 @@ function feel(b, dt) {
     wasPast = past;
   }
   // a grabbed brake: the front chatters because the weight has not arrived yet
-  if (b.snatch > 0.4 && !b.crashed && b.vx > 14 && G.race.phase === 'go' && !G.race.stretch) {
+  if (b.a.deep && b.snatch > 0.4 && !b.crashed && b.vx > 14 && G.race.phase === 'go' && !G.race.stretch) {
     grab += dt;
     if (grab > 0.45) teach('squeeze', 3, 'Squeeze the brake', 'Past the white mark the front chatters and you stop later', 2.6);
   } else if (b.greed > 0.5 && !b.crashed && b.vx > 14 && G.race.phase === 'go' && !G.race.stretch) {
