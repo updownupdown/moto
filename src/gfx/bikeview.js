@@ -100,12 +100,12 @@ void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 n=normalize
  float g=1.-max(-t.y,0.), al=uWet*(1.-.85*uDry)*(.12+.30*g*g+.22*pud)*exp(-vK*.75)*(.65+.7*rip)*smoothstep(70.,30.,D);
  gl_FragColor=vec4(haze(c,t,D),clamp(al,0.,.75)); ${OUT} }`,
   });
-let GLASS = null;
+const GLASS = {};
 let GEO = {};
-export const geometry = (q, wings = true) => {
-  const k = q + (wings ? '' : 'n');
+export const geometry = (q, wings = true, make = 'felsina') => {
+  const k = make + q + (wings ? '' : 'n');
   if (!GEO[k]) {
-    GEO[k] = buildBike(q, wings);
+    GEO[k] = buildBike(q, wings, make);
     GEO[k].userData.keep = true;
   }
   return GEO[k];
@@ -461,6 +461,7 @@ export class BikeView {
   constructor(team, { hero = false, ghost = false, spec = TOP } = {}) {
     this.spec = spec;
     this.wings = spec === TOP;
+    this.make = MAKES[team.make] ? team.make : 'felsina';
     this.pose = makePose();
     this.g = new T.Group();
     this.g.matrixAutoUpdate = false;
@@ -502,13 +503,13 @@ export class BikeView {
     const sm = shadowMat();
     sm.vertexShader = 'uniform vec4 uPl; uniform vec3 uSun; varying float vK;\n' + sm.vertexShader;
     sm.uniforms = u;
-    this.mesh = new T.Mesh(geometry(hero ? 1 : 0.5, this.wings), mm);
-    this.sh = new T.Mesh(geometry(hero ? 0.5 : 0.25, this.wings), sm);
+    this.mesh = new T.Mesh(geometry(hero ? 1 : 0.5, this.wings, this.make), mm);
+    this.sh = new T.Mesh(geometry(hero ? 0.5 : 0.25, this.wings, this.make), sm);
     this.sh.renderOrder = 8;
     this.mir = [true, false].map(first => {
       const rm = mirrorMat(first);
       rm.uniforms = u;
-      const m = new T.Mesh(geometry(hero ? 0.5 : 0.25, this.wings), rm);
+      const m = new T.Mesh(geometry(hero ? 0.5 : 0.25, this.wings, this.make), rm);
       m.renderOrder = first ? 6 : 7;
       m.visible = false;
       return m;
@@ -521,9 +522,9 @@ export class BikeView {
       gm.uniforms = u;
       gm.transparent = true;
       gm.depthWrite = false;
-      GLASS = GLASS || buildGlass();
-      GLASS.userData.keep = true;
-      const gl = new T.Mesh(GLASS, gm);
+      const pane = (GLASS[this.make] ||= buildGlass(this.make));
+      pane.userData.keep = true;
+      const gl = new T.Mesh(pane, gm);
       gl.renderOrder = 90;
       L.push(gl);
       const c = (this.dc = document.createElement('canvas'));
@@ -618,15 +619,21 @@ export class BikeView {
     for (const m of this.mir) m.visible = U.uWet.value > 0.12 && d < 70;
     if (this.hero) return;
     const q = d < 8 ? 1 : d < 30 ? 0.5 : 0.25,
-      g = geometry(q, this.wings);
+      g = this.shape(q);
     if (this.mesh.geometry !== g) {
       this.mesh.geometry = g;
-      this.sh.geometry = geometry(d < 16 ? 0.5 : 0.25, this.wings);
+      this.sh.geometry = geometry(d < 16 ? 0.5 : 0.25, this.wings, this.make);
     }
     this.sh.visible = d < 140;
   }
   shoe(kind) {
     this.u.uBand.value = lin(BAND[kind] || BAND.medium);
+  }
+  // full detail for a rival close by is built ahead of time; until then the simpler one does
+  shape(q) {
+    return q === 1 && !GEO[this.make + 1 + (this.wings ? '' : 'n')]
+      ? geometry(0.5, this.wings, this.make)
+      : geometry(q, this.wings, this.make);
   }
   // b: physics state (Bike or anything with the same fields); gy: ground height, n: ground tilt
   update(b, dt, gy = b.y) {

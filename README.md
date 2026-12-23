@@ -11,7 +11,7 @@ Realistic motorcycle racing in the browser, made for a phone held sideways. **[P
 - **Controls:** left thumb slides sideways to lean, right thumb slides up for gas and down for brake. Keyboard (arrows) and gamepad work too.
 - **Riding model:** lean angle, load transfer, combined-slip tyres, wheelspin, slides, highsides, tyre temperature and wear, wheelies and stoppies are simulated 480 times a second. Rivals ride the same model you do.
 - **Circuits:** twenty-four, from public centreline data with hand-written elevation.
-- **Makes:** five invented factories, each with its own engine note, strength and price. Felsina has power, Hamana turns, Mattig brakes, Veneta is slippery, Akatsuki has no weakness.
+- **Makes:** five invented factories, each with its own shape, engine note, strength and price. Felsina has power, Hamana turns, Mattig brakes, Veneta is slippery, Akatsuki has no weakness.
 - **Bikes:** three classes with their own weight, power, gearing, sound and records: a 250 single (60 hp), a 765 triple (140 hp) and the 1000 prototype (290 hp).
 - **Garage:** gearing, wings, ride height and engine braking for each bike, with top speed, acceleration and braking measured on the spot by the same riding model.
 - **Tyres:** soft, medium or hard for dry races. Soft is quickest early and fades, hard comes good late, and rivals make their own choice.

@@ -41,6 +41,10 @@ const M = {
   tyre: [0.018, 0.018, 0.019, 0.72, 0],
   rim: [0.05, 0.05, 0.055, 0.35, 0.8],
   rimG: [0.42, 0.27, 0.07, 0.32, 0.9],
+  rimB: [0.03, 0.09, 0.3, 0.3, 0.85],
+  rimS: [0.5, 0.51, 0.53, 0.3, 0.9],
+  rimW: [0.78, 0.78, 0.76, 0.35, 0.1],
+  lattice: [0.75, 0.2, 0.03, 0.35, 0.2],
   spoke: [0.045, 0.045, 0.05, 0.35, 0.7],
   carbon: [0.025, 0.026, 0.028, 0.28, 0.2],
   alu: [0.52, 0.53, 0.55, 0.34, 1],
@@ -59,6 +63,21 @@ const M = {
   light: [0.9, 0.04, 0.02, 0.4, 0],
 };
 const PAL = { main: 1, second: 2, accent: 3, suit: 4, suit2: 5, boot: 6 }; // team colours
+// What tells one make from another. Nose: metres longer, share of the width, metres higher at the tip.
+export const SHAPES = {
+  felsina: { nose: [0, 1, 0], wing: 'pair', pipes: 'under', rim: 'rimG' },
+  hamana: { nose: [-0.03, 1.08, -0.012], wing: 'loop', pipes: 'low', rim: 'rimB' },
+  mattig: { nose: [0.02, 0.92, -0.04], wing: 'stack', pipes: 'side', rim: 'rim', lattice: true },
+  veneta: { nose: [0.05, 0.86, -0.012], wing: 'blade', pipes: 'twin', rim: 'rimS' },
+  akatsuki: { nose: [-0.015, 1.02, 0.018], wing: 'tusk', pipes: 'high', rim: 'rimW' },
+};
+const warp =
+  ([len, w, up]) =>
+  (x, y, z) => {
+    const t = Math.max(0, Math.min(1, (x - 0.42) / 0.5)),
+      s = t * t * (3 - 2 * t);
+    return [x + len * s, y + up * s, z * (1 + (w - 1) * s)];
+  };
 export class Mesher {
   constructor() {
     this.p = [];
@@ -70,6 +89,7 @@ export class Mesher {
     this.bone = 0;
   }
   vert(x, y, z, mat, u = -1, v = -1, b2 = -1, w = 0) {
+    if (this.warp && this.bone === BONE.body && x > 0.42) [x, y, z] = this.warp(x, y, z);
     this.p.push(x, y, z);
     if (typeof mat === 'string') {
       const q = M[mat];
@@ -398,18 +418,21 @@ function screen(b, n) {
     'glass',
   );
 }
-export function buildGlass() {
+export function buildGlass(make) {
   const b = new Mesher();
+  b.warp = warp(SHAPES[make].nose);
   screen(b, k => k);
   return b.geometry();
 }
-export function buildBike(q = 1, wings = true) {
+export function buildBike(q = 1, wings = true, make = 'felsina') {
   // q: 1 full detail, .5 rivals, .25 far away
-  const b = new Mesher(),
+  const shape = SHAPES[make],
+    b = new Mesher(),
     n = k => Math.max(3, Math.round(k * q)),
     P = { r: 0.16 },
     hi = q > 0.7,
     mid = q > 0.4;
+  b.warp = warp(shape.nose);
   // --- wheels
   const wheel = (bone, blur, [cx, cy], R, w, rimR, rimM) => {
     b.bone = bone;
@@ -499,8 +522,8 @@ export function buildBike(q = 1, wings = true) {
       cy,
     );
   };
-  wheel(BONE.wf, BONE.blurF, DIM.fw, 0.3, 0.058, 0.215, 'rimG');
-  wheel(BONE.wr, BONE.blurR, DIM.rw, 0.325, 0.097, 0.216, 'rimG');
+  wheel(BONE.wf, BONE.blurF, DIM.fw, 0.3, 0.058, 0.215, shape.rim);
+  wheel(BONE.wr, BONE.blurR, DIM.rw, 0.325, 0.097, 0.216, shape.rim);
   // --- front end (turns with the bars)
   b.bone = BONE.steer;
   const [hx, hy] = DIM.head,
@@ -615,6 +638,34 @@ export function buildBike(q = 1, wings = true) {
       'alu',
       { sub: 2 },
     );
+    if (shape.lattice && mid) {
+      // a cage of short steel tubes over the beam
+      const T1 = [
+          [hx - 0.06, 0.92],
+          [0.24, 0.87],
+          [0.05, 0.76],
+          [-0.1, 0.6],
+        ],
+        T2 = [
+          [hx - 0.05, 0.8],
+          [0.2, 0.73],
+          [0.02, 0.61],
+          [-0.13, 0.47],
+        ],
+        zz = [0.08, 0.176, 0.182, 0.158];
+      for (let k = 0; k < 4; k++) {
+        const P1 = [...T1[k], s * zz[k]],
+          P2 = [...T2[k], s * zz[k]];
+        b.tube(P1, P2, 0.012, 0.012, n(6), 'lattice');
+        if (k < 3) {
+          const N1 = [...T1[k + 1], s * zz[k + 1]],
+            N2 = [...T2[k + 1], s * zz[k + 1]];
+          b.tube(P1, N1, 0.014, 0.014, n(6), 'lattice');
+          b.tube(P2, N2, 0.014, 0.014, n(6), 'lattice');
+          b.tube(P2, N1, 0.011, 0.011, n(6), 'lattice');
+        }
+      }
+    }
     b.tube([-0.15, 0.4, s * 0.12], [-0.27, 0.395, s * 0.16], 0.012, 0.012, n(8), 'alu');
     b.tube([-0.26, 0.395, s * 0.15], [-0.27, 0.395, s * 0.235], 0.013, 0.013, n(8), 'dark');
     b.box([-0.23, 0.46, s * 0.125], [0.045, 0.07, 0.005], 'carbon', 0.3);
@@ -767,16 +818,57 @@ export function buildBike(q = 1, wings = true) {
         { sub: hi ? 2 : 1 },
       );
     if (!wings) break; // only the prototypes grow wings
-    wing(0.74, 0.87, 0.15, 0.335, 0.075, -0.035);
-    wing(0.66, 0.72, 0.17, 0.345, 0.07, 0.03);
-    b.rings(
-      [
-        { c: [0.69, 0.835, s * 0.338], a: [0.055, -0.01, 0], b: [0, 0, 0.005] },
-        { c: [0.61, 0.75, s * 0.346], a: [0.05, -0.01, 0], b: [0, 0, 0.005] },
-      ],
-      n(8),
-      'second',
-    );
+    const plate = (xa, ya, za, xb, yb, zb, c = 0.055) =>
+      b.rings(
+        [
+          { c: [xa, ya, s * za], a: [c, -0.01, 0], b: [0, 0, 0.005] },
+          { c: [xb, yb, s * zb], a: [c * 0.9, -0.01, 0], b: [0, 0, 0.005] },
+        ],
+        n(8),
+        'second',
+      );
+    if (shape.wing === 'pair') {
+      wing(0.74, 0.87, 0.15, 0.335, 0.075, -0.035);
+      wing(0.66, 0.72, 0.17, 0.345, 0.07, 0.03);
+      plate(0.69, 0.835, 0.338, 0.61, 0.75, 0.346);
+    } else if (shape.wing === 'loop') {
+      // one ribbon that leaves the nose, turns down and comes back to the fairing
+      b.rings(
+        [
+          { c: [0.76, 0.9, s * 0.13], a: [0.07, -0.012, 0], b: [0, 0.008, 0] },
+          { c: [0.72, 0.905, s * 0.25], a: [0.066, -0.012, 0], b: [0, 0.008, 0] },
+          { c: [0.69, 0.86, s * 0.33], a: [0.062, -0.012, 0], b: [0, 0.004, s * 0.007] },
+          { c: [0.665, 0.77, s * 0.335], a: [0.06, -0.012, 0], b: [0, 0.002, s * 0.008] },
+          { c: [0.64, 0.7, s * 0.27], a: [0.06, -0.012, 0], b: [0, -0.007, s * 0.004] },
+          { c: [0.62, 0.68, s * 0.18], a: [0.062, -0.012, 0], b: [0, -0.008, 0] },
+        ],
+        n(8),
+        'second',
+        { sub: hi ? 3 : 2 },
+      );
+    } else if (shape.wing === 'stack') {
+      wing(0.78, 0.9, 0.12, 0.29, 0.05, -0.02);
+      wing(0.72, 0.815, 0.14, 0.31, 0.055, -0.01);
+      wing(0.66, 0.725, 0.16, 0.325, 0.06, 0.005);
+      plate(0.735, 0.885, 0.293, 0.625, 0.725, 0.326, 0.05);
+    } else if (shape.wing === 'blade') {
+      wing(0.76, 0.885, 0.12, 0.365, 0.1, -0.075, -0.09);
+      wing(0.6, 0.64, 0.19, 0.3, 0.06, 0.02);
+    } else {
+      // tusks: they droop, then turn forward at the tip
+      b.rings(
+        [
+          { c: [0.74, 0.86, s * 0.13], a: [0.075, -0.014, 0], b: [0, 0.01, 0] },
+          { c: [0.71, 0.85, s * 0.25], a: [0.066, -0.014, 0], b: [0, 0.009, 0] },
+          { c: [0.7, 0.79, s * 0.32], a: [0.055, -0.012, 0], b: [0, 0.004, s * 0.006] },
+          { c: [0.715, 0.7, s * 0.325], a: [0.036, -0.01, 0], b: [0, 0, s * 0.005] },
+        ],
+        n(8),
+        'second',
+        { sub: hi ? 3 : 2 },
+      );
+      wing(0.62, 0.66, 0.18, 0.29, 0.055, 0.015);
+    }
     if (mid) wing(0.3, 0.36, 0.17, 0.25, 0.08, -0.03);
   }
   // the swollen belly that pulls the bike down when it leans, and a spoon ahead of the rear wheel
@@ -880,42 +972,94 @@ export function buildBike(q = 1, wings = true) {
     'carbon',
     { sub: 2 },
   );
-  b.pipe(
-    [
-      [-0.12, 0.58, 0.06],
-      [-0.3, 0.7, 0.07],
-      [-0.5, 0.81, 0.055],
-      [-0.7, 0.885, 0.05],
-      [-0.86, 0.925, 0.05],
-    ],
-    [0.026, 0.03, 0.034, 0.034, 0.031],
-    n(12),
-    'ti',
-    hi ? 4 : 2,
-  );
-  b.pipe(
-    [
-      [0.18, 0.25, 0.08],
-      [-0.02, 0.2, 0.13],
-      [-0.2, 0.235, 0.155],
-      [-0.4, 0.3, 0.165],
-    ],
-    [0.028, 0.034, 0.04, 0.036],
-    n(12),
-    'burnt',
-    hi ? 4 : 2,
-  );
-  b.lathe(
-    [
-      [0.0305, -0.001, 'black'],
-      [0.0, 0, 'black'],
-    ],
-    3,
-    0,
-    -9,
-  ); // keeps attribute layout warm
-  if (hi) {
-    b.box([-0.862, 0.926, 0.05], [0.002, 0.022, 0.022], 'black', -0.3);
+  const sub = hi ? 4 : 2,
+    // a pipe with a dark mouth at its open end
+    can = (pts, r, mat) => {
+      b.pipe(pts, r, n(12), mat, sub);
+      if (hi) {
+        const e = pts[pts.length - 1],
+          d = pts[pts.length - 2],
+          l = Math.hypot(e[0] - d[0], e[1] - d[1], e[2] - d[2]),
+          q = [0, 1, 2].map(k => e[k] + ((e[k] - d[k]) / l) * 0.002);
+        b.tube(
+          q,
+          [0, 1, 2].map(k => q[k] + ((e[k] - d[k]) / l) * 0.0015),
+          r[r.length - 1] * 0.8,
+          r[r.length - 1] * 0.8,
+          n(10),
+          'black',
+        );
+      }
+    },
+    // from the rear cylinders up under the seat
+    under = (z, w = 1) =>
+      can(
+        [
+          [-0.12, 0.58, z * 1.2],
+          [-0.3, 0.7, z * 1.4],
+          [-0.5, 0.81, z * 1.1],
+          [-0.7, 0.885, z],
+          [-0.86, 0.925, z],
+        ],
+        [0.026, 0.03, 0.034, 0.034, 0.031].map(r => r * w),
+        'ti',
+      ),
+    // from the front cylinders, below the engine and out on one side
+    low = (s, far = 0) =>
+      can(
+        [
+          [0.18, 0.25, s * 0.08],
+          [-0.02, 0.2, s * 0.13],
+          [-0.2, 0.235, s * 0.155],
+          [-0.4 - far, 0.3 + far * 0.4, s * 0.165],
+        ],
+        [0.028, 0.034, 0.04, 0.036],
+        'burnt',
+      );
+  if (shape.pipes === 'under') {
+    under(0.05);
+    low(1);
+  } else if (shape.pipes === 'twin') {
+    under(0.045, 0.82);
+    under(-0.045, 0.82);
+    low(-1);
+  } else if (shape.pipes === 'low') {
+    // four into one, a short megaphone behind the footrest
+    can(
+      [
+        [0.2, 0.26, 0.03],
+        [-0.02, 0.19, 0.09],
+        [-0.2, 0.225, 0.15],
+        [-0.36, 0.29, 0.185],
+        [-0.5, 0.35, 0.2],
+      ],
+      [0.034, 0.038, 0.036, 0.044, 0.052],
+      'ti',
+    );
+  } else if (shape.pipes === 'side') {
+    low(1, 0.06);
+    can(
+      [
+        [-0.08, 0.5, 0.1],
+        [-0.2, 0.46, 0.17],
+        [-0.34, 0.5, 0.2],
+        [-0.56, 0.6, 0.205],
+      ],
+      [0.028, 0.032, 0.042, 0.042],
+      'carbon',
+    );
+  } else {
+    under(-0.055, 1.05);
+    can(
+      [
+        [-0.04, 0.42, 0.12],
+        [-0.2, 0.44, 0.17],
+        [-0.36, 0.56, 0.19],
+        [-0.58, 0.68, 0.185],
+      ],
+      [0.028, 0.032, 0.043, 0.04],
+      'ti',
+    );
   }
   // ===== rider =====
   // torso: bind space origin at the hips, +y along the spine, x towards the chest

@@ -190,6 +190,15 @@ export class World {
       r.view = v;
       return v;
     });
+    // one make at a time, while nothing much is moving
+    clearTimeout(this.warm);
+    const todo = [...new Set(this.views.map(v => v.make))],
+      next = () => {
+        if (!todo.length) return;
+        geometry(1, this.views[0].wings, todo.pop());
+        this.warm = setTimeout(next, 220);
+      };
+    this.warm = setTimeout(next, 400);
     this.race = race;
     this.skids.clear();
     this.snap = true;
@@ -262,7 +271,7 @@ export class World {
       const v = race.me.view;
       v.u.uNoHead.value = hide ? 1 : 0;
       v.sh.visible = true;
-      v.sh.geometry = geometry(hide ? 1 : 0.5, v.wings); // the shadow is right in front of the camera
+      v.sh.geometry = geometry(hide ? 1 : 0.5, v.wings, v.make); // the shadow is right in front of the camera
       if (!hide) v.plain();
     }
     if (this.ghostV && this.ghost && race.mode === 'trial') this.playGhost(race, dt);
