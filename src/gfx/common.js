@@ -58,7 +58,7 @@ export const LIGHT = /* glsl */ `${PLAIN ? '\n#define PLAIN\n#define textureGrad
 uniform vec3 uSun,uSunCol,uSky,uGnd,uFogCol,uFogSun,uZen,uHor,uHead,uMist; uniform float uFogD,uTime,uWet,uDry,uSpeed,uMove,uNight,uExp,uRain;
 uniform sampler2D uLamp; uniform vec4 uLampB;
 // strength of the floodlights at a point: 1 is well lit, 0 is out in the dark
-float lamps(vec3 w){ return uNight>.5?texture2D(uLamp,(w.xz-uLampB.xy)*uLampB.zw).r*2.:1.; }
+float lamps(vec3 w){ if(uNight<.5) return 1.; float v=texture2D(uLamp,(w.xz-uLampB.xy)*uLampB.zw).r*2.; return v*1.08/(1.+.3*v); } // the eye doesn't let the brightest spots run away
 // direct light on a fixed surface: the sun by day, masts on every side at night
 float lit(vec3 n,float L){ return uNight>.5?L*(.52+.48*max(n.y,0.)):max(dot(n,uSun),0.); }
 float dim(float L){ return uNight>.5?.22+.78*min(L,1.2):1.; }
@@ -74,6 +74,8 @@ float drift(vec2 p){ float k=4.*uCloud*(1.-uCloud)*(1.-uNight)*(1.-uRain); retur
 export const OUT = /* glsl */ `
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
+{ // the grade: a gentle curve for deeper shadows, and slightly richer colour
+  vec3 g=clamp(gl_FragColor.rgb,0.,1.); g=mix(g,g*g*(3.-2.*g),.28*(1.-uRain)*(1.-.7*uNight)); g=mix(vec3(dot(g,vec3(.25,.65,.10))),g,1.07); gl_FragColor.rgb=g; }
 `;
 export function loadTextures() {
   const L = new T.TextureLoader(),

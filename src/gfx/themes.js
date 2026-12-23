@@ -208,7 +208,7 @@ export const THEMES = {
     stripe: ['#7b1a38', '#50525a'],
     pad: ['#7b1a38', '#e8e6e0', '#2c4c86'],
     hills: [],
-    exp: 1.12,
+    exp: 1.02,
   },
   algarve: {
     ...base,

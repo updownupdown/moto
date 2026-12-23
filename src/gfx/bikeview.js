@@ -555,7 +555,9 @@ export class BikeView {
           new T.ShaderMaterial({
             uniforms: { m: { value: this.dt } },
             vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-            fragmentShader: `varying vec2 v; uniform sampler2D m; void main(){ vec2 q=abs(v-.5)*vec2(384.,200.)-vec2(172.,80.); if(length(max(q,0.))>20.) discard; gl_FragColor=vec4(texture2D(m,v).rgb*1.25,1.); ${OUT} }`,
+            fragmentShader: `varying vec2 v; uniform sampler2D m; void main(){ vec2 q=abs(v-.5)*vec2(384.,200.)-vec2(172.,80.); if(length(max(q,0.))>20.) discard; gl_FragColor=vec4(texture2D(m,v).rgb*1.25,1.); 
+#include <colorspace_fragment>
+ }`,
           }),
         ));
       pm.position.set(0.43, 1.125, 0);

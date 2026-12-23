@@ -61,7 +61,7 @@ export const night = th =>
         fog: Math.min(th.fog, 0.0009),
         cloud: Math.min(0.32, th.cloud),
         hills: th.hills.map(([c, ...r]) => [shade(c, 0.17), ...r]),
-        exp: 1.12,
+        exp: 0.98,
       };
 export function applyTheme(th0, hour, track) {
   const th = th0.night ? th0 : hour === 'late' ? dusk(th0) : hour === 'dawn' ? dawn(th0) : th0;
