@@ -23,7 +23,17 @@ export const season = () => {
     s.cal = TRACKS.filter(t => s.cal.includes(t.id)).map(t => t.id);
     s.wx = s.cal.map(id => {
       const r = Math.random();
-      return r < 0.56 ? 'dry' : r < 0.7 ? (id === 'lusail' ? 'dry' : 'late') : r < 0.84 ? 'wet' : 'mixed';
+      return r < 0.56
+        ? 'dry'
+        : r < 0.7
+          ? id === 'lusail'
+            ? 'dry'
+            : Math.random() < 0.5
+              ? 'late'
+              : 'dawn'
+          : r < 0.84
+            ? 'wet'
+            : 'mixed';
     });
     if (!s.wx.some(w => w === 'wet' || w === 'mixed')) s.wx[2] = 'mixed';
     save();
@@ -45,8 +55,12 @@ export const wx = () =>
         ? 'wet'
         : dare().late
           ? 'late'
-          : 'dry'
+          : dare().dawn
+            ? 'dawn'
+            : 'dry'
       : S.mode === 'season'
         ? season().wx[season().round] || 'dry'
         : S.weather,
-  SKY = { dry: 'dry', late: 'dry, evening start', wet: 'rain', mixed: 'changing weather' };
+  SKY = { dry: 'dry', late: 'dry, evening start', dawn: 'dry, misty morning', wet: 'rain', mixed: 'changing weather' };
+// the time of day that goes with it
+export const hour = () => (/late|dawn/.test(wx()) ? wx() : 'day');

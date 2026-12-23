@@ -15,7 +15,7 @@ import { medalGhost } from './ghost.js';
 import { Coach } from './coach.js';
 import { check, owned, price } from './miles.js';
 import { cornerAt } from './corners.js';
-import { TRACKS, season, dare, wx, machine, SKY } from './calendar.js';
+import { TRACKS, season, dare, wx, hour, machine, SKY } from './calendar.js';
 import { Podium } from './gfx/podium.js';
 import { records } from './records.js';
 import { circuit } from './circuit.js';
@@ -224,7 +224,7 @@ async function menu() {
   const sky = async () => {
       const v = wx();
       aims();
-      if ((v === 'late') !== world.late) {
+      if (hour() !== world.hour) {
         if (!busy) await fade(async () => show(S.track));
       } else world.setWet(v === 'wet' ? 1 : 0);
     },
@@ -232,6 +232,7 @@ async function menu() {
       'weather',
       [
         ['dry', 'Dry'],
+        ['dawn', 'Morning'],
         ['late', 'Sunset'],
         ['wet', 'Rain'],
         ['mixed', 'Changing'],
@@ -389,7 +390,7 @@ async function fade(fn) {
 }
 const boot = $('#boot');
 async function show(id) {
-  stage(await world.load(id, wx() === 'wet' ? 1 : 0, wx() === 'late'));
+  stage(await world.load(id, wx() === 'wet' ? 1 : 0, hour()));
 }
 // park the chosen bike by the start line for the menu
 function stage(tr) {
@@ -439,7 +440,7 @@ async function start(intro = 0) {
       S.track = store.season.cal[store.season.round];
       save();
     }
-    const tr = await world.load(S.track, wx() === 'wet' ? 1 : 0, wx() === 'late'),
+    const tr = await world.load(S.track, wx() === 'wet' ? 1 : 0, hour()),
       D = S.mode === 'dare' ? dare() : null,
       trial = S.mode === 'trial' || (!!D && !D.race),
       sea = champ ? store.season : null,
@@ -917,7 +918,8 @@ function results() {
     P,
     n: o.length,
     margin: o[1] ? proj(o[1]) - proj(o[0]) : 9,
-    late: world.late,
+    late: world.hour === 'late',
+    dawn: world.hour === 'dawn',
     tracks: TRACKS,
   });
   if (got.length)

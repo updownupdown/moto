@@ -230,7 +230,8 @@ export function today(ids, date = new Date()) {
   const track = ids[(R() * ids.length) | 0],
     w = R(),
     slot = 5 + ((R() * 7) | 0),
-    late = w > 0.74 && track !== 'lusail',
+    late = w > 0.74 && w < 0.87 && track !== 'lusail',
+    dawn = w >= 0.87 && track !== 'lusail',
     wet = w < 0.26;
   const c = R(),
     cls = c < 0.4 ? '1000' : c < 0.7 ? '765' : '250';
@@ -247,8 +248,9 @@ export function today(ids, date = new Date()) {
     rivals: 11,
     wet: wet ? 1 : 0,
     late: late ? 1 : 0,
+    dawn: dawn ? 1 : 0,
     goal: [Math.round(slot * 0.75), Math.round(slot * 0.45), Math.max(1, Math.round(slot * 0.2))],
-    about: `Two ${wet ? 'wet ' : late ? 'evening ' : ''}laps on the ${cls}, from ${nth} place`,
+    about: `Two ${wet ? 'wet ' : late ? 'evening ' : dawn ? 'morning ' : ''}laps on the ${cls}, from ${nth} place`,
   });
 }
 export const dareKey = (d, level) => `${d.id}.${level}`;

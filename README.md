@@ -9,7 +9,7 @@ Realistic motorcycle racing in the browser, made for a phone held sideways. **[P
 - **Circuits:** twenty-one, from public centreline data with hand-written elevation.
 - **Bikes:** three classes with their own weight, power, gearing, sound and records: a 250 single (60 hp), a 765 triple (140 hp) and the 1000 prototype (290 hp).
 - **Tyres:** soft, medium or hard for dry races. Soft is quickest early and fades, hard comes good late, and rivals make their own choice.
-- **Levels:** Rookie, Club, Pro and Elite, plus race, time trial with medal ghosts and a coach, twenty-nine short challenges and a new race every day, and a season of four to twenty rounds with qualifying. A records page keeps best laps, medals and milestones, and some milestones earn a special paint scheme. Dry, sunset, rain, or weather that changes mid-race, when the racing line dries first.
+- **Levels:** Rookie, Club, Pro and Elite, plus race, time trial with medal ghosts and a coach, twenty-nine short challenges and a new race every day, and a season of four to twenty rounds with qualifying. A records page keeps best laps, medals and milestones, and some milestones earn a special paint scheme. Dry, misty morning, sunset, rain, or weather that changes mid-race, when the racing line dries first.
 - **Riding school:** four short lessons on braking, leaning, gas and linking corners, each scored by the skill it teaches.
 - **Circuit pages:** tap the chosen circuit for its map, height profile and a little history, and drag along the lap to explore it.
 - **Rewind:** undo a fall in a race. The last seconds run backwards and the race goes on from there, five times on Rookie, three on Club, once on Pro.

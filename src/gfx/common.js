@@ -28,12 +28,15 @@ export const U = {
   uHead: v3(1, 0, 0),
   uRain: f(0),
   uTint: v3(1, 1, 1),
+  uMist: v3(0, 0, 1), // ground mist: density, the height it lies at, how quickly it thins above that
 };
 export const LIGHT = /* glsl */ `
-uniform vec3 uSun,uSunCol,uSky,uGnd,uFogCol,uFogSun,uZen,uHor,uHead; uniform float uFogD,uTime,uWet,uDry,uSpeed,uNight,uExp,uRain;
+uniform vec3 uSun,uSunCol,uSky,uGnd,uFogCol,uFogSun,uZen,uHor,uHead,uMist; uniform float uFogD,uTime,uWet,uDry,uSpeed,uNight,uExp,uRain;
 vec3 ambient(vec3 n){ return mix(uGnd,uSky,n.y*.5+.5); }
 vec3 skyRefl(vec3 r){ float h=max(r.y,0.); vec3 c=mix(uHor,uZen,pow(h,.55)); return mix(c,uGnd*.9,(1.-smoothstep(-.06,.02,r.y))); }
-vec3 haze(vec3 c,vec3 toP,float dist){ float a=1.-exp(-pow(dist*uFogD,1.25)); float s=pow(max(dot(toP,uSun),0.),6.); return mix(c,mix(uFogCol,uFogSun,s*.75),a); }
+// how much mist lies between the eye and a point: it is thickest at uMist.y and fades with height
+float mist(vec3 toP,float dist){ float d=clamp(toP.y*dist*uMist.z,-6.,30.); float m=abs(d)<.01?1.:(1.-exp(-d))/d; return 1.-exp(-uMist.x*dist*m*exp(-max((cameraPosition.y-uMist.y)*uMist.z,-1.))); }
+vec3 haze(vec3 c,vec3 toP,float dist){ float a=1.-exp(-pow(dist*uFogD,1.25)); float s=pow(max(dot(toP,uSun),0.),6.); c=mix(c,mix(uFogCol,uFogSun,s*.75),a); if(uMist.x>0.) c=mix(c,mix(uFogCol,uFogSun,s*.6),mist(toP,dist)); return c; }
 `;
 export const OUT = /* glsl */ `
 #include <tonemapping_fragment>

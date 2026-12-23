@@ -88,8 +88,8 @@ export class World {
       }
     }
   }
-  async load(id, wet = 0, late = false) {
-    if (this.id === id && this.late === late) {
+  async load(id, wet = 0, hour = 'day') {
+    if (this.id === id && this.hour === hour) {
       this.setWet(wet);
       return this.track;
     }
@@ -101,8 +101,8 @@ export class World {
     const tr = (this.track = new Track(d)),
       th = (this.theme = THEMES[d.theme]);
     this.id = id;
-    this.late = late;
-    applyTheme(th, late);
+    this.hour = hour;
+    applyTheme(th, hour, tr);
     this.r.toneMappingExposure = th.exp;
     const g = (this.env = new T.Group()),
       land = (this.land = new Land(tr, th));
@@ -127,7 +127,7 @@ export class World {
   }
   // w: how wet the road is, rain: how hard it falls (both 0 to 1)
   setWet(w, rain = w) {
-    applyTheme(this.theme, this.late);
+    applyTheme(this.theme, this.hour, this.track);
     this.wet = w;
     U.uDry.value = dryLine(w, rain);
     this.rainAmt = rain;
@@ -153,6 +153,7 @@ export class World {
       mx(U.uFogSun, 0.52, 0.55, 0.58);
     }
     U.uFogD.value *= lerp(1, 1.9, rain);
+    U.uMist.value.x *= 1 - rain;
   }
   // the podium scene takes over the first three bikes; null puts it away
   setPodium(p) {

@@ -16,9 +16,36 @@ const dusk = th => ({
   fog: th.fog * 1.25,
   dusk: 1,
 });
-export function applyTheme(th0, late) {
-  const th = late && !th0.night ? dusk(th0) : th0;
+// the first hour: a pale sun from the other side of the sky, with mist lying in the low ground
+const dawn = th => ({
+  ...th,
+  sun: [th.sun[0] + 180, 15],
+  sunCol: '#ffdcae',
+  sunI: 3.5,
+  sky: '#a9c1e6',
+  skyI: 0.95,
+  zen: '#3b7ac8',
+  hor: '#e4e4da',
+  fogC: '#dad9d3',
+  fogS: '#ffdfb0',
+  cloud: Math.min(0.34, th.cloud),
+  fog: th.fog * 1.2,
+  dawn: 1,
+});
+export function applyTheme(th0, hour, track) {
+  const th = th0.night ? th0 : hour === 'late' ? dusk(th0) : hour === 'dawn' ? dawn(th0) : th0;
+  if (th.dawn && track) {
+    let lo = 1e9,
+      hi = -1e9;
+    for (const y of track.y) {
+      lo = Math.min(lo, y);
+      hi = Math.max(hi, y);
+    }
+    const r = hi - lo;
+    U.uMist.value.set(0.005, lo + r * 0.3 + 1, 1 / Math.max(5, Math.min(20, r * 0.36)));
+  } else U.uMist.value.set(0, 0, 1);
   if (th.dusk) U.uTint.value.set(1, 0.84, 0.76);
+  else if (th.dawn) U.uTint.value.set(1, 0.95, 0.89);
   else U.uTint.value.set(1, 1, 1);
   const a = (th.sun[0] * Math.PI) / 180,
     e = (th.sun[1] * Math.PI) / 180;
@@ -42,7 +69,7 @@ const ridgeMat = () =>
     depthWrite: false,
     vertexColors: true,
     vertexShader: `varying vec3 vC,vD; void main(){ vC=color; vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*(position-vec3(0.,cameraPosition.y*.9,0.)),1.); gl_Position=p.xyww; }`,
-    fragmentShader: `precision highp float; ${LIGHT} uniform vec3 uTint; varying vec3 vC,vD; void main(){ float s=pow(max(dot(normalize(vD),uSun),0.),4.); vec3 c=mix(vC*uTint,uFogSun,s*.45); c=mix(c,uFogCol*.62,uRain*.7); gl_FragColor=vec4(c,1.); ${OUT} }`,
+    fragmentShader: `precision highp float; ${LIGHT} uniform vec3 uTint; varying vec3 vC,vD; void main(){ float s=pow(max(dot(normalize(vD),uSun),0.),4.); vec3 c=mix(vC*uTint,uFogSun,s*.45); c=mix(c,uFogCol*.62,uRain*.7); if(uMist.x>0.) c=mix(c,uFogCol,.85*mist(normalize(vD),2600.)); gl_FragColor=vec4(c,1.); ${OUT} }`,
   });
 export function buildSky(th) {
   const g = new T.Group(),
@@ -82,6 +109,7 @@ void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); float away=(1.-uTint.z)*
   lit*=mix(1.,.70+.52*smoothstep(.25,.75,n1.g*.55+n2.r*.45)-.10*n3.r,smoothstep(.35,.8,uCloud)); // heavy cloud has bellies and bright gaps
   c=mix(c,lit,cl*.86); if(uNight<.5) c+=uSunCol*smoothstep(.99955,.99985,sd)*6.*(1.-cl*.96)+uFogSun*(1.-uTint.z)*(pow(sd,900.)*2.2+pow(sd,20.)*.24)*(1.-cl*.6);
   else { vec3 g=d*190.; vec3 id=floor(g); float h3=fract(sin(dot(id,vec3(12.9,78.2,37.7)))*43758.5); float r=length(fract(g)-.5); c+=vec3(.75,.85,1.)*step(.9962,h3)*(1.-smoothstep(.0,.34,r))*.8*smoothstep(.12,.6,d.y)*(1.-cl); c+=vec3(.10,.085,.07)*exp(-h*7.); }
+  if(uMist.x>0.) c=mix(c,mix(uFogCol,uFogSun,pow(sd,6.)*.6),.6*mist(d,1500.));
   c=mix(c,vec3(dot(c,vec3(.33)))*.62,uRain*.75);
   gl_FragColor=vec4(c,1.); ${OUT} }`,
     }),
