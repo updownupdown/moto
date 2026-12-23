@@ -91,6 +91,13 @@ void main(){
   gl_FragColor=vec4(sqrt(clamp(sun/2.6,0.,1.)),sqrt(clamp(sky,0.,1.)),sh,cov)+(fract(j*7.13)-.5)/255.;
 }`;
 
+// The walk through the clouds starts at a slightly different depth in every pixel, which leaves a fine grain. The offsets are spread evenly
+// over each three by three pixels, so averaging those takes it out, and pixels that differ by more than grain are left alone.
+const SMOOTH = `precision highp float; uniform sampler2D uRaw; uniform vec2 uSize;
+void main(){ vec4 c=texture2D(uRaw,gl_FragCoord.xy/uSize), s=vec4(0.); float n=0.;
+  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec4 t=texture2D(uRaw,(gl_FragCoord.xy+vec2(x,y))/uSize), e=abs(t-c); float d=max(max(e.r,e.g),e.a)/.11, w=1./(1.+d*d*d*d); s+=t*w; n+=w; }
+  gl_FragColor=s/n; }`;
+
 let vol = null,
   scene,
   mesh;
@@ -167,6 +174,8 @@ export class Clouds {
       });
     rt.at = 0;
     rt.mat = m;
+    const raw = (rt.raw = target(rt.width, rt.height, 1));
+    rt.addEventListener('dispose', () => raw.dispose());
     this.kept.set(key, rt);
     // two skies are enough: this one, and the same with rain in it
     while (this.kept.size > 3) {
@@ -200,8 +209,12 @@ export class Clouds {
     const rt = todo[0],
       w = Math.ceil(rt.width / 128);
     while (rt.mat && n-- > 0) {
-      draw(this.r, this.cam, rt.mat, rt, rt.at * w, 0, Math.min(w, rt.width - rt.at * w), rt.height);
+      draw(this.r, this.cam, rt.mat, rt.raw, rt.at * w, 0, Math.min(w, rt.width - rt.at * w), rt.height);
       if (++rt.at * w >= rt.width) {
+        const m = pass(SMOOTH, { uRaw: { value: rt.raw.texture }, uSize: { value: new T.Vector2(rt.width, rt.height) } });
+        draw(this.r, this.cam, m, rt, 0, 0, rt.width, rt.height);
+        m.dispose();
+        rt.raw.dispose();
         rt.mat.dispose();
         rt.mat = null;
       }
