@@ -4,6 +4,10 @@ Realistic motorcycle racing in the browser, made for a phone held sideways. **[P
 
 ![A pack of bikes leaning through a corner](docs/race.webp)
 
+| Misty morning | Rain |
+| --- | --- |
+| ![Riders leaning into a corner under a low sun](docs/morning.webp) | ![Bikes reflected in a wet road](docs/rain.webp) |
+
 - **Controls:** left thumb slides sideways to lean, right thumb slides up for gas and down for brake. Keyboard (arrows) and gamepad work too.
 - **Riding model:** lean angle, load transfer, combined-slip tyres, wheelspin, tyre temperature and wear, wheelies and stoppies are simulated 480 times a second. Rivals ride the same model you do.
 - **Circuits:** twenty-one, from public centreline data with hand-written elevation.
@@ -27,6 +31,7 @@ No build step. `src/` holds plain ES modules, `vendor/` a trimmed copy of three.
 | --- | --- |
 | `src/bike.js`, `src/classes.js` | Motorcycle dynamics, rider aids and the three machines |
 | `src/race.js`, `src/pilot.js` | Sessions, traffic, rival riders |
+| `src/pacing.js` | How riders of different ability get round a lap, so rivals match the player |
 | `src/rewind.js` | Keeps the last seconds of a race so a fall can be undone |
 | `src/replay.js` | Records and plays back a session |
 | `src/main.js`, `src/calendar.js`, `src/ui.js` | Menus, seasons, challenges, results |
