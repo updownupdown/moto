@@ -34,6 +34,7 @@ let tape = null,
   champ = false,
   busy = false,
   last = 0,
+  hold = false, // the grid waits while tyres are chosen
   slow = 1, // the race eases back to full speed after a rewind
   back = null,
   slowT = 0;
@@ -492,6 +493,8 @@ async function start(intro = 0) {
     if (D) hud.say(D.name, D.about, 3.2);
     if (quali) hud.say('Qualifying', 'One flying lap sets your place on the grid', 4.5);
     world.r.compile(world.scene, world.cam);
+    hold = race.gamble;
+    if (hold) gamble();
   });
 }
 function pause(p) {
@@ -536,6 +539,25 @@ function pause(p) {
     snd.pause(false);
     last = 0;
   }
+}
+// changing weather: slicks or wets, before the lights
+function gamble() {
+  const at = race.forecast(),
+    n = race.laps < 2 ? ' during the race' : at < 2 ? ' on the first lap' : ` around lap ${at} of ${race.laps}`,
+    v = el(
+      `<div class="veil"><div class="sheet gum"><h2>Slicks or wets?</h2><p>${race.toRain ? `The track is dry. Rain is likely${n}.` : `The track is wet. The rain should stop${n}.`}</p><div class="two"><button class="btn" data-t="slick"><b>Slicks</b><small>Best in the dry, poor in the rain</small></button><button class="btn" data-t="rain"><b>Wets</b><small>Made for rain, a little slower in the dry</small></button></div></div></div>`,
+    );
+  input.on = false;
+  for (const b of v.querySelectorAll('.btn'))
+    b.onclick = () => {
+      race.shoe(race.me, b.dataset.t);
+      hud.shoe(hud.ty, race.dot(race.me));
+      v.remove();
+      hold = false;
+      input.on = true;
+      guard();
+    };
+  ui.append(v);
 }
 // undo a fall: the last seconds run backwards, then the race goes on from there
 function rewind() {
@@ -880,7 +902,7 @@ function results() {
   o.forEach((r, i) => {
     const T = proj(r),
       T0 = proj(lead);
-    html += `<tr class="${r.me ? 'me' : ''}"><td class="num">${i + 1}</td><td><i style="background:${r.team.main}"></i>${r.team.name}${race.choice ? `<u class="cp ${r.tyre}"></u>` : ''}</td><td class="num">${i ? '+' + Math.max(0.01, T - T0).toFixed(2) : fmt(T, 2)}</td><td class="num${r.id === race.quickId ? ' fl' : ''}">${isFinite(r.best) ? fmt(r.best, 2) : ''}</td>${champ ? `<td class="num">+${POINTS[i] || 0}</td>` : ''}</tr>`;
+    html += `<tr class="${r.me ? 'me' : ''}"><td class="num">${i + 1}</td><td><i style="background:${r.team.main}"></i>${r.team.name}${race.dot(r) ? `<u class="cp ${race.dot(r)}"></u>` : ''}</td><td class="num">${i ? '+' + Math.max(0.01, T - T0).toFixed(2) : fmt(T, 2)}</td><td class="num${r.id === race.quickId ? ' fl' : ''}">${isFinite(r.best) ? fmt(r.best, 2) : ''}</td>${champ ? `<td class="num">+${POINTS[i] || 0}</td>` : ''}</tr>`;
   });
   if (race.dare) {
     const d = race.dare,
@@ -1483,6 +1505,10 @@ function tick(now) {
       const q = world.pod;
       snd.update(q.me.b, { engine: false, rivals: [], crowd: 0.8, walls: 0, rain: world.rainAmt });
       world.frame(dt, q, mode);
+      return;
+    }
+    if (hold) {
+      world.frame(dt, race, mode);
       return;
     }
     if (back?.run) {

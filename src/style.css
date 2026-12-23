@@ -553,6 +553,34 @@ input[type='range'] {
   background: var(--hot);
   color: #160704;
 }
+.gum {
+  width: min(520px, 100%);
+}
+.gum p {
+  margin: 6px 0 14px;
+  font-size: 19px;
+}
+.gum .two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.gum .btn {
+  height: auto;
+  display: grid;
+  gap: 3px;
+  padding: 12px 14px;
+  border-top: 3px solid var(--cp);
+  text-align: left;
+}
+.gum .btn b {
+  font-size: 22px;
+}
+.gum .btn small {
+  font-size: 15px;
+  font-weight: 500;
+  opacity: 0.7;
+}
 .pause {
   width: min(430px, 100%);
   display: flex;
@@ -1205,6 +1233,14 @@ input[type='range'] {
 [data-t='medium'],
 .cp.medium {
   --cp: #f2c230;
+}
+[data-t='slick'],
+.cp.slick {
+  --cp: #f2c230;
+}
+[data-t='rain'],
+.cp.rain {
+  --cp: #3d9bff;
 }
 [data-t='hard'],
 .cp.hard {

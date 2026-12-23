@@ -17,6 +17,8 @@ const near2 = (R, r) => {
     }
   return 0;
 };
+// Changing weather is a gamble on Club and above: slicks or wets, chosen on the grid. [grip in the dry, grip lost when soaked]
+const GUM = { same: [1, 0.28], slick: [1, 0.3], rain: [0.94, 0.17] };
 // after rain the racing line dries before the rest of the road: 0 is no difference, 1 is bone dry
 export const dryLine = (wet, rain) => clamp(1 - rain * 3.4, 0, 1) * clamp((1 - wet) * 1.9, 0, 0.88);
 export class Race {
@@ -73,7 +75,8 @@ export class Race {
     this.refTime = ref.lap * 1.03;
     if (mixed) {
       this.turnAt = this.refTime * laps * (0.16 + 0.34 * random());
-      this.fast = Math.sqrt(this.grip);
+      this.gamble = mode === 'race' && level !== 'rookie';
+      if (this.gamble) this.turnAt = this.refTime * laps * (this.toRain ? 0.2 + 0.6 * random() : 0.05 + 0.62 * random());
     }
     const skill = paceOf(level);
     this.guess = store.skill[level] == null; // nothing known about the player here, so settle quicker
@@ -127,6 +130,8 @@ export class Race {
         plan: 0,
         off: 0,
         pen: 0,
+        gum: 'same', // tyres for changing weather
+        fast: 1, // corner speed left in this weather
         again: false, // went back in time during this lap
       };
       if (mode === 'race') {
@@ -152,6 +157,7 @@ export class Race {
       r.tyre = this.choice ? (me ? tyre : pick()) : 'medium';
       this.riders.push(r);
     }
+    if (mixed) for (const r of this.riders) this.shoe(r, this.gamble ? this.guessGum(random() < 0.2 ? 1 : 0.22) : 'same');
     this.seed = floor(random() * 3);
     this.auto = null;
     this.order = [...this.riders];
@@ -167,6 +173,27 @@ export class Race {
   emit(t, d) {
     this.events.push([t, d]);
   }
+  shoe(r, gum) {
+    r.gum = gum;
+    const [g, w] = GUM[gum];
+    r.b.wet = g - w * this.wet;
+    r.fast = Math.sqrt(r.b.wet);
+    if (r.me) this.fast = r.fast;
+  }
+  // which tyre looks right from a forecast that may be off by this share of the race
+  guessGum(err) {
+    const x = this.turnAt / (this.refTime * this.laps) + (random() - 0.5) * 2 * err;
+    return (this.toRain ? x < 0.53 : x > 0.36) ? 'rain' : 'slick';
+  }
+  // the lap the weather should turn on, as far as anyone can tell
+  forecast() {
+    const lap = this.turnAt / (this.refTime / this.skill) + (random() - 0.5) * 0.24 * this.laps;
+    return clamp(floor(lap) + 1, 1, this.laps);
+  }
+  // the coloured dot shown for a rider's tyres, where there was a choice
+  dot(r) {
+    return !r ? '' : this.gamble ? r.gum : this.choice ? r.tyre : '';
+  }
   // changing weather: rain fades in or out, and the track follows more slowly
   sky(dt) {
     if (this.t < this.turnAt) return;
@@ -179,11 +206,13 @@ export class Race {
     this.rain = m(this.rain, 1 / 22);
     if (this.toRain ? this.rain > 0.3 : this.rain < 0.5) this.wet = m(this.wet, this.toRain ? 1 / 45 : 1 / 80);
     const dry = dryLine(this.wet, this.rain);
-    this.fast = Math.sqrt(1 - 0.28 * this.wet * (1 - dry));
     for (const r of this.riders) {
       const off = (r.b.p.d - this.track.lerp(this.track.off, r.b.p.s)) / 1.9;
-      r.b.wet = 1 - 0.28 * this.wet * (1 - dry * Math.exp(-off * off));
+      const [g, w] = GUM[r.gum];
+      r.b.wet = g - w * this.wet * (1 - dry * Math.exp(-off * off));
+      r.fast = Math.sqrt(g - w * this.wet * (1 - dry));
     }
+    this.fast = this.me.fast;
   }
   // braking help: how hard must we brake now to make the next slow point?
   needBrake(b, grip = 1) {
@@ -479,7 +508,7 @@ export class Race {
       this.pacing.corner(
         clamp(this.skill * r.talent * (1 + lead * band + 0.013 * sin(this.t / (9 + r.id) + r.id * 2.1)), 0.45, 1.03),
       ) *
-      this.fast *
+      r.fast *
       this.fade(r);
     p.limit = 1e9;
     if (r.done) {
@@ -558,7 +587,7 @@ export class Race {
     if (this.t > 9 && !r.done && r.err <= 0) {
       const s = q.p.s,
         v = q.vx,
-        soon = t.lerp(this.refLap, s + v * 1.3) * this.fast < v * 0.93,
+        soon = t.lerp(this.refLap, s + v * 1.3) * r.fast < v * 0.93,
         k = t.lerp(t.kl, s + v * 1.9),
         str = abs(t.lerp(t.kl, s + 10)) < 0.0016 && abs(t.lerp(t.kl, s + v * 0.8)) < 0.0016,
         style = (r.id * 7 + this.seed) % 3;
