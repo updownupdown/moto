@@ -580,7 +580,8 @@ export class Bike {
     const wl =
       clamp((this.pitch - max(0.02, fl) - 0.06 * (1 - min(1, A.tc / 2))) * 9 + this.dpitch * 1.1, 0, 1) *
       (A.tc > 0 ? clamp(0.45 + A.tc * 0.3, 0, 1) : 0.25);
-    if (Te > 0) Te *= 1 - (A.greed || 0) * this.greed;
+    // leaned over, too much gas is the tyre's to answer: it spins and the tail comes round. Standing up, the electronics cut it.
+    if (Te > 0) Te *= 1 - (A.greed || 0) * this.greed * (1 - (A.kick > 0.6 ? 1 : 0.5) * clamp(abs(this.phi) * 3 - 0.75, 0, 1));
     if (Te > 0) Te *= (1 - max(tc, wl)) * clamp(1 - (this.pitch - 0.2) * 4.5 - max(0, this.dpitch - 1.2) * 0.5, 0, 1);
     this.tcCut = Te > 0 ? tc : 0;
     // --- rear tyre
@@ -737,7 +738,9 @@ export class Bike {
         if (0.45 * t + 0.55 * t * t * (3 - 2 * t) < x) lo = t;
         else hi = t;
       }
-    this.gasMax = min(1, hi * 0.985);
+    // once the rear slides it has less to give, and the mark comes down to where the slide ends by itself
+    const adrift = clamp((this.usedR - 1.08) * 1.4, 0, 1) * clamp(abs(this.phi) * 3 - 0.6, 0, 1);
+    this.gasMax = min(1, hi * 0.985 * (1 - 0.32 * adrift));
     // more gas than that and the electronics have to step in. They keep you upright, but a good thumb drives out harder.
     const over = clamp((this.thr / this.gasMax - 1.07) * 2.5, 0, 1);
     this.greed += (over - this.greed) * (over > this.greed ? 0.2 : 0.12);
