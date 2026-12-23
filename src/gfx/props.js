@@ -139,7 +139,7 @@ void main(){ vec3 p; vec2 q=position.xy; if(iB.x>11.5) q.y*=.52; else if(iB.x>8.
  float c=iB.x; vC=c; vec2 u=vec2((q.x*iB.z+.5)*.984+.008,q.y*.984+.008); vU=vec2((mod(c,4.)+u.x)/4.,1.-(floor(c/4.)+1.-u.y)/4.); vT=iB.y; vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
     fragmentShader: `precision highp float; ${LIGHT} uniform sampler2D uMap; uniform vec3 uLeaf; varying vec2 vU; varying float vT,vH,vC; varying vec3 vW; void main(){ vec4 x=texture2D(uMap,vU); vec3 t=vW-cameraPosition; float D=length(t); t/=D;
 #ifdef SH
- float k=clamp((x.a-.45)/max(fwidth(x.a),.0001)+.5,0.,1.); if(k<.05) discard; gl_FragColor=vec4(vec3(1.-.42*(1.-smoothstep(180.,320.,D))),k);
+ float k=clamp((x.a-.45)/max(fwidth(x.a),.0001)+.5,0.,1.); if(k<.05) discard; gl_FragColor=vec4(vec3(1.-.42*(1.-.85*uRain)*(1.-smoothstep(180.,320.,D))),k);
 #else
  float a=x.a; a=clamp((a-.42)/max(fwidth(a),.0001)+.5,0.,1.); if(a<.02) discard; float back=max(dot(t,uSun),0.); vec3 c=x.rgb*(vC>11.5?vec3(1.):mix(vec3(1.),uLeaf,clamp((vT-.76)*3.2,0.,1.)))*vT*(uSunCol*(.52+.30*back)*mix(.72,1.,vH)+uSky*.78*mix(.55,1.,vH)); c=haze(c,t,D); gl_FragColor=vec4(c,a); ${OUT}
 #endif
