@@ -137,7 +137,7 @@ const ridgeMat = (relief = false) =>
         ? `{ // vM: metres along the ridge, height, height of the crest here, how much shows through the haze
         // spurs run down from the crest and split as they go; between them lie gullies that the sun reaches late
         float dn=(vM.z-vM.y)/vM.w; vec2 q=vec2(vM.x,vM.y/vM.w*.55); float bend=texture2D(uNoi,vec2(vM.x*.5,dn*.30)).r-.5;
-        vec2 g=vec2(vM.x*.72+bend*.18*dn+bend*.05,dn*.25), e=vec2(.006,0.);
+        vec2 g=vec2(vM.x*.72+bend*.09*dn+bend*.04,dn*.25), e=vec2(.006,0.);
         float h=spur(g)*.64+spur(g*2.3+.31)*.27+spur(g*5.3+.67)*.09, h2=spur(g+e)*.64+spur((g+e)*2.3+.31)*.27+spur((g+e)*5.3+.67)*.09;
         vec3 o=normalize(vec3(vD.x,0.,vD.z)); float side=dot(uSun,vec3(-o.z,0.,o.x)), rel=(h-h2)*9.*(side*1.5+(side<0.?-.35:.35)); rel=rel/(1.+abs(rel));
         float wood=smoothstep(.40,.62,texture2D(uNoi,vec2(q.x*2.3,q.y*3.1)).g+.35*(.5-vM.y/max(vM.z,1.))), far=clamp(vM.w/420.,.5,1.);

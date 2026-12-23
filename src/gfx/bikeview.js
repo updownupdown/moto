@@ -40,7 +40,7 @@ vec3 world(vec3 r,float ro,float D){ vec3 c=skyRefl(r);
 #endif
 }
 // creases of leather, by formula: any stored picture shows its pixels once light runs across the slopes
-float creases(vec3 p){ float a=sin(p.x*41.+p.z*19.+2.3*sin(p.y*27.+p.z*21.)), b=sin(p.y*67.-p.x*23.+2.0*sin(p.z*47.+p.x*33.)), c=sin(p.z*88.+p.y*52.+1.8*sin(p.x*71.+p.y*39.)); a=.5+.5*a; b=.5+.5*b; c=.5+.5*c; return .46*a*a+.34*b*b+.20*c; }
+float creases(vec3 p){ float a=sin(p.x*41.+p.z*19.+1.5*sin(p.y*27.+p.z*21.)), b=sin(p.y*67.-p.x*23.+1.3*sin(p.z*47.+p.x*33.)), c=sin(p.z*88.+p.y*52.+1.1*sin(p.x*71.+p.y*39.)); a=.5+.5*a; b=.5+.5*b; c=.5+.5*c; return .46*a*a+.34*b*b+.20*c; }
 void main(){
 #ifdef GHOST
  vec2 gq=floor(gl_FragCoord.xy); if(mod(gq.x+gq.y,2.)<.5||mod(gq.x+floor(gq.y*.5),2.)<.5) discard;
@@ -72,7 +72,7 @@ void main(){
     float sm=max(max(BND(abs(v-.42),.004),BND(abs(v-.08),.004)),max(BND(abs(o-(leg?.035+.05*smoothstep(.10,.44,f):.05-.03*smoothstep(.3,.9,f))),.003)*st,0.));
     a=mix(a,uPal[3],st); a=mix(a,mix(uPal[5]*.45,vec3(.02),.6),s2); a*=1.-.45*sm*(1.-s2)*smoothstep(7.,3.,D); a*=1.+.35*rib; ro=mix(ro,.7,s2); }
   if((vC.a>3.5&&vC.a<8.5)||(vC.a>8.5&&ro>.4&&uCock<.5)){ cloth=1.; // leather: soft creases and seams
-    float h=creases(vP); vec3 dx=dFdx(vW),dy=dFdy(vW); vec3 r1=cross(dy,n),r2=cross(n,dx); float dt=dot(dx,r1); vec3 gr=(dFdx(h)*r1+dFdy(h)*r2)*sign(dt); n=normalize((abs(dt)+1e-9)*n-gr*.016*smoothstep(13.,4.,D)); float gn=texture2D(uTurf,vec2(vP.x+vP.z,vP.y+vP.z*.6)*7.).g; a*=(.78+.30*smoothstep(.05,.7,h))*(.90+.20*gn); ro=clamp(ro+(gn-.5)*.22-.10*smoothstep(.55,.9,h),.12,1.); }
+    float h=creases(vP); vec3 dx=dFdx(vW),dy=dFdy(vW); vec3 r1=cross(dy,n),r2=cross(n,dx); float dt=dot(dx,r1); vec3 gr=(dFdx(h)*r1+dFdy(h)*r2)*sign(dt); n=normalize((abs(dt)+1e-9)*n-gr*.011*smoothstep(.013,.004,length(fwidth(vP)))); float gn=texture2D(uTurf,vec2(vP.x+vP.z,vP.y+vP.z*.6)*7.).g; a*=(.78+.30*smoothstep(.05,.7,h))*(.90+.20*gn); ro=clamp(ro+(gn-.5)*.10-.08*smoothstep(.55,.9,h),.12,1.); }
   if(uCock>.5&&vC.a>3.5&&vC.a<8.5) ro=max(ro,.82);
   // rain soaks the leather darker and leaves a wet shine on whatever faces the sky
   if(uWet>.01){ float up=uWet*(.35+.65*smoothstep(-.2,.7,n.y)); if(cloth>.5){ a*=1.-.22*uWet; ro=mix(ro,ro*.42+.03,up); } else if(ro>.3&&rub<.5&&!inside) ro=mix(ro,ro*.6,up); }

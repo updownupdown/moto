@@ -40,12 +40,12 @@ void main(){
   // speed smears the surface along the direction of travel
   vec2 uv=land?vW.xz:vec2(d,s); vec2 gx=dFdx(uv),gy=dFdy(uv),hx=gx,hy=gy; float mb=0.; if(!land){ float sm=uMove*.011/(1.+dist*.02); mb=smoothstep(4.,18.,sm/(abs(gx.x)+abs(gy.x)+1e-4)); gy.y+=(gy.y<0.?-1.:1.)*sm; }
   // far off, the grain has averaged out anyway
-  vec3 det=vec3(.5),det2=vec3(.5); if(dist<170.){ float q=smoothstep(170.,110.,dist); det2=mix(det2,textureGrad(uDet,uv*.071+.3,gx*.071,gy*.071).rgb,q); if(dist<110.&&abs(vG.x)<uHW+.6) det=mix(det,textureGrad(uDet,uv*.25,gx*.25,gy*.25).rgb,smoothstep(110.,70.,dist)); }
+  vec3 det=vec3(.5),det2=vec3(.5); if(dist<170.){ float q=smoothstep(170.,110.,dist); det2=mix(det2,textureGrad(uDet,uv*.071+.3,gx*.071,gy*.071).rgb,q);  }
   vec4 mac=texture2D(uNoi,vW.xz*.011); vec2 mac2=vS.xy;
   float fd=abs(dFdx(d))+abs(dFdy(d))+1e-4, ad=abs(d), e=ad-uHW, gloss=0., polish=0.; vec3 a;
   float gm=clamp(mac.r*.75+mac2.g*.85-.3,0.,1.);
   float hb=1.-smoothstep(60.,95.,dist); vec3 tf=vec3(.5,.5,.8);
-  if(hb>0.){ float q=kind>.5&&kind<2.5?.5:ad>uHW+.05||land?.62:1.35; tf=mix(tf,grain(uv*q,gx*q,gy*q,hx*q,hy*q,mb),hb); }
+  if(hb>0.){ float q=kind>.5&&kind<2.5?.5:ad>uHW+.05||land?.62:1.35; tf=mix(tf,grain(uv*q,gx*q,gy*q,hx*q,hy*q,mb),hb); if(ad<uHW+.6||kind>.5&&kind<2.5) det=vec3(tf.g,.5,tf.r); }
   // turf: lighter tips, dark gaps, and patches that the sun has dried
   float dry=smoothstep(.42,.74,mac.g*.7+mac2.r*.35+(det2.r-.5)*.5);
   vec3 grass=mix(uG1,uG2,gm)*(.28+.98*tf.r+.42*det2.g)*mix(vec3(.90,.97,.92),vec3(1.24,1.06,.70),dry*.75+(tf.r-.5)*.5);
@@ -100,7 +100,7 @@ void main(){
   if(gloss>.02){ float near=1.-smoothstep(6.,38.,dist); vec3 m=normalize(n+vec3(det.r-.5,0.,det.b-.5)*(.16+.30*near)), h=normalize(uSun-toP);
     float al=mix(.34,.23,polish), a2=al*al, nh=max(dot(m,h),0.), q=nh*nh*(a2-1.)+1., s1=max(nl,.02), v1=max(nv,.012);
     float lobe=a2/(q*q)*.5/(s1*(v1*(1.-al)+al)+v1*(s1*(1.-al)+al)), F=.04+.96*pow(1.-max(dot(uSun,h),0.),5.);
-    float tw=.80; if(near>.01) tw+=near*(1.15*smoothstep(.50,.84,textureGrad(uDet,uv*1.9,gx*1.9,gy*1.9).b)+.25*smoothstep(.5,.85,det.b)-.22);
+    float tw=.80; if(near>.01) tw+=near*(.75*smoothstep(.56,.94,tf.g)+.25*smoothstep(.5,.85,det.b)-.22);
     c+=gloss*(1.-wet*.7)*(fr*.20*uHor+uSunCol*L*cs*cs*glint(lobe*F*nl*tw)*mix(.8,.36,smoothstep(.45,.8,uCloud))); }
   // hot air over the far road bends the sky into it: a mirage that shivers and stays ahead of you
   if(gloss>.9&&uWet<.05&&uNight<.5&&dist>70.){ float q=nv+.0016*sin(uTime*7.+vW.x*.13+vW.z*.17)+.0011*sin(uTime*11.3-vW.x*.21+vW.z*.09), mg=(1.-smoothstep(.0030,.0125,q))*smoothstep(70.,190.,dist)*(1.-smoothstep(.3,.75,uCloud));
