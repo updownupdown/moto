@@ -11,13 +11,13 @@ import { store, save, fmt, gap, ghostKey, saveGhost, loadGhost, rank } from './s
 import { DARES, today, dareKey, dareGoals, dareMedal, Stretch } from './dares.js';
 import { medalGhost } from './ghost.js';
 import { Coach } from './coach.js';
-import { check } from './miles.js';
+import { check, owned, price } from './miles.js';
 import { cornerAt } from './corners.js';
 import { TRACKS, season, dare, wx, machine, SKY } from './calendar.js';
 import { Podium } from './gfx/podium.js';
 import { records } from './records.js';
 import { $, el, seg, step, ord, MEDALS, medal, outline } from './ui.js';
-import { TEAMS, lineup } from './gfx/teams.js';
+import { PAINTS, lineup } from './gfx/teams.js';
 const ui = $('#ui'),
   S = store.set;
 const world = new World($('#gl')),
@@ -224,16 +224,31 @@ async function menu() {
     );
   o.append(wxs);
   {
+    // earned paint can be tried on here before it's won; riding needs the real thing
     const p = m.querySelector('.colour'),
-      sw = () => {
-        const t = TEAMS[store.team || 0];
+      N = PAINTS.length;
+    let look = store.team || 0;
+    const sw = () => {
+        const t = PAINTS[look],
+          ok = owned(t);
+        p.classList.toggle('locked', !ok);
         p.children[1].innerHTML = `<i style="background:${t.main}"></i><i style="background:${t.second}"></i><i style="background:${t.accent}"></i>`;
+        return t;
       },
       ch = d => {
-        store.team = ((store.team || 0) + d + TEAMS.length) % TEAMS.length;
-        save();
-        sw();
-        race.riders[0].team = lineup(store.team)[0];
+        look = (look + d + N) % N;
+        const t = sw();
+        if (owned(t)) {
+          store.team = look;
+          save();
+        }
+        if (t.need) {
+          const w = price(t);
+          blurb.textContent = owned(t)
+            ? `${t.title} paint, earned`
+            : `${t.title} paint. To earn it: ${w[0].toLowerCase()}${w.slice(1)}`;
+        } else sub();
+        race.riders[0].team = lineup(look, store.num)[0];
         world.setRace(race);
       };
     p.children[0].onclick = () => ch(-1);
@@ -575,9 +590,9 @@ function settings() {
   add(
     'Your number',
     step(
-      () => store.num || TEAMS[store.team || 0].num,
+      () => store.num || PAINTS[store.team || 0].num,
       d => {
-        store.num = (((store.num || TEAMS[store.team || 0].num) + d + 98) % 99) + 1;
+        store.num = (((store.num || PAINTS[store.team || 0].num) + d + 98) % 99) + 1;
         clearTimeout(numT);
         numT = setTimeout(() => {
           if (mode === 'orbit' && race) {
@@ -862,6 +877,7 @@ function results() {
   });
   if (got.length)
     stats += `<br><em>${got.length > 1 ? 'Milestones' : 'Milestone'}: ${got.slice(0, 2).join(', ')}${got.length > 2 ? ` and ${got.length - 2} more` : ''}</em>`;
+  if (got.paint.length) stats += `<br><em>New paint: ${got.paint.join(' and ')}</em>`;
   let next = 'Race again';
   if (champ) {
     const s = store.season;

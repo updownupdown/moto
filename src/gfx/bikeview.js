@@ -24,13 +24,13 @@ const mainMat = () =>
         'if(uNoHead>.5){ if(abs(aB.x-6.)<.5) b0*=0.; if(abs(aB.y-6.)<.5) b1*=0.; }',
       ) +
       `occl(q,normalize(n)); vP=position; vC=aC; vM=aM; vU=uv; vN=mat3(modelMatrix)*n; vW=(modelMatrix*vec4(q,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
-    fragmentShader: /* glsl */ `precision highp float; ${LIGHT} uniform sampler2D uLiv; uniform vec3 uPal[7]; uniform float uHeat,uBrakeL,uCock,uShade; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW,vP; varying vec2 vA; varying float vY; uniform sampler2D uNoi;
+    fragmentShader: /* glsl */ `precision highp float; ${LIGHT} uniform sampler2D uLiv; uniform vec3 uPal[7]; uniform float uHeat,uBrakeL,uCock,uShade,uMet; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW,vP; varying vec2 vA; varying float vY; uniform sampler2D uNoi;
 void main(){
 #ifdef GHOST
  vec2 gq=floor(gl_FragCoord.xy); if(mod(gq.x+gq.y,2.)<.5||mod(gq.x+floor(gq.y*.5),2.)<.5) discard;
 #endif
  vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; vec3 a=vC.rgb; float cloth=0.; bool inside=!gl_FrontFacing&&vC.a>8.5&&vM.x<.4; float ro=vM.x,me=vM.y;
-  if(inside){ a=vec3(.016); ro=.8; me=0.; } else if(vC.a>8.5){ vec4 L=texture2D(uLiv,vU); a=L.rgb; if(ro<.4&&vP.x>.66){ vec2 q=vec2(-vP.z/.118,(vP.y-.892)/.078); float e=dot(q,q); if(e<1.1) a=mix(a,textureLod(uLiv,vec2((192.+q.x*40.)/1024.,1.-(294.-q.y*36.)/512.),0.).rgb,1.-smoothstep(.94,1.02,e)); } if(uCock>.5&&ro<.4&&vP.x>.28&&vP.y>.93){ float b=1.-smoothstep(.62,.63,vP.x); a=mix(a,vec3(.014),b); ro=mix(ro,.85,b); } } else if(vC.a>.5) a=uPal[int(vC.a+.5)];
+  if(inside){ a=vec3(.016); ro=.8; me=0.; } else if(vC.a>8.5){ vec4 L=texture2D(uLiv,vU); a=L.rgb; if(ro<.4&&vP.x>.66){ vec2 q=vec2(-vP.z/.118,(vP.y-.892)/.078); float e=dot(q,q); if(e<1.1) a=mix(a,textureLod(uLiv,vec2((192.+q.x*40.)/1024.,1.-(294.-q.y*36.)/512.),0.).rgb,1.-smoothstep(.94,1.02,e)); } if(uCock>.5&&ro<.4&&vP.x>.28&&vP.y>.93){ float b=1.-smoothstep(.62,.63,vP.x); a=mix(a,vec3(.014),b); ro=mix(ro,.85,b); } if(ro<.4){ me=max(me,uMet*.85); ro=mix(ro,.24,uMet); } } else if(vC.a>.5) a=uPal[int(vC.a+.5)];
   float rib=0.; if(vU.x>1.5&&vC.a>3.5&&vC.a<8.5){ // sleeves and legs: side stripe, ribbed stretch panels, stitched seams. vU = along the limb, around it (outer side .25)
     bool leg=vU.x>3.5; float f=vU.x-(leg?4.:2.), v=vU.y, wf=fwidth(f)*1.2+.002, wv=fwidth(v)*1.2+.004, o=abs(v-.25), in1=abs(v-.75), bk=leg?abs(v-.5):min(v,1.-v);
     #define BND(x,a) (1.-smoothstep((a)-wv,(a)+wv,x))
@@ -172,6 +172,74 @@ export function liveryTexture(team, size = 1024) {
       }
       g.fillStyle = a;
       g.fillRect(0, 214, 512, 10);
+    } else if (pat === 4) {
+      // carbon weave with one bright edge
+      for (let y = 0; y < 256; y += 8)
+        for (let x = 0; x < 512; x += 8) {
+          g.fillStyle = ((x + y) / 8) % 4 < 2 ? 'rgba(255,255,255,.055)' : 'rgba(0,0,0,.30)';
+          g.fillRect(x, y, 8, 8);
+        }
+      g.fillStyle = a;
+      g.beginPath();
+      g.moveTo(170, 256);
+      g.lineTo(340, 104);
+      g.lineTo(512, 70);
+      g.lineTo(512, 62);
+      g.lineTo(334, 94);
+      g.lineTo(150, 256);
+      g.fill();
+    } else if (pat === 5) {
+      // driven rain
+      for (let i = 0; i < 46; i++) {
+        const x = (i * 83) % 560,
+          y = (i * 47) % 250,
+          l = 40 + ((i * 29) % 70);
+        g.strokeStyle = i % 4 ? s : a;
+        g.lineWidth = 2 + (i % 3) * 1.6;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(x - l, y + l * 0.42);
+        g.stroke();
+      }
+    } else if (pat === 6) {
+      // outlines that glow in the dark
+      g.beginPath();
+      g.moveTo(190, 256);
+      g.lineTo(350, 110);
+      g.lineTo(512, 70);
+      g.lineTo(512, 256);
+      g.fill();
+      g.strokeStyle = a;
+      g.shadowColor = a;
+      g.shadowBlur = 14;
+      for (const [d, w] of [
+        [0, 5],
+        [22, 2.5],
+      ]) {
+        g.lineWidth = w;
+        g.beginPath();
+        g.moveTo(190 - d, 256);
+        g.lineTo(350 - d, 110 - d * 0.6);
+        g.lineTo(512, 70 - d);
+        g.stroke();
+      }
+      g.shadowBlur = 0;
+    } else if (pat === 7) {
+      // a broad band with two pinstripes, as they used to paint them
+      g.beginPath();
+      g.moveTo(0, 96);
+      g.bezierCurveTo(220, 96, 300, 60, 512, 40);
+      g.lineTo(512, 96);
+      g.bezierCurveTo(320, 118, 240, 150, 0, 150);
+      g.fill();
+      g.strokeStyle = a;
+      g.lineWidth = 4;
+      for (const d of [-9, 63]) {
+        g.beginPath();
+        g.moveTo(0, 96 + d);
+        g.bezierCurveTo(220, 96 + d, 300, 60 + d, 512, 40 + d);
+        g.stroke();
+      }
     } else {
       g.fillRect(0, 128, 512, 128);
       g.fillStyle = a;
@@ -386,6 +454,7 @@ export class BikeView {
       uHeat: { value: 0 },
       uBrakeL: { value: 0 },
       uCock: { value: 0 },
+      uMet: { value: team.metal || 0 },
       uNoHead: { value: 0 },
       uShade: { value: 0 },
       uPl: { value: new T.Vector4(0, 1, 0, 0) },

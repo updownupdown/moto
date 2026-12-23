@@ -3,6 +3,7 @@ import { store, save, rank } from './store.js';
 import { CLASSES } from './classes.js';
 import { LEVELS } from './bike.js';
 import { DARES } from './dares.js';
+import { SPECIAL } from './gfx/teams.js';
 const RANK = Object.keys(LEVELS),
   kmh = v => v * 3.6,
   mph = () => store.set.units === 'mph';
@@ -45,11 +46,15 @@ export const MILES = [
 const KEYS = RANK.flatMap(l => Object.keys(CLASSES).map(c => rank(l, c))), // any level, any bike
   timed = id => KEYS.some(k => store.best[`${id}.${k}`]),
   top = id => Math.max(0, ...KEYS.map(k => store.best[`${id}.${k}`]?.m || 0));
+// can this paint be used yet, and if not, what earns it
+export const owned = p => !p.need || !!store.miles[p.need];
+export const price = p => label(MILES.find(m => m[0] === p.need));
 export const label = m => (typeof m[1] === 'function' ? m[1]() : m[1]);
 // returns the names of the goals just reached
 export function check(c) {
   c.rank = RANK.indexOf(c.race?.level);
   const got = [];
+  got.paint = [];
   for (const m of MILES)
     if (!store.miles[m[0]]) {
       let ok = false;
@@ -59,6 +64,8 @@ export function check(c) {
       if (ok) {
         store.miles[m[0]] = 1;
         got.push(label(m));
+        const p = SPECIAL.find(p => p.need === m[0]);
+        if (p) got.paint.push(p.title);
       }
     }
   if (got.length) save();
