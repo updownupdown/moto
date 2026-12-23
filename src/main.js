@@ -16,6 +16,7 @@ import { cornerAt } from './corners.js';
 import { TRACKS, season, dare, wx, machine, SKY } from './calendar.js';
 import { Podium } from './gfx/podium.js';
 import { records } from './records.js';
+import { circuit } from './circuit.js';
 import { $, el, seg, step, ord, MEDALS, medal, outline } from './ui.js';
 import { PAINTS, lineup } from './gfx/teams.js';
 const ui = $('#ui'),
@@ -299,10 +300,12 @@ async function menu() {
       for (const t of sea ? TRACKS.filter(t => sea.cal.includes(t.id)) : TRACKS) {
         const b = store.best[`${t.id}.${rank(S.level, machine())}${{ wet: '.wet', mixed: '.mix' }[wx()] || ''}`],
           c = el(
-            `<button class="tk ${t.id === S.track ? 'on' : ''}">${outline(t)}<span><b>${t.name}</b><small>${t.place.split(',').pop().trim()}, ${(t.len / 1000).toFixed(1)} km</small><small class="num">${b ? (b.m ? medal(b.m) : '') + fmt(b.t, 2) : 'No time yet'}</small></span></button>`,
+            `<button class="tk ${t.id === S.track ? 'on info' : ''}">${outline(t)}<span><b>${t.name}</b><small>${t.place.split(',').pop().trim()}, ${(t.len / 1000).toFixed(1)} km</small><small class="num">${b ? (b.m ? medal(b.m) : '') + fmt(b.t, 2) : 'No time yet'}</small></span></button>`,
           );
+        // the chosen circuit opens its own page
         c.onclick = () => {
-          if (S.mode !== 'season') pick(t.id);
+          if (t.id === S.track && !busy && race?.track.id === t.id) circuit(race.track, () => m.querySelector('.go').click());
+          else if (S.mode !== 'season') pick(t.id);
         };
         strip.append(c);
         if (t.id === S.track)

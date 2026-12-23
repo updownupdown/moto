@@ -1342,3 +1342,139 @@ input[type='range'] {
     opacity: 0;
   }
 }
+
+/* a page about one circuit */
+.tk.info {
+  position: relative;
+}
+.tk.info::after {
+  content: 'i';
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.3px var(--dim);
+  color: var(--dim);
+  font: 600 13px/17px BC;
+  text-align: center;
+}
+.about {
+  width: min(780px, 100%);
+}
+.about .cols {
+  display: grid;
+  grid-template-columns: 0.82fr 1fr;
+  gap: 22px;
+  align-items: center;
+}
+.about h2 {
+  margin-bottom: 7px;
+}
+.about p {
+  color: var(--dim);
+  line-height: 1.3;
+}
+.about .lap {
+  width: 100%;
+  height: min(178px, 43vh);
+  touch-action: none;
+}
+.about .lap path {
+  fill: none;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+.about .line {
+  fill: #15181d;
+  stroke: var(--ink);
+  stroke-width: 1.2;
+}
+.about .dot {
+  fill: var(--hot);
+  stroke: #15181d;
+  stroke-width: 1.4;
+}
+.about .dot,
+.about .now {
+  opacity: 0;
+}
+.about.live .dot,
+.about.live .now {
+  opacity: 1;
+}
+.facts {
+  display: flex;
+  gap: 18px;
+  margin: 9px 0 10px;
+  color: var(--dim);
+}
+.facts b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.times {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.times div {
+  position: relative;
+  padding: 5px 9px 6px;
+  border-radius: 8px;
+  background: rgba(243, 241, 236, 0.06);
+}
+.times .on {
+  background: rgba(243, 241, 236, 0.14);
+}
+.times small {
+  display: block;
+  color: var(--dim);
+  font-size: 14px;
+  line-height: 1.2;
+}
+.times b {
+  font-weight: 600;
+}
+.times .md {
+  position: absolute;
+  right: 6px;
+  top: 7px;
+}
+.tell {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+.tell b {
+  font-weight: 600;
+}
+.about:not(.live) .tell b {
+  color: var(--dim);
+  font-weight: 500;
+}
+.about .hill {
+  display: block;
+  width: 100%;
+  height: min(62px, 15vh);
+  touch-action: none;
+}
+.about .area {
+  fill: rgba(243, 241, 236, 0.08);
+}
+.about .top,
+.about .bend,
+.about .now {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+}
+.about .bend {
+  stroke: var(--dim);
+  stroke-width: 3;
+}
+.about .now {
+  stroke: var(--hot);
+}
