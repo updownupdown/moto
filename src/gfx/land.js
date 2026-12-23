@@ -99,7 +99,7 @@ export function buildLand(track, theme, land) {
     // kerbs
     const prf = [[0, .0], [.3, .026], [.65, .046], [1.0, .055], [1.3, -.02]];
     for (const sd of [-1, 1]) { let prev = -1; for (let ii = a0; ii <= a1; ii++) { const i = ii % n; if (!(t.kb[i] & (sd < 0 ? 1 : 2))) { prev = -1; continue; } const st = b.p.length / 3; const s = ii * t.ds, end = !(t.kb[(i + 1) % n] & (sd < 0 ? 1 : 2)) || !(t.kb[(i + n - 1) % n] & (sd < 0 ? 1 : 2));
-      for (const [e, h] of prf) { t.at(s, sd * hw, o); const y = o.y; t.at(s, sd * (hw + e), o); b.p.push(o.x, y - t.bank[i] * sd * e * .55 + (end ? h * .1 : h), o.z); b.g.push(sd * (hw + e), s, t.off[i], ws[i]); b.h.push(0, 0, 0, 0); b.k.push(1, e); }
+      for (const [e1, h] of prf) { const e = end ? e1 * .22 : e1; t.at(s, sd * hw, o); const y = o.y; t.at(s, sd * (hw + e), o); b.p.push(o.x, y - t.bank[i] * sd * e * .55 + (end ? h * .1 : h), o.z); b.g.push(sd * (hw + e), s, t.off[i], ws[i]); b.h.push(0, 0, 0, 0); b.k.push(1, e); }
       if (prev >= 0) for (let j = 0; j < 4; j++) { const p = prev + j, q = st + j; sd > 0 ? b.ix.push(p, p + 1, q, p + 1, q + 1, q) : b.ix.push(p, q, p + 1, p + 1, q, q + 1); } prev = st; } }
     // start line and grid boxes
     const paint = (s0, s1, d0, d1) => { const st = b.p.length / 3; for (const [s, d] of [[s0, d0], [s0, d1], [s1, d0], [s1, d1]]) { t.at(s, d, o); b.p.push(o.x, o.y + .012, o.z); b.g.push(d, s, 0, 0); b.h.push(0, 0, 0, 0); b.k.push(2, 0); } b.ix.push(st, st + 1, st + 2, st + 1, st + 3, st + 2); };
