@@ -1336,7 +1336,7 @@ function events() {
     } else if (t === 'sky')
       hud.say(
         d ? 'Rain is starting' : 'The rain is stopping',
-        d ? 'Brake earlier as the track gets wet' : 'Grip comes back as it dries',
+        d ? 'Brake earlier as the track gets wet' : 'A dry line will form where everyone rides',
         3.2,
       );
     else if (t === 'worn') hud.say('', `Your ${d ? 'rear' : 'front'} tyre is going off`, 2.4);

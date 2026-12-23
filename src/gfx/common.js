@@ -16,6 +16,7 @@ export const U = {
   uFogD: f(0.0006),
   uTime: f(0),
   uWet: f(0),
+  uDry: f(0), // how far the racing line has dried ahead of the rest
   uSpeed: f(0),
   uNight: f(0),
   uDet: f(null),
@@ -29,7 +30,7 @@ export const U = {
   uTint: v3(1, 1, 1),
 };
 export const LIGHT = /* glsl */ `
-uniform vec3 uSun,uSunCol,uSky,uGnd,uFogCol,uFogSun,uZen,uHor,uHead; uniform float uFogD,uTime,uWet,uSpeed,uNight,uExp,uRain;
+uniform vec3 uSun,uSunCol,uSky,uGnd,uFogCol,uFogSun,uZen,uHor,uHead; uniform float uFogD,uTime,uWet,uDry,uSpeed,uNight,uExp,uRain;
 vec3 ambient(vec3 n){ return mix(uGnd,uSky,n.y*.5+.5); }
 vec3 skyRefl(vec3 r){ float h=max(r.y,0.); vec3 c=mix(uHor,uZen,pow(h,.55)); return mix(c,uGnd*.9,(1.-smoothstep(-.06,.02,r.y))); }
 vec3 haze(vec3 c,vec3 toP,float dist){ float a=1.-exp(-pow(dist*uFogD,1.25)); float s=pow(max(dot(toP,uSun),0.),6.); return mix(c,mix(uFogCol,uFogSun,s*.75),a); }

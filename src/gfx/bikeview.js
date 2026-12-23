@@ -88,7 +88,7 @@ const mirrorMat = first =>
 void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 n=normalize(vN); if(dot(n,t)>0.) n=-n; vec3 a=vC.a>8.5?texture2D(uLiv,vU,2.).rgb:vC.a>.5?uPal[int(vC.a+.5)]:vC.rgb;
  vec3 c=a*(uSunCol*max(dot(n,uSun),0.)*.6+ambient(n)); if(vC.a<.5&&vC.r>.88&&vC.g<.06) c+=vec3(2.4,.08,.03)*uBrakeL;
  float mac=texture2D(uNoi,vW.xz*.011).g*.6+textureLod(uNoi,vW.xz*.0023+.4,1.).r*.5, pud=smoothstep(.62-.25*uWet,.80,mac), rip=texture2D(uNoi,vW.xz*vec2(.31,.23)+uTime*.02).r;
- float g=1.-max(-t.y,0.), al=uWet*(.12+.30*g*g+.22*pud)*exp(-vK*.75)*(.65+.7*rip)*smoothstep(70.,30.,D);
+ float g=1.-max(-t.y,0.), al=uWet*(1.-.85*uDry)*(.12+.30*g*g+.22*pud)*exp(-vK*.75)*(.65+.7*rip)*smoothstep(70.,30.,D);
  gl_FragColor=vec4(haze(c,t,D),clamp(al,0.,.75)); ${OUT} }`,
   });
 let GLASS = null;

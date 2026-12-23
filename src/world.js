@@ -1,6 +1,7 @@
 // Scene: circuit, bikes, camera and effects. Turns the race state into pictures.
 import * as T from '../vendor/three.min.js';
 import { Track } from './track.js';
+import { dryLine } from './race.js';
 import { THEMES } from './gfx/themes.js';
 import { U, loadTextures } from './gfx/common.js';
 import { Land, buildLand } from './gfx/land.js';
@@ -128,6 +129,7 @@ export class World {
   setWet(w, rain = w) {
     applyTheme(this.theme, this.late);
     this.wet = w;
+    U.uDry.value = dryLine(w, rain);
     this.rainAmt = rain;
     if (this.rain) {
       this.rain.mesh.visible = rain > 0.02;
@@ -403,7 +405,7 @@ export class World {
     if (road && this.wet < 0.4 && (slideR > 0.35 || slideF > 0.5) && Math.random() < dt * 40)
       F.add(rx, y + 0.1, rz, c * v * 0.25, 0.5, s * v * 0.25, 0.25, 1.9, 0.7, 0.8, 0.8, 0.82, 0.22 * max(slideR, slideF));
     if (!road && v > 6 && Math.random() < dt * 60) this.dust(rx, y, rz, b, clamp(v / 30, 0.2, 1));
-    if (this.wet > 0.15 && road && v > 14 && Math.random() < dt * (r.me ? 45 : 70) * this.wet)
+    if (this.wet > 0.15 && road && v > 14 && Math.random() < dt * (r.me ? 45 : 70) * this.wet * (1 - U.uDry.value))
       F.add(
         rx - c * 0.3,
         y + 0.15,

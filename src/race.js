@@ -16,6 +16,8 @@ const near2 = (R, r) => {
     }
   return 0;
 };
+// after rain the racing line dries before the rest of the road: 0 is no difference, 1 is bone dry
+export const dryLine = (wet, rain) => clamp(1 - rain * 3.4, 0, 1) * clamp((1 - wet) * 1.9, 0, 0.88);
 export class Race {
   constructor(
     track,
@@ -152,9 +154,12 @@ export class Race {
       m = (x, r) => x + clamp(w - x, -r * dt, r * dt);
     this.rain = m(this.rain, 1 / 22);
     if (this.toRain ? this.rain > 0.3 : this.rain < 0.5) this.wet = m(this.wet, this.toRain ? 1 / 45 : 1 / 80);
-    this.grip = 1 - 0.28 * this.wet;
-    this.fast = Math.sqrt(this.grip);
-    for (const r of this.riders) r.b.wet = this.grip;
+    const dry = dryLine(this.wet, this.rain);
+    this.fast = Math.sqrt(1 - 0.28 * this.wet * (1 - dry));
+    for (const r of this.riders) {
+      const off = (r.b.p.d - this.track.lerp(this.track.off, r.b.p.s)) / 1.9;
+      r.b.wet = 1 - 0.28 * this.wet * (1 - dry * Math.exp(-off * off));
+    }
   }
   // braking help: how hard must we brake now to make the next slow point?
   needBrake(b, grip = 1) {
