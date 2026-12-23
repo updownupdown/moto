@@ -1,4 +1,5 @@
 // A session on track: riders, traffic, laps, positions, ghosts. Knows nothing about drawing.
+import { way } from './field.js';
 import { Bike, LEVELS, STEP, TYRES, WORN } from './bike.js';
 import { CLASSES, TOP, forProfile } from './classes.js';
 import { Pilot } from './pilot.js';
@@ -132,6 +133,7 @@ export class Race {
         pen: 0,
         gum: 'same', // tyres for changing weather
         fast: 1, // corner speed left in this weather
+        way: way(me ? '' : team?.name), // how this rival likes to ride
         again: false, // went back in time during this lap
       };
       if (mode === 'race') {
@@ -145,11 +147,12 @@ export class Race {
       r.prog = r.prog0;
       if (!me) {
         const u = nR > 1 ? (g < slot ? g / nR : (g - 1) / nR) : 0.5;
-        r.talent = 1.022 - 0.044 * clamp(u + (random() - 0.5) * 0.5, 0, 1);
+        r.talent = 1.022 - 0.044 * clamp(u + (random() - 0.5) * 0.5, 0, 1) + r.way.talent;
         r.pilot = new Pilot(b, { profile: ref, pacing: this.pacing });
         r.base = (random() - 0.5) * 0.8;
         r.react = { rookie: 0.12, club: 0.06, pro: 0.02, elite: 0 }[level] + random() * 0.2; // thumbs already on the gas
-        b.power = clamp(0.95 + (skill - 0.75) * 0.2, 0.93, 1.0);
+        r.react = max(0, r.react + r.way.start);
+        b.power = clamp(0.95 + (skill - 0.75) * 0.2, 0.93, 1.0) + r.way.power;
       } else {
         this.me = r;
         b.fitTyres(mode === 'trial', TYRES[this.choice ? tyre : 'medium'], wet || mixed ? 1 : rate);
@@ -157,7 +160,8 @@ export class Race {
       r.tyre = this.choice ? (me ? tyre : pick()) : 'medium';
       this.riders.push(r);
     }
-    if (mixed) for (const r of this.riders) this.shoe(r, this.gamble ? this.guessGum(random() < 0.2 ? 1 : 0.22) : 'same');
+    if (mixed)
+      for (const r of this.riders) this.shoe(r, this.gamble ? this.guessGum(random() < r.way.sky ? 1 : r.way.sky) : 'same');
     this.seed = floor(random() * 3);
     this.auto = null;
     this.order = [...this.riders];
@@ -453,7 +457,7 @@ export class Race {
   fade(r) {
     if (this.mode !== 'race') return 1;
     const c = TYRES[r.tyre],
-      w = min(1, 0.75 * c.wear * (0.85 + (r.id % 5) * 0.075) * clamp(r.prog / (this.laps * this.track.len), 0, 1)),
+      w = min(1, 0.75 * c.wear * (0.85 + (r.id % 5) * 0.075) * r.way.wear * clamp(r.prog / (this.laps * this.track.len), 0, 1)),
       k = (this.wet || this.mixed ? 0.25 : 0.5) * (LEVELS[this.level].tyre ?? 1);
     return 1 + k * (c.grip - WORN * w ** 1.25);
   }
@@ -504,9 +508,16 @@ export class Race {
       me = this.me;
     const band = this.level === 'elite' ? 0.0 : this.level === 'pro' ? 0.014 : this.level === 'club' ? 0.035 : 0.05;
     const lead = me.done ? 0 : clamp((me.prog - r.prog) / 500, -1, 1);
+    const run = clamp(r.prog / (this.laps * t.len), 0, 1); // share of the race ridden
     p.pace =
       this.pacing.corner(
-        clamp(this.skill * r.talent * (1 + lead * band + 0.013 * sin(this.t / (9 + r.id) + r.id * 2.1)), 0.45, 1.03),
+        clamp(
+          this.skill *
+            (r.talent + r.way.rain * this.wet + r.way.late * (run - 0.4)) *
+            (1 + lead * band + 0.013 * sin(this.t / (9 + r.id) + r.id * 2.1)),
+          0.45,
+          1.03,
+        ),
       ) *
       r.fast *
       this.fade(r);
@@ -526,7 +537,7 @@ export class Race {
     } else if (q.brk > 0.5 && q.vx > 30) {
       if (!r.zone) {
         r.zone = 1;
-        const wild = 0.5 + this.wet + abs(near2(this, r)) * 0.8,
+        const wild = (0.5 + this.wet + abs(near2(this, r)) * 0.8) * r.way.slips,
           u = random();
         if (this.t > 12 && u < 0.0012 * wild) {
           r.fall = 0.9 + random() * 0.8;
@@ -590,7 +601,7 @@ export class Race {
         soon = t.lerp(this.refLap, s + v * 1.3) * r.fast < v * 0.93,
         k = t.lerp(t.kl, s + v * 1.9),
         str = abs(t.lerp(t.kl, s + 10)) < 0.0016 && abs(t.lerp(t.kl, s + v * 0.8)) < 0.0016,
-        style = (r.id * 7 + this.seed) % 3;
+        how = r.way.how;
       r.dive = max(0, r.dive - dt);
       if (r.dive > 0) p.pace *= 1.045;
       else if (str && v > 45 && !soon) {
@@ -608,11 +619,11 @@ export class Race {
       } else if (soon && str && v > 40 && !r.plan) {
         r.plan = 1.6;
         const side = sign(k) || 1;
-        if (style === 1 && near && nd < 15 && near.b.p.d * side < t.hw - 2.4) {
+        if (how === 'dive' && near && nd < 15 && near.b.p.d * side < t.hw - 2.4) {
           r.dive = 1.5;
           p.offset = near.b.p.d + side * 1.75 - ln;
           r.hold = 1.5;
-        } else if (style === 0 && this.level !== 'rookie' && near2(this, r) && !near) {
+        } else if (how === 'guard' && this.level !== 'rookie' && near2(this, r) && !near) {
           p.offset = side * t.hw * 0.34 - ln * 0.5;
           r.hold = 1.3;
         }

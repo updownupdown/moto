@@ -1341,7 +1341,7 @@ input[type='range'] {
 .recs .md {
   margin: 0;
 }
-.goalsL > div {
+.goalsL > div:not(.seg) {
   display: grid;
   grid-template-columns: 18px 1fr;
   gap: 9px;
@@ -1645,6 +1645,16 @@ input[type='range'] {
   color: var(--dim);
   font-size: 15px;
 }
-.recs p + h3 {
-  margin-top: 12px;
+.goalsL .seg {
+  margin-bottom: 6px;
+}
+.who small {
+  grid-column: 1 / -1;
+}
+.who i {
+  display: inline-block;
+  width: 5px;
+  height: 14px;
+  margin: 0 8px -1px 0;
+  border-radius: 2px;
 }

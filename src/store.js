@@ -40,6 +40,7 @@ const KEY = 'moto.v1',
     tag: '',
     km: 0,
     dares: {},
+    duel: {}, // races finished ahead of and behind each rival
   };
 let d;
 try {

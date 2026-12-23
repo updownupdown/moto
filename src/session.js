@@ -70,7 +70,7 @@ export async function start(intro = 0) {
       T = [
         T[0],
         ...T.slice(1)
-          .map((t, i) => [o ? o.indexOf(t.name) : i + Math.random() * 4, t])
+          .map((t, i) => [o ? o.indexOf(t.name) : i * 0.6 + Math.random() * 6, t])
           .sort((a, b) => a[0] - b[0])
           .map(x => x[1]),
       ];
@@ -111,6 +111,12 @@ export async function start(intro = 0) {
     if (D) hud.say(D.name, D.about, G.race.lightAt ? G.race.lightAt - 0.3 : 3.2);
     if (sea && !quali && !G.race.gamble)
       hud.say(`Round ${sea.round + 1} of ${sea.cal.length}`, stakes(sea.pts), G.race.lightAt - 0.3);
+    if (!solo && !sea && !D && store.km && intro > 1 && !G.race.gamble) {
+      // meet whoever starts just ahead, or behind from pole
+      const me = G.race.me.id,
+        o = G.race.riders[me ? me - 1 : 1];
+      if (o) hud.say(`${o.team.name} starts just ${me ? 'ahead' : 'behind'}`, o.way.line, G.race.lightAt - 0.2);
+    }
     if (quali) hud.say('Qualifying', 'One flying lap sets your place on the grid', 4.5);
     world.r.compile(world.scene, world.cam);
     G.hold = G.race.gamble;

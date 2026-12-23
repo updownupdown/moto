@@ -4,6 +4,8 @@ import { CLASSES } from './classes.js';
 import { LEVELS } from './bike.js';
 import { MILES, label } from './miles.js';
 import { TRACKS } from './calendar.js';
+import { way } from './field.js';
+import { lineup } from './gfx/teams.js';
 import { $, el, seg, medal, ord, outline } from './ui.js';
 // seasons ridden to the end, newest first
 const past = () =>
@@ -18,9 +20,40 @@ const past = () =>
 export function records() {
   const done = MILES.filter(m => store.miles[m[0]]).length,
     v = el(
-      `<div class="veil"><div class="sheet recs"><h2>Records</h2><div class="cols"><div class="laps"></div><div class="goalsL">${store.seasons.length ? `<h3>Seasons</h3>${past()}` : ''}<h3>Milestones<em class="num">${done} of ${MILES.length}</em></h3>${MILES.map(m => `<div class="${store.miles[m[0]] ? 'ok' : ''}"><i>${store.miles[m[0]] ? '<svg viewBox="0 0 12 12"><path d="M2.500 6.300 5 8.800l4.500-5.600"/></svg>' : ''}</i>${label(m)}</div>`).join('')}</div></div><div class="acts"><button class="btn hot">Done</button></div></div></div>`,
+      `<div class="veil"><div class="sheet recs"><h2>Records</h2><div class="cols"><div class="laps"></div><div class="goalsL"></div></div><div class="acts"><button class="btn hot">Done</button></div></div></div>`,
     ),
-    L = v.querySelector('.laps');
+    L = v.querySelector('.laps'),
+    R = v.querySelector('.goalsL'),
+    pages = {
+      miles: () =>
+        `${MILES.map(m => `<div class="${store.miles[m[0]] ? 'ok' : ''}"><i>${store.miles[m[0]] ? '<svg viewBox="0 0 12 12"><path d="M2.500 6.300 5 8.800l4.500-5.600"/></svg>' : ''}</i>${label(m)}</div>`).join('')}`,
+      riders: () =>
+        lineup(store.team || 0, store.num)
+          .slice(1)
+          .map(t => {
+            const [w, l] = store.duel[t.name] || [0, 0];
+            return `<p class="who"><b><i style="background:${t.main}"></i>${t.name}</b><span class="num">${w + l ? `${w} – ${l}` : ''}</span><small>${way(t.name).line}</small></p>`;
+          })
+          .join(''),
+      past,
+    };
+  const turn = k => {
+    R.querySelectorAll(':scope > :not(.seg)').forEach(x => x.remove());
+    R.insertAdjacentHTML('beforeend', pages[k]());
+  };
+  R.append(
+    seg(
+      '_pg',
+      [
+        ['miles', `Milestones ${done}/${MILES.length}`],
+        ['riders', 'Rivals'],
+        ...(store.seasons.length ? [['past', 'Seasons']] : []),
+      ],
+      turn,
+      'miles',
+    ),
+  );
+  turn('miles');
   let lv = store.set.level,
     cls = store.set.cls;
   const fill = () => {

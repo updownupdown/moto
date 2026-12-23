@@ -16,6 +16,7 @@ Realistic motorcycle racing in the browser, made for a phone held sideways. **[P
 - **Levels:** Rookie, Club, Pro and Elite, plus race, time trial with medal ghosts and a coach, thirty-two short challenges and a new race every day, and a season of four to twenty-four rounds with qualifying. A records page keeps best laps, medals and milestones, and some milestones earn a special paint scheme. Dry, misty morning, sunset, rain, or weather that changes mid-race, when the racing line dries first and you gamble on slicks or wets before the start.
 - **Riding school:** four short lessons on braking, leaning, gas and linking corners, each scored by the skill it teaches.
 - **Circuit pages:** tap the chosen circuit for its map, height profile and a little history, and drag along the lap to explore it.
+- **Rivals:** eleven regulars with their own habits. One is at home in the rain, one is a rocket off the line, one always covers the inside. The records page keeps your score against each.
 - **Lap study:** hold any time trial lap against a medal lap or your best. See where the time goes on the map, compare speeds by dragging along the lap, and get the three corners with the most to gain.
 - **Pit board:** your crew shows your place, the gap and the laps to go every time you pass.
 - **Rewind:** undo a fall in a race. The last seconds run backwards and the race goes on from there, five times on Rookie, three on Club, once on Pro.
@@ -31,7 +32,7 @@ No build step. `src/` holds plain ES modules, `vendor/` a trimmed copy of three.
 | Path | What it does |
 | --- | --- |
 | `src/bike.js`, `src/classes.js` | Motorcycle dynamics, rider aids and the three machines |
-| `src/race.js`, `src/pilot.js` | Sessions, traffic, rival riders |
+| `src/race.js`, `src/pilot.js`, `src/field.js` | Sessions, traffic, rival riders and their habits |
 | `src/pacing.js` | How riders of different ability get round a lap, so rivals match the player |
 | `src/laps.js`, `src/coach.js` | Compare two laps, and point out where time is lost |
 | `src/rewind.js` | Keeps the last seconds of a race so a fall can be undone |

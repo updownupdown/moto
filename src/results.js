@@ -117,6 +117,7 @@ export function results() {
     }
     stats = `<br>${m ? `${medal(m)}${MEDALS[m]}` : `Bronze needs ${ord(d.goal[0])} or better`}${run}${stats}`;
   }
+  if (!G.race.dare) for (const r of o) if (!r.me) (store.duel[r.team.name] ||= [0, 0])[o.indexOf(r) > P - 1 ? 0 : 1]++;
   const got = check({
     race: G.race,
     me,
