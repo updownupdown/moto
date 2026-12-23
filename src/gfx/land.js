@@ -80,7 +80,7 @@ export function buildLand(track, theme, land) {
   const ws = new Float32Array(n); for (let i = 0; i < n; i++) { let s = 0; for (let j = -12; j <= 12; j++) s += wear[(i + j + n) % n]; ws[i] = s / 25; }
   const mk = () => ({ p: [], g: [], h: [], k: [], ix: [] });
   const fin = (b) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(b.p, 3)); g.setAttribute('aG', new T.Float32BufferAttribute(b.g, 4)); g.setAttribute('aH', new T.Float32BufferAttribute(b.h, 4)); g.setAttribute('aK', new T.Float32BufferAttribute(b.k, 2)); g.setIndex(b.ix); g.computeVertexNormals(); g.computeBoundingSphere(); const m = new T.Mesh(g, mat); m.matrixAutoUpdate = false; group.add(m); return m; };
-  const CH = 40, o = {}, chunks = Math.ceil(n / CH);
+  const CH = 64, o = {}, chunks = Math.ceil(n / CH);
   const skirt = (i, sd) => { // outer edge positions and heights beyond the barrier
     const lim = hw + (sd < 0 ? t.rl[i] : t.rr[i]), r = []; const b0 = t.at(i * t.ds, sd * lim, {}); let base = b0.y;
     const tight = t.k[i] * sd > 0 ? Math.max(0, .92 / Math.abs(t.k[i]) - lim) : 99; for (const e of [2.5, 9, 22, 40]) { const q = t.at(i * t.ds, sd * (lim + Math.min(e, tight)), {}); const nr = land.near(q.x, q.z), H = land.h(q.x, q.z, nr), f = smooth(0, 26, e); q.y = (base - .05) * (1 - f) + H * f + (e > 30 ? -.9 : .08) - (nr.edge < e - 3 && nr.i !== i && nr.out < e - 4 ? 1.4 : 0); q.lat = sd * (lim + e); r.push(q); } return r;
