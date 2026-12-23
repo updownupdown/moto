@@ -563,8 +563,16 @@ export class World {
         (b.crashed ? 0.3 : (b.snap || 0) * 1.6 + clamp(max(b.usedR - 1.2, b.usedF - 1.2, 0) * 0.25, 0, 0.35)),
       k(12),
     );
-    const sh = m.shake * 0.035 + w * w * 0.007,
+    // a gear change is a nudge, not a shake; air torn up by the bike ahead comes in slow heaves
+    if (b.gear !== m.gear) {
+      if (m.gear && !b.crashed) m.nudge = b.gear > m.gear ? -0.9 : 0.55;
+      m.gear = b.gear;
+    }
+    m.nudge = lerp(m.nudge || 0, 0, k(9));
+    const tow = clamp((1 - (b.drag ?? 1)) * 3.2, 0, 1) * w;
+    const sh = m.shake * 0.035 + w * w * 0.007 + tow * 0.004,
       t = U.uTime.value,
+      heave = (sin(t * 5.3) + sin(t * 8.9 + 1.3) * 0.7 + sin(t * 13.7) * 0.4) * (tow * 0.028 + w * w * 0.006),
       jx = (sin(t * 71) + sin(t * 43.7)) * sh,
       jy = (sin(t * 63) + sin(t * 97.3)) * sh;
     m.ax = lerp(m.ax || 0, clamp(b.ax / 12, -1.3, 1.1), k(5));
@@ -572,7 +580,7 @@ export class World {
       s = sin(m.yaw),
       lk = b.lookYaw || 0;
     if (mode < 2) {
-      const D = (mode ? 5.6 : 3.75) + m.ax * 0.28 + w * 0.35,
+      const D = (mode ? 5.6 : 3.75) + (m.ax - m.nudge) * 0.28 + w * 0.35,
         H = mode ? 2.05 : 1.48;
       m.lat = lerp(m.lat || 0, b.crashed ? 0 : sin(b.phi) * 0.38, k(6));
       const x = b.x - c * D - s * m.lat,
@@ -580,13 +588,13 @@ export class World {
       let y = m.y - m.sl * D * 0.85 + H;
       const p = tr.project(x, z, b.i, this._p || (this._p = {}));
       y = max(y, tr.heightAt(p.s, p.d) + 0.6);
-      C.position.set(x, y + jy, z);
+      C.position.set(x - s * heave * 0.6, y + jy + heave * 0.35, z + c * heave * 0.6);
       m.lk = lerp(m.lk || 0, lk * 0.35, k(3));
       const ya = m.yaw + m.lk,
         L = 9;
       C.up.set(0, 1, 0);
       C.lookAt(b.x + cos(ya) * L + jx, m.y + m.sl * L + (mode ? 0.75 : 0.82), b.z + sin(ya) * L);
-      m.roll = lerp(m.roll, b.crashed ? 0 : b.phi * (mode ? 0.16 : 0.24) * [0, 1, 1.9][store.set.tilt], k(6));
+      m.roll = lerp(m.roll, b.crashed ? 0 : b.phi * (mode ? 0.16 : 0.24) * [0, 1, 1.9][store.set.tilt] - slip * 0.5, k(6));
       C.rotateZ(-m.roll);
       m.fov = lerp(m.fov, 56 + 17 * w + (b.thr > 0.9 ? 1.5 : 0), k(3));
       if (race.intro && race.phase === 'grid' && race.count < race.intro + 1.3) {
@@ -618,26 +626,26 @@ export class World {
           this.snap2 = race;
         }
         for (let i = 0; i < 3; i++) q[i] = lerp(q[i], p[108 + i], k(14));
-        V.set(min(q[0] + 0.07, 0.06), max(q[1] + 0.13, 1.27), q[2] * 0.55);
+        V.set(min(q[0] - 0.05, -0.1), max(q[1] + 0.15, 1.32), q[2] * 0.55);
         view.dashboard(b, dt, store.set.units === 'mph', fmt(race.t - race.me.lapStart, 1));
       } else {
         V.set(0.64, 1.2, 0);
         view.plain();
       }
       V.applyMatrix4(M);
-      C.position.set(V.x + jx * 0.3, V.y + jy * 0.3, V.z);
+      C.position.set(V.x + jx * 0.3, V.y + jy * 0.3 + heave * 0.25, V.z);
       m.lk = lerp(m.lk || 0, lk * (h ? 0.55 : 0.3), k(4));
       const ya = b.psi + m.lk;
       m.pt = lerp(m.pt || 0, b.pitch, k(12));
       C.up.set(0, 1, 0);
       C.lookAt(
         C.position.x + cos(ya) * 10,
-        C.position.y + b.slope * 10 - (h ? 1.0 : 0.7) + m.ax * 0.35 + sin(m.pt) * 7,
+        C.position.y + b.slope * 10 - (h ? 1.75 : 0.7) + (m.ax + m.nudge * 0.6) * 0.35 + heave * 3 + sin(m.pt) * 7,
         C.position.z + sin(ya) * 10,
       );
-      m.roll = lerp(m.roll, b.phi * (h ? [0.18, 0.6, 0.85] : [0.45, 0.92, 1])[store.set.tilt], k(16));
+      m.roll = lerp(m.roll, b.phi * (h ? [0.18, 0.6, 0.85] : [0.45, 0.92, 1])[store.set.tilt] + heave * 0.35, k(16));
       C.rotateZ(-m.roll);
-      m.fov = lerp(m.fov, (h ? 64 : 62) + 14 * w, k(3));
+      m.fov = lerp(m.fov, (h ? 70 : 62) + 12 * w, k(3));
     }
     if (abs(C.fov - m.fov) > 0.05) {
       C.fov = m.fov;

@@ -584,7 +584,32 @@ export function buildBike(q = 1, wings = true, make = 'felsina') {
       );
     }
   }
-  b.box([hx - 0.035, hy + 0.055, 0], [0.03, 0.012, 0.12], 'alu', -DIM.rake);
+  b.box([hx - 0.035, hy + 0.055, 0], [0.026, 0.01, 0.082], 'carbon', -DIM.rake);
+  if (hi) {
+    // what you see from the saddle: fork caps, the steering nut, the brake reservoir and its hose
+    const top = (z, r, h, mat) =>
+      b.tube([hx - 0.034, hy + 0.05, z], [hx - 0.034 - rx * h, hy + 0.05 + ry * h, z], r, r * 0.92, n(16), mat);
+    for (const s of [-1, 1]) {
+      top(s * 0.098, 0.036, 0.024, 'dark');
+      top(s * 0.098, 0.024, 0.034, 'gold');
+      top(s * 0.098, 0.009, 0.044, 'dark');
+    }
+    top(0, 0.021, 0.026, 'alu');
+    top(0, 0.011, 0.032, 'dark');
+    b.tube([hx - 0.02, hy + 0.0, 0.175], [hx - 0.035, hy + 0.05, 0.178], 0.016, 0.018, n(12), 'dark');
+    b.pipe(
+      [
+        [hx - 0.03, hy + 0.0, 0.18],
+        [hx + 0.03, hy + 0.03, 0.15],
+        [hx + 0.05, hy + 0.0, 0.09],
+        [hx + 0.03, hy - 0.08, 0.05],
+      ],
+      0.005,
+      6,
+      'black',
+      3,
+    );
+  }
   b.box([hx + 0.02, hy - 0.1, 0], [0.03, 0.018, 0.12], 'alu', -DIM.rake);
   {
     const net = [];

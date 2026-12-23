@@ -18,10 +18,10 @@ const mainMat = () =>
     side: T.DoubleSide,
     vertexShader:
       OCC +
-      // seen from the helmet, the head is left out of the picture but keeps its shadow
+      // seen from the helmet, head and torso are left out of the picture but keep their shadow
       ('uniform float uNoHead; ' + VERT).replace(
         'HEAD',
-        'if(uNoHead>.5){ if(abs(aB.x-6.)<.5) b0*=0.; if(abs(aB.y-6.)<.5) b1*=0.; }',
+        'if(uNoHead>.5){ if(abs(aB.x-5.)<1.5) b0*=0.; if(abs(aB.y-5.)<1.5) b1*=0.; }',
       ) +
       `occl(q,normalize(n)); vP=position; vC=aC; vM=aM; vU=uv; vN=mat3(modelMatrix)*n; vW=(modelMatrix*vec4(q,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
     fragmentShader: /* glsl */ `precision highp float; ${LIGHT} uniform sampler2D uLiv; uniform vec3 uPal[7]; uniform float uHeat,uBrakeL,uCock,uShade,uMet; uniform vec3 uBand; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW,vP; varying vec2 vA; varying float vY; uniform sampler2D uNoi;
@@ -48,15 +48,16 @@ void main(){
     float s2=max(leg?BND(bk,.12)*RNG(.40,.60):BND(bk,.13)*RNG(.40,.62),BND(in1,.10)*RNG(leg?.02:.0,.40)); float fade=1.-smoothstep(.25,.8,fwidth(f)*(leg?46.:58.)); rib=s2*fade*sin(f*(leg?289.:364.));
     float sm=max(max(BND(abs(v-.42),.004),BND(abs(v-.08),.004)),max(BND(abs(o-(leg?.035+.05*smoothstep(.10,.44,f):.05-.03*smoothstep(.3,.9,f))),.003)*st,0.));
     a=mix(a,uPal[3],st); a=mix(a,mix(uPal[5]*.45,vec3(.02),.6),s2); a*=1.-.45*sm*(1.-s2)*smoothstep(7.,3.,D); a*=1.+.35*rib; ro=mix(ro,.7,s2); }
-  if((vC.a>3.5&&vC.a<8.5)||(vC.a>8.5&&ro>.4)){ cloth=1.; // leather: soft creases and seams
+  if((vC.a>3.5&&vC.a<8.5)||(vC.a>8.5&&ro>.4&&uCock<.5)){ cloth=1.; // leather: soft creases and seams
     float h=texture2D(uNoi,vec2(vP.x+vP.z*.8,vP.y*.5)*1.5,3.6).g*.8+texture2D(uNoi,vP.zy*vec2(2.6,1.2)+.3,3.2).r*.4; vec3 dx=dFdx(vW),dy=dFdy(vW); vec3 r1=cross(dy,n),r2=cross(n,dx); float dt=dot(dx,r1); vec3 gr=(dFdx(h)*r1+dFdy(h)*r2)*sign(dt); n=normalize((abs(dt)+1e-9)*n-gr*.022*smoothstep(10.,3.,D)); a*=.86+.24*h; }
+  if(uCock>.5&&vC.a>3.5&&vC.a<8.5) ro=max(ro,.82);
   float ao=mix(.42,1.,smoothstep(.0,.75,vY))*mix(.62,1.,smoothstep(-1.,.35,n.y))*vA.x; float L=lamps(vW), nl=(uNight>.5?.3+.7*max(dot(n,uSun),0.):max(dot(n,uSun),0.))*L*vA.y*(1.-.82*uShade), nv=max(dot(n,-t),0.001); vec3 r=reflect(t,n);
   vec3 F0=mix(vec3(.04),a,me); float gl=1.-ro; vec3 F=F0+(max(vec3(gl),F0)-F0)*pow(max(1.-nv,0.),5.); vec3 h=normalize(uSun-t); float al=ro*ro+.003, nh=max(dot(n,h),0.), dd=nh*nh*(al*al-1.)+1.; float sp=al*al/(3.14159*dd*dd)*.25/max(.12,nv*.7+.3);
   vec3 env=mix(skyRefl(r),ambient(r)*.8,smoothstep(.15,.75,ro)); vec3 c=a*(1.-me)*(uSunCol*nl*.95+ambient(n)*ao*dim(L))+env*F*ao+uSunCol*nl*min(sp,14.)*F;
   if(uHeat>.01&&vC.a<.5&&abs(vC.r-.10)<.002) c+=vec3(3.2,.55,.06)*uHeat*uHeat*(.035+.9*uNight); if(vC.a<.5&&vC.r>.88&&vC.g<.06) c+=vec3(1.6,.05,.02)*uBrakeL;
   c=haze(c,t,D);
 #ifdef GLASS
- float f5=pow(max(1.-nv,0.),3.); c=vec3(.012)+env*(.05+.5*f5)+uSunCol*nl*min(sp,14.)*.06; gl_FragColor=vec4(c,mix(.30,.80,f5)); ${OUT} return;
+ float f5=pow(max(1.-nv,0.),3.); c=vec3(.012)+env*(.05+.5*f5)+uSunCol*nl*min(sp,14.)*.06; gl_FragColor=vec4(c,mix(.30,.80,f5)*(1.-.78*uCock)); ${OUT} return;
 #endif
  gl_FragColor=vec4(c,1.); ${OUT} }`,
   });
@@ -532,7 +533,7 @@ export class BikeView {
       c.height = 200;
       this.dt = new T.CanvasTexture(c);
       this.dt.colorSpace = T.SRGBColorSpace;
-      const pg = new T.PlaneGeometry(0.165, 0.086),
+      const pg = new T.PlaneGeometry(0.2, 0.104),
         pm = (this.dash = new T.Mesh(
           pg,
           new T.ShaderMaterial({
@@ -541,7 +542,7 @@ export class BikeView {
             fragmentShader: `varying vec2 v; uniform sampler2D m; void main(){ vec2 q=abs(v-.5)*vec2(384.,200.)-vec2(172.,80.); if(length(max(q,0.))>20.) discard; gl_FragColor=vec4(texture2D(m,v).rgb*1.25,1.); ${OUT} }`,
           }),
         ));
-      pm.position.set(0.43, 1.117, 0);
+      pm.position.set(0.43, 1.125, 0);
       pm.rotation.set(0, -Math.PI / 2, 0);
       pm.rotateX(-0.42);
       pm.updateMatrix();
