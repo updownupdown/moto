@@ -13,14 +13,33 @@ import { store, save, fmt } from './store.js';
 const { sin, cos, abs, max, min, atan2, hypot, exp, sign, PI } = Math,
   clamp = (x, a, b) => (x < a ? a : x > b ? b : x),
   lerp = (a, b, t) => a + (b - a) * t;
-const dispose = o =>
+// Three.js deletes a shader program with its last material, and rebuilding them all at each change of circuit takes a phone seconds.
+// So the first retired material of each kind is kept, empty, to hold its program.
+const kinds = new Map();
+const retire = (M, r) => {
+  for (const u of Object.values(M.uniforms || {}))
+    if (u && u.value && u.value.isCanvasTexture) {
+      u.value.dispose();
+      u.value = null;
+    }
+  const k = [
+    M.vertexShader,
+    M.fragmentShader,
+    JSON.stringify(M.defines),
+    M.side,
+    M.transparent,
+    M.alphaToCoverage,
+    M.vertexColors,
+  ].join('|');
+  const live = m => m && r.properties.get(m).currentProgram;
+  if (kinds.get(k) === M) return;
+  if (live(kinds.get(k)) || !live(M)) M.dispose();
+  else kinds.set(k, M);
+};
+const dispose = (o, r) =>
   o.traverse(m => {
     if (m.geometry && !m.geometry.userData.keep) m.geometry.dispose();
-    const M = m.material;
-    if (M) {
-      for (const u of Object.values(M.uniforms || {})) if (u && u.value && u.value.isCanvasTexture) u.value.dispose();
-      M.dispose();
-    }
+    if (m.material) retire(m.material, r);
   });
 export const CAMS = ['Chase', 'Far', 'Helmet', 'Nose'];
 export class World {
@@ -76,7 +95,7 @@ export class World {
     const d = await (await fetch(new URL(`./data/tracks/${id}.json`, import.meta.url))).json();
     if (this.env) {
       this.scene.remove(this.env);
-      dispose(this.env);
+      dispose(this.env, this.r);
     }
     const tr = (this.track = new Track(d)),
       th = (this.theme = THEMES[d.theme]);
@@ -146,8 +165,7 @@ export class World {
     this.setPodium(null);
     for (const v of this.views) {
       this.scene.remove(v.g);
-      for (const m of [v.mesh, v.sh, ...v.mir]) m.material.dispose();
-      v.u.uLiv.value.dispose();
+      for (const m of v.g.children) retire(m.material, this.r);
     }
     this.views = race.riders.map(r => {
       const v = new BikeView(r.team, { hero: r.me, spec: race.spec });

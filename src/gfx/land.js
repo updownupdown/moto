@@ -85,6 +85,7 @@ export class Land {
     const st = 5;
     this.px = [];
     for (let i = 0; i < track.n; i += st) this.px.push(i);
+    [this.ax, this.ay, this.az] = [track.x, track.y, track.z].map(a => Float64Array.from(this.px, i => a[i])); // packed, as near() runs tens of thousands of times
     const x0 = Math.min(...track.x),
       x1 = Math.max(...track.x),
       z0 = Math.min(...track.z),
@@ -94,14 +95,16 @@ export class Land {
   }
   // nearest-road info for a point: weighted road height and distance to the barrier
   near(x, z) {
-    const t = this.t;
+    const t = this.t,
+      { ax, ay, az } = this,
+      N = ax.length;
     let wS = 0,
       hS = 0,
       bd = 1e9,
       bi = 0;
-    for (const i of this.px) {
-      const a = x - t.x[i],
-        b = z - t.z[i],
+    for (let i = 0; i < N; i++) {
+      const a = x - ax[i],
+        b = z - az[i],
         q = a * a + b * b;
       if (q < bd) {
         bd = q;
@@ -109,8 +112,9 @@ export class Land {
       }
       const w = 1 / ((q + 60) * (q + 60));
       wS += w;
-      hS += w * t.y[i];
+      hS += w * ay[i];
     }
+    bi = this.px[bi];
     const sd = -(x - t.x[bi]) * t.tz[bi] + (z - t.z[bi]) * t.tx[bi],
       lim = t.hw + (sd < 0 ? t.rl[bi] : t.rr[bi]);
     const r = this._r;
