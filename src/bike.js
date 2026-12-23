@@ -54,6 +54,7 @@ export const LEVELS = {
     hold: 0.95,
     kick: 0.5,
     enter: 0.35,
+    burn: 0.25,
     tyre: 0.5,
     lift: 0.05,
     tail: 0.018,
@@ -75,6 +76,7 @@ export const LEVELS = {
     hold: 1.15,
     kick: 0.85,
     enter: 0.6,
+    burn: 0.7,
     tyre: 1,
     lift: 0.05,
     tail: 0.04,
@@ -96,6 +98,7 @@ export const LEVELS = {
     hold: 1.7,
     kick: 1.1,
     enter: 0.55,
+    burn: 1,
     tyre: 1,
     lift: 0.06,
     tail: 0.06,
@@ -330,7 +333,12 @@ export class Bike {
     const mu = 1.62 * A.grip * sp.mu * this.wet,
       ty = this.ty,
       muF = mu * 0.95 * (ty ? ty.gf : 1),
-      muR = mu * 1.02 * (ty ? ty.gr : 1);
+      // the clutch let go with the gas wide open lands the engine's own spin on the tyre: half gas until it rolls keeps the grip
+      burn =
+        this.gear === 1 && v < 17
+          ? (A.burn || 0) * clamp((thr - 0.65) * 4, 0, 1) * clamp((17 - v) / 9, 0, 1) * clamp(1 - abs(this.phi) * 2, 0, 1)
+          : 0,
+      muR = mu * 1.02 * (ty ? ty.gr : 1) * (1 - 0.33 * burn);
     // --- slip angles
     const vs = max(v, 3),
       aF0 = atan2(this.vy + S.lf * this.r, vs),
@@ -446,7 +454,8 @@ export class Bike {
       const room = 1 - min(1, abs(this.fyr) / (muR * Nr + 1)) ** 2,
         capR = muR * Nr * sqrt(max(0.02, room)) * (1.02 + 0.16 * (1 - min(1, A.tc / 2)));
       const F = (Te * gr * 0.95) / S.R;
-      if (F > capR) tc = max(tc, (1 - capR / F) * min(1, A.tc));
+      tc *= 1 - burn;
+      if (F > capR) tc = max(tc, (1 - capR / F) * min(1, A.tc) * (1 - burn));
     }
     const fl = (A.lift || 0) * clamp(1 - abs(this.phi) * 2.2, 0, 1) * clamp((v - 5) / 8, 0, 1),
       room2 = fl > 0.004 ? clamp(((fl - this.pitch) / fl) * 2, 0, 1) : 0;

@@ -108,6 +108,25 @@ function feel(b, dt) {
         );
       }
     }
+    // a wheel left spinning on the grid
+    if (
+      !told &&
+      b.vx < 14 &&
+      b.vx > 2 &&
+      b.gear === 1 &&
+      b.slipR > 0.6 &&
+      Math.abs(b.phi) < 0.2 &&
+      b.thr > 0.6 &&
+      G.race.mode === 'race' &&
+      b.surf < 3
+    ) {
+      told = true;
+      slip = 0.3;
+      if ((store.seen.spin || 0) < 3) {
+        store.seen.spin = (store.seen.spin || 0) + 1;
+        hud.say('Wheelspin', 'Half gas until it rolls, then open it up', 1.9);
+      }
+    }
     if (!slip) {
       if (wild > 0.55 && !b.crashed) hud.flag('Caught it', 1);
       wild = 0;

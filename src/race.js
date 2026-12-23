@@ -157,6 +157,7 @@ export class Race {
         r.pilot = new Pilot(b, { profile: ref, pacing: this.pacing });
         r.pilot.loose = r.way.loose;
         if (r.way.loose) b.a.tc = 1.3;
+        if (random() > 0.18) b.a.burn = 0; // now and then a rival lights up the rear at the start too
         r.base = (random() - 0.5) * 0.8;
         r.react = { rookie: 0.12, club: 0.06, pro: 0.02, elite: 0 }[level] + random() * 0.2; // thumbs already on the gas
         r.react = max(0, r.react + r.way.start);

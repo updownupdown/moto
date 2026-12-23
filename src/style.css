@@ -1239,6 +1239,21 @@ input[type='range'] {
   border-radius: 50%;
   background: rgba(243, 241, 236, 0.5);
   border: 2px solid rgba(243, 241, 236, 0.9);
+  transition:
+    box-shadow 0.12s,
+    border-color 0.12s;
+}
+.pad.near .kn {
+  border-color: #f4b740;
+  box-shadow:
+    0 0 0 24px rgba(244, 183, 64, 0.1),
+    0 0 0 26px rgba(244, 183, 64, 0.6);
+}
+.pad.over .kn {
+  border-color: #ff5436;
+  box-shadow:
+    0 0 0 26px rgba(255, 84, 54, 0.22),
+    0 0 0 30px rgba(255, 84, 54, 0.9);
 }
 .coach {
   position: absolute;

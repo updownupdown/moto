@@ -218,6 +218,17 @@ export class Hud {
       cl = (v, l) => Math.max(-l, Math.min(l, v));
     pad(this.st, input.L, input.L ? cl(input.L.x - input.L.x0, tr.x) : 0, 0);
     pad(this.gb, input.R, 0, input.R ? cl(input.R.y - input.R.y0, tr.y) : 0);
+    // each thumb is told about its own tyre: the front answers to steering, the rear to gas and brake
+    const grip = (el, k, u, a, z) => {
+      const g = b.crashed || b.vx < 8 ? 0 : u > z ? 2 : u > a ? 1 : 0;
+      if (g !== this.t[k]) {
+        this.t[k] = g;
+        el.classList.toggle('near', g === 1);
+        el.classList.toggle('over', g === 2);
+      }
+    };
+    grip(this.st, 'gF', b.usedF, 0.9, 1.08);
+    grip(this.gb, 'gR', b.usedR, 1.0, 1.3);
     if (this.noteT > 0 && (this.noteT -= dt) <= 0) this.note.classList.remove('on');
     if (this.dlT > 0 && (this.dlT -= dt) <= 0) this.dl.textContent = '';
     if (this.coachT > 0 && race.phase !== 'grid') {
