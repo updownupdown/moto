@@ -342,11 +342,42 @@ export function rider(b, n, hi, mid) {
 // a gloved fist around a grip that lies along z, 10 mm under the origin
 function hand(b, n, s, hi, mid) {
   const R = s > 0;
+  // the glove's cuff goes over the sleeve, with a coloured band round its mouth
+  b.bone = R ? BONE.faR : BONE.faL;
+  const cuff = (rows, mat) =>
+    b.rings(
+      rows.map(([f, r]) => ({ c: [0, -DIM.L1a - DIM.L2a * f, 0], a: [r, 0, 0], b: [0, 0, r * 0.96] })),
+      n(16),
+      mat,
+      { sub: 1 },
+    );
+  cuff(
+    [
+      [0.7, 0.047],
+      [0.705, 0.0535],
+      [0.78, 0.0515],
+      [0.88, 0.044],
+      [0.96, 0.0405],
+      [1.0, 0.037],
+      [1.03, 0.028],
+    ],
+    'glove',
+  );
+  if (mid)
+    cuff(
+      [
+        [0.722, 0.05],
+        [0.726, 0.0555],
+        [0.768, 0.0545],
+        [0.772, 0.049],
+      ],
+      'accent',
+    );
   b.bone = R ? BONE.haR : BONE.haL;
   // gauntlet and back of the hand
   b.rings(
     [
-      { c: [-0.1, 0.028, 0], a: [0, 0.042, 0], b: [0, 0, 0.041] },
+      { c: [-0.072, 0.02, 0], a: [0, 0.024, 0], b: [0, 0, 0.024] },
       { c: [-0.062, 0.02, 0], a: [0, 0.035, 0], b: [0, 0, 0.036] },
       { c: [-0.035, 0.016, 0], a: [0, 0.03, 0], b: [0, 0, 0.041] },
       { c: [0.0, 0.018, 0], a: [0, 0.026, 0], b: [0, 0, 0.047], e: 2.5 },
@@ -368,6 +399,17 @@ function hand(b, n, s, hi, mid) {
     );
     return;
   }
+  // the strap across the wrist
+  b.rings(
+    [
+      { c: [-0.059, 0.0195, 0], a: [0, 0.0365, 0], b: [0, 0, 0.0385] },
+      { c: [-0.056, 0.019, 0], a: [0, 0.0378, 0], b: [0, 0, 0.0398] },
+      { c: [-0.04, 0.0166, 0], a: [0, 0.0338, 0], b: [0, 0, 0.0425] },
+      { c: [-0.037, 0.0162, 0], a: [0, 0.0318, 0], b: [0, 0, 0.0415] },
+    ],
+    n(16),
+    'dark',
+  );
   // hard knuckles
   b.rings(
     [
