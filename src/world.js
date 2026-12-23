@@ -539,7 +539,9 @@ export class World {
       for (const [X, Y, Z, z] of MOUTHS[SHAPES[r.team.make]?.pipes] || MOUTHS.under) if (Math.random() < 0.7) P(X, Y, Z, z);
     }
     const slideR = clamp((b.usedR - 1.0) * 0.8, 0, 1) * clamp(v / 8, 0, 1),
-      slideF = clamp((b.usedF - 1.05) * 0.8, 0, 1) * clamp(v / 8, 0, 1);
+      // a grabbed brake leaves a broken line: the front tyre skips along the road
+      skip = (b.snatch || 0) > 0.25 && sin(b.dist * 2.4) > 0 ? b.snatch * 0.7 : 0,
+      slideF = max(clamp((b.usedF - 1.05) * 0.8, 0, 1), skip) * clamp(v / 8, 0, 1);
     this.skids.mark(r.id * 2, rx, y + 0.008, rz, -s, c, 0.075, road && this.wet < 0.4 ? slideR * 0.55 : 0);
     this.skids.mark(r.id * 2 + 1, fx, y + 0.008, fz, -s, c, 0.045, road && this.wet < 0.4 ? slideF * 0.45 : 0);
     if (road && this.wet < 0.4 && (slideR > 0.28 || slideF > 0.4)) {
