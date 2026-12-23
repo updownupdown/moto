@@ -70,6 +70,28 @@ def bush(seed,dark,light,n=170,**k):
     t=Tree(seed); r=t.r
     for i in range(190): x=r.uniform(-.47,.47); z=r.uniform(-.2,.2); h=(.30-.5*abs(x)**1.6)*r.uniform(.25,1.)*(1-abs(z)*1.2); t.tuft(np.array([x,max(.02,h),z]),.050,n,.0072,r.normal(0,.06),.8)
     return t.draw(dark,light,**k)
+PAL=[(176,42,38),(228,224,214),(38,62,120),(34,34,38),(214,170,52),(206,206,210),(74,116,74),(204,104,44),(118,124,134),(92,48,92),(236,236,236),(48,94,148),(150,60,60),(96,84,70)]
+SKIN=[(222,182,150),(188,140,106),(122,86,62),(234,198,170)]
+def people(seed,flags=(),n=34,shade=0):
+    r=np.random.default_rng(seed); S=4; im=Image.new('RGBA',(W*S,W*S),(0,0,0,0)); d=ImageDraw.Draw(im); m=W/10*S; g=W*S-4*S; P=sorted([(r.integers(0,3),r.uniform(.5,9.5)) for _ in range(n)],key=lambda q:-q[0])
+    def f(c,k): return tuple(int(min(255,v*k)) for v in c)
+    for row in (2,1,0):
+        if row==1:
+            for k,(c1,c2,c3) in enumerate(flags): x=(1.6+k*3.1+r.uniform(-.5,.5))*m; y=g-r.uniform(3.4,4.6)*m; d.line([(x,g),(x+.08*m,y)],fill=(190,190,192,255),width=int(.05*m)); w=1.5*m; h=.95*m; pts=lambda a,b:[(x+.08*m+w*u,y+h*(a+(b-a)*v)+np.sin(u*5+k)*.10*m) for v,us in ((0,np.linspace(0,1,9)),(1,np.linspace(1,0,9))) for u in us]; d.polygon(pts(0,.34),fill=(*c1,255)); d.polygon(pts(.33,.67),fill=(*c2,255)); d.polygon(pts(.66,1),fill=(*c3,255))
+        for q,x in P:
+            if q!=row: continue
+            k=(.70+.15*(2-row))*r.uniform(.9,1.08); h=r.uniform(1.58,1.86)*(.97 if row else 1); X=x*m; y=g-row*.16*m; H=h*m; c=f(PAL[r.integers(len(PAL))],k); c2=f([(44,52,74),(38,38,42),(150,138,112),(88,92,100)][r.integers(4)],k); sk=f(SKIN[r.integers(4)],k); w=.21*m*r.uniform(.9,1.2)
+            for sg in (-1,1): d.rounded_rectangle([X+sg*w*.45-w*.40,y-H*.48,X+sg*w*.45+w*.40,y],radius=int(w*.3),fill=(*c2,255))
+            d.rounded_rectangle([X-w,y-H*.83,X+w,y-H*.42],radius=int(w*.5),fill=(*c,255)); d.rectangle([X+w*.35,y-H*.78,X+w*.98,y-H*.44],fill=(*f(c,.78),255)); up=r.random()
+            for sg in (-1,1):
+                if up<.24: e=(X+sg*w*1.7,y-H*1.06)
+                elif up<.4: e=(X+sg*w*.5,y-H*.86)
+                else: e=(X+sg*w*1.18,y-H*.47)
+                d.line([(X+sg*w*.86,y-H*.77),e],fill=(*f(c,.9),255),width=int(w*.52)); d.ellipse([e[0]-w*.26,e[1]-w*.26,e[0]+w*.26,e[1]+w*.26],fill=(*sk,255))
+            d.ellipse([X-w*.56,y-H,X+w*.56,y-H*.84],fill=(*sk,255)); hr=r.random(); d.pieslice([X-w*.62,y-H*1.015,X+w*.62,y-H*.85],180,360,fill=(*(f(PAL[r.integers(len(PAL))],k) if hr<.5 else f([(40,30,24),(92,66,40),(150,120,80)][r.integers(3)],k)),255))
+        if row==1 and shade:
+            for _ in range(shade): x=r.uniform(1.5,8.5)*m; c=PAL[r.integers(len(PAL))]; y=g-2.25*m; d.line([(x,g),(x,y)],fill=(200,200,200,255),width=int(.05*m)); a=1.05*m; [d.polygon([(x-a+q*a/3,y+.34*m),(x-a+(q+1)*a/3,y+.34*m),(x,y-.25*m)],fill=(*(f(c,.95-.06*q) if q%2 else (236,234,226)),255)) for q in range(6)]
+    return im.resize((W,W),Image.LANCZOS)
 def bleed(c):
     a=np.asarray(c).astype(float); al=a[...,3]/255; rgb=a[...,:3].copy(); out=np.zeros_like(rgb); done=np.zeros(al.shape,bool)
     for s in (2,8,30,110):
@@ -77,9 +99,10 @@ def bleed(c):
     f=al[...,None]; a[...,:3]=np.where(f>.95,rgb,out); return Image.fromarray(a.clip(0,255).astype(np.uint8),'RGBA')
 CELLS=[lambda:broad(1,(20,31,12),(110,128,66)),lambda:broad(22,(26,34,14),(126,132,76),.92,1.12),lambda:column(3,(24,38,16),(128,146,76),.15,n=280,leaf=.0074),lambda:column(4,(12,22,13),(78,96,54),.085,n=260,leaf=.0056),
   lambda:pine(5,(15,26,14),(106,122,62)),lambda:conifer(6,(9,20,14),(74,98,60)),lambda:conifer(16,(10,22,14),(82,104,62),.20),lambda:palm(8,(22,34,14),(124,142,70)),
-  lambda:palm(9,(22,34,14),(116,138,66)),lambda:bush(10,(38,40,22),(146,142,88)),lambda:bush(11,(24,34,15),(112,130,66)),lambda:broad(12,(32,34,16),(134,126,76),.8,1.15)]
+  lambda:palm(9,(22,34,14),(116,138,66)),lambda:bush(10,(38,40,22),(146,142,88)),lambda:bush(11,(24,34,15),(112,130,66)),lambda:broad(12,(32,34,16),(134,126,76),.8,1.15),
+  lambda:people(1,n=36),lambda:people(2,flags=(((206,40,40),(240,240,236),(40,120,70)),((40,60,150),(240,240,236),(206,40,40))),n=30),lambda:people(3,n=26,shade=2),lambda:people(4,flags=(((236,200,40),(236,200,40),(206,40,40)),),n=40)]
 if __name__=='__main__':
-    only=[int(x) for x in sys.argv[1].split(',')] if len(sys.argv)>1 else range(12); os.makedirs('/tmp/trees',exist_ok=True)
+    only=[int(x) for x in sys.argv[1].split(',')] if len(sys.argv)>1 else range(16); os.makedirs('/tmp/trees',exist_ok=True)
     for i in only: bleed(CELLS[i]()).save(f'/tmp/trees/{i}.png')
-    if all(os.path.exists(f'/tmp/trees/{i}.png') for i in range(12)):
-        A=Image.new('RGBA',(W*4,W*3)); [A.paste(Image.open(f'/tmp/trees/{i}.png'),((i%4)*W,(i//4)*W)) for i in range(12)]; A.save(f'{OUT}/trees.webp',quality=80,method=6,exact=True); print(os.path.getsize(f'{OUT}/trees.webp'))
+    if all(os.path.exists(f'/tmp/trees/{i}.png') for i in range(16)):
+        A=Image.new('RGBA',(W*4,W*4)); [A.paste(Image.open(f'/tmp/trees/{i}.png'),((i%4)*W,(i//4)*W)) for i in range(16)]; A.save(f'{OUT}/trees.webp',quality=80,method=6,exact=True); print(os.path.getsize(f'{OUT}/trees.webp'))

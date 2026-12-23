@@ -113,14 +113,16 @@ function buildTrees(t, th, land, tex, taken, R) {
     let u = R() * tot, k = 0; while (u > th.trees[k][3]) u -= th.trees[k++][3]; const [cell, a, b] = th.trees[k], h = a + (b - a) * R(), y = land.h(x, z, n) - .25, key = `${Math.floor(x / 260)},${Math.floor(z / 260)}`; if (!buckets.has(key)) buckets.set(key, []);
     const sl = h / Math.max(.35, sun.y) * Math.hypot(sun.x, sun.z), sx = x - sun.x / Math.hypot(sun.x, sun.z) * sl, sz = z - sun.z / Math.hypot(sun.x, sun.z) * sl; buckets.get(key).push([x, y, z, h, cell, .78 + R() * .42, R() < .5 ? -1 : 1, n.out < 46 && !th.night ? shadowY(t, land, sx, sz) : -999, sl]); made++;
   }
+  // spectators on the banks near the corners
+  const add = (x, y, z, h, cell, v) => { const key = `${Math.floor(x / 260)},${Math.floor(z / 260)}`; if (!buckets.has(key)) buckets.set(key, []); buckets.get(key).push([x, y, z, h, cell, v, R() < .5 ? -1 : 1, -999, 0]); }; const o = {}; for (const c of t.data.corners) for (const sd of [-c.d, c.d]) { if (R() < (sd === c.d ? .55 : .12)) continue; const a = c.a - 25 - R() * 30, b = c.b + 10 + R() * 50; t.stands.push({ s: t.wrap((a + b) / 2), d: sd, l: b - a }); for (let s = a; s < b; s += 6.5 + R() * 5) { const i = Math.round(t.wrap(s) / t.ds) % t.n, lim = t.hw + (sd < 0 ? t.rl[i] : t.rr[i]); for (let q = 0; q < 3; q++) { if (R() < .34 + q * .18) continue; const e = 5.5 + q * 4.2 + R() * 3; t.at(s + R() * 4, sd * (lim + e), o); const n = land.near(o.x, o.z); if (n.edge < 4.2 || taken.some(k => (k[0] - o.x) ** 2 + (k[1] - o.z) ** 2 < (k[2] + 1) ** 2)) continue; add(o.x, land.h(o.x, o.z, n) - .05, o.z, 10, 12 + (R() * 4 | 0), .85 + R() * .3); made++; } } }
   const quad = [-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0], mk = sh => new T.ShaderMaterial({ uniforms: { ...U, uMap: { value: tex.trees } }, transparent: sh, depthWrite: !sh, alphaToCoverage: !sh, side: T.DoubleSide, polygonOffset: sh, polygonOffsetFactor: -4, polygonOffsetUnits: -12, defines: sh ? { SH: 1 } : {}, vertexShader: `attribute vec4 iA; attribute vec4 iB; varying vec2 vU; varying float vT,vH; varying vec3 vW; uniform vec3 uSun; uniform float uTime;
 void main(){ vec3 p; vec2 q=position.xy; vH=q.y;
 #ifdef SH
  if(iB.w<-900.){ gl_Position=vec4(2.,2.,2.,1.); return; } vec2 sd=-normalize(uSun.xz), sr=vec2(-sd.y,sd.x); float L=iA.w/max(.35,uSun.y)*length(uSun.xz); p=vec3(iA.x+sr.x*q.x*iA.w+sd.x*q.y*L,mix(iA.y+.35,iB.w,q.y),iA.z+sr.y*q.x*iA.w+sd.y*q.y*L);
 #else
- vec2 v=normalize(cameraPosition.xz-iA.xz); vec2 r=vec2(v.y,-v.x); float sw=sin(uTime*1.3+iA.x*.3)*.012*q.y*q.y; p=vec3(iA.x+r.x*(q.x+sw)*iA.w,iA.y+q.y*iA.w,iA.z+r.y*(q.x+sw)*iA.w);
+ vec2 v=normalize(cameraPosition.xz-iA.xz); vec2 r=vec2(v.y,-v.x); float sw=iB.x>11.5?0.:sin(uTime*1.3+iA.x*.3)*.012*q.y*q.y; p=vec3(iA.x+r.x*(q.x+sw)*iA.w,iA.y+q.y*iA.w,iA.z+r.y*(q.x+sw)*iA.w);
 #endif
- float c=iB.x; vec2 u=vec2((q.x*iB.z+.5)*.984+.008,q.y*.984+.008); vU=vec2((mod(c,4.)+u.x)/4.,1.-(floor(c/4.)+1.-u.y)/3.); vT=iB.y; vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+ float c=iB.x; vec2 u=vec2((q.x*iB.z+.5)*.984+.008,q.y*.984+.008); vU=vec2((mod(c,4.)+u.x)/4.,1.-(floor(c/4.)+1.-u.y)/4.); vT=iB.y; vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
     fragmentShader: `precision highp float; ${LIGHT} uniform sampler2D uMap; varying vec2 vU; varying float vT,vH; varying vec3 vW; void main(){ vec4 x=texture2D(uMap,vU); vec3 t=vW-cameraPosition; float D=length(t); t/=D;
 #ifdef SH
  gl_FragColor=vec4(0.,0.,0.,x.a*.42*(1.-smoothstep(180.,320.,D)));
