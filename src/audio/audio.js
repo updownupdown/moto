@@ -22,10 +22,12 @@ export class Sound {
       return;
     }
     const comp = c.createDynamicsCompressor();
-    comp.threshold.value = -14;
-    comp.ratio.value = 4;
-    comp.attack.value = 0.004;
-    comp.release.value = 0.16;
+    // a light hand: slow enough to let the crack of a gear change through, and loud stays louder than quiet
+    comp.threshold.value = -13;
+    comp.knee.value = 14;
+    comp.ratio.value = 2.4;
+    comp.attack.value = 0.014;
+    comp.release.value = 0.22;
     this.master = c.createGain();
     this.master.gain.value = 0;
     this.bus = c.createGain();
