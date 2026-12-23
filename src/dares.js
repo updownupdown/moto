@@ -22,6 +22,14 @@ export const DARES = [
   { id: 'adelaide', name: 'Adelaide', track: 'magnycours', from: 1150, to: 1800, about: 'Flat out, then the slowest hairpin in the game' },
   { id: 'chicane', name: 'Chicane and out', track: 'estoril', from: 3080, to: 4150, about: 'Walking pace, then a corner that never ends' },
 ];
+// one more race that changes every day: circuit, weather and grid place are drawn from the date, the same for everyone
+let day = null;
+export function today(ids, date = new Date()) {
+  const id = `day-${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; if (day?.id === id) return day;
+  let h = 2166136261; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); const R = () => { h = Math.imul(h ^ h >>> 15, 2246822519); h = Math.imul(h ^ h >>> 13, 3266489917); h ^= h >>> 16; return (h >>> 0) / 4294967296; }; R();
+  const track = ids[R() * ids.length | 0], w = R(), slot = 5 + (R() * 7 | 0), late = w > .74 && track !== 'lusail', wet = w < .26; const nth = `${slot + 1}th`;
+  return day = { id, name: 'Today’s race', daily: 1, track, race: 1, laps: 2, slot, rivals: 11, wet: wet ? 1 : 0, late: late ? 1 : 0, goal: [Math.round(slot * .75), Math.round(slot * .45), Math.max(1, Math.round(slot * .2))], about: `Two ${wet ? 'wet ' : late ? 'evening ' : ''}laps from ${nth} place. A new race every day` };
+}
 export const dareKey = (d, level) => `${d.id}.${level}`;
 // medal goals: times for a stretch (its share of the lap goals), places for a race
 export function dareGoals(d, race) { if (d.race) return d.goal; const k = race.refBetween(d.from, d.to) / race.refBetween(0, race.track.len); return targets(race.track, race.level, d.wet).map(t => t * k); }
