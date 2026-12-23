@@ -71,10 +71,11 @@ void main(){
   vSh=sh; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
 }`,
         fragmentShader: /* glsl */ `precision highp float; ${LIGHT} varying vec3 vW,vC; varying float vSh;
-void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float L=lamps(vW), nl=lit(vec3(0.,1.,0.),L)*(1.-vSh); vec3 c=vC*(1.-.25*uWet)*(uSunCol*nl*(1.+1.1*pow(max(dot(t,uSun),0.),3.))+ambient(vec3(0.,1.,0.))*dim(L)); gl_FragColor=vec4(haze(c,t,D),1.); ${OUT} }`,
+void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float L=lamps(vW), nl=lit(vec3(0.,1.,0.),L); vec3 c=vC*(1.-.25*uWet)*(uSunCol*nl*(1.+1.1*pow(max(dot(t,uSun),0.),3.))+ambient(vec3(0.,1.,0.))*dim(L))*(1.-.46*vSh*(1.-.85*uRain)); gl_FragColor=vec4(haze(c,t,D),1.); ${OUT} }`,
       }),
     );
     this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 6; // after the shadows on the ground, as each tuft knows its own shade
     this.o = {};
   }
   // s: how far round the lap the rider is
@@ -110,7 +111,6 @@ void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float L=lamps(vW
       hi = Math.max(hi, j);
     }
     if (hi < 0) return;
-    this.a.clearUpdateRanges();
     this.a.addUpdateRange(lo * 8, (hi - lo + 1) * 8);
     this.a.needsUpdate = true;
   }
