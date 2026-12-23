@@ -6,7 +6,7 @@ import { U, loadTextures } from './gfx/common.js';
 import { Land, buildLand } from './gfx/land.js';
 import { applyTheme, buildSky } from './gfx/sky.js';
 import { buildProps, shadeAt } from './gfx/props.js';
-import { BikeView } from './gfx/bikeview.js';
+import { BikeView, geometry } from './gfx/bikeview.js';
 import { Particles, Skids, Guide, Rain, Drops, Contacts, Flags } from './gfx/fx.js';
 import { TEAMS } from './gfx/teams.js';
 import { store, save, fmt } from './store.js';
@@ -222,11 +222,11 @@ export class World {
     this.flags.update(this.track, race.riders);
     const hide = mode === 'ride' && store.set.cam >= 2 && !me.crashed;
     {
-      const m = race.me.view.pose.m;
-      this.headKeep = m.slice(96, 112);
-      if (hide) for (let k = 0; k < 12; k++) m[6 * 16 + k] = 0;
-      race.me.view.sh.visible = true;
-      if (!hide) race.me.view.plain();
+      const v = race.me.view;
+      v.u.uNoHead.value = hide ? 1 : 0;
+      v.sh.visible = true;
+      v.sh.geometry = geometry(hide ? 1 : 0.5, v.wings); // the shadow is right in front of the camera
+      if (!hide) v.plain();
     }
     if (this.ghostV && this.ghost && race.mode === 'trial') this.playGhost(race, dt);
     this.fx.update(dt);

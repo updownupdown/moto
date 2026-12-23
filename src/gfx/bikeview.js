@@ -11,14 +11,18 @@ const OCC = /* glsl */ `uniform vec4 uOc[${NO}]; uniform vec3 uSB; varying vec2 
 void occl(vec3 q,vec3 n){ float a=1.,s=1.; for(int i=0;i<${NO};i++){ vec4 o=uOc[i]; vec3 d=o.xyz-q; float l=length(d), f=smoothstep(o.w*.92,o.w*1.35,l); a*=1.-f*min(.75,max(0.,dot(n,d)/l+.25)*o.w*o.w/(l*l)*.95); float t=dot(d,uSB); if(t>0.){ float h=length(d-uSB*t); s*=mix(1.,smoothstep(o.w*.55,o.w*1.12,h),f); } } vA=vec2(a,s); }
 `;
 const VERT = /* glsl */ `uniform mat4 uB[${NB}]; attribute vec4 aC; attribute vec2 aM; attribute vec3 aB; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW; varying float vY;
-void main(){ mat4 b0=uB[int(aB.x+.5)], b1=uB[int(aB.y+.5)]; vec4 p=vec4(position,1.); vec3 q=mix((b0*p).xyz,(b1*p).xyz,aB.z); vec3 n=mix(mat3(b0)*normal,mat3(b1)*normal,aB.z); vY=q.y;
+void main(){ mat4 b0=uB[int(aB.x+.5)], b1=uB[int(aB.y+.5)]; HEAD vec4 p=vec4(position,1.); vec3 q=mix((b0*p).xyz,(b1*p).xyz,aB.z); vec3 n=mix(mat3(b0)*normal,mat3(b1)*normal,aB.z); vY=q.y;
 `;
 const mainMat = () =>
   new T.ShaderMaterial({
     side: T.DoubleSide,
     vertexShader:
       OCC +
-      VERT +
+      // seen from the helmet, the head is left out of the picture but keeps its shadow
+      ('uniform float uNoHead; ' + VERT).replace(
+        'HEAD',
+        'if(uNoHead>.5){ if(abs(aB.x-6.)<.5) b0*=0.; if(abs(aB.y-6.)<.5) b1*=0.; }',
+      ) +
       `occl(q,normalize(n)); vP=position; vC=aC; vM=aM; vU=uv; vN=mat3(modelMatrix)*n; vW=(modelMatrix*vec4(q,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
     fragmentShader: /* glsl */ `precision highp float; ${LIGHT} uniform sampler2D uLiv; uniform vec3 uPal[7]; uniform float uHeat,uBrakeL,uCock,uShade; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW,vP; varying vec2 vA; varying float vY; uniform sampler2D uNoi;
 void main(){
@@ -60,7 +64,7 @@ const shadowMat = () =>
     stencilRef: 0,
     stencilZPass: T.IncrementStencilOp,
     vertexShader:
-      VERT +
+      VERT.replace('HEAD', '') +
       `vec3 w=(modelMatrix*vec4(q,1.)).xyz; float k=(dot(w,uPl.xyz)-uPl.w)/max(.2,dot(uSun,uPl.xyz)); k=max(k,0.); vW=w-uSun*k; vK=k; gl_Position=projectionMatrix*viewMatrix*vec4(vW+uPl.xyz*.015,1.); }`.replace(
         'vec3 w=',
         'vec3 w=',
@@ -362,6 +366,7 @@ export class BikeView {
       uHeat: { value: 0 },
       uBrakeL: { value: 0 },
       uCock: { value: 0 },
+      uNoHead: { value: 0 },
       uShade: { value: 0 },
       uPl: { value: new T.Vector4(0, 1, 0, 0) },
       uSh: { value: 0.5 },
