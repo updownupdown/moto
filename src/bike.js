@@ -260,6 +260,7 @@ export class Bike {
     this.heave = 0;
     this.dheave = 0;
     this.squat = 0;
+    this.low = 1; // the ride height device, down for the start
     this.dsquat = 0;
     this.drag = 1;
     this.tcCut = 0;
@@ -401,7 +402,7 @@ export class Bike {
     if (this.surf === SURF.KERB)
       this.bumpV += (A.bumps || 0) * clamp(v / 40, 0, 1) * (0.5 + abs(this.phi)) * 0.8 * sin((this.p.s || 0) * 10.05);
     const gz = max(1.5, (G + v * v * this.kv) * (1 + 0.085 * this.bumpV)),
-      hB = S.h * cos(this.phi),
+      hB = S.h * (1 - (S.drop || 0) * this.low) * cos(this.phi),
       N = S.m * gz;
     this.load = gz / G;
     const L = S.lf + S.lr,
@@ -707,6 +708,9 @@ export class Bike {
       sn = sin(this.psi);
     this.x += (this.vx * c - this.vy * sn) * dt;
     this.z += (this.vx * sn + this.vy * c) * dt;
+    // the ride height device sinks once the bike is upright and driving, and the brakes let it up again
+    const sunk = this.brk < 0.03 && this.thr > 0.3 && abs(this.phi) < 0.6 ? 1 : this.brk > 0.03 || abs(this.phi) > 0.75 ? 0 : this.low;
+    this.low += (sunk - this.low) * min(1, dt * (sunk ? 5 : 14));
     // --- suspension for the eyes: squat/dive and bumps
     const sq = clamp(-this.axf / 14, -1, 1.2);
     this.dsquat += ((sq - this.squat) * 380 - this.dsquat * 24) * dt;
@@ -730,7 +734,7 @@ export class Bike {
     // the drive the rear can pass on beside its share of the corner, or before the front wheel lifts
     const cap = this.muR * this.nr,
       used = min(0.99, (N * S.lf * side) / L / (cap + 1)),
-      push = min(cap * sqrt(1 - used * used) * 1.02, (N * S.lr) / (S.h * cos(this.phi))),
+      push = min(cap * sqrt(1 - used * used) * 1.02, (N * S.lr) / (S.h * (1 - (S.drop || 0) * this.low) * cos(this.phi))),
       gr = S.gears[this.gear],
       x = (push * S.R) / (gr * 0.95 * S.torque(max(this.rpm, S.idle)) * this.power + 1);
     let lo = 0,

@@ -193,7 +193,7 @@ export class Track {
     return e < 0.6 ? SURF.ROAD : SURF.GRASS;
   }
   // forward/backward pass: reference speed along the racing line for a given grip level
-  speedProfile({ mu = 1.5, brake = 1.12, power = 200e3, m = 245, cda = 0.33 } = {}) {
+  speedProfile({ mu = 1.5, brake = 1.12, power = 200e3, m = 245, cda = 0.33, pull = 0.98 } = {}) {
     const n = this.n,
       ds = this.ds,
       v = new Float32Array(n),
@@ -212,7 +212,7 @@ export class Track {
         const j = (i + 1) % n,
           u = v[i],
           [g, r] = room(i, u);
-        const a = Math.min(power / m / Math.max(u, 12), 0.98 * g, 0.9 * mu * g * r) - D * u * u - G * this.slope[i];
+        const a = Math.min(power / m / Math.max(u, 12), pull * g, 0.9 * mu * g * r) - D * u * u - G * this.slope[i];
         v[j] = Math.min(v[j], Math.sqrt(Math.max(25, u * u + 2 * a * ds)));
       }
       for (let i = n - 1; i >= 0; i--) {

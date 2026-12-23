@@ -12,7 +12,7 @@ const curve = pts => rpm => {
 };
 // Race starts: the span of gas that gets each class away best, and a good time from standing to 100 km/h
 export const LAUNCH = {
-  1000: { from: 0.6, to: 0.73, par: 2.8 },
+  1000: { from: 0.67, to: 0.79, par: 2.5 },
   765: { from: 0.79, to: 0.92, par: 2.95 },
   250: { from: 0.9, to: 1, par: 4.3 },
 };
@@ -99,6 +99,8 @@ export const CLASSES = {
     blurb: '290 horsepower and 350 km/h',
     m: 246,
     h: 0.62,
+    drop: 0.12, // the ride height device: on the gas and upright the tail sinks, and the front wheel stays down for longer
+    pull: 1.14, // the hardest it can accelerate, in g
     lf: 0.735,
     lr: 0.715,
     Iz: 30,
@@ -134,4 +136,4 @@ export const CLASSES = {
 };
 export const TOP = CLASSES[1000];
 // what the speed profile needs to know about a machine
-export const forProfile = c => ({ power: c.power, m: c.m, cda: c.cda });
+export const forProfile = c => ({ power: c.power, m: c.m, cda: c.cda, pull: c.pull });

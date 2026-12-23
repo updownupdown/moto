@@ -137,7 +137,7 @@ export function poseBike(P, st) {
   const dv = st.dive || 0,
     all = (st.sink || 0) + (st.bump || 0),
     cf = 0.056 * max(0, dv) + 0.034 * Math.min(0, dv) + all,
-    sunk = -0.034 * max(0, dv) - 0.03 * Math.min(0, dv) + all * 0.8,
+    sunk = -0.034 * max(0, dv) - 0.03 * Math.min(0, dv) + all * 0.8 + 0.034 * (st.low || 0), // `low`: the ride height device
     [fx, fy] = DIM.fw,
     [bx, by] = DIM.rw,
     pt = (sunk - cf) / (fx - bx),

@@ -4,10 +4,10 @@ const CORNER = [0.4, 0.5, 0.6, 0.7, 0.8, 0.88, 0.95, 1, 1.05]; // share of the c
 const { floor, max, min } = Math,
   clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 export class Pacing {
-  constructor(track, { mu, brake, power, m, cda }) {
+  constructor(track, { mu, brake, power, m, cda, pull }) {
     this.t = track;
     this.prof = CORNER.map(c =>
-      track.speedProfile({ mu: mu * c * c, brake: brake * (0.4 + 0.6 * c), power: power * (0.7 + 0.3 * min(1, c)), m, cda }),
+      track.speedProfile({ mu: mu * c * c, brake: brake * (0.4 + 0.6 * c), power: power * (0.7 + 0.3 * min(1, c)), m, cda, pull }),
     );
     const ref = this.prof[CORNER.indexOf(1)].lap;
     this.share = this.prof.map(p => ref / p.lap); // lap speed as a share of the reference lap
