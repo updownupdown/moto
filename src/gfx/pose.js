@@ -191,7 +191,7 @@ export function poseBike(P, st) {
       0.925 - 0.015 * abs(hh) + bob * 0.3 + (st.rise || 0),
       hh * 0.205 - (st.stand || 0) * 0.055,
     ),
-    neck = mx(mx(V(0.055, 1.245, 0), V(0.135, 1.085, 0), tk), V(-0.005, 1.285, 0), br * (1 - 0.55 * a));
+    neck = mx(mx(V(0.055, 1.245, 0), V(0.135, 1.045, 0), tk), V(-0.005, 1.285, 0), br * (1 - 0.55 * a));
   neck = mx(neck, V(0.115, 1.075, h * 0.385), a * 0.97);
   {
     const c = st.cheer || 0;
