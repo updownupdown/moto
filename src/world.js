@@ -3,7 +3,7 @@ import * as T from '../vendor/three.min.js';
 import { Track } from './track.js';
 import { dryLine } from './race.js';
 import { THEMES } from './gfx/themes.js';
-import { U, loadTextures } from './gfx/common.js';
+import { U, loadTextures, PLAIN, refused } from './gfx/common.js';
 import { Land, buildLand } from './gfx/land.js';
 import { applyTheme, buildSky, night } from './gfx/sky.js';
 import { buildProps, shadeAt } from './gfx/props.js';
@@ -54,6 +54,7 @@ export class World {
       powerPreference: 'high-performance',
       alpha: false,
     }));
+    r.debug.onShaderError = refused;
     r.toneMapping = T.NeutralToneMapping;
     r.info.autoReset = true;
     this.scene = new T.Scene();
@@ -113,7 +114,7 @@ export class World {
     g.add(props);
     this.lamps = props.userData.lamps || null;
     this.near = null;
-    this.sky = buildSky(th, store.set.gfx !== 'low');
+    this.sky = buildSky(th, store.set.gfx !== 'low' && !PLAIN);
     g.add(this.sky);
     this.fx = new Particles();
     this.skids = new Skids();
@@ -268,7 +269,7 @@ export class World {
       if (d < 90) this.effects(r, dt);
     }
     this.contacts.end();
-    this.grass.mesh.visible = store.set.gfx !== 'low' && me.p.s !== undefined;
+    this.grass.mesh.visible = !PLAIN && store.set.gfx !== 'low' && me.p.s !== undefined;
     if (this.grass.mesh.visible) this.grass.update(me.p.s, me.x, me.y, me.z);
     this.flags.update(this.track, race.riders);
     if (race.order) this.board.update(race, this.track);

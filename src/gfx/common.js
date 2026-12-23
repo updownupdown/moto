@@ -1,5 +1,24 @@
 // Shared look: light, haze and colour for every surface in the game. One set of uniforms drives all shaders.
 import * as T from '../../vendor/three.min.js';
+// Every phone compiles shaders in its own way. If one refuses, the game starts again with the plainer versions of them.
+const FLAG = 'moto.plain';
+export const PLAIN = (() => {
+  try {
+    return localStorage.getItem(FLAG) === '1';
+  } catch {
+    return false;
+  }
+})();
+export function refused(gl, prog, vs, fs) {
+  const why = [gl.getProgramInfoLog(prog), gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs)].filter(Boolean).join(' | ');
+  console.error('shader refused', why);
+  try {
+    localStorage.setItem('moto.why', why.slice(0, 600));
+    if (PLAIN) return;
+    localStorage.setItem(FLAG, '1');
+    location.reload();
+  } catch {}
+}
 export const lin = h => {
   const c = new T.Color(h);
   return new T.Vector3(c.r, c.g, c.b);
@@ -34,7 +53,7 @@ export const U = {
   uMast: { value: Array.from({ length: 6 }, () => new T.Vector4()) }, // the lamps nearest the eye, and how strongly each shows
   uMist: v3(0, 0, 1), // ground mist: density, the height it lies at, how quickly it thins above that
 };
-export const LIGHT = /* glsl */ `
+export const LIGHT = /* glsl */ `${PLAIN ? '\n#define PLAIN\n#define textureGrad(s,u,x,y) texture2D(s,u)' : ''}
 uniform vec3 uSun,uSunCol,uSky,uGnd,uFogCol,uFogSun,uZen,uHor,uHead,uMist; uniform float uFogD,uTime,uWet,uDry,uSpeed,uMove,uNight,uExp,uRain;
 uniform sampler2D uLamp; uniform vec4 uLampB;
 // strength of the floodlights at a point: 1 is well lit, 0 is out in the dark
