@@ -6,7 +6,6 @@ export class Sound {
   constructor() {
     this.ok = false;
     this.vol = 1;
-    this.muted = false;
     this.riv = [];
   }
   async init(ctx) {
@@ -202,11 +201,7 @@ export class Sound {
   }
   setVolume(v) {
     this.vol = v;
-    if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : v, this.ctx.currentTime, 0.05);
-  }
-  mute(m) {
-    this.muted = m;
-    this.setVolume(this.vol);
+    if (this.master) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);
   }
   pause(p) {
     if (!this.ctx) return;

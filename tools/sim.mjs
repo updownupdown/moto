@@ -6,7 +6,7 @@ import { CLASSES } from '../src/classes.js';
 import { Pilot } from '../src/pilot.js';
 const only = process.argv[2] && process.argv[2] !== 'all' ? process.argv[2].split(',') : null,
   lvl = process.argv[3] || 'pro',
-  pace = +(process.argv[4] || 1),
+  pace = +(process.argv[4] || 0.96),
   dbg = process.argv[5];
 for (const f of fs.readdirSync(new URL('../src/data/tracks', import.meta.url))) {
   const id = f.replace('.json', '');
@@ -28,6 +28,7 @@ for (const f of fs.readdirSync(new URL('../src/data/tracks', import.meta.url))) 
       n++;
     }
     b.post(1 / 60);
+    if (b.a.deep) b.room();
     T += 1 / 60;
     st.vmax = Math.max(st.vmax, b.vx * 3.6);
     st.lean = Math.max(st.lean, Math.abs(b.phi) * 57.3);

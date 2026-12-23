@@ -70,7 +70,6 @@ export class Track {
       this.kv[i] = s / 9;
     }
     this.gravel = !['texas', 'desertnight', 'laurentian', 'castellet'].includes(d.theme);
-    this._o = {};
   }
   wrap(s) {
     s %= this.len;

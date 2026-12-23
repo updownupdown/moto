@@ -64,7 +64,6 @@ export class Race {
     if (mixed) {
       this.toRain = random() < 0.6;
       this.rain = this.wet = this.toRain ? 0 : 1;
-      this.gripRef = 1;
     }
     this.grip = 1 - 0.28 * this.wet;
     const nR = mode === 'race' ? rivals : 0;
@@ -753,10 +752,6 @@ export class Race {
         const me = A.me ? A : B.me ? B : null;
         if (me && this.t - me.contact > 0.35) {
           me.contact = this.t;
-          const oth = me === A ? B : A,
-            ff = me === A ? f : -f,
-            ll = me === A ? l : -l;
-          this.lastTouch = { ff, ll, rel: oth.b.vx - me.b.vx, brk: me.b.brk, off: oth.pilot.offset, hold: oth.hold };
           this.emit('touch', min(1, rel * 0.12 + 0.3));
         }
       }

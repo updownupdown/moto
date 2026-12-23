@@ -102,15 +102,15 @@ export class EngineCore {
     this.x = [9e3, 9e3, 9e3, 9e3]; // crank degrees since each exhaust valve opened
     this.amp = [0, 0, 0, 0];
     this.mood = [0, 0, 0, 0]; // slow drift of each cylinder
-    this.n1 = this.n2 = this.n3 = 0;
+    this.n1 = this.n2 = 0;
     this.bx = this.by = this.bz = 0;
     this.kick = 0;
     this.pops = [];
-    this.popA = this.popL = 0;
+    this.popA = 0;
     this.wob = this.wv = 0;
-    this.w1 = this.w2 = this.w3 = 0;
+    this.w1 = this.w2 = 0;
     this.sway = Math.random() * 6;
-    this.ex2 = this.lvl = 0;
+    this.lvl = 0;
     // one tone control and one last filter for each ear
     const eq = () => [this.peak(750, 0.7, 3), this.peak(2100, 0.8, 5), this.peak(4200, 0.9, 5)];
     this.eq = [eq(), eq()];

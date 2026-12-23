@@ -263,7 +263,6 @@ export class Bike {
     this.drag = 1;
     this.tcCut = 0;
     this.limiter = 0;
-    this.fell = 0;
     this.throwT = 0;
     this.i = Math.round(this.t.wrap(s) / this.t.ds) % this.t.n;
     this.project();
