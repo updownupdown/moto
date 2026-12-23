@@ -707,6 +707,11 @@ export class Race {
         const imp = min(1.2, 0.35 + pen * 2);
         a.vy -= sg * imp * 0.35 * (A.me ? 0.6 : 1);
         b.vy += sg * imp * 0.35 * (B.me ? 0.6 : 1);
+        // a shoulder in the ribs stands one bike up and tips the other
+        if (abs(f) < 1.3) {
+          a.dphi -= sg * imp * dt * 14;
+          b.dphi += sg * imp * dt * 14;
+        }
         if (abs(f) > 1.1 && rel > 1.5) {
           const F = f > 0 ? [A, B] : [B, A],
             hit = F[0].b.vx - F[1].b.vx;
