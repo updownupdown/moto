@@ -111,7 +111,7 @@ export class EngineCore {
       for (let c = 0; c < this.fire.length; c++) {
         const f = this.fire[c];
         if ((old < f && this.ph >= f) || (this.ph < old && f < this.ph)) {
-          this.x[c] = 0;
+          this.x[c] = (this.ph >= f ? this.ph - f : this.ph + 720 - f) / 120; // where in this sample it fired: rounding to whole samples sounds rough
           this.amp[c] =
             this.bal[c] *
             (1 + this.rnd() * (0.05 + 0.16 * (1 - ld))) *
