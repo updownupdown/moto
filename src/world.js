@@ -5,8 +5,9 @@ import { dryLine } from './race.js';
 import { THEMES } from './gfx/themes.js';
 import { U, loadTextures, PLAIN, refused } from './gfx/common.js';
 import { Land, buildLand } from './gfx/land.js';
-import { applyTheme, buildSky, night } from './gfx/sky.js';
+import { applyTheme, buildSky, cloudscape, dress, night } from './gfx/sky.js';
 import { buildProps, shadeAt } from './gfx/props.js';
+import { Clouds } from './gfx/clouds.js';
 import { Grass } from './gfx/grass.js';
 import { BikeView, geometry } from './gfx/bikeview.js';
 import { Particles, Skids, Guide, Rain, Drops, Contacts, Flags, PitBoard } from './gfx/fx.js';
@@ -65,6 +66,7 @@ export class World {
     this.sm = { x: 0, y: 0, z: 0, yaw: 0, roll: 0, fov: 60, shake: 0, h: 0 };
     this.orbit = 0;
     this.cache = new Map();
+    this.clouds = new Clouds(this.r, this.cam);
     this.resize();
   }
   async init() {
@@ -114,7 +116,7 @@ export class World {
     g.add(props);
     this.lamps = props.userData.lamps || null;
     this.near = null;
-    this.sky = buildSky(th, store.set.gfx !== 'low' && !PLAIN);
+    this.sky = buildSky(dress(th, hour), store.set.gfx !== 'low' && !PLAIN);
     g.add(this.sky);
     this.fx = new Particles();
     this.skids = new Skids();
@@ -142,6 +144,25 @@ export class World {
     this.setWet(wet);
     return tr;
   }
+  // the clouds over this circuit, worked out piece by piece: a fair sky, a stormy one, or both when the weather will change
+  heavens(fair, storm) {
+    if (PLAIN) return;
+    const w = globalThis.SKY_W || (store.set.gfx === 'low' ? 1536 : store.set.gfx === 'high' ? 4096 : 3072),
+      k = `${this.id} ${this.hour}`,
+      th = dress(this.theme, this.hour),
+      sun = th.night ? U.uMoon.value : U.uSun.value,
+      ask = bad => this.clouds.want(bad ? k + ' storm' : k, cloudscape(th, this.id, bad), sun, w);
+    if (fair) {
+      const a = ask(0);
+      if (a !== this.skyA) this.skyIn = a.mat ? 0 : 1;
+      this.skyA = a;
+      U.uSkyA.value = a.texture;
+    } else this.skyA = null;
+    if (storm) {
+      this.skyB = ask(1);
+      U.uSkyB.value = this.skyB.texture;
+    } else this.skyB = null;
+  }
   // w: how wet the road is, rain: how hard it falls (both 0 to 1)
   setWet(w, rain = w) {
     applyTheme(this.theme, this.hour, this.track);
@@ -154,6 +175,7 @@ export class World {
     }
     U.uWet.value = w;
     U.uRain.value = rain;
+    this.heavens(rain < 1 || this.both, rain > 0 || this.both);
     if (!rain) return;
     const mx = (u, x, y, z) => {
       const c = u.value;
@@ -164,8 +186,9 @@ export class World {
     U.uSky.value.multiplyScalar(lerp(1, 0.8, rain));
     U.uGnd.value.multiplyScalar(lerp(1, 0.7, rain));
     if (!this.theme.night) {
-      mx(U.uHor, 0.5, 0.54, 0.58);
-      mx(U.uZen, 0.24, 0.28, 0.33);
+      mx(U.uHor, 0.52, 0.55, 0.56);
+      mx(U.uMid, 0.3, 0.34, 0.38);
+      mx(U.uZen, 0.17, 0.2, 0.25);
       mx(U.uFogCol, 0.47, 0.51, 0.55);
       mx(U.uFogSun, 0.52, 0.55, 0.58);
     }
@@ -245,6 +268,16 @@ export class World {
     const me = race.me.b,
       tr = this.track;
     U.uTime.value += dt;
+    if (!PLAIN) {
+      this.clouds.step(mode === 'ride' ? 2 : 4);
+      const k = U.uSkyK.value,
+        a = this.skyA && !this.skyA.mat,
+        b = this.skyB && !this.skyB.mat;
+      this.skyIn = a ? min(1, (this.skyIn || 0) + dt * 1.4) : 0;
+      k.x = this.skyIn;
+      k.y = b ? min(1, this.rainAmt * 1.5) : 0;
+      k.z = U.uTime.value * 0.00003;
+    }
     U.uLean.value = this.lean() ? 1 : 0;
     if (this.lamps) this.mast(me);
     this.px2 = this.px / (2 * Math.tan((this.cam.fov * PI) / 360));
@@ -329,7 +362,7 @@ export class World {
         u = U.uSun.value,
         look = -(m[8] * u.x + m[9] * u.y + m[10] * u.z),
         into = clamp((look - 0.72) / 0.26, 0, 1) * (1 - U.uCloud.value * 0.7) * (1 - this.rainAmt),
-        want = this.theme.exp * (1 - 0.17 * into + 0.1 * (this.views[0]?.u.uShade.value || 0));
+        want = this.theme.exp * (1 + 0.16 * this.rainAmt - 0.17 * into + 0.1 * (this.views[0]?.u.uShade.value || 0));
       this.r.toneMappingExposure = this.snap ? want : lerp(this.r.toneMappingExposure, want, min(1, dt * 2.2));
     }
     if (!dry) this.r.render(this.scene, this.cam);

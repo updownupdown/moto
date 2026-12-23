@@ -261,7 +261,12 @@ addEventListener('resize', () => {
   world.resize();
   redraw();
 });
-$('#gl').addEventListener('webglcontextrestored', () => setTimeout(redraw, 60));
+$('#gl').addEventListener('webglcontextrestored', () => {
+  world.clouds.reset();
+  world.skyA = world.skyB = null;
+  world.heavens(true, world.both || world.rainAmt > 0);
+  setTimeout(redraw, 60);
+});
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     if (G.mode === 'ride' && !G.paused && G.race.phase !== 'end') pause(true);

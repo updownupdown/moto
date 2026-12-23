@@ -58,6 +58,7 @@ export async function start(intro = 0) {
       S.track = store.season.cal[store.season.round];
       save();
     }
+    world.both = wx() === 'mixed'; // it will rain at some point: have that sky ready as well
     const tr = await world.load(S.track, wx() === 'wet' ? 1 : 0, hour()),
       D = S.mode === 'dare' ? dare() : null,
       trial = S.mode === 'trial' || (!!D && !D.race),
@@ -119,6 +120,9 @@ export async function start(intro = 0) {
       if (o) hud.say(`${o.team.name} starts just ${me ? 'ahead' : 'behind'}`, o.way.line, G.race.lightAt - 0.2);
     }
     if (quali) hud.say('Qualifying', 'One flying lap sets your place on the grid', 4.5);
+    // the sky is mostly there already from the front page; if not, wait a moment, and let the rest drift in later
+    for (const t = performance.now(); world.clouds.step(16) && performance.now() - t < 2500;)
+      await new Promise(r => setTimeout(r, 3));
     world.r.compile(world.scene, world.cam);
     G.hold = G.race.gamble;
     if (G.hold) gamble();

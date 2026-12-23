@@ -1,6 +1,6 @@
 // The ground: road, kerbs, run-off, verges and the land beyond, built from track data as chunked meshes with one shader.
 import * as T from '../../vendor/three.min.js';
-import { U, LIGHT, DRIFT, OUT, lin, smooth, fbm2 } from './common.js';
+import { U, LIGHT, DRIFT, PICTURE, OUT, lin, smooth, fbm2 } from './common.js';
 import { Track } from '../track.js';
 
 export function groundMaterial(theme, track) {
@@ -26,7 +26,7 @@ export function groundMaterial(theme, track) {
     vertexShader: /* glsl */ `precision highp float;
 attribute vec4 aG; attribute vec4 aH; attribute vec2 aK; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN,vS; uniform sampler2D uNoi; uniform float uTime,uCloud,uNight,uRain; ${DRIFT}
 void main(){ vS=vec3(textureLod(uNoi,position.xz*.0023+.4,1.).rg,drift(position.xz)); vG=aG; vH=aH; vK=aK; vW=position; vN=normal; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
-    fragmentShader: /* glsl */ `precision highp float; ${LIGHT}
+    fragmentShader: /* glsl */ `precision highp float; ${LIGHT} ${PICTURE}
 uniform sampler2D uDet,uNoi; uniform vec4 uMast[6]; uniform float uHW,uStr,uTrap,uLandM,uCloud; uniform vec3 uAsph,uG1,uG2,uGrav,uRun,uK1,uK2,uS1,uS2,uLand; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN,vS;
 float band(float x,float a,float b,float w){ return smoothstep(a-w,a+w,x)*(1.-smoothstep(b-w,b+w,x)); }
 // vS: slow variation of the ground, and the shadows of clouds
@@ -90,7 +90,7 @@ void main(){
   // hot air over the far road bends the sky into it: a mirage that shivers and stays ahead of you
   if(gloss>.9&&uWet<.05&&uNight<.5&&dist>70.){ float q=nv+.0016*sin(uTime*7.+vW.x*.13+vW.z*.17)+.0011*sin(uTime*11.3-vW.x*.21+vW.z*.09), mg=(1.-smoothstep(.0030,.0125,q))*smoothstep(70.,190.,dist)*(1.-smoothstep(.3,.75,uCloud));
     c=mix(c,skyRefl(normalize(vec3(r.x,abs(r.y)+.015,r.z)))*.92,mg*.55); }
-  if(wet>.01){ vec3 rn=normalize(vec3(r.x+(det.r-.5)*.12*(1.-puddle),abs(r.y)+.02,r.z)); float f2=(.09+.85*fr)*wet*min(1.,gloss*1.5); c=mix(c,skyRefl(rn)*(.75+.25*puddle),clamp(f2*(.55+.45*puddle),0.,.9)); c+=uSunCol*pow(max(dot(rn,uSun),0.),180.)*.5*wet*gloss*(1.-.95*uRain*(1.-uNight)); }
+  if(wet>.01){ vec3 rn=normalize(vec3(r.x+(det.r-.5)*.12*(1.-puddle),abs(r.y)+.02,r.z)); float f2=(.09+.85*fr)*wet*min(1.,gloss*1.5); c=mix(c,mirror(rn)*(.75+.25*puddle),clamp(f2*(.55+.45*puddle),0.,.9)); c+=uSunCol*pow(max(dot(rn,uSun),0.),180.)*.5*wet*gloss*(1.-.95*uRain*(1.-uNight)); }
   // the nearest floodlights stand in the road as long streaks
   if(uNight>.5&&gloss>.05){ float al=mix(mix(.36,.24,polish),mix(.17,.08,puddle),wet), a2=al*al, m=0.; vec3 k=normalize(n+vec3(det.r-.5,0.,det.b-.5)*mix(.14,.05,wet));
     for(int i=0;i<6;i++){ vec3 l=uMast[i].xyz-vW; float ll=dot(l,l); l*=inversesqrt(ll); vec3 h=normalize(l-toP); float nh=max(dot(k,h),0.), q=nh*nh*(a2-1.)+1., s1=max(dot(n,l),.02), v1=max(nv,.012);

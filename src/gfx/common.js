@@ -44,6 +44,11 @@ export const U = {
   uZen: v3(0.1, 0.25, 0.6),
   uHor: v3(0.6, 0.7, 0.85),
   uCloud: f(0.4),
+  uMid: v3(0.3, 0.5, 0.8), // the sky between horizon and zenith
+  uMoon: v3(0, 1, 0),
+  uSkyA: f(null), // the clouds worked out for this place and hour
+  uSkyB: f(null), // and the same place in the rain
+  uSkyK: v3(0, 0, 0), // how far each of them shows, and how far the clouds have drifted
   uExp: f(1),
   uHead: v3(1, 0, 0),
   uRain: f(0),
@@ -55,7 +60,7 @@ export const U = {
   uMist: v3(0, 0, 1), // ground mist: density, the height it lies at, how quickly it thins above that
 };
 export const LIGHT = /* glsl */ `${PLAIN ? '\n#define PLAIN\n#define textureGrad(s,u,x,y) texture2D(s,u)' : ''}
-uniform vec3 uSun,uSunCol,uSky,uGnd,uFogCol,uFogSun,uZen,uHor,uHead,uMist; uniform float uFogD,uTime,uWet,uDry,uSpeed,uMove,uNight,uExp,uRain;
+uniform vec3 uSun,uSunCol,uSky,uGnd,uFogCol,uFogSun,uZen,uMid,uHor,uHead,uMist; uniform float uFogD,uTime,uWet,uDry,uSpeed,uMove,uNight,uExp,uRain;
 uniform sampler2D uLamp; uniform vec4 uLampB;
 // strength of the floodlights at a point: 1 is well lit, 0 is out in the dark
 float lamps(vec3 w){ if(uNight<.5) return 1.; float v=texture2D(uLamp,(w.xz-uLampB.xy)*uLampB.zw).r*2.; return v*1.08/(1.+.3*v); } // the eye doesn't let the brightest spots run away
@@ -63,11 +68,20 @@ float lamps(vec3 w){ if(uNight<.5) return 1.; float v=texture2D(uLamp,(w.xz-uLam
 float lit(vec3 n,float L){ return uNight>.5?L*(.52+.48*max(n.y,0.)):max(dot(n,uSun),0.); }
 float dim(float L){ return uNight>.5?.22+.78*min(L,1.2):1.; }
 vec3 ambient(vec3 n){ return mix(uGnd,uSky,n.y*.5+.5); }
-vec3 skyRefl(vec3 r){ float h=max(r.y,0.); vec3 c=mix(uHor,uZen,pow(h,.55)); return mix(c,uGnd*.9,(1.-smoothstep(-.06,.02,r.y))); }
+vec3 skyRefl(vec3 r){ float h=max(r.y,0.); vec3 c=mix(mix(uHor,uMid,smoothstep(0.,.26,h)),uZen,smoothstep(.10,.82,h)); return mix(c,uGnd*.9,(1.-smoothstep(-.06,.02,r.y))); }
 // how much mist lies between the eye and a point: it is thickest at uMist.y and fades with height
 float mist(vec3 toP,float dist){ float d=clamp(toP.y*dist*uMist.z,-6.,30.); float m=abs(d)<.01?1.:(1.-exp(-d))/d; return 1.-exp(-uMist.x*dist*m*exp(-max((cameraPosition.y-uMist.y)*uMist.z,-1.))); }
 vec3 haze(vec3 c,vec3 toP,float dist){ float a=1.-exp(-pow(dist*uFogD,1.25)); float s=pow(max(dot(toP,uSun),0.),6.); c=mix(c,mix(uFogCol,uFogSun,s*.75),a); if(uMist.x>0.) c=mix(c,mix(uFogCol,uFogSun,s*.6),mist(toP,dist)); return c; }
 `;
+// The clouds as they were worked out for this place: see clouds.js for what the four numbers hold
+export const PICTURE = /* glsl */ `
+uniform sampler2D uSkyA,uSkyB; uniform vec3 uSkyK;
+vec4 pictureAt(vec2 u){ u.x+=uSkyK.z; vec4 k=vec4(0.,0.,1.,0.);
+  if(uSkyK.x>0.){ vec4 a=textureLod(uSkyA,u,0.); a.rg*=a.rg; k=mix(k,a,uSkyK.x); }
+  if(uSkyK.y>0.){ vec4 b=textureLod(uSkyB,u,0.); b.rg*=b.rg; k=mix(k,b,uSkyK.y); } return k; }
+vec4 picture(vec3 d){ return pictureAt(vec2(atan(d.z,d.x)*.15915494+.5,pow(clamp(d.y,0.,1.),.71428571))); }
+// the sky with its clouds, simplified for reflections
+vec3 mirror(vec3 d){ vec3 c=skyRefl(d); if(d.y<=0.) return c; vec4 k=picture(d); k.a*=1.-uRain*.85*exp(-d.y*11.); vec3 l=uNight>.5?vec3(.115,.13,.175)*k.r+uMid*1.1*k.g:uSunCol*k.r*.56+(uSky*.5+uMid*.1)*k.g; if(uRain>0.&&uNight<.5) l=mix(l,vec3(dot(l,vec3(.3,.5,.2)))*vec3(1.02,1.03,1.06)*1.6,uRain*.7); return mix(c,l,k.a*smoothstep(0.,.08,d.y)); }`;
 // Shadows of clouds drifting over the land: 1 in the sun, less under a cloud. Goes after uNoi and uCloud in a shader.
 export const DRIFT = /* glsl */ `
 float drift(vec2 p){ float k=4.*uCloud*(1.-uCloud)*(1.-uNight)*(1.-uRain); return 1.-.46*k*smoothstep(.50,.60,textureLod(uNoi,p*.0003+uTime*vec2(.0013,.0007),1.).r); }`;

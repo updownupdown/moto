@@ -1,17 +1,38 @@
 import * as T from '../../vendor/three.min.js';
-import { U, LIGHT, OUT, lin, fbm2 } from './common.js';
+import { U, LIGHT, PICTURE, OUT, lin, fbm2 } from './common.js';
+const mixHex = (a, b, k) =>
+  '#' +
+  [1, 3, 5]
+    .map(i =>
+      Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('');
+// full day: deep blue overhead, dusty light low down
+const noon = th => {
+  const clear = Math.max(0, Math.min(1, 1.25 - th.cloud * 1.5));
+  return {
+    ...th,
+    zen: mixHex(th.zen, '#154a86', 0.62 * clear + 0.14),
+    mid: mixHex(th.zen, '#a3c0d6', 0.5),
+    hor: mixHex(th.hor, '#efdcbc', 0.2 + 0.3 * clear),
+    fogC: mixHex(th.fogC, '#ddcfb6', 0.12 + 0.2 * clear),
+  };
+};
 // the last hour of daylight: low warm sun, long shadows, cooler shade
 const dusk = th => ({
   ...th,
-  sun: [th.sun[0], 12],
-  sunCol: '#ffcb94',
-  sunI: 3.7,
-  sky: '#9db4e0',
-  skyI: 0.92,
-  zen: '#3566aa',
-  hor: '#efcfa8',
-  fogC: '#cfbcac',
-  fogS: '#ffb56e',
+  sun: [th.sun[0], 11],
+  sunCol: '#ffbe80',
+  sunI: 3.9,
+  sky: '#93a6d8',
+  skyI: 0.9,
+  zen: '#1d4a80',
+  mid: '#b48f92',
+  hor: '#ffc083',
+  fogC: '#d0a68c',
+  fogS: '#ff9d4e',
   cloud: Math.min(0.5, th.cloud),
   fog: th.fog * 1.25,
   dusk: 1,
@@ -19,15 +40,16 @@ const dusk = th => ({
 // the first hour: a pale sun from the other side of the sky, with mist lying in the low ground
 const dawn = th => ({
   ...th,
-  sun: [th.sun[0] + 180, 15],
-  sunCol: '#ffdcae',
+  sun: [th.sun[0] + 180, 14],
+  sunCol: '#ffd6a2',
   sunI: 3.5,
   sky: '#a9c1e6',
   skyI: 0.95,
-  zen: '#3b7ac8',
-  hor: '#e4e4da',
-  fogC: '#dad9d3',
-  fogS: '#ffdfb0',
+  zen: '#2e69b4',
+  mid: '#a9bcd8',
+  hor: '#ffe2bd',
+  fogC: '#dfd3c6',
+  fogS: '#ffd69c',
   cloud: Math.min(0.34, th.cloud),
   fog: th.fog * 1.2,
   dawn: 1,
@@ -54,7 +76,8 @@ export const night = th =>
         sky: '#4f5b78',
         skyI: 0.5,
         gnd: '#3c3b38',
-        zen: '#03050c',
+        zen: '#050a1a',
+        mid: '#0b1430',
         hor: '#141a2a',
         fogC: '#121826',
         fogS: '#182032',
@@ -63,8 +86,10 @@ export const night = th =>
         hills: th.hills.map(([c, ...r]) => [shade(c, 0.17), ...r]),
         exp: 0.98,
       };
+export const dress = (th, hour) =>
+  th.night ? { mid: '#0a1128', ...th } : hour === 'late' ? dusk(th) : hour === 'dawn' ? dawn(th) : noon(th);
 export function applyTheme(th0, hour, track) {
-  const th = th0.night ? th0 : hour === 'late' ? dusk(th0) : hour === 'dawn' ? dawn(th0) : th0;
+  const th = dress(th0, hour);
   if (th.dawn && track) {
     let lo = 1e9,
       hi = -1e9;
@@ -86,11 +111,17 @@ export function applyTheme(th0, hour, track) {
   s('uSky', th.sky, th.skyI);
   s('uGnd', th.gnd, 0.42 * th.skyI);
   s('uZen', th.zen, 1.0);
+  s('uMid', th.mid || '#6f9cd0', 1.0);
   s('uHor', th.hor, 1.0);
   s('uFogCol', th.fogC, 1);
   s('uFogSun', th.fogS, 1.12);
   U.uFogD.value = th.fog;
   U.uCloud.value = th.cloud;
+  {
+    const a = 3.6 + ((th.sun[0] * 7) % 5) * 0.2,
+      e = 0.42;
+    U.uMoon.value.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
+  }
   U.uNight.value = th.night ? 1 : 0;
 }
 // Far hills. With relief on, gullies run down from the crest, lit on the side the sun is on, with woods low down and bare ground above.
@@ -115,19 +146,43 @@ const ridgeMat = (relief = false) =>
         : ''
     } vec3 c=mix(k*uTint,uFogSun,s*.45); c=mix(c,uFogCol*.62,uRain*.7); if(uMist.x>0.) c=mix(c,uFogCol,.85*mist(normalize(vD),2600.)); gl_FragColor=vec4(c,1.); ${OUT} }`,
   });
+// what kind of clouds stand over a place. Towers: [km east, km south, how wide, how tall]
+export function cloudscape(th, id, storm) {
+  let sd = [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 2147483647, 7);
+  const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 5; i++) rn();
+  const s0 = Math.atan2(U.uSun.value.z, U.uSun.value.x),
+    c = th.cloud,
+    at = (a, r, w, h) => [Math.cos(a) * r, Math.sin(a) * r, w, h],
+    side = rn() < 0.5 ? -1 : 1;
+  return {
+    seed: rn(),
+    cover: storm ? 1.02 : th.night ? c * 0.5 - 0.05 : -0.02 + c * 0.95,
+    tall: storm ? 2.2 : 1.1 + c * 2.4,
+    high: storm ? 0 : 0.95 - c * 0.7,
+    thick: storm ? 1.25 : 1,
+    towers: [
+      at(s0 + side * (0.62 + rn() * 0.3), 27 + rn() * 8, 5.5 + rn() * 2, storm ? 5 : 7 + rn() * 2.5), // beside the sun, rimmed with light
+      at(s0 + 3.14 + (rn() - 0.5) * 1.3, 25 + rn() * 8, 7 + rn() * 2, storm ? 6 : 8.5 + rn() * 2.5), // facing it, lit all over
+      at(s0 - side * (1.5 + rn() * 0.6), 34 + rn() * 9, 5 + rn() * 2.5, storm ? 5 : 6 + rn() * 3),
+    ],
+  };
+}
 export function buildSky(th, relief = true) {
   const g = new T.Group(),
     geo = new T.BufferGeometry(),
     P = [],
     I = [],
-    A = 40,
-    B = 16;
+    W = [], // where in the picture of the clouds each corner lies
+    A = 48,
+    B = 22;
   for (let j = 0; j <= B; j++)
     for (let i = 0; i <= A; i++) {
       const y = -0.12 + 1.12 * Math.pow(j / B, 1.5),
         r = Math.sqrt(Math.max(0, 1 - Math.min(1, y * y))),
         a = (i / A) * 6.28319;
       P.push(Math.cos(a) * r, y, Math.sin(a) * r);
+      W.push(i / A + 0.5, Math.max(0, y) ** (1 / 1.4));
     }
   for (let j = 0; j < B; j++)
     for (let i = 0; i < A; i++) {
@@ -136,6 +191,7 @@ export function buildSky(th, relief = true) {
       I.push(p, p + 1, q, p + 1, q + 1, q);
     }
   geo.setAttribute('position', new T.Float32BufferAttribute(P, 3));
+  geo.setAttribute('uv', new T.Float32BufferAttribute(W, 2));
   geo.setIndex(I);
   const m = new T.Mesh(
     geo,
@@ -143,18 +199,34 @@ export function buildSky(th, relief = true) {
       uniforms: U,
       side: T.DoubleSide,
       depthWrite: false,
-      vertexShader: `varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position*100.,1.); gl_Position=p.xyww; }`,
-      fragmentShader: /* glsl */ `precision highp float; ${LIGHT} uniform sampler2D uNoi; uniform float uCloud; uniform vec3 uTint; varying vec3 vD;
-void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); float away=(1.-uTint.z)*4.*(.5-.5*dot(normalize(d.xz+1e-4),normalize(uSun.xz))); vec3 c=mix(mix(uHor,uHor*vec3(.66,.80,1.12),away),uZen,pow(h,.52)); float sd=max(dot(d,uSun),0.); c=mix(c,uFogCol,exp(-h*16.)*.8);
-  if(uNight<.5){ c+=uFogSun*(pow(sd,9.)*.20+pow(sd,90.)*.35)*(1.-uCloud*.5); }
-  vec2 uv=d.xz/(d.y+.16); vec4 n1=texture2D(uNoi,uv*.075+uTime*.00035), n2=texture2D(uNoi,uv*.21-uTime*.0005), n3=texture2D(uNoi,uv*.55+.2);
-  float den=n1.r*.62+n2.g*.28+n3.g*.10; float cl=smoothstep(1.-uCloud*.92-.12,1.-uCloud*.92+.20,den+.12)*smoothstep(.015,.16,d.y);
-  float th=smoothstep(.45,.95,den); vec3 lit=uNight>.5?uHor*1.6:mix(uSunCol*.30+uSky*.45,uSky*.55+uFogCol*.18,th*.8)+uSunCol*pow(sd,5.)*.12;
-  lit*=mix(1.,.70+.52*smoothstep(.25,.75,n1.g*.55+n2.r*.45)-.10*n3.r,smoothstep(.35,.8,uCloud)); // heavy cloud has bellies and bright gaps
-  c=mix(c,lit,cl*.86); if(uNight<.5) c+=uSunCol*smoothstep(.99972,.99994,sd)*6.*(1.-cl*.96)+uFogSun*(1.-uTint.z)*(pow(sd,900.)*2.2+pow(sd,20.)*.24)*(1.-cl*.6);
-  else { vec3 g=d*190.; vec3 id=floor(g); float h3=fract(sin(dot(id,vec3(12.9,78.2,37.7)))*43758.5); float r=length(fract(g)-.5); c+=vec3(.75,.85,1.)*step(.9962,h3)*(1.-smoothstep(.0,.34,r))*.8*smoothstep(.12,.6,d.y)*(1.-cl); c+=vec3(.10,.085,.07)*exp(-h*7.); }
+      vertexShader: `varying vec3 vD; varying vec2 vU; void main(){ vD=position; vU=uv; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position*100.,1.); gl_Position=p.xyww; }`,
+      fragmentShader: /* glsl */ `precision highp float; ${LIGHT} ${PICTURE} uniform sampler2D uNoi; uniform float uCloud; uniform vec3 uTint,uMoon; varying vec3 vD; varying vec2 vU;
+void main(){ vec3 d=normalize(vD); float h=max(d.y,0.), sd=max(dot(d,uSun),0.), low=(1.-smoothstep(.16,.36,uSun.y))*(1.-uNight);
+  vec2 f=normalize(d.xz+1e-4); float toward=.5+.5*dot(f,normalize(uSun.xz+1e-4));
+  vec3 c=mix(mix(uHor,uMid,smoothstep(0.,.26,h)),uZen,smoothstep(.10,.82,h));
+  c=mix(c,c*vec3(.72,.80,1.02),low*(1.-toward)*.75*(1.-h)); // the side the light has left turns cool
+  c+=vec3(.20,.07,.10)*low*(1.-toward)*smoothstep(.02,.12,h)*(1.-smoothstep(.12,.34,h))*(1.-uRain); // and the shadow of the earth has a rosy edge
+  c=mix(c,uFogCol,exp(-h*17.)*.75);
+  // the clouds, from the picture made for this place
+  vec4 k=pictureAt(vU);
+  #ifdef PLAIN
+  { vec2 q=d.xz/(d.y+.16); float n=texture2D(uNoi,q*.075).r*.62+texture2D(uNoi,q*.21).g*.38; k=vec4(.8,.8,1.,smoothstep(1.-uCloud*.92-.12,1.-uCloud*.92+.20,n+.12)*smoothstep(.015,.16,d.y)*.86); }
+  #endif
+  float shaft=mix(1.,.30+.95*k.b,exp(-h*2.2));
+  if(uNight<.5){ float g=1.-uRain*.92;
+    c+=uFogSun*g*shaft*((pow(sd,7.)*.17+pow(sd,60.)*.40)+low*(pow(toward,3.)*.28*exp(-h*5.)+pow(sd,18.)*.26));
+    c+=uSunCol*g*smoothstep(.99972,.99994,sd)*6.*(1.-k.a)*(1.-k.a); }
+  else { vec3 e=vec3(d.x,abs(d.y),d.z)*190., id=floor(e); float q=fract(sin(dot(id,vec3(12.9,78.2,37.7)))*43758.5), r=length(fract(e)-.5), clear=smoothstep(.06,.45,d.y)*(1.-uRain);
+    c+=mix(vec3(.62,.78,1.),vec3(1.,.86,.66),fract(q*917.))*step(.990,q)*(1.-smoothstep(.0,.34,r))*(.5+1.8*pow(fract(q*331.),5.))*clear;
+    float bd=dot(d,vec3(.52,.42,-.744)), mw=exp(-bd*bd*13.); vec2 w=vec2(dot(d,vec3(.82,0.,.572)),bd); float n=texture2D(uNoi,w*.55).r*.6+texture2D(uNoi,w*1.7+.3).g*.4; // the milky way, with dust across it
+    c+=vec3(.075,.085,.125)*mw*(.25+1.7*n*n)*(1.-.75*smoothstep(.50,.66,texture2D(uNoi,w*vec2(.8,1.9)+.6).r)*exp(-bd*bd*60.))*clear;
+    float md=dot(d,uMoon); c+=(vec3(.86,.9,1.)*(smoothstep(.99990,.99994,md)*(1.1+.5*(texture2D(uNoi,(d.xy-uMoon.xy)*9.).r-.5))+pow(max(md,0.),1400.)*.30+pow(max(md,0.),60.)*.045))*(1.-uRain)*(1.-k.a*.9);
+    c+=vec3(.075,.054,.040)*exp(-h*8.); }
+  k.a*=1.-uRain*.85*exp(-h*11.); // rain hides the far end of the storm
+  if(k.a>.003){ vec3 warm=mix(vec3(1.),vec3(1.06,.70,.47),low*(1.-smoothstep(.05,.62,h))*(.45+.55*toward));
+    vec3 l=uNight>.5?vec3(.115,.13,.175)*k.r+(uMid*1.1+vec3(.020,.018,.018))*k.g+vec3(.10,.074,.052)*exp(-h*7.)*k.g:uSunCol*warm*k.r*mix(.60,.56,low)+(uSky*mix(.60,.40,low)+uMid*.12+uFogSun*low*.07)*k.g; l=mix(l,vec3(dot(l,vec3(.3,.5,.2)))*vec3(1.02,1.03,1.06)*1.6,uRain*.7*(1.-uNight));
+    c=mix(c,l,k.a); }
   if(uMist.x>0.) c=mix(c,mix(uFogCol,uFogSun,pow(sd,6.)*.6),.6*mist(d,1500.));
-  c=mix(c,vec3(dot(c,vec3(.33)))*.62,uRain*.75);
   gl_FragColor=vec4(c,1.); ${OUT} }`,
     }),
   );
