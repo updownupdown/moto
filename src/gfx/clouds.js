@@ -93,10 +93,11 @@ void main(){
 
 // The walk through the clouds starts at a slightly different depth in every pixel, which leaves a fine grain. The offsets are spread evenly
 // over each three by three pixels, so averaging those takes it out, and pixels that differ by more than grain are left alone.
+// Clear pixels next to a cloud take on its colour, or black would creep in around every edge when the picture is magnified.
 const SMOOTH = `precision highp float; uniform sampler2D uRaw; uniform vec2 uSize;
-void main(){ vec4 c=texture2D(uRaw,gl_FragCoord.xy/uSize), s=vec4(0.); float n=0.;
-  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec4 t=texture2D(uRaw,(gl_FragCoord.xy+vec2(x,y))/uSize), e=abs(t-c); float d=max(max(e.r,e.g),e.a)/.11, w=1./(1.+d*d*d*d); s+=t*w; n+=w; }
-  gl_FragColor=s/n; }`;
+void main(){ vec4 c=texture2D(uRaw,gl_FragCoord.xy/uSize), s=vec4(0.), g=vec4(0.); float n=0.;
+  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec4 t=texture2D(uRaw,(gl_FragCoord.xy+vec2(x,y))/uSize), e=abs(t-c); float d=max(max(e.r,e.g),e.a)/.11, w=1./(1.+d*d*d*d); s+=t*w; n+=w; w=max(w,c.a<.04?1.:0.)*(t.a+1e-5); g+=vec4(t.rg*w,w,0.); }
+  gl_FragColor=vec4(g.rg/g.b,s.ba/n); }`;
 
 let vol = null,
   scene,

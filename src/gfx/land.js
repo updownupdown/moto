@@ -76,7 +76,7 @@ void main(){
     // drawn out into the narrow streaks that single tyres leave.
     float fs1=1.-smoothstep(.05,.22,fd), tyre=.5; if(fs1>.01&&ad<uHW){ vec2 tv=vec2(d*1.9+.11,s*.0034), tx=gx*vec2(1.9,.0034), ty=gy*vec2(1.9,.0034); tyre=mix(.5,textureGrad(uNoi,tv,tx,ty).b,fs1); }
     float hard=smoothstep(.30,.85,vG.w), rub=(line*mix(.62,.90,hard)+wide*mix(.24,.27,hard))*(.62+.55*str+(tyre-.5)*1.5*(.5+hard));
-    road=mix(road,vec3(.012,.012,.014),clamp(rub,0.,.88)); gloss=1.; polish=clamp(rub*1.15,0.,1.);
+    road=mix(road,vec3(.012,.012,.014),clamp(rub,0.,.80)); gloss=1.; polish=clamp(rub*1.15,0.,1.);
     float wl=band(ad,uHW-.34,uHW-.18,fd*.7); road=mix(road,vec3(.66)*(.75+.35*det.r)*(.78+.3*str),wl*(1.-.35*line));
     a=road;
     if(e>-.6){

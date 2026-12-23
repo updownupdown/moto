@@ -55,7 +55,7 @@ void main(){
       if(u>0.&&u<1.&&v>0.&&v<1.) tx=textureLod(uLiv,vec2((54.-v*46.)/1024.,(8.+u*240.)/512.),clamp(log2(D*.55),0.,4.)).r;
       a=mix(a,uBand*.9,mix(tx,.10,fast)); }
     else { rub=1.; float sh=smoothstep(.30,.62,z)*(1.-smoothstep(.93,1.,z)), g1=texture2D(uNoi,vec2(z*1.7,abs(th)*mix(3.,.02,fast))).b, g2=texture2D(uNoi,vec2(z*5.,abs(th)*mix(21.,.05,fast))).r;
-      float g3=texture2D(uTurf,vec2(z*1.3,abs(th)*mix(9.,.03,fast))).g, tear=smoothstep(.52,.62,z+(g2-.5)*.16)*(1.-smoothstep(.70,.82,z+(g1-.5)*.12)); a=mix(vec3(.021,.0208,.0212)*(.75+.5*g3),vec3(.064,.062,.061),sh*(.35+.8*g1)*(.45+.4*g2+.45*g3)); a+=vec3(.026,.025,.024)*tear*(.4+g3); ro=mix(.50,.88,sh); rub=1.+1.6*(1.-smoothstep(.1,.42,z));
+      float g3=texture2D(uTurf,vec2(z*1.3,abs(th)*mix(9.,.03,fast))).g, tear=smoothstep(.52,.62,z+(g2-.5)*.16)*(1.-smoothstep(.70,.82,z+(g1-.5)*.12)); a=mix(vec3(.035,.0348,.036)*(.6+.8*g3),vec3(.076,.074,.074),sh*(.35+.8*g1)*(.45+.4*g2+.45*g3)); a+=vec3(.026,.025,.024)*tear*(.4+g3); ro=mix(.50,.88,sh); rub=1.+1.6*(1.-smoothstep(.1,.42,z));
       if(uTread>.5){ float zz=z*1.05, q=abs(fract(th*24.-zz*1.6)-.5)*2., fq=fwidth(th*24.-zz*1.6)*2., bar=smoothstep(.76-min(fq,.4),.8+min(fq,.4),q)*step(.08,z), ring=max(1.-smoothstep(.035,.06+fwidth(z),abs(z-.26)),1.-smoothstep(.035,.06+fwidth(z),abs(z-.62)));
         float cut=max(mix(bar,.22,fast),ring*.8)*(1.-smoothstep(.93,1.,z)); a*=1.-.8*cut; ro=mix(ro,.95,cut); rub*=1.-.7*cut; } } }
   if(uCock>.5&&vC.a<.5&&vP.x>.16&&vP.x<.72&&vP.y<.915&&abs(vP.z)<.17){ a*=.22; me*=.3; ro=max(ro,.7); }
@@ -76,9 +76,12 @@ void main(){
   if(uCock>.5&&vC.a>3.5&&vC.a<8.5) ro=max(ro,.82);
   // rain soaks the leather darker and leaves a wet shine on whatever faces the sky
   if(uWet>.01){ float up=uWet*(.35+.65*smoothstep(-.2,.7,n.y)); if(cloth>.5){ a*=1.-.22*uWet; ro=mix(ro,ro*.42+.03,up); } else if(ro>.3&&rub<.5&&!inside) ro=mix(ro,ro*.6,up); }
-  float ao=mix(.42,1.,smoothstep(.0,.75,vY))*mix(.62,1.,smoothstep(-1.,.35,n.y))*vA.x; float L=lamps(vW), nl=(uNight>.5?.3+.7*max(dot(n,uSun),0.):max(dot(n,uSun),0.))*L*vA.y*(1.-.82*uShade)*drift(vW.xz), nv=max(dot(n,-t),0.001); vec3 r=reflect(t,n);
+  if(vC.a<.5&&me<.6&&!inside&&uCock<.5) a+=vec3(.022,.022,.0235)*(1.-smoothstep(.0,.06,a.g)); // black plastic, carbon and rubber are really a dark grey
+  float ao=mix(.50,1.,smoothstep(.0,.75,vY))*mix(.72,1.,smoothstep(-1.,.35,n.y))*vA.x; float L=lamps(vW), nl=(uNight>.5?.3+.7*max(dot(n,uSun),0.):max(dot(n,uSun),0.))*L*vA.y*(1.-.82*uShade)*drift(vW.xz), nv=max(dot(n,-t),0.001); vec3 r=reflect(t,n);
+  // sunlight thrown up by the road reaches the belly of the bike, the forks and the inside of a knee
+  vec3 bounce=uSunCol*max(uSun.y,.08)*(.5-.5*n.y)*(1.15-.75*smoothstep(.1,1.3,vY))*mix(.30,.16,min(1.,uWet))*(uNight>.5?.5*L:1.-.7*uShade)*(.5+.5*vA.x);
   vec3 F0=mix(vec3(vC.a>8.5&&ro<.4?.17:.04+.03*rub),a,me); float gl=1.-ro; vec3 F=F0+(max(vec3(gl),F0)-F0)*pow(max(1.-nv,0.),5.); vec3 h=normalize(uSun-t); float al=ro*ro+.003, nh=max(dot(n,h),0.), dd=nh*nh*(al*al-1.)+1.; float sp=al*al/(3.14159*dd*dd)*.25/max(.12,nv*.7+.3);
-  vec3 env=mix(world(r,ro,D),ambient(r)*.8,smoothstep(.15,.75,ro)); env=mix(env,vec3(dot(env,vec3(.25,.6,.15)))*vec3(.96,1.,1.05),min(rub,1.)*.85); vec3 c=a*(1.-me)*(uSunCol*nl*.95+ambient(n)*ao*dim(L))+env*F*ao+uSunCol*nl*min(sp,14.)*F;
+  vec3 env=mix(world(r,ro,D),ambient(r)*.8,smoothstep(.15,.75,ro)); env=mix(env,vec3(dot(env,vec3(.25,.6,.15)))*vec3(.96,1.,1.05),min(rub,1.)*.85); vec3 c=a*(1.-me)*(uSunCol*nl*.95+ambient(n)*ao*dim(L)+bounce)+env*F*ao+uSunCol*nl*min(sp,14.)*F;
   // at night every lamp overhead runs along the tank and the visor as a hard bright spot
   if(uNight>.5&&ro<.6&&D<40.) for(int i=0;i<4;i++){ vec3 l=uMast[i].xyz-vW; float ll=dot(l,l); l*=inversesqrt(ll); float q=max(dot(normalize(l-t),n),0.); float g=mix(900.,60.,smoothstep(.1,.6,ro)); c+=uSunCol*F*uMast[i].w*vA.y*(pow(q,g)*mix(26.,3.,smoothstep(.1,.6,ro))+pow(q,g*.08)*.5)/(1.+ll*.0006); }
   if(uHeat>.01&&vC.a<.5&&abs(vC.r-.10)<.002) c+=vec3(3.2,.55,.06)*uHeat*uHeat*(.035+.9*uNight); if(vC.a<.5&&vC.r>.88&&vC.g<.06) c+=vec3(1.6,.05,.02)*uBrakeL;
