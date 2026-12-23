@@ -132,17 +132,17 @@ const ridgeMat = (relief = false) =>
     depthWrite: false,
     vertexColors: true,
     vertexShader: `${relief ? 'attribute vec4 aM; varying vec4 vM;' : ''} varying vec3 vC,vD; void main(){ ${relief ? 'vM=aM;' : ''} vC=color; vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*(position-vec3(0.,cameraPosition.y*.9,0.)),1.); gl_Position=p.xyww; }`,
-    fragmentShader: `precision highp float; ${LIGHT} uniform vec3 uTint; uniform sampler2D uNoi; ${relief ? 'varying vec4 vM;' : ''} varying vec3 vC,vD; void main(){ float s=pow(max(dot(normalize(vD),uSun),0.),4.); vec3 k=vC; ${
+    fragmentShader: `precision highp float; ${LIGHT} uniform vec3 uTint; uniform sampler2D uNoi; ${relief ? 'varying vec4 vM;' : ''} varying vec3 vC,vD; float spur(vec2 p){ return 1.-abs(clamp((texture2D(uNoi,p).r-.5)*1.7,-.5,.5)*2.); } void main(){ float s=pow(max(dot(normalize(vD),uSun),0.),4.); vec3 k=vC; ${
       relief
         ? `{ // vM: metres along the ridge, height, height of the crest here, how much shows through the haze
-        float dn=(vM.z-vM.y)/vM.w; vec2 q=vec2(vM.x+dn*.0,vM.y/vM.w*.55); float bend=texture2D(uNoi,q*vec2(.55,.5)).r-.5;
-        vec2 g=vec2(q.x*1.5+bend*.13,q.y*1.05+bend*.10), e=vec2(.012,0.); float a=texture2D(uNoi,g).r, b=texture2D(uNoi,g+e).r, a2=texture2D(uNoi,g*2.7).r, b2=texture2D(uNoi,g*2.7+e).r;
-        vec3 o=normalize(vec3(vD.x,0.,vD.z)); float side=dot(uSun,vec3(-o.z,0.,o.x)); float rel=((a-b)*5.5+(a2-b2)*2.2)*(side*1.3+.35);
-        float wood=smoothstep(.42,.6,texture2D(uNoi,vec2(q.x*2.3,q.y*3.1)).g+.35*(.5-vM.y/max(vM.z,1.)));
-        rel=rel/(1.+abs(rel)*2.2); k*=1.+rel*.5*clamp(vM.w/420.,.45,1.)*VIS-.09*wood*VIS; }`.replaceAll(
-            'VIS',
-            'smoothstep(0.,.35,vM.y/max(vM.z,1.))',
-          )
+        // spurs run down from the crest and split as they go; between them lie gullies that the sun reaches late
+        float dn=(vM.z-vM.y)/vM.w; vec2 q=vec2(vM.x,vM.y/vM.w*.55); float bend=texture2D(uNoi,vec2(vM.x*.5,dn*.30)).r-.5;
+        vec2 g=vec2(vM.x*.72+bend*.18*dn+bend*.05,dn*.25), e=vec2(.006,0.);
+        float h=spur(g)*.64+spur(g*2.3+.31)*.27+spur(g*5.3+.67)*.09, h2=spur(g+e)*.64+spur((g+e)*2.3+.31)*.27+spur((g+e)*5.3+.67)*.09;
+        vec3 o=normalize(vec3(vD.x,0.,vD.z)); float side=dot(uSun,vec3(-o.z,0.,o.x)), rel=(h-h2)*9.*(side*1.5+(side<0.?-.35:.35)); rel=rel/(1.+abs(rel));
+        float wood=smoothstep(.40,.62,texture2D(uNoi,vec2(q.x*2.3,q.y*3.1)).g+.35*(.5-vM.y/max(vM.z,1.))), far=clamp(vM.w/420.,.5,1.);
+        vec3 lit=k*(1.+.40*rel*far)*mix(.80,1.06,smoothstep(.15,.85,h)); lit=mix(lit,lit*vec3(1.10,1.03,.88),max(rel,0.)*.8); lit=mix(lit,lit*vec3(.80,.88,.98),max(-rel,0.)*.7);
+        k=mix(k,lit*(1.-.16*wood),VIS); }`.replaceAll('VIS', 'smoothstep(-.05,.42,vM.y/max(vM.z,1.))')
         : ''
     } vec3 c=mix(k*uTint,uFogSun,s*.45); c=mix(c,uFogCol*.62,uRain*.7); if(uMist.x>0.) c=mix(c,uFogCol,.85*mist(normalize(vD),2600.)); gl_FragColor=vec4(c,1.); ${OUT} }`,
   });

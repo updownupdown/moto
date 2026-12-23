@@ -85,7 +85,7 @@ def bush(seed,dark,light,n=170,**k):
     t=Tree(seed); r=t.r
     for i in range(190): x=r.uniform(-.47,.47); z=r.uniform(-.2,.2); h=(.30-.5*abs(x)**1.6)*r.uniform(.25,1.)*(1-abs(z)*1.2); t.tuft(np.array([x,max(.02,h),z]),.050,n,.0072,r.normal(0,.06),.8)
     return t.draw(dark,light,**k)
-PAL=[(176,42,38),(228,224,214),(38,62,120),(34,34,38),(214,170,52),(206,206,210),(74,116,74),(204,104,44),(118,124,134),(92,48,92),(236,236,236),(48,94,148),(150,60,60),(96,84,70)]
+PAL=[(150,48,44),(206,203,196),(46,60,96),(36,37,41),(188,156,78),(178,180,184),(78,98,74),(176,104,62),(112,117,125),(82,62,84),(214,214,212),(66,92,126),(124,66,64),(98,88,76),(52,56,64),(70,74,80),(140,132,118)]
 SKIN=[(222,182,150),(188,140,106),(122,86,62),(234,198,170)]
 def people(seed,flags=(),n=34,shade=0):
     r=np.random.default_rng(seed); S=4; im=Image.new('RGBA',(W*S,W*S),(0,0,0,0)); d=ImageDraw.Draw(im); m=W/10*S; g=W*S-4*S; P=sorted([(r.integers(0,3),r.uniform(.5,9.5)) for _ in range(n)],key=lambda q:-q[0])
@@ -100,7 +100,7 @@ def people(seed,flags=(),n=34,shade=0):
             for k,(c1,c2,c3) in enumerate(flags): x=(1.6+k*3.1+r.uniform(-.5,.5))*m; y=g-r.uniform(3.4,4.6)*m; d.line([(x,g),(x+.08*m,y)],fill=(190,190,192,255),width=int(.05*m)); w=1.5*m; h=.95*m; pts=lambda a,b:[(x+.08*m+w*u,y+h*(a+(b-a)*v)+np.sin(u*5+k)*.10*m) for v,us in ((0,np.linspace(0,1,9)),(1,np.linspace(1,0,9))) for u in us]; d.polygon(pts(0,.34),fill=(*c1,255)); d.polygon(pts(.33,.67),fill=(*c2,255)); d.polygon(pts(.66,1),fill=(*c3,255))
         for q,x in P:
             if q!=row: continue
-            k=(.70+.15*(2-row))*r.uniform(.9,1.08); h=r.uniform(1.58,1.86)*(.97 if row else 1); X=x*m; y=g-row*.16*m; H=h*m; c=f(PAL[r.integers(len(PAL))],k); c2=f([(44,52,74),(38,38,42),(150,138,112),(88,92,100)][r.integers(4)],k); sk=f(SKIN[r.integers(4)],k); w=.21*m*r.uniform(.9,1.2)
+            k=(.70+.15*(2-row))*r.uniform(.9,1.08); h=r.uniform(1.58,1.86)*(.97 if row else 1); X=x*m; y=g-row*.16*m; H=h*m; c=f(PAL[r.integers(len(PAL))],k); c2=f([(44,52,74),(38,38,42),(150,138,112),(88,92,100)][r.integers(4)],k); sk=f(SKIN[r.integers(4)],k); w=.172*m*r.uniform(.88,1.22)
             tilt=r.uniform(-.12,.12)*w; w*=r.uniform(.88,1.02)
             for sg in (-1,1): rr(X+sg*w*(.42+r.uniform(0,.1))-w*.36,y-H*.50,X+sg*w*.46+w*.36,y-H*.03,w*.3,c2,w*.22); rr(X+sg*w*.5-w*.40,y-H*.045,X+sg*w*.5+w*.42,y,w*.14,f((60,58,60),k),w*.1)
             up=r.random(); jacket=r.random()<.35
@@ -112,11 +112,11 @@ def people(seed,flags=(),n=34,shade=0):
                 ln((X+sg*w*.80,y-H*.775),q,w*.46,f(c,.92)); ln(q,e,w*.40,f(c,.88)); el(e[0]-w*.22,e[1]-w*.24,e[0]+w*.22,e[1]+w*.22,sk,w*.12)
             rr(X-w*.94,y-H*.825,X+w*.94,y-H*.42,w*.5,c,w*.42); rr(X-w*.80,y-H*.62,X+w*.80,y-H*.42,w*.2,f(c,.93),w*.3)
             if jacket: rr(X-w*.22,y-H*.81,X+w*.20,y-H*.44,w*.12,f(PAL[r.integers(len(PAL))],k),w*.2)
-            rr(X-w*.24,y-H*.88,X+w*.24,y-H*.79,w*.2,f(sk,.78),w*.15); hx=X+tilt; el(hx-w*.47,y-H*1.0,hx+w*.47,y-H*.845,sk,w*.3)
+            rr(X-w*.24,y-H*.88,X+w*.24,y-H*.79,w*.2,f(sk,.78),w*.15); hx=X+tilt; el(hx-w*.38,y-H*.995,hx+w*.38,y-H*.862,sk,w*.26)
             hr=r.random(); hc=f(PAL[r.integers(len(PAL))],k) if hr<.5 else f([(40,30,24),(92,66,40),(150,120,80),(28,24,24)][r.integers(4)],k)
-            part((hx-w*.56,y-H*1.02,hx+w*.56,y-H*.85),hc,lambda D,ox,oy:D.pieslice([hx-w*.54-ox,y-H*1.018-oy,hx+w*.54-ox,y-H*.865-oy],176,364,fill=255),w*.25)
-            if hr<.5: rr(hx-w*.36,y-H*.948,hx+w*.66,y-H*.932,w*.05,f(hc,.7),w*.05)
-            if r.random()<.4: rr(hx-w*.38,y-H*.93,hx+w*.40,y-H*.908,w*.05,(26,26,30),w*.05)
+            part((hx-w*.46,y-H*1.015,hx+w*.46,y-H*.86),hc,lambda D,ox,oy:D.pieslice([hx-w*.43-ox,y-H*1.012-oy,hx+w*.43-ox,y-H*.880-oy],176,364,fill=255),w*.2)
+            if hr<.5: rr(hx-w*.30,y-H*.950,hx+w*.54,y-H*.936,w*.05,f(hc,.7),w*.05)
+            if r.random()<.4: rr(hx-w*.30,y-H*.932,hx+w*.32,y-H*.914,w*.05,(26,26,30),w*.05)
             arm(-1); arm(1)
         if row==1 and shade:
             for _ in range(shade): x=r.uniform(1.5,8.5)*m; c=PAL[r.integers(len(PAL))]; y=g-2.25*m; d.line([(x,g),(x,y)],fill=(200,200,200,255),width=int(.05*m)); a=1.05*m; [d.polygon([(x-a+q*a/3,y+.34*m),(x-a+(q+1)*a/3,y+.34*m),(x,y-.25*m)],fill=(*(f(c,.95-.06*q) if q%2 else (236,234,226)),255)) for q in range(6)]
@@ -129,7 +129,7 @@ def bleed(c):
 CELLS=[lambda:crown(1,(13,21,9),(116,130,70),.38,.07,64,.0043,1700,contrast=1.3),lambda:crown(27,(17,24,10),(128,132,80),.42,.12,70,.0044,1600,.94,contrast=1.3),lambda:column(3,(24,38,16),(128,146,76),.15,n=280,leaf=.0074),lambda:column(4,(12,22,13),(78,96,54),.085,n=260,leaf=.0056),
   lambda:pine(5,(15,26,14),(106,122,62)),lambda:conifer(6,(9,20,14),(74,98,60)),lambda:conifer(16,(10,22,14),(82,104,62),.20),lambda:palm(8,(22,34,14),(124,142,70)),
   lambda:palm(9,(22,34,14),(116,138,66)),lambda:bush(10,(38,40,22),(146,142,88)),lambda:bush(11,(24,34,15),(112,130,66)),lambda:crown(44,(24,26,12),(138,128,82),.42,.15,58,.0044,1500,.92,.06,contrast=1.3),
-  lambda:people(1,n=36),lambda:people(2,flags=(((206,40,40),(240,240,236),(40,120,70)),((40,60,150),(240,240,236),(206,40,40))),n=30),lambda:people(3,n=26,shade=2),lambda:people(4,flags=(((236,200,40),(236,200,40),(206,40,40)),),n=40)]
+  lambda:people(1,n=54),lambda:people(2,flags=(((206,40,40),(240,240,236),(40,120,70)),((40,60,150),(240,240,236),(206,40,40))),n=46),lambda:people(3,n=40,shade=2),lambda:people(4,flags=(((236,200,40),(236,200,40),(206,40,40)),),n=58)]
 if __name__=='__main__':
     only=[int(x) for x in sys.argv[1].split(',')] if len(sys.argv)>1 else range(16); os.makedirs('/tmp/trees',exist_ok=True)
     for i in only: bleed(CELLS[i]()).save(f'/tmp/trees/{i}.png')
