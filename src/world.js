@@ -5,6 +5,7 @@ const dispose = o => o.traverse(m => { if (m.geometry && !m.geometry.userData.ke
 export const CAMS = ['Chase', 'Far', 'Helmet', 'Tank'];
 export class World {
   constructor(canvas) {
+    if (!canvas.ownerDocument.createElement('canvas').getContext('webgl2')) throw new Error('WebGL2 is not available');
     const r = this.r = new T.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance', alpha: false }); r.toneMapping = T.NeutralToneMapping; r.info.autoReset = true; this.scene = new T.Scene(); this.scene.matrixWorldAutoUpdate = true; this.cam = new T.PerspectiveCamera(62, 2, .18, 9000); this.q = { scale: 1, t: 0, n: 0, acc: 0, cap: 2 }; this.views = []; this.sm = { x: 0, y: 0, z: 0, yaw: 0, roll: 0, fov: 60, shake: 0, h: 0 }; this.orbit = 0; this.cache = new Map(); this.resize();
   }
   async init() { this.tex = await loadTextures(); }

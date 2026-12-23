@@ -14,6 +14,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--hot);outline-of
 #boot{position:fixed;inset:0;background:#0d0f12;display:grid;place-content:center;gap:18px;justify-items:center;transition:opacity .5s;z-index:20}
 #boot.off{opacity:0;pointer-events:none}
 .mark{font-weight:700;font-style:italic;font-size:54px;line-height:.9;letter-spacing:-.01em}
+#oops{color:var(--dim);font-size:19px}
 .bar{width:150px;height:2px;background:var(--faint);overflow:hidden}
 .bar i{display:block;height:100%;width:40%;background:var(--hot);animation:slide 1.1s infinite ease-in-out}
 @keyframes slide{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}

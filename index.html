@@ -20,8 +20,12 @@
 <div id="touch"></div>
 <div id="hud" hidden></div>
 <div id="ui"></div>
-<div id="boot"><div class="mark">Moto</div><div class="bar"><i></i></div></div>
+<div id="boot"><div class="mark">Moto</div><div class="bar"><i></i></div><p id="oops"></p></div>
 <div id="turn"><svg viewBox="0 0 64 64" width="72"><rect x="20" y="8" width="24" height="44" rx="4" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M50 30a20 20 0 0 1-8 22m0 0 1-7m-1 7 7-1" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><p>Turn your phone sideways to ride</p></div>
+<script>
+(function(){function bad(m){var b=document.getElementById('boot');if(!b||window.ready)return;b.querySelector('.bar').style.display='none';document.getElementById('oops').textContent=/webgl/i.test(m)?'This browser can’t draw 3D right now. Try Chrome, or restart it.':'Moto couldn’t start. Check your connection and reload.';b.dataset.why=m;console.error(m)}
+addEventListener('error',function(e){bad(String(e.message||e.type))},true);addEventListener('unhandledrejection',function(e){bad(String(e.reason&&e.reason.message||e.reason))})})();
+</script>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>
