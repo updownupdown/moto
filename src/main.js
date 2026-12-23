@@ -497,6 +497,7 @@ async function start(intro = 0) {
     paused = false;
     input.on = true;
     slow = 1;
+    falls = 0;
     hud.show(true);
     hud.begin(race);
     if (gh?.medal) hud.say('', `The ${MEDALS[gh.medal].toLowerCase()} ghost laps in ${fmt(gh.t, 2)}`, 4);
@@ -575,6 +576,7 @@ function gamble() {
 function rewind() {
   if (mode !== 'ride' || paused || !back?.start()) return;
   snd.quiet();
+  snd.rush();
   buzz(20);
   hud.offer(0);
   hud.say('', '');
@@ -965,6 +967,11 @@ function results() {
     store.streak = { level: race.level, n: P === 1 ? w + 1 : 0 };
     save();
     if (up && store.streak.n === 3) stats += `<br><em>Three wins in a row. You look ready for ${LEVELS[up].name}</em>`;
+  }
+  if (falls > 2 && !race.dare) {
+    const L = Object.keys(LEVELS),
+      d = L[L.indexOf(race.level) - 1];
+    stats += `<br>${falls} falls. ${d ? `${LEVELS[d].name} is more forgiving, and you can switch any time` : 'The lessons under Challenges can help'}`;
   }
   if (got.paint.length) stats += `<br><em>New paint: ${got.paint.join(' and ')}</em>`;
   let next = 'Race again';
@@ -1456,6 +1463,7 @@ function events() {
 }
 let wasSurf = 0,
   pulse = 0,
+  falls = 0,
   wasCrash = false;
 function feel(b) {
   if (b.surf !== wasSurf) {
@@ -1475,6 +1483,7 @@ function feel(b) {
   }
   const cr = !!b.crashed;
   if (cr && !wasCrash) {
+    falls++;
     snd.hit(1, 60);
     buzz([120, 40, 60]);
     const why = {

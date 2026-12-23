@@ -330,6 +330,29 @@ export class Sound {
     s.start(t, Math.random());
     s.stop(t + 0.25);
   }
+  // a soft rush of air for the picture running backwards
+  rush(d = 0.95) {
+    if (!this.ok) return;
+    const c = this.ctx,
+      t = c.currentTime,
+      s = c.createBufferSource(),
+      f = c.createBiquadFilter(),
+      g = c.createGain();
+    s.buffer = this.nb;
+    s.loop = true;
+    f.type = 'bandpass';
+    f.Q.value = 1.1;
+    f.frequency.setValueAtTime(2600, t);
+    f.frequency.exponentialRampToValueAtTime(420, t + d);
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.exponentialRampToValueAtTime(0.3, t + d * 0.7);
+    g.gain.exponentialRampToValueAtTime(0.001, t + d + 0.12);
+    s.connect(f);
+    f.connect(g);
+    g.connect(this.bus);
+    s.start(t);
+    s.stop(t + d + 0.15);
+  }
   tick(f = 880, d = 0.06, v = 0.1) {
     if (!this.ok) return;
     const c = this.ctx,
