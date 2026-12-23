@@ -25,6 +25,7 @@ const V = 'moto-__BUILD__',
     'src/input.js',
     'src/hud.js',
     'src/store.js',
+    'src/version.js',
     'src/miles.js',
     'src/dares.js',
     'src/ghost.js',
@@ -113,6 +114,7 @@ self.addEventListener('activate', e =>
 );
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  if (e.request.url.includes('/version.json')) return; // always from the site itself
   e.respondWith(
     caches
       .open(V)

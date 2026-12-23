@@ -29,7 +29,9 @@ jobs:
           mkdir _site
           cp -r index.html .nojekyll _site/
           for d in manifest.webmanifest sw.js src vendor assets icons; do [ -e "$d" ] && cp -r "$d" _site/ || true; done
-          sed -i "s/__BUILD__/${GITHUB_SHA::10}/" _site/sw.js
+          at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          sed -i "s/__BUILD__/${GITHUB_SHA::10}/; s/__RUN__/$GITHUB_RUN_NUMBER/; s/__AT__/$at/" _site/sw.js _site/src/version.js
+          echo "{\"n\":\"$GITHUB_RUN_NUMBER\",\"id\":\"${GITHUB_SHA::10}\",\"at\":\"$at\"}" > _site/version.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

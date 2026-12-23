@@ -7,6 +7,7 @@ import { el, seg, step } from './ui.js';
 import { PAINTS, lineup } from './gfx/teams.js';
 import { askTilt } from './input.js';
 import { chase } from './session.js';
+import { BUILD, label, newest, update, look } from './version.js';
 
 // riding help chosen by hand wins over the level's own
 const pick = (k, on, off) => (S[k] === 'on' ? on : S[k] === 'off' ? off : {});
@@ -28,9 +29,37 @@ const refit = () => {
 };
 let numT = 0;
 
+// this version, and whether it is the latest
+async function version(p) {
+  const [a, b, go] = p.children;
+  a.textContent = label();
+  b.textContent = 'Checking';
+  const n = await newest();
+  p.classList.toggle('old', !!n && n.id !== BUILD.id);
+  if (!n) b.textContent = "Can't check while offline";
+  else if (n.id === BUILD.id) b.textContent = 'Latest version';
+  else {
+    b.textContent = `Version ${n.n} is out`;
+    // reloading would end a ride, so then it waits for the front page
+    if (G.mode !== 'orbit') {
+      b.textContent += ', and loads on the front page';
+      return look();
+    }
+    go.hidden = false;
+    go.onclick = async () => {
+      go.hidden = true;
+      b.textContent = 'Updating';
+      if ((await update()) === false) {
+        b.textContent = "Couldn't update. Try again in a minute";
+        go.hidden = false;
+      }
+    };
+  }
+}
+
 export function settings() {
   const v = el(
-      '<div class="veil"><div class="sheet"><h2>Settings</h2><div class="set"></div><div class="acts"><button class="btn hot">Done</button></div></div></div>',
+      '<div class="veil"><div class="sheet"><div class="hd"><h2>Settings</h2><p class="ver"><span></span><b></b><button class="lnk" hidden>Update</button></p></div><div class="set"></div><div class="acts"><button class="btn hot">Done</button></div></div></div>',
     ),
     g = v.querySelector('.set'),
     add = (t, n, why) => {
@@ -47,6 +76,7 @@ export function settings() {
       };
       return r;
     };
+  version(v.querySelector('.ver'));
   const three = [
     ['auto', 'By level'],
     ['on', 'On'],

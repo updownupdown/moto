@@ -1,4 +1,5 @@
 // Runs the frame, reacts to what happens in a race, and starts the app.
+import { keepFresh } from './version.js';
 import { G, world, input, snd, hud, awake, boot } from './game.js';
 import { buzz } from './input.js';
 import { store, fmt } from './store.js';
@@ -320,13 +321,7 @@ await world.init();
 await menu();
 requestAnimationFrame(tick);
 boot.classList.add('off');
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  const had = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (had && G.mode === 'orbit' && !G.busy) location.reload();
-  });
-}
+keepFresh();
 window.moto = {
   get race() {
     return G.race;

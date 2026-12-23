@@ -1,4 +1,5 @@
 // The front page: what to race, where, on which bike, with the chosen circuit turning behind it.
+import { waiting } from './version.js';
 import { G, ui, S, world, input, snd, hud, guard, immersive, fade } from './game.js';
 import { Race, targets } from './race.js';
 import { LEVELS, TYRES } from './bike.js';
@@ -27,6 +28,7 @@ export async function menu() {
   hud.show(false);
   snd.quiet();
   await show(S.track);
+  if (waiting()) return new Promise(() => location.reload()); // a new version came in during the ride
   G.mode = 'orbit';
   ui.innerHTML = '';
   const m = el(
