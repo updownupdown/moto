@@ -139,6 +139,9 @@ for (const { id } of JSON.parse(read('src/data/tracks/index.json'))) {
     ),
     g = unpackGhost(packGhost({ t: 80, a }));
   const off = Math.max(...g.a.flatMap((q, i) => q.map((v, k) => Math.abs(v - a[i][k]))));
+  // a ghost or a bike in a replay is only a pose, so the picture may not lean on what a real bike knows
+  const view = fs.readFileSync(new URL('../src/gfx/bikeview.js', import.meta.url), 'utf8');
+  ok('ghosts and replays can be drawn', !view.split('\n').some(l => /\bb\.S\./.test(l) && !l.includes('b.nf === undefined')));
   ok('ghost laps survive packing', g.t === 80 && g.a.length === a.length && off < 1e-6);
 }
 // The sound is worked out sample by sample, so make sure a stop from top speed can be heard and never runs away.

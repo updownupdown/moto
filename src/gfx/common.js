@@ -41,6 +41,7 @@ export const U = {
   uNight: f(0),
   uDet: f(null),
   uNoi: f(null),
+  uTurf: f(null), // close up: blades of grass, stones in the tarmac, worn paint
   uZen: v3(0.1, 0.25, 0.6),
   uHor: v3(0.6, 0.7, 0.85),
   uCloud: f(0.4),
@@ -105,11 +106,13 @@ export function loadTextures() {
   return Promise.all([
     g('detail.webp', 0, 1, 8),
     g('noise.webp', 0, 1, 4),
+    g('turf.webp', 0, 1, 8),
     g('trees.webp', 1, 0, 2),
     g('crowd.webp', 1, 1, 4),
-  ]).then(([detail, noise, trees, crowd]) => {
+  ]).then(([detail, noise, turf, trees, crowd]) => {
     U.uDet.value = detail;
     U.uNoi.value = noise;
+    U.uTurf.value = turf;
     return { detail, noise, trees, crowd };
   });
 }

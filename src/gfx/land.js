@@ -28,26 +28,36 @@ export function groundMaterial(theme, track) {
 attribute vec4 aG; attribute vec4 aH; attribute vec2 aK; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN,vS; uniform sampler2D uNoi; uniform float uTime,uCloud,uNight,uRain; ${DRIFT}
 void main(){ vS=vec3(textureLod(uNoi,position.xz*.0023+.4,1.).rg,drift(position.xz)); vG=aG; vH=aH; vK=aK; vW=position; vN=normal; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
     fragmentShader: /* glsl */ `precision highp float; ${LIGHT} ${PICTURE}
-uniform sampler2D uDet,uNoi; uniform vec4 uMast[6]; uniform float uHW,uStr,uTrap,uLandM,uCloud,uRough; uniform vec3 uAsph,uG1,uG2,uGrav,uRun,uK1,uK2,uS1,uS2,uLand; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN,vS;
+uniform sampler2D uDet,uNoi,uTurf; uniform vec4 uMast[6]; uniform float uHW,uStr,uTrap,uLandM,uCloud,uRough; uniform vec3 uAsph,uG1,uG2,uGrav,uRun,uK1,uK2,uS1,uS2,uLand; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN,vS;
 float band(float x,float a,float b,float w){ return smoothstep(a-w,a+w,x)*(1.-smoothstep(b-w,b+w,x)); }
 // vS: slow variation of the ground, and the shadows of clouds
+// close-up grain. At speed it smears into streaks along the way you ride, which a plain blur would wipe out altogether
+vec3 grain(vec2 q,vec2 gx,vec2 gy,vec2 hx,vec2 hy,float mb){ vec3 a=vec3(.5,.5,.8); if(mb<.98) a=textureGrad(uTurf,q,gx,gy).rgb; if(mb>.02){ vec2 k=vec2(1.,.045); a=mix(a,vec3(.5,.5,.8)+(textureGrad(uTurf,q*k,hx*k,hy*k).rgb-vec3(.5,.5,.8))*.62,mb); } return a; }
 float glint(float x){ return x/(1.+.34*x); }
 void main(){
   vec3 toP=vW-cameraPosition; float dist=length(toP); toP/=dist; vec3 n=normalize(vN);
   float d=vG.x,s=vG.y,kind=vK.x; bool land=kind>2.5;
   // speed smears the surface along the direction of travel
-  vec2 uv=land?vW.xz:vec2(d,s); vec2 gx=dFdx(uv),gy=dFdy(uv); if(!land){ float sm=uMove*.011/(1.+dist*.02); gy.y+=(gy.y<0.?-1.:1.)*sm; }
+  vec2 uv=land?vW.xz:vec2(d,s); vec2 gx=dFdx(uv),gy=dFdy(uv),hx=gx,hy=gy; float mb=0.; if(!land){ float sm=uMove*.011/(1.+dist*.02); mb=smoothstep(4.,18.,sm/(abs(gx.x)+abs(gy.x)+1e-4)); gy.y+=(gy.y<0.?-1.:1.)*sm; }
   // far off, the grain has averaged out anyway
-  vec3 det=vec3(.5),det2=vec3(.5); if(dist<170.){ float q=smoothstep(170.,110.,dist); det2=mix(det2,textureGrad(uDet,uv*.071+.3,gx*.071,gy*.071).rgb,q); if(dist<110.) det=mix(det,textureGrad(uDet,uv*.25,gx*.25,gy*.25).rgb,smoothstep(110.,70.,dist)); }
+  vec3 det=vec3(.5),det2=vec3(.5); if(dist<170.){ float q=smoothstep(170.,110.,dist); det2=mix(det2,textureGrad(uDet,uv*.071+.3,gx*.071,gy*.071).rgb,q); if(dist<110.&&abs(vG.x)<uHW+.6) det=mix(det,textureGrad(uDet,uv*.25,gx*.25,gy*.25).rgb,smoothstep(110.,70.,dist)); }
   vec4 mac=texture2D(uNoi,vW.xz*.011); vec2 mac2=vS.xy;
   float fd=abs(dFdx(d))+abs(dFdy(d))+1e-4, ad=abs(d), e=ad-uHW, gloss=0., polish=0.; vec3 a;
   float gm=clamp(mac.r*.75+mac2.g*.85-.3,0.,1.);
-  vec3 grass=mix(uG1,uG2,gm)*(.42+.72*det.g+.42*det2.g);
+  float hb=1.-smoothstep(60.,95.,dist); vec3 tf=vec3(.5,.5,.8);
+  if(hb>0.){ float q=kind>.5&&kind<2.5?.5:ad>uHW+.05||land?.62:1.35; tf=mix(tf,grain(uv*q,gx*q,gy*q,hx*q,hy*q,mb),hb); }
+  // turf: lighter tips, dark gaps, and patches that the sun has dried
+  float dry=smoothstep(.42,.74,mac.g*.7+mac2.r*.35+(det2.r-.5)*.5);
+  vec3 grass=mix(uG1,uG2,gm)*(.28+.98*tf.r+.42*det2.g)*mix(vec3(.90,.97,.92),vec3(1.24,1.06,.70),dry*.75+(tf.r-.5)*.5);
   if(land){ if(uLandM>.5) grass=uLand*(.6+.45*det2.b+.35*mac.r); a=grass; }
   else if(kind>1.5){ a=vec3(.72)*(.72+.45*det.r)*mix(.55,1.,smoothstep(.25,.6,mac.g+det2.r*.4)); gloss=.5; }
   else if(kind>.5){ // kerb
     float fs=abs(dFdx(s))+abs(dFdy(s))+uMove*.006; float q=sin(s*3.14159/1.25); float w=smoothstep(-fs*2.6,fs*2.6,q); a=mix(uK1,uK2,mix(w,.5,clamp(fs*.55,0.,1.)));
-    a*=(.72+.4*det.r)*(.8+.3*mac.g); a=mix(a,vec3(.035),.55*(1.-smoothstep(.0,.75,vK.y))*vG.w*texture2D(uNoi,vec2(d*.7,s*.01)).b); gloss=.6;
+    a=mix(a,vec3(dot(a,vec3(.3,.55,.15))),.12)*(.62+.36*det.r)*(.8+.3*mac.g);
+    // paint worn through to the concrete, and black streaks where tyres run over it
+    a=mix(vec3(.17,.16,.145)*(.6+.8*tf.g),a,smoothstep(.12,.62,tf.b+.10));
+    { float sk=textureGrad(uNoi,vec2(d*.9,s*.006),gx*vec2(.9,.006),gy*vec2(.9,.006)).b, sk2=textureGrad(uTurf,vec2(d*1.7,s*.013),hx*vec2(1.7,.013),hy*vec2(1.7,.013)).r;
+      a=mix(a,vec3(.028),clamp((1.15*smoothstep(.40,.72,sk)+.75*smoothstep(.55,.85,sk2))*(1.-.75*smoothstep(.15,1.05,vK.y))*(.25+.75*vG.w),0.,.82)); } gloss=.6;
     // cast concrete: sawtooth ridges across the kerb, worn bright on top and dirty in the grooves
     { vec3 p1=dFdx(vW),p2=dFdy(vW); float s1=dFdx(s),s2=dFdy(s); vec3 tg=s1*cross(p2,n)+s2*cross(n,p1); float tl=length(tg); float rd=fract(s*1.6), k=1.-smoothstep(.10,.34,(abs(s1)+abs(s2)+uMove*.006)*1.6);
       if(tl>1e-9&&k>.01){ tg/=tl; float up=smoothstep(.0,.72,rd)*(1.-smoothstep(.80,1.,rd)); float sl=rd<.76?-.22:.9; n=normalize(n+tg*sl*k*sign(dot(cross(p1,p2),n))); a*=mix(1.,.66+.42*up,k); }
@@ -55,7 +65,7 @@ void main(){
   else {
     float str=.5,str2=.5; if(e<.6){ str=textureGrad(uNoi,vec2(d*.33,s*.006),gx*vec2(.33,.006),gy*vec2(.33,.006)).b; if(e<.1) str2=textureGrad(uNoi,vec2(d*.09+.37,s*.0021),gx*vec2(.09,.0021),gy*vec2(.09,.0021)).b; }
     float dl=d-vG.z, line=exp(-dl*dl/2.4025), wide=exp(-dl*dl/11.56);
-    vec3 road=uAsph*(.70+.42*det.r+.20*det2.r)*(.80+.34*mac.g+.12*str2);
+    vec3 road=uAsph*(.52+.58*tf.g+.20*det.r+.20*det2.r)*(.80+.34*mac.g+.12*str2);
     // resurfaced in sections: each has its own shade of grey, and only some show the paver's joint
     float sg=s*.0043+.37, si=floor(sg), sh=fract(sin(si*12.9898+4.1)*437.5453), sj=fract(sh*17.31), fs=(abs(dFdx(s))+abs(dFdy(s)))*.0043;
     float sp1=fract(sin((si+1.)*12.9898+4.1)*437.5453); road*=mix(.90+.17*sh,.90+.17*sp1,smoothstep(1.-fs-.0002,1.,fract(sg)));
@@ -70,12 +80,14 @@ void main(){
       // mown verge
       float mow=smoothstep(-.25,.25,sin(d*1.35+.6)); vec3 g=grass*mix(.90,1.10,mow);
       float w1=smoothstep(-fd,fd,e-.32); vec3 o=mix(a,g,smoothstep(-.12-fd,.12+fd,e-.75+wob*.25));
-      vec3 run=uRun*(.72+.4*det.r+.18*det2.r)*(.82+.3*mac.g);
-      if(uTrap>.5){ float ru=1.-smoothstep(-fd,fd,e-3.2); o=mix(o,mix(run,o,1.-ru),tr); float gv=smoothstep(-.35-fd,.35+fd,e-6.+wob)*(1.-smoothstep(-.4-fd,.4+fd,e-(ro-2.2)+wob)); vec3 gr=uGrav*(.38+.62*det.b+.42*det2.b)*(.85+.3*mac.g); gr*=.9+.16*sin(e*5.+mac.g*3.); o=mix(o,gr,gv*tr); }
+      vec3 run=uRun*(.62+.4*tf.g+.2*det.r+.18*det2.r)*(.82+.3*mac.g);
+      if(uTrap>.5){ float ru=1.-smoothstep(-fd,fd,e-3.2); o=mix(o,mix(run,o,1.-ru),tr); float gv=smoothstep(-.35-fd,.35+fd,e-6.+wob)*(1.-smoothstep(-.4-fd,.4+fd,e-(ro-2.2)+wob)); vec3 gr=uGrav*(.30+.78*tf.g+.42*det2.b)*(.85+.3*mac.g); gr*=.9+.16*sin(e*5.+mac.g*3.); o=mix(o,gr,gv*tr); }
       else { float ru=1.-smoothstep(-fd,fd,e-(ro-5.)); vec3 r2=run; if(uStr>.5){ float ph=fract((e+s*.0)/9.); r2=mix(r2,uS1*(.7+.4*det.r),band(ph,.12,.42,fd/9.)*step(4.,e)); r2=mix(r2,uS2*(.7+.4*det.r),band(ph,.55,.85,fd/9.)*step(4.,e)); } o=mix(o,r2,ru*tr); }
-      { float x=e-ro+(mac.r-.5)*.5; float sv=band(x,1.5,4.3,.16+fd); if(sv>.001){ vec3 q=mix(uRun*.95,uGrav*.55,smoothstep(.35,.75,mac.g+det2.r*.3))*(.62+.5*det.r); q*=1.-.22*band(abs(x-2.9),.55,.95,.2); o=mix(o,q,sv*.92); } }
+      { float x=e-ro+(mac.r-.5)*.5; float sv=band(x,1.5,4.3,.16+fd); if(sv>.001){ vec3 q=mix(uRun*.95,uGrav*.55,smoothstep(.35,.75,mac.g+det2.r*.3))*(.62+.5*tf.g); q*=1.-.22*band(abs(x-2.9),.55,.95,.2); o=mix(o,q,sv*.92); } }
       a=mix(a,o,w1); gloss=mix(1.,.15,w1);
     }
+    // earth laid bare just behind the kerbs, where wheels drop off
+    if(e>1.2&&e<3.4){ float ea=band(e+(mac.r-.5)*.9+(tf.r-.5)*.5,1.35,2.15,.35)*smoothstep(.45,.8,vG.w)*smoothstep(.35,.6,det2.r*.5+mac.g*.5); a=mix(a,vec3(.115,.082,.05)*(.5+tf.g),ea*.75); }
   }
   // after rain the racing line dries first, with ragged edges
   float wet=uWet; if(uDry>.01&&kind<.5){ float q=(d-vG.z)/1.9, l=exp(-q*q)*smoothstep(-.35,.45,mac.r+.6*det2.r)*(1.-smoothstep(-.3,.1,e)), k=min(1.,uDry*1.5)*smoothstep(0.,.35,uWet); wet*=1.-uDry*l; a=mix(a*(1.-.6*k*gloss),uAsph*(1.12+.45*det.r),k*l*.9); }

@@ -37,6 +37,21 @@ def broad(seed,dark,light,h=1.,wide=1.,n=120,leaf=.0072,low=.24,**k):
     t=Tree(seed); r=t.r; H=.62*h; t.limb([0,-.02,0],[.01*r.normal(),H*.34,0],.046,.036); base=np.array([0,H*.32,0]); f=lambda q,d:t.tuft(q*np.array([wide,1,wide]),.058,n,leaf,r.normal(0,.06),.8)
     for i in range(6): a=i*1.047+r.uniform(-.3,.3); d=np.array([np.cos(a)*.8,.75+r.uniform(-.25,.35),np.sin(a)*.8]); t.grow(base+np.array([0,r.uniform(-.06,.10),0]),d/np.linalg.norm(d),.165*h,.026,3,.72,f,.76,.07)
     t.grow(base,np.array([0,1.,0]),.19*h,.032,3,.60,f,.76,.10); return t.draw(dark,light,**k)
+def crown(seed,dark,light,w=.40,h0=.13,lobes=46,leaf=.0050,n=1500,squat=1.,gap=.0,bark=(88,76,62),**k):   # a grown tree in the open: billows of leaves nearly down to the grass, a little wood showing between them
+    t=Tree(seed); r=t.r; mid=np.array([0,h0+(1-h0)*.50,0]); half=(1-h0)*.5; lob=r.normal(0,.13,5); C=[]
+    t.limb([0,-.02,0],[.01,h0+.10,0],.050,.040); t.limb([.01,h0+.10,0],[r.normal(0,.03),mid[1]+.12,0],.040,.018)
+    for i in range(lobes):
+        y=1-2*(i+.5)/lobes; a=i*2.39996+r.uniform(-.4,.4); q=np.sqrt(1-y*y); bulge=1+sum(lob[j]*np.sin((j+1)*a+j*1.7+y*2) for j in range(5))*.55; rad=r.uniform(.70,.98)*bulge
+        if y<-.62: rad*=.80
+        c=mid+np.array([np.cos(a)*q*w*rad,(y*.86-.10*q*(y<0))*half*squat*min(1.08,rad),np.sin(a)*q*w*rad]); s=.105*r.uniform(.72,1.28)*(w/.40); C.append((c,s))
+        if i%3==0: t.limb([0,h0+.10+max(0,c[1]-h0)*.35,0],c*.86+mid*.14,.016,.005)
+    for c,s in C:
+        tone=r.normal(0,.05)
+        if r.random()<gap: continue
+        for _ in range(5): t.tuft(c+r.normal(0,1,3)*s*np.array([.62,.44,.62]),s*r.uniform(.42,.66),n//10,leaf,tone,.74,.25)
+        t.tuft(c,s,n//2,leaf,tone,.78,.25)
+    for _ in range(26): t.tuft(mid+r.normal(0,1,3)*np.array([w*.36,half*.36,w*.30])-[0,half*.08,.04],.12,n//2,leaf,-.05,.8,.25)   # the heart of the crown, mostly in shade
+    return t.draw(dark,light,bark,**k)
 def column(seed,dark,light,w=.12,n=105,leaf=.010,rows=60,**k):
     t=Tree(seed); r=t.r; t.limb([0,-.02,0],[0,.8,0],.030,.006)
     for i in range(rows*5): y=.06+.92*r.uniform()**.92; a=r.uniform(0,6.283); rad=w*np.sin(min(1,(1.02-y)*1.9+.10)*1.571)*r.uniform(.35,1.05)*(.55+.45*min(1,y*6)); t.tuft(np.array([np.cos(a)*rad,y,np.sin(a)*rad]),.034,n//5,leaf,r.normal(0,.05),1.7,-1.2)
@@ -111,9 +126,9 @@ def bleed(c):
     for s in (2,8,30,110):
         w=gaussian_filter(al,s); col=np.dstack([gaussian_filter(rgb[...,k]*al,s) for k in range(3)])/np.maximum(w,1e-6)[...,None]; m=(~done)&(w>2e-3); out[m]=col[m]; done|=m
     f=al[...,None]; a[...,:3]=np.where(f>.95,rgb,out); return Image.fromarray(a.clip(0,255).astype(np.uint8),'RGBA')
-CELLS=[lambda:broad(1,(20,31,12),(110,128,66)),lambda:broad(22,(26,34,14),(126,132,76),.92,1.12),lambda:column(3,(24,38,16),(128,146,76),.15,n=280,leaf=.0074),lambda:column(4,(12,22,13),(78,96,54),.085,n=260,leaf=.0056),
+CELLS=[lambda:crown(1,(13,21,9),(116,130,70),.38,.07,64,.0043,1700,contrast=1.3),lambda:crown(27,(17,24,10),(128,132,80),.42,.12,70,.0044,1600,.94,contrast=1.3),lambda:column(3,(24,38,16),(128,146,76),.15,n=280,leaf=.0074),lambda:column(4,(12,22,13),(78,96,54),.085,n=260,leaf=.0056),
   lambda:pine(5,(15,26,14),(106,122,62)),lambda:conifer(6,(9,20,14),(74,98,60)),lambda:conifer(16,(10,22,14),(82,104,62),.20),lambda:palm(8,(22,34,14),(124,142,70)),
-  lambda:palm(9,(22,34,14),(116,138,66)),lambda:bush(10,(38,40,22),(146,142,88)),lambda:bush(11,(24,34,15),(112,130,66)),lambda:broad(12,(32,34,16),(134,126,76),.8,1.15),
+  lambda:palm(9,(22,34,14),(116,138,66)),lambda:bush(10,(38,40,22),(146,142,88)),lambda:bush(11,(24,34,15),(112,130,66)),lambda:crown(44,(24,26,12),(138,128,82),.42,.15,58,.0044,1500,.92,.06,contrast=1.3),
   lambda:people(1,n=36),lambda:people(2,flags=(((206,40,40),(240,240,236),(40,120,70)),((40,60,150),(240,240,236),(206,40,40))),n=30),lambda:people(3,n=26,shade=2),lambda:people(4,flags=(((236,200,40),(236,200,40),(206,40,40)),),n=40)]
 if __name__=='__main__':
     only=[int(x) for x in sys.argv[1].split(',')] if len(sys.argv)>1 else range(16); os.makedirs('/tmp/trees',exist_ok=True)
