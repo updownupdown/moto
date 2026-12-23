@@ -23,7 +23,7 @@ void main(){
   float ao=mix(.42,1.,smoothstep(.0,.75,vY))*mix(.62,1.,smoothstep(-1.,.35,n.y))*vA.x; float nl=max(dot(n,uSun),0.)*vA.y, nv=max(dot(n,-t),0.001); vec3 r=reflect(t,n);
   vec3 F0=mix(vec3(.04),a,me); float gl=1.-ro; vec3 F=F0+(max(vec3(gl),F0)-F0)*pow(1.-nv,5.); vec3 h=normalize(uSun-t); float al=ro*ro+.003, nh=max(dot(n,h),0.), dd=nh*nh*(al*al-1.)+1.; float sp=al*al/(3.14159*dd*dd)*.25/max(.12,nv*.7+.3);
   vec3 env=mix(skyRefl(r),ambient(r)*.8,smoothstep(.15,.75,ro)); vec3 c=a*(1.-me)*(uSunCol*nl*.95+ambient(n)*ao)+env*F*ao+uSunCol*nl*min(sp,14.)*F;
-  if(uHeat>.01&&vC.a<.5&&abs(vC.r-.10)<.002) c+=vec3(3.2,.55,.06)*uHeat*uHeat*(.10+.9*uNight); if(vC.a<.5&&vC.r>.88&&vC.g<.06) c+=vec3(1.6,.05,.02)*uBrakeL;
+  if(uHeat>.01&&vC.a<.5&&abs(vC.r-.10)<.002) c+=vec3(3.2,.55,.06)*uHeat*uHeat*(.035+.9*uNight); if(vC.a<.5&&vC.r>.88&&vC.g<.06) c+=vec3(1.6,.05,.02)*uBrakeL;
   c=haze(c,t,D);
 #ifdef GLASS
  float f5=pow(1.-nv,3.); c=vec3(.012)+env*(.05+.5*f5)+uSunCol*nl*min(sp,14.)*.06; gl_FragColor=vec4(c,mix(.30,.80,f5)); ${OUT} return;
@@ -71,9 +71,9 @@ export class BikeView {
   // b: physics state (Bike or anything with the same fields); gy: ground height, n: ground tilt
   update(b, dt, gy = b.y) {
     const s = this.sm, k = (c, t, r) => c + (t - c) * Math.min(1, dt * r), ph = b.phi, hangT = b.crashed ? 0 : Math.max(-1, Math.min(1, ph / .95 + (b.phiT - ph) * .35)); s.hang = k(s.hang, hangT, 6); const str = b.vx > 42 && Math.abs(ph) < .35 && b.brk < .05 ? 1 : b.vx > 25 && b.thr > .6 && Math.abs(ph) < .3 ? .6 : .12; s.tuck = k(s.tuck, str, 3.2); s.brake = k(s.brake, b.brk > .15 ? Math.min(1, .4 + b.brk) : 0, 6);
-    const side = Math.sign(b.phiT || ph) || 1; const legT = b.brk > .45 && b.vx > 18 && Math.abs(ph) < .62 && (b.legHint || 0) !== 0 ? 1 : 0; s.leg = k(s.leg, legT, 4.5); if (legT) this.legSide = Math.sign(b.legHint); s.look = k(s.look, b.lookYaw || 0, 5);
+    const side = Math.sign(b.phiT || ph) || 1; const legT = b.brk > .45 && b.vx > 18 && Math.abs(ph) < .62 && (b.legHint || 0) !== 0 ? 1 : 0; s.leg = k(s.leg, legT, 4.5); if (legT) this.legSide = Math.sign(b.legHint); s.look = k(s.look, b.lookYaw || 0, 5); s.cheer = k(s.cheer || 0, b.cheer && Math.abs(ph) < .5 && b.brk < .1 ? 1 : 0, 3.5);
     this.spinF -= b.vx / .3 * dt; this.spinR -= b.w * dt; if (b.vx > 30) { this.spinF %= 6.2832; this.spinR %= 6.2832; }
-    poseBike(this.pose, { lean: ph, hang: s.hang, tuck: s.tuck, brake: s.brake, leg: s.leg, legSide: this.legSide || 1, look: s.look, steer: Math.max(-.5, Math.min(.5, b.delta * 1.6)), spinF: this.spinF, spinR: this.spinR, speed: b.vx, dive: b.squat, bob: -b.heave * .012 });
+    poseBike(this.pose, { lean: ph, hang: s.hang, tuck: s.tuck, brake: s.brake, cheer: s.cheer, time: U.uTime.value + (this.t0 ??= Math.random() * 9), leg: s.leg, legSide: this.legSide || 1, look: s.look, steer: Math.max(-.5, Math.min(.5, b.delta * 1.6)), spinF: this.spinF, spinR: this.spinR, speed: b.vx, dive: b.squat, bob: -b.heave * .012 });
     // placement: roll on the round tyre, pitch about the loaded wheel
     const rt = .085, cph = Math.cos(ph), sph = Math.sin(ph), pit = b.pitch, dv = b.squat * .022 + b.slopeP; const m = this.m4; m.makeRotationFromEuler(this.e.set(ph, -b.psi, pit + (b.slope || 0) * 1 - (b.crashed ? 0 : b.squat * .020), 'YZX')); const el = m.elements, off = [0, rt, 0]; // contact-tube centre
     const px = pit > 0 ? -.715 : pit < 0 ? .735 : 0; const ox = el[0] * px + el[4] * rt, oy = el[1] * px + el[5] * rt, oz = el[2] * px + el[6] * rt; const c = Math.cos(b.psi), sn = Math.sin(b.psi); el[12] = b.x + px * c - ox; el[13] = gy + rt + px * (b.slope || 0) - oy + (b.crashed ? .16 * Math.abs(sph) : 0) - Math.abs(b.heave) * .0; el[14] = b.z + px * sn - oz;
