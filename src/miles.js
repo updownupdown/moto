@@ -21,7 +21,7 @@ export const MILES = [
   ['mixed', 'Win a race with changing weather', c => win(c) && c.race.mixed],
   ['sunset', 'Win at sunset', c => win(c) && c.late],
   ['morning', 'Win on a misty morning', c => win(c) && c.dawn],
-  ['night', 'Win under the lights at Lusail', c => win(c) && c.race.track.id === 'lusail'],
+  ['night', 'Win under floodlights', c => win(c) && c.night],
   ['pro', 'Win on Pro', c => win(c) && c.rank >= 2],
   ['elite', 'Win on Elite', c => win(c) && c.rank >= 3],
   ['small', 'Win on the 250', c => win(c) && c.race.spec.id === '250'],

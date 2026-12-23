@@ -70,10 +70,10 @@ void main(){
   // after rain the racing line dries first, with ragged edges
   float wet=uWet; if(uDry>.01&&kind<.5){ float q=(d-vG.z)/1.9, l=exp(-q*q)*smoothstep(-.35,.45,mac.r+.6*det2.r)*(1.-smoothstep(-.3,.1,e)), k=min(1.,uDry*1.5)*smoothstep(0.,.35,uWet); wet*=1.-uDry*l; a=mix(a*(1.-.6*k*gloss),uAsph*(1.12+.45*det.r),k*l*.9); }
   float puddle=0.; if(wet>.01&&gloss>.05){ puddle=smoothstep(.62-.25*wet,.80,mac.g*.6+mac2.r*.5)*wet; a*=mix(1.,.55,wet*min(1.,gloss*1.5)); }
-  float nl=max(dot(n,uSun),0.); vec3 c=a*(uSunCol*nl+ambient(n));
+  float L=lamps(vW), nl=lit(n,L); vec3 c=a*(uSunCol*nl+ambient(n)*dim(L));
   // low-angle sheen
   float nv=max(dot(n,-toP),0.), fr=pow(max(1.-nv,0.),5.); vec3 r=reflect(toP,n); float sp=pow(max(dot(r,uSun),0.),24.);
-  c+=gloss*(fr*.20*uHor+uSunCol*sp*.045*(.4+1.2*det.r))*(1.-wet*.5);
+  c+=gloss*(fr*.20*uHor+uSunCol*L*sp*.045*(.4+1.2*det.r))*(1.-wet*.5);
   if(wet>.01){ vec3 rn=normalize(vec3(r.x+(det.r-.5)*.12*(1.-puddle),abs(r.y)+.02,r.z)); float f2=(.09+.85*fr)*wet*min(1.,gloss*1.5); c=mix(c,skyRefl(rn)*(.75+.25*puddle),clamp(f2*(.55+.45*puddle),0.,.9)); c+=uSunCol*pow(max(dot(rn,uSun),0.),180.)*.5*wet*gloss*(1.-.95*uRain*(1.-uNight)); if(uNight>.5){ float ls=abs(fract(s/29.+toP.x*.0)-.5)*2.; float lamp=smoothstep(.35,1.,ls)*smoothstep(uHW*.1,uHW*1.1,ad+(mac.r-.5)*4.); c+=uSunCol*gloss*wet*(.02+fr*(.10+.55*lamp))*(.55+.9*det.g); } }
   c=haze(c,toP,dist); gl_FragColor=vec4(c,1.); ${OUT} }`,
   });

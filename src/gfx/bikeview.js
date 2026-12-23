@@ -41,9 +41,9 @@ void main(){
     a=mix(a,uPal[3],st); a=mix(a,mix(uPal[5]*.45,vec3(.02),.6),s2); a*=1.-.45*sm*(1.-s2)*smoothstep(7.,3.,D); a*=1.+.35*rib; ro=mix(ro,.7,s2); }
   if((vC.a>3.5&&vC.a<8.5)||(vC.a>8.5&&ro>.4)){ cloth=1.; // leather: soft creases and seams
     float h=texture2D(uNoi,vec2(vP.x+vP.z*.8,vP.y*.5)*1.5,3.6).g*.8+texture2D(uNoi,vP.zy*vec2(2.6,1.2)+.3,3.2).r*.4; vec3 dx=dFdx(vW),dy=dFdy(vW); vec3 r1=cross(dy,n),r2=cross(n,dx); float dt=dot(dx,r1); vec3 gr=(dFdx(h)*r1+dFdy(h)*r2)*sign(dt); n=normalize((abs(dt)+1e-9)*n-gr*.022*smoothstep(10.,3.,D)); a*=.86+.24*h; }
-  float ao=mix(.42,1.,smoothstep(.0,.75,vY))*mix(.62,1.,smoothstep(-1.,.35,n.y))*vA.x; float nl=max(dot(n,uSun),0.)*vA.y*(1.-.82*uShade), nv=max(dot(n,-t),0.001); vec3 r=reflect(t,n);
+  float ao=mix(.42,1.,smoothstep(.0,.75,vY))*mix(.62,1.,smoothstep(-1.,.35,n.y))*vA.x; float L=lamps(vW), nl=(uNight>.5?.3+.7*max(dot(n,uSun),0.):max(dot(n,uSun),0.))*L*vA.y*(1.-.82*uShade), nv=max(dot(n,-t),0.001); vec3 r=reflect(t,n);
   vec3 F0=mix(vec3(.04),a,me); float gl=1.-ro; vec3 F=F0+(max(vec3(gl),F0)-F0)*pow(max(1.-nv,0.),5.); vec3 h=normalize(uSun-t); float al=ro*ro+.003, nh=max(dot(n,h),0.), dd=nh*nh*(al*al-1.)+1.; float sp=al*al/(3.14159*dd*dd)*.25/max(.12,nv*.7+.3);
-  vec3 env=mix(skyRefl(r),ambient(r)*.8,smoothstep(.15,.75,ro)); vec3 c=a*(1.-me)*(uSunCol*nl*.95+ambient(n)*ao)+env*F*ao+uSunCol*nl*min(sp,14.)*F;
+  vec3 env=mix(skyRefl(r),ambient(r)*.8,smoothstep(.15,.75,ro)); vec3 c=a*(1.-me)*(uSunCol*nl*.95+ambient(n)*ao*dim(L))+env*F*ao+uSunCol*nl*min(sp,14.)*F;
   if(uHeat>.01&&vC.a<.5&&abs(vC.r-.10)<.002) c+=vec3(3.2,.55,.06)*uHeat*uHeat*(.035+.9*uNight); if(vC.a<.5&&vC.r>.88&&vC.g<.06) c+=vec3(1.6,.05,.02)*uBrakeL;
   c=haze(c,t,D);
 #ifdef GLASS

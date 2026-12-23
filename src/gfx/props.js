@@ -240,7 +240,7 @@ export const propMaterial = atlas =>
     fragmentShader: `precision highp float; ${LIGHT} uniform sampler2D uMap; varying vec4 vC; varying vec2 vU; varying vec3 vN,vW; void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 n=normalize(vN); bool bk=dot(n,t)>0.; if(bk) n=-n; vec2 U2=vU, gx=dFdx(vU), gy=dFdy(vU); vec3 fl=vec3(0.);
  if(!bk&&vU.x<.5&&vU.y<.414&&vU.y>.023&&abs(n.y)<.35){ // the crowd: people shift about, and a camera goes off here and there
   vec2 id=floor(vec2(vU.x*104.,vW.y*1.9)); U2.y+=(sin(uTime*(4.+fract(id.x*.37)*3.)+id.x*2.3+id.y)*.5+.5)*.0022; float h=fract(sin(dot(vec3(id.x+floor(vW.x*.09)*7.,floor(vW.z*.09),id.y+floor(uTime*7.)*.31),vec3(12.99,78.23,37.72)))*43758.5); fl=vec3(1.,1.,1.05)*step(.9982,h)*(1.-smoothstep(.10,.5,length(vec2(fract(vU.x*104.),fract(vW.y*1.9))-.5)))*(1.+3.*uNight)*(1.-smoothstep(40.,400.,D)); }
- vec3 a=textureGrad(uMap,U2,gx,gy).rgb*vC.rgb; if(bk&&vU.y>.586&&vU.y<.961) a=vec3(.30,.31,.33); if(bk&&vU.x>.8755&&vU.y>.445&&vU.y<.570) a=vec3(.34,.35,.36); float nl=max(dot(n,uSun),0.); vec3 c=a*(uSunCol*nl+ambient(n))+a*vC.a+fl; c=haze(c,t,D); gl_FragColor=vec4(c,1.); ${OUT} }`,
+ vec3 a=textureGrad(uMap,U2,gx,gy).rgb*vC.rgb; if(bk&&vU.y>.586&&vU.y<.961) a=vec3(.30,.31,.33); if(bk&&vU.x>.8755&&vU.y>.445&&vU.y<.570) a=vec3(.34,.35,.36); float L=lamps(vW), nl=lit(n,L); vec3 c=a*(uSunCol*nl+ambient(n)*dim(L))+a*vC.a+fl; c=haze(c,t,D); gl_FragColor=vec4(c,1.); ${OUT} }`,
   });
 export const fenceMaterial = () =>
   new T.ShaderMaterial({
@@ -817,6 +817,11 @@ export function buildProps(track, theme, land, tex) {
       taken.push([c[0], c[2], 24]);
     }
   }
+  // some things light up after dark
+  const glow = (from, v) => {
+    if (theme.night) for (let k = from + 3; k < LB.c.length; k += 4) LB.c[k] = v;
+  };
+  const n0 = LB.c.length;
   if (t.id === 'silverstone' || t.id === 'mugello')
     for (let k = 0; k < 4; k++) {
       const c = [box[0] + (box[1] - box[0]) * (R() * 1.4 - 0.2), 95 + R() * 110, box[2] + (box[3] - box[2]) * (R() * 1.4 - 0.2)],
@@ -851,6 +856,7 @@ export function buildProps(track, theme, land, tex) {
         }
       LB.box([c[0], c[1] - 13.5, c[2]], [1, 0], [0, 1], 1.8, 1.6, 1.8, [0.32, 0.2, 0.1]);
     }
+  glow(n0, 0.8); // balloons
   // water tower above the hairpin that is named after it
   if (t.id === 'magnycours') {
     const c = clear(3430, -1, 26, 14) || clear(3430, 1, 26, 14);
@@ -965,7 +971,8 @@ export function buildProps(track, theme, land, tex) {
     if (c) {
       const P = (q, r, w) => [c[0] + Math.cos(q) * r * 0.8, c[1] + 30 + Math.sin(q) * r, c[2] + Math.cos(q) * r * 0.6 + w],
         wh = [0.85, 0.85, 0.87],
-        K = 24;
+        K = 24,
+        n1 = LB.c.length;
       for (let k = 0; k < K; k++) {
         const a = (k / K) * 6.2832,
           b = ((k + 1) / K) * 6.2832;
@@ -984,6 +991,7 @@ export function buildProps(track, theme, land, tex) {
           ][k & 3];
         LB.box([q[0], q[1] - 2.6, q[2]], [1, 0], [0, 1], 2.1, 2.3, 2.1, col);
       }
+      glow(n1, 0.9);
       for (const w of [-4, 4])
         for (const x of [-9, 9])
           for (const e of [0, 1]) {
@@ -1092,7 +1100,8 @@ export function buildProps(track, theme, land, tex) {
     if (m) g.add(m);
   }
   // --- floodlights for the night race
-  const lamps = [];
+  const lamps = [],
+    aims = []; // where each one points
   if (theme.night)
     for (let s = 0; s < t.len; s += 58)
       for (const sd of [-1, 1]) {
@@ -1112,6 +1121,7 @@ export function buildProps(track, theme, land, tex) {
         b.box(h, tt, rr, 5, 0.9, 0.5, [1, 1, 1]);
         for (let k = n0 + 3; k < b.c.length; k += 4) b.c[k] = 7;
         lamps.push(h);
+        aims.push(at(s, sd * (hw * 0.5 + lim(i, sd) * 0.12)));
         taken.push([p[0], p[2], 6]);
       }
   for (let c = 0; c < nCh; c++) {
@@ -1123,9 +1133,57 @@ export function buildProps(track, theme, land, tex) {
       g.add(f);
     }
   }
-  if (lamps.length) g.add(glows(lamps));
+  if (lamps.length) {
+    g.add(glows(lamps));
+    g.userData.lamps = lamps;
+    pools(t, lamps, aims, land.box);
+  }
   g.add(buildTrees(track, theme, land, tex, taken, R));
   return g;
+}
+// The light on the ground, drawn once from above: a wide pool in front of every mast, nothing out in the fields.
+function pools(t, ps, aims, [x0, x1, z0, z1]) {
+  const m = 150,
+    W = x1 - x0 + 2 * m,
+    H = z1 - z0 + 2 * m,
+    c = Math.max(5, Math.max(W, H) / 512),
+    w = Math.ceil(W / c),
+    h = Math.ceil(H / c),
+    a = new Float32Array(w * h),
+    far = 95,
+    R = 400;
+  // dx, dz: the way the light leans, l metres long
+  const pool = (cx, cz, dx, dz, l, k) => {
+    for (let j = Math.max(0, ((cz - far - z0 + m) / c) | 0); j < Math.min(h, (cz + far - z0 + m) / c); j++)
+      for (let i = Math.max(0, ((cx - far - x0 + m) / c) | 0); i < Math.min(w, (cx + far - x0 + m) / c); i++) {
+        const x = (i + 0.5) * c + x0 - m - cx,
+          z = (j + 0.5) * c + z0 - m - cz,
+          u = (x * dx + z * dz) / (1 + l / 60),
+          v = z * dx - x * dz,
+          d = u * u + v * v;
+        a[j * w + i] += k * Math.pow(R / (R + d), 1.5) * Math.max(0, 1 - d / (far * far));
+      }
+  };
+  ps.forEach((p, i) => {
+    const dx = aims[i][0] - p[0],
+      dz = aims[i][2] - p[2],
+      l = Math.hypot(dx, dz) || 1;
+    pool(p[0] + dx * 0.62, p[2] + dz * 0.62, dx / l, dz / l, l, 1.08);
+  });
+  // no stretch of road is left in the dark where masts had to be skipped
+  for (let i = 0; i < t.n; i += Math.round(24 / t.ds)) {
+    const l = a[(((t.z[i] - z0 + m) / c) | 0) * w + (((t.x[i] - x0 + m) / c) | 0)];
+    if (l < 0.75) pool(t.x[i], t.z[i], 1, 0, 0, 0.8 - l);
+  }
+  const px = new Uint8Array(w * h);
+  for (let i = 0; i < px.length; i++) px[i] = Math.min(255, (0.03 + a[i]) * 127.5);
+  U.uLamp.value?.dispose();
+  const q = new T.DataTexture(px, w, h, 1028); // one channel
+  q.magFilter = q.minFilter = 1006; // linear
+  q.unpackAlignment = 1;
+  q.needsUpdate = true;
+  U.uLamp.value = q;
+  U.uLampB.value.set(x0 - m, z0 - m, 1 / (w * c), 1 / (h * c));
 }
 function glows(ps) {
   const g = new T.InstancedBufferGeometry();
@@ -1264,7 +1322,7 @@ void main(){ vec3 p; vec2 q=position.xy; if(iB.x>11.5) q.y*=.52; else if(iB.x>8.
 #ifdef SH
  float k=clamp((x.a-.45)/max(fwidth(x.a),.0001)+.5,0.,1.); if(k<.05) discard; gl_FragColor=vec4(vec3(1.-.42*(1.-.85*uRain)*(1.-smoothstep(180.,320.,D))),k);
 #else
- float a=x.a; a=clamp((a-.42)/max(fwidth(a),.0001)+.5,0.,1.); if(a<.02) discard; float back=max(dot(t,uSun),0.); vec3 c=x.rgb*(vC>11.5?vec3(1.):mix(vec3(1.),uLeaf,clamp((vT-.76)*3.2,0.,1.)))*vT*(uSunCol*(.52+.30*back)*mix(.72,1.,vH)+uSky*.78*mix(.55,1.,vH)); c=haze(c,t,D); gl_FragColor=vec4(c,a); ${OUT}
+ float a=x.a; a=clamp((a-.42)/max(fwidth(a),.0001)+.5,0.,1.); if(a<.02) discard; float back=max(dot(t,uSun),0.); vec3 c=x.rgb*(vC>11.5?vec3(1.):mix(vec3(1.),uLeaf,clamp((vT-.76)*3.2,0.,1.)))*vT*(uSunCol*lamps(vW)*(.52+.30*back)*mix(.72,1.,vH)+uSky*dim(lamps(vW))*.78*mix(.55,1.,vH)); c=haze(c,t,D); gl_FragColor=vec4(c,a); ${OUT}
 #endif
  }`,
       });

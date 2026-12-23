@@ -240,6 +240,27 @@ export const DARES = [
     goal: [6, 3, 1],
     about: 'Two morning laps in Rio, from the back to the front',
   },
+  {
+    id: 'midnight',
+    name: 'Midnight at Suzuka',
+    track: 'suzuka',
+    race: 1,
+    night: 1,
+    laps: 2,
+    slot: 8,
+    rivals: 11,
+    goal: [6, 3, 1],
+    about: 'Two laps under floodlights, from ninth place',
+  },
+  {
+    id: 'pouhon',
+    name: 'Pouhon in the dark',
+    track: 'spa',
+    night: 1,
+    from: 3330,
+    to: 4180,
+    about: 'Downhill into the fast double left, lit by the masts',
+  },
 ];
 // one more race that changes every day: circuit, weather and grid place are drawn from the date, the same for everyone
 let day = null;
@@ -258,8 +279,9 @@ export function today(ids, date = new Date()) {
   const track = ids[(R() * ids.length) | 0],
     w = R(),
     slot = 5 + ((R() * 7) | 0),
-    late = w > 0.74 && w < 0.87 && track !== 'lusail',
-    dawn = w >= 0.87 && track !== 'lusail',
+    late = w > 0.7 && w < 0.8 && track !== 'lusail',
+    dawn = w >= 0.8 && w < 0.9 && track !== 'lusail',
+    night = w >= 0.9 && track !== 'lusail',
     wet = w < 0.26;
   const c = R(),
     cls = c < 0.4 ? '1000' : c < 0.7 ? '765' : '250';
@@ -277,8 +299,9 @@ export function today(ids, date = new Date()) {
     wet: wet ? 1 : 0,
     late: late ? 1 : 0,
     dawn: dawn ? 1 : 0,
+    night: night ? 1 : 0,
     goal: [Math.round(slot * 0.75), Math.round(slot * 0.45), Math.max(1, Math.round(slot * 0.2))],
-    about: `Two ${wet ? 'wet ' : late ? 'evening ' : dawn ? 'morning ' : ''}laps on the ${cls}, from ${nth} place`,
+    about: `Two ${wet ? 'wet ' : late ? 'evening ' : dawn ? 'morning ' : night ? 'floodlit ' : ''}laps on the ${cls}, from ${nth} place`,
   });
 }
 export const dareKey = (d, level) => `${d.id}.${level}`;

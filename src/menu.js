@@ -195,6 +195,7 @@ export async function menu() {
         ['dry', 'Dry'],
         ['dawn', 'Morning'],
         ['late', 'Sunset'],
+        ['night', 'Night'],
         ['wet', 'Rain'],
         ['mixed', 'Changing'],
       ],

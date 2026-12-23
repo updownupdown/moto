@@ -32,6 +32,37 @@ const dawn = th => ({
   fog: th.fog * 1.2,
   dawn: 1,
 });
+// a race under floodlights: masts light the road, and everything beyond them is dark
+const shade = (h, k) =>
+  '#' +
+  [1, 3, 5]
+    .map(i =>
+      Math.round(parseInt(h.slice(i, i + 2), 16) * k)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('');
+export const night = th =>
+  th.night
+    ? th
+    : {
+        ...th,
+        night: 1,
+        sun: [140, 62],
+        sunCol: '#f4f6ff',
+        sunI: 2.3,
+        sky: '#4f5b78',
+        skyI: 0.5,
+        gnd: '#3c3b38',
+        zen: '#03050c',
+        hor: '#141a2a',
+        fogC: '#121826',
+        fogS: '#182032',
+        fog: Math.min(th.fog, 0.0009),
+        cloud: Math.min(0.32, th.cloud),
+        hills: th.hills.map(([c, ...r]) => [shade(c, 0.17), ...r]),
+        exp: 1.12,
+      };
 export function applyTheme(th0, hour, track) {
   const th = th0.night ? th0 : hour === 'late' ? dusk(th0) : hour === 'dawn' ? dawn(th0) : th0;
   if (th.dawn && track) {
@@ -135,7 +166,7 @@ void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); float away=(1.-uTint.z)*
     m.renderOrder = 95;
     g.add(m);
   }
-  if (th.night) {
+  if (th.night && (th.city || !th.hills.length)) {
     // a lit city on the horizon
     const p = [],
       u = [],
@@ -179,7 +210,7 @@ void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); float away=(1.-uTint.z)*
     m.renderOrder = 61;
     g.add(m);
   }
-  if (th.city) {
+  if (th.city && !th.night) {
     // a daytime skyline in the haze: [direction, spread, height, colour]
     const [a0, sp, H, col] = th.city,
       p = [],

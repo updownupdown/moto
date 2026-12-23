@@ -28,10 +28,18 @@ export const U = {
   uHead: v3(1, 0, 0),
   uRain: f(0),
   uTint: v3(1, 1, 1),
+  uLamp: f(null), // light from the masts on the ground, seen from above (night only)
+  uLampB: { value: new T.Vector4(0, 0, 1, 1) }, // where that picture lies: corner, and one over its size
   uMist: v3(0, 0, 1), // ground mist: density, the height it lies at, how quickly it thins above that
 };
 export const LIGHT = /* glsl */ `
 uniform vec3 uSun,uSunCol,uSky,uGnd,uFogCol,uFogSun,uZen,uHor,uHead,uMist; uniform float uFogD,uTime,uWet,uDry,uSpeed,uNight,uExp,uRain;
+uniform sampler2D uLamp; uniform vec4 uLampB;
+// strength of the floodlights at a point: 1 is well lit, 0 is out in the dark
+float lamps(vec3 w){ return uNight>.5?texture2D(uLamp,(w.xz-uLampB.xy)*uLampB.zw).r*2.:1.; }
+// direct light on a fixed surface: the sun by day, masts on every side at night
+float lit(vec3 n,float L){ return uNight>.5?L*(.52+.48*max(n.y,0.)):max(dot(n,uSun),0.); }
+float dim(float L){ return uNight>.5?.22+.78*min(L,1.2):1.; }
 vec3 ambient(vec3 n){ return mix(uGnd,uSky,n.y*.5+.5); }
 vec3 skyRefl(vec3 r){ float h=max(r.y,0.); vec3 c=mix(uHor,uZen,pow(h,.55)); return mix(c,uGnd*.9,(1.-smoothstep(-.06,.02,r.y))); }
 // how much mist lies between the eye and a point: it is thickest at uMist.y and fades with height

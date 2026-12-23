@@ -5,7 +5,7 @@ import { dryLine } from './race.js';
 import { THEMES } from './gfx/themes.js';
 import { U, loadTextures } from './gfx/common.js';
 import { Land, buildLand } from './gfx/land.js';
-import { applyTheme, buildSky } from './gfx/sky.js';
+import { applyTheme, buildSky, night } from './gfx/sky.js';
 import { buildProps, shadeAt } from './gfx/props.js';
 import { BikeView, geometry } from './gfx/bikeview.js';
 import { Particles, Skids, Guide, Rain, Drops, Contacts, Flags, PitBoard } from './gfx/fx.js';
@@ -99,7 +99,7 @@ export class World {
       dispose(this.env, this.r);
     }
     const tr = (this.track = new Track(d)),
-      th = (this.theme = THEMES[d.theme]);
+      th = (this.theme = hour === 'night' ? night(THEMES[d.theme]) : THEMES[d.theme]);
     this.id = id;
     this.hour = hour;
     applyTheme(th, hour, tr);
@@ -108,7 +108,9 @@ export class World {
       land = (this.land = new Land(tr, th));
     g.add(buildLand(tr, th, land));
     await 0;
-    g.add(buildProps(tr, th, land, this.tex));
+    const props = buildProps(tr, th, land, this.tex);
+    g.add(props);
+    this.lamps = props.userData.lamps || null;
     this.sky = buildSky(th);
     g.add(this.sky);
     this.fx = new Particles();
@@ -228,6 +230,7 @@ export class World {
     const me = race.me.b,
       tr = this.track;
     U.uTime.value += dt;
+    if (this.lamps) this.mast(me);
     this.px2 = this.px / (2 * Math.tan((this.cam.fov * PI) / 360));
     this.fx.mesh.material.uniforms.uPx.value = this.px2;
     if (this.pod) this.pod.g.visible = mode === 'podium';
@@ -294,6 +297,23 @@ export class World {
     }
     U.uSpeed.value = lerp(U.uSpeed.value, mode === 'ride' ? me.vx : me.vx * 0.5, 0.2);
     if (!dry) this.r.render(this.scene, this.cam);
+  }
+  // at night shadows fall away from the nearest masts, and swing round as they go by
+  mast(b) {
+    let x = 0,
+      z = 0;
+    for (const p of this.lamps) {
+      const dx = p[0] - b.x,
+        dz = p[2] - b.z,
+        d = dx * dx + dz * dz;
+      if (d > 14400) continue;
+      const w = 1 / (d + 500) ** 1.5;
+      x += dx * w;
+      z += dz * w;
+    }
+    const l = hypot(x, z);
+    if (l < 1e-6) return;
+    U.uSun.value.set((x / l) * 0.58, 0.8146, (z / l) * 0.58);
   }
   // where the ghost was at this point of the lap: seconds ahead (+) or behind (-)
   ghostGap(race) {

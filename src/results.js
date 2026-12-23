@@ -127,6 +127,7 @@ export function results() {
     margin: o[1] ? proj(o[1]) - proj(o[0]) : 9,
     late: world.hour === 'late',
     dawn: world.hour === 'dawn',
+    night: !!world.theme.night,
     tracks: TRACKS,
   });
   if (got.length)

@@ -28,9 +28,7 @@ export const season = () => {
         : r < 0.7
           ? id === 'lusail'
             ? 'dry'
-            : Math.random() < 0.5
-              ? 'late'
-              : 'dawn'
+            : ['late', 'dawn', 'night'][(Math.random() * 3) | 0]
           : r < 0.84
             ? 'wet'
             : 'mixed';
@@ -57,10 +55,19 @@ export const wx = () =>
           ? 'late'
           : dare().dawn
             ? 'dawn'
-            : 'dry'
+            : dare().night
+              ? 'night'
+              : 'dry'
       : S.mode === 'season'
         ? season().wx[season().round] || 'dry'
         : S.weather,
-  SKY = { dry: 'dry', late: 'dry, evening start', dawn: 'dry, misty morning', wet: 'rain', mixed: 'changing weather' };
+  SKY = {
+    dry: 'dry',
+    late: 'dry, evening start',
+    dawn: 'dry, misty morning',
+    night: 'dry, floodlit',
+    wet: 'rain',
+    mixed: 'changing weather',
+  };
 // the time of day that goes with it
-export const hour = () => (/late|dawn/.test(wx()) ? wx() : 'day');
+export const hour = () => (/late|dawn|night/.test(wx()) ? wx() : 'day');
