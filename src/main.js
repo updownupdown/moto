@@ -27,7 +27,16 @@ function events() {
         d ? 'Brake earlier as the track gets wet' : 'A dry line will form where everyone rides',
         3.2,
       );
-    else if (t === 'worn') hud.say('', `Your ${d ? 'rear' : 'front'} tyre is going off`, 2.4);
+    else if (t === 'cold') {
+      if ((store.seen.cold || 0) < 3) {
+        store.seen.cold = (store.seen.cold || 0) + 1;
+        hud.say(
+          `Cold ${d > 0 ? 'right' : 'left'} side`,
+          `Few ${d > 0 ? 'right' : 'left'}-handers lately, so lean in gently`,
+          2.4,
+        );
+      }
+    } else if (t === 'worn') hud.say('', `Your ${d ? 'rear' : 'front'} tyre is going off`, 2.4);
     else if (t === 'down') {
       const at = cornerAt(G.race.track, d.b.p.s);
       hud.flag(`${d.team.name} is down${at ? ` at ${at}` : d.prog > G.race.me.prog ? ' ahead' : ''}`);

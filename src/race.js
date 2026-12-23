@@ -356,6 +356,16 @@ export class Race {
       }
       if (b.crashed) me.ever = true;
     }
+    // a corner coming up that leans on a shoulder with no heat in it
+    if (!me.done && this.t > 25 && !this.wet && !this.mixed && me.b.ty && (LEVELS[this.level].tyre ?? 1) >= 0.5) {
+      const y = me.b.ty,
+        s = me.b.p.s,
+        c = this.track.data.corners.find(c => this.track.wrap(c.a - s) < me.b.vx * 2.2);
+      if (c && c !== this.next) {
+        this.next = c;
+        if (y.tf + y.df * c.d < y.lo - 11) this.emit('cold', c.d);
+      }
+    }
     if (this.choice && !this.worn && max(me.b.ty.wf, me.b.ty.wr) > 0.75) {
       this.worn = true;
       if (!me.done) this.emit('worn', me.b.ty.wr >= me.b.ty.wf);

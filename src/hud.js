@@ -15,6 +15,8 @@ export const ICON = {
   cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="7" width="12.5" height="10" rx="2"/><path d="m15.500 10.500 5-2.700v8.400l-5-2.700"/></svg>',
   full: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
 };
+// how warm one shoulder of a tyre is, against the least it needs
+const shade = (T, lo) => (T < lo - 22 ? 'cold' : T < lo - 9 ? 'cool' : T > 134 ? 'hot' : 'ok');
 export class Hud {
   constructor(el, on) {
     this.el = el;
@@ -369,11 +371,13 @@ export class Hud {
         for (let i = 0; i < 2; i++) {
           const T = i ? y.tr : y.tf,
             w = i ? y.wr : y.wf,
-            k = `${T < 66 ? 'cold' : T < 78 ? 'cool' : T > 134 ? 'hot' : 'ok'}${Math.round((1 - w) * 20)}`;
+            d = i ? y.dr : y.df,
+            k = `${shade(T - d, y.lo)} ${shade(T + d, y.lo)} ${Math.round((1 - w) * 20)}`;
           if (this.t['ty' + i] !== k) {
             this.t['ty' + i] = k;
             const e = this.tyB[i];
-            e.className = k.replace(/\d+/, '');
+            const [a, c] = k.split(' ');
+            e.className = `l${a} r${c}`; // left half and right half of the tyre
             e.style.height = `${Math.round((1 - w * 0.9) * 20) * 5}%`;
           }
         }
