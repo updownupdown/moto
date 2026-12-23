@@ -381,7 +381,7 @@ input:focus-visible {
   bottom: calc(98px + var(--sb));
   display: flex;
   align-items: center;
-  background: rgba(14, 16, 20, 0.5);
+  background: rgba(14, 16, 20, 0.74);
   border-radius: 99px;
   height: 40px;
 }
