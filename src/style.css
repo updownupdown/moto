@@ -396,6 +396,9 @@ input:focus-visible {
   display: flex;
   gap: 5px;
 }
+.paint[hidden] {
+  display: none;
+}
 .paint.bike {
   bottom: calc(146px + var(--sb));
 }
