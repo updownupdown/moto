@@ -54,6 +54,8 @@ export const LEVELS = {
     blurb: 'Helps you brake and stay on the road. Hard to fall off',
   },
   club: {
+    deep: 1.04, // a thumb can ask for this much more brake than the bike can use
+    snatch: 0.4,
     back: 3,
     cap: 0.99,
     sit: 0.7,
@@ -80,6 +82,8 @@ export const LEVELS = {
     blurb: 'A real bike with a little forgiveness. The braking is yours',
   },
   pro: {
+    deep: 1.1,
+    snatch: 0.75,
     back: 1,
     cap: 1.03,
     corner: 0.2,
@@ -105,6 +109,8 @@ export const LEVELS = {
     blurb: 'Real grip, mild electronics. Crashes are on you',
   },
   elite: {
+    deep: 1.15,
+    snatch: 1,
     bumps: 1.2,
     back: 0,
     cap: 1.07,
@@ -223,6 +229,9 @@ export class Bike {
     this.w = v / this.S.R;
     this.delta = 0;
     this.axf = 0;
+    this.moved = 0; // the share of that force that has reached the tyres as weight
+    this.snatch = 0; // how badly the brake was grabbed
+    this.best = 1; // the most brake the front can use right now
     this.ax = 0;
     this.ay = 0;
     this.gear = 1;
@@ -315,7 +324,7 @@ export class Bike {
     // --- controls are eased the way a wrist and fingers move
     const ease = (c, t, up, dn) => c + clamp(t - c, -dn * dt, up * dt);
     this.thr = ease(this.thr, inp.thr, 5.5, 14);
-    this.brk = ease(this.brk, inp.brk, 6.5, 12);
+    this.brk = ease(this.brk, inp.brk, inp.lean === undefined ? 9 : 3.6, 12); // rivals squeeze it on, a thumb may snatch it
     const thr = this.brk > 0.05 ? min(this.thr, max(0, 1 - this.brk * 3)) : this.thr;
     // --- requested lean
     let lm =
@@ -366,7 +375,10 @@ export class Bike {
     const front = this.nf / (this.nf + this.nr + 1),
       eager = clamp(1 + 0.62 * (front - 0.5) - 1.9 * max(0, front - 0.8), 0.8, 1.2),
       rate = (3.15 - 1.75 * clamp(v / 85, 0, 1)) * S.flick * eager;
-    this.phiT = ease(this.phiT, want, rate, rate);
+    const p0 = this.phiT;
+    const near = min(rate, 0.25 + Math.sqrt(24 * abs(want - this.phiT))); // and it settles into the lean rather than stopping dead
+    this.phiT = ease(this.phiT, want, near, near);
+    const roll = (this.phiT - p0) / dt;
     // --- vertical load, gravity along the road
     // bumps: patches of worn tarmac that load and unload the tyres, worst at speed
     {
@@ -387,7 +399,7 @@ export class Bike {
       N = S.m * gz;
     this.load = gz / G;
     const L = S.lf + S.lr,
-      dN = (S.m * this.axf * hB) / L,
+      dN = (S.m * this.moved * hB) / L,
       down = 0.5 * S.rho * 0.07 * S.wing * v * v;
     let Nf = (N * S.lr) / L - dN + down * 0.75,
       Nr = (N * S.lf) / L + dN + down * 0.25;
@@ -473,6 +485,14 @@ export class Bike {
       tip = ((N * S.lr) / hB) * (0.985 - 0.03 * A.abs + 0.13 * up),
       dragNow = 0.5 * S.rho * S.cda * v * v;
     let fcap = 1e9;
+    {
+      // asked for more than the front can take yet: it chatters, and stops worse until the squeeze is eased
+      const most = max(1, min(capF, max(0, tip))),
+        over = clamp((Ff / most - 1.05) * 4, 0, 1);
+      this.best = most / (S.m * G * 1.28);
+      this.snatch += (over - this.snatch) * min(1, dt * (over > this.snatch ? 14 : 6));
+      Ff = this.snatch > 0.02 ? min(Ff, most) * (1 - 0.3 * (A.snatch || 0) * this.snatch) : Ff;
+    }
     if (A.abs > 0) {
       fcap = capF;
       const lim = min(capF, max(0, tip));
@@ -611,11 +631,13 @@ export class Bike {
     this.ay = ay;
     const axg = (Fxr + Fxf * cos(dl)) / S.m;
     this.axf += (axg - this.axf) * min(1, dt * 16); // drag acts near the centre of mass, so only tyre force shifts load
+    // the weight itself moves through the springs, so it arrives later than the force: squeeze the brake and the front grows its grip
+    this.moved += (axg - this.moved) * min(1, dt * (axg < this.moved ? 7 : 12));
     // --- lean: gravity tips it in, tyre force stands it up, the rider corrects within limits
     const tip2 = S.m * gz * S.h * sin(this.phi) - Fyt * S.h * cos(this.phi),
       kp = 95,
       kd = 17;
-    let Mc = S.Ir * (kp * (this.phiT - this.phi) - kd * this.dphi) - tip2;
+    let Mc = S.Ir * (kp * (this.phiT - this.phi) - kd * (this.dphi - 0.65 * roll)) - tip2;
     const Mm = (((A.save + 260) * S.Ir) / 118) * clamp(v / 14, 0.4, 1) + (v < 9 ? 1500 * (1 - v / 9) : 0);
     // A rear tyre that has been sliding sideways and suddenly grips stops the slide dead, and the bike snaps upright.
     // Closing the gas in one go does it, easing it shut does not.
@@ -639,7 +661,15 @@ export class Bike {
     // a slide can be held up on a knee and an elbow, but not for long
     const gone = max(this.usedF - 1.05, this.eased > 0 ? 0 : (this.usedR - 1.25) * 0.55, 0);
     this.tired = clamp(this.tired + (gone > 0 && this.tilt() ? min(gone, 1.1) * (A.hold || 0) * this.wet ** 2 : -1.4) * dt, 0, 1);
-    const Mh = Mm * (1 - this.tired * this.tired);
+    // with both tyres gripping the rider has all the leverage there is; once one slides, only what the level leaves
+    const Mh =
+      Mm *
+      (1 - this.tired * this.tired) *
+      (1 +
+        0.8 *
+          (this.dphi * this.phi > 0 && this.washF < 0.15 && this.usedR < 1.15
+            ? 1
+            : clamp((0.98 - max(this.usedF, this.usedR)) * 6, 0, 1)));
     Mc = clamp(Mc, -Mh, Mh);
     this.dphi += ((tip2 + Mc) / S.Ir) * dt;
     this.phi += this.dphi * dt;

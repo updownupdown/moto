@@ -110,6 +110,7 @@ function events() {
 let wasSurf = 0,
   wasGear = 1,
   pulse = 0,
+  grab = 0,
   faint = 0,
   wasCrash = false,
   slip = 0, // how long a tyre has been sliding
@@ -128,7 +129,7 @@ function feel(b, dt) {
   }
   // through the phone: kerbs rumble, and a sliding tyre pulses harder the further it goes
   if (b.time > pulse || b.time < pulse - 1) {
-    const slide = b.crashed || b.vx < 8 ? 0 : Math.max(b.usedR - 1, b.usedF - 0.96);
+    const slide = b.crashed || b.vx < 8 ? 0 : Math.max(b.usedR - 1, b.usedF - 0.96, (b.snatch - 0.15) * 0.5);
     if (slide > 0.04) buzz(Math.round(10 + Math.min(1, slide * 2) * 22));
     else if (
       !b.crashed &&
@@ -141,6 +142,15 @@ function feel(b, dt) {
     else if (b.surf === 1 && b.vx > 6) buzz(9);
     pulse = b.time + 0.1;
   }
+  // a grabbed brake: the front chatters because the weight has not arrived yet
+  if (b.snatch > 0.4 && !b.crashed && b.vx > 14 && G.race.phase === 'go' && !G.race.stretch) {
+    grab += dt;
+    if (grab > 0.45 && (store.seen.squeeze || 0) < 3) {
+      store.seen.squeeze = (store.seen.squeeze || 0) + 1;
+      grab = -20;
+      hud.say('Squeeze the brake', 'Past the white mark the front chatters and you stop later', 2.6);
+    }
+  } else grab = grab < 0 ? grab + dt : 0;
   // the first few times, say how to catch it; after that, only credit the big ones
   {
     const f = b.crashed || b.vx < 12 || Math.abs(b.phi) < 0.25 ? 0 : b.usedF - 1.12,

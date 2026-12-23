@@ -53,7 +53,7 @@ export class Pilot {
       if (this.loose && abs(b.phi) > 0.35 && abs(b.phi) < 0.85 && v > 18) o.thr = min(1, o.thr * (1 + this.loose));
     } else {
       o.thr = 0;
-      o.brk = clamp(-want / 9.81 / 1.35, 0, 1);
+      o.brk = clamp(-want / 9.81 / 1.35, 0, min(1, b.best * 1.02));
     }
     return o;
   }

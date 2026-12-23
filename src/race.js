@@ -99,7 +99,7 @@ export class Race {
       const team = me ? teams[0] : teams[1 + k++];
       const b = new Bike(
         track,
-        me ? { ...A, ...aids } : { ...A, tc: 3, abs: 1, save: 2600, hold: 0, kick: 0, steer: 0, brake: 0 },
+        me ? { ...A, ...aids } : { ...A, tc: 3, abs: 1, snatch: 0, save: 2600, hold: 0, kick: 0, steer: 0, brake: 0 },
         me && !stock ? tuned(spec, setup(spec.id), team.make) : spec,
       );
       b.wet = this.grip;
@@ -284,6 +284,7 @@ export class Race {
     }
     const J = this._j || (this._j = {});
     Object.assign(J, { lean: undefined }, I);
+    if (!this.auto) J.brk = (I.brk || 0) * (b.a.deep || 1); // the thumb can ask for more than the bike can use
     if (!go) {
       J.brk = 0;
       J.thr = I.thr;
@@ -293,7 +294,7 @@ export class Race {
         lim = 7.2;
       if (need > lim) J.brk = max(J.brk, clamp((need - lim + 2.2) / 9.5, 0.15, 1));
       if (need > lim - 2.5) J.thr *= clamp((lim - need) / 2.5, 0, 1);
-      this.helping = J.brk > (I.brk || 0) + 0.05;
+      this.helping = J.brk > (I.brk || 0) * (b.a.deep || 1) + 0.05;
     } else this.helping = false;
     b.legHint = b.brk > 0.4 ? sign(this.track.lerp(this.track.kl, b.p.s + 60 + b.vx)) : 0;
     b.lookYaw = clamp(this.track.lerp(this.track.k, b.p.s + 12 + b.vx * 0.5) * 26, -0.6, 0.6);

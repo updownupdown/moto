@@ -13,7 +13,7 @@ export const SCHOOL = [
     about: 'From the start line, slow to 90 km/h in as few metres as you can',
     hints: [
       [-190, 'Braking', 'Stay on the gas until you reach the start line'],
-      [-6, 'Now', 'Right thumb all the way down, and hold it'],
+      [-6, 'Now', 'Right thumb down to the white mark, and stay with it', 'Right thumb all the way down, and hold it'],
     ],
   },
   {
@@ -98,8 +98,8 @@ export function marks(d, race, v) {
   const at = race.refLap[Math.round(race.track.wrap(d.lesson === 'brake' ? d.from : d.to) / race.track.ds) % race.track.n];
   if (d.lesson === 'brake') {
     v ||= at * 0.9; // before riding: a fair guess
-    const D = (v * v - 625) / 27;
-    return [1.6 * D + 0.4 * v, 1.3 * D + 0.2 * v, 1.12 * D + 0.1 * v];
+    const D = ((v * v - 625) / 31) * (race.level === 'rookie' ? 1.08 : 1);
+    return [1.45 * D + 0.35 * v, 1.18 * D + 0.18 * v, 1.04 * D + 0.08 * v];
   }
   return {
     lean: [1.5, 3.5, 6],
@@ -125,7 +125,7 @@ export class Lesson extends Stretch {
     const h = this.d.hints[this.k];
     if (!h || this.base + this.r.me.b.dist < h[0]) return null;
     this.k++;
-    return h;
+    return h[3] && this.r.level === 'rookie' ? [h[0], h[1], h[3]] : h;
   }
   tick() {
     const b = this.r.me.b,

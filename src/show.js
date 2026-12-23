@@ -40,7 +40,7 @@ export class Show {
     // everything but the slide is ridden like a rival rides: by the lean itself
     out.lean = L === 'slide' || L === 'trail' ? undefined : c.lean;
     out.thr = thr;
-    out.brk = brk;
+    out.brk = brk / (b.a.deep || 1);
     return out;
   }
 }

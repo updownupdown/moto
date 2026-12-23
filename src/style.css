@@ -1499,6 +1499,34 @@ input[type='range'] {
 [data-zone='in'] .pad.gb .ga em {
   background: rgba(243, 241, 236, 0.75);
 }
+/* the most brake the front tyre can use right now; past it the bar turns amber */
+.ped var,
+.pad.gb .ga var {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  margin: -1px 0;
+  background: var(--ink);
+  opacity: 0;
+}
+.ped var {
+  bottom: calc(var(--bk, 0.6) * 100%);
+}
+.pad.gb .ga var {
+  top: calc(50% + var(--bk, 0.6) * 50%);
+}
+[data-brake='on'] .ped var,
+[data-brake='on'] .pad.gb .ga var,
+[data-brake='over'] .ped var,
+[data-brake='over'] .pad.gb .ga var {
+  opacity: 1;
+}
+[data-brake='over'] .ped .k b,
+[data-brake='over'] .pad.gb[data-c='k'] .ga i,
+[data-brake='over'] .pad.gb[data-c='k'] .ga b {
+  background: var(--warn);
+}
 .ped .held {
   box-shadow: 0 0 0 2px var(--aid);
   overflow: hidden;

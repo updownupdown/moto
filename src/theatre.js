@@ -244,7 +244,7 @@ export function replay() {
   tel.querySelector('small').textContent = mph ? 'mph' : 'km/h';
   const read = () => {
     const b = G.rep.me.b;
-    bars[0].style.transform = `scaleY(${(b.crashed ? 0 : b.brk).toFixed(2)})`;
+    bars[0].style.transform = `scaleY(${(b.crashed ? 0 : Math.min(1, b.brk)).toFixed(2)})`;
     bars[1].style.transform = `scaleY(${(b.crashed || b.brk > 0.05 ? 0 : b.thr).toFixed(2)})`;
     kmh.textContent = Math.round(b.vx * (mph ? 2.23694 : 3.6));
     facts.innerHTML = `<i>Gear</i>${Math.round(b.gear) || 1}<i>Lean</i>${Math.abs(Math.round(b.phi * 57.3))}°`;
