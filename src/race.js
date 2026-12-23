@@ -20,6 +20,8 @@ const near2 = (R, r) => {
   return 0;
 };
 // Changing weather is a gamble on Club and above: slicks or wets, chosen on the grid. [grip in the dry, grip lost when soaked]
+const PUSH = { rookie: 0.05, club: 0.042, pro: 0.02, elite: 0 }, // how much the front runners can add to their pace, or hold back
+  STARS = [230, 165, 100]; // metres each of them would like to have in hand early on
 const GUM = { same: [1, 0.28], slick: [1, 0.3], rain: [0.94, 0.17] };
 // after rain the racing line dries before the rest of the road: 0 is no difference, 1 is bone dry
 export const dryLine = (wet, rain) => clamp(1 - rain * 3.4, 0, 1) * clamp((1 - wet) * 1.9, 0, 0.88);
@@ -170,6 +172,11 @@ export class Race {
       r.tyre = this.choice ? (me ? tyre : pick()) : 'medium';
       this.riders.push(r);
     }
+    [...this.riders]
+      .filter(r => !r.me)
+      .sort((a, b) => b.talent - a.talent)
+      .slice(0, 3)
+      .forEach((r, i) => (r.star = i));
     if (mixed)
       for (const r of this.riders) this.shoe(r, this.gamble ? this.guessGum(random() < r.way.sky ? 1 : r.way.sky) : 'same');
     this.seed = floor(random() * 3);
@@ -518,14 +525,22 @@ export class Race {
       t = this.track,
       me = this.me;
     const band = this.level === 'elite' ? 0.0 : this.level === 'pro' ? 0.014 : this.level === 'club' ? 0.035 : 0.05;
-    const lead = me.done ? 0 : clamp((me.prog - r.prog) / 500, -1, 1);
+    let lead = me.done ? 0 : clamp((me.prog - r.prog) / 500, -1, 1) * band;
     const run = clamp(r.prog / (this.laps * t.len), 0, 1); // share of the race ridden
+    // The three strongest get away early and come back to you as the race goes on, so that it is settled near the end and not in the
+    // first corners. How far they can stretch their pace is limited, and on Elite they don't.
+    const push = PUSH[this.level];
+    if (r.star !== undefined && push && !me.done && this.mode === 'race' && this.t > 6) {
+      const c = run < 0.3 ? min(1, run / 0.12) : 1 - (run - 0.3) / 0.5,
+        want = STARS[r.star] * min(1, this.laps / 3) * max(c, -0.3);
+      lead = clamp((me.prog + want - r.prog) / 110, -0.6, 1) * push;
+    }
     p.pace =
       this.pacing.corner(
         clamp(
           this.skill *
             (r.talent + r.way.rain * this.wet + r.way.late * (run - 0.4)) *
-            (1 + lead * band + 0.013 * sin(this.t / (9 + r.id) + r.id * 2.1)),
+            (1 + lead + 0.013 * sin(this.t / (9 + r.id) + r.id * 2.1)),
           0.45,
           1.03,
         ),
