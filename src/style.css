@@ -181,3 +181,11 @@ input[type=range]{width:100%;accent-color:var(--hot);height:32px;touch-action:no
 /* helmet view: the bike's own display takes over */
 .cockpit .rev,.cockpit .gr,.cockpit .un,.cockpit .sp,.cockpit .tyres{visibility:hidden}
 .cockpit .lean{bottom:calc(10px + var(--sb))}
+
+/* records */
+.recs{width:min(780px,100%)}.recs .cols{display:grid;grid-template-columns:1fr 1.08fr;gap:4px 26px;align-items:start}
+.recs h3{display:flex;justify-content:space-between;font-size:19px;font-weight:600;line-height:33px;margin-bottom:7px}.recs h3 em{font-style:normal;color:var(--dim);font-weight:500}
+.recs table{width:100%;border-collapse:collapse;margin-top:8px}.recs td{padding:3px 0;border-bottom:1px solid var(--faint);line-height:26px}.recs td:first-child{width:34px}.recs td:nth-child(3){text-align:right;padding-right:10px}.recs td:last-child{width:16px}
+.recs td svg{width:22px;height:22px;display:block}.recs td path{fill:none;stroke:var(--dim);stroke-width:4;stroke-linejoin:round}.recs s{text-decoration:none;color:var(--dim);font-size:15px}.recs .md{margin:0}
+.goalsL>div{display:grid;grid-template-columns:18px 1fr;gap:9px;align-items:start;color:var(--dim);font-size:16px;line-height:1.2;padding:4px 0}.goalsL i{width:17px;height:17px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--faint);margin-top:1px}.goalsL .ok{color:var(--ink)}.goalsL .ok i{background:var(--good);box-shadow:none}.goalsL i svg{display:block;width:100%;padding:3px}.goalsL i path{fill:none;stroke:#0c1a13;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.flag.good2{background:var(--good);color:#08170f}
