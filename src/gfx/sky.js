@@ -115,7 +115,7 @@ const ridgeMat = (relief = false) =>
         : ''
     } vec3 c=mix(k*uTint,uFogSun,s*.45); c=mix(c,uFogCol*.62,uRain*.7); if(uMist.x>0.) c=mix(c,uFogCol,.85*mist(normalize(vD),2600.)); gl_FragColor=vec4(c,1.); ${OUT} }`,
   });
-export function buildSky(th) {
+export function buildSky(th, relief = true) {
   const g = new T.Group(),
     geo = new T.BufferGeometry(),
     P = [],
@@ -313,7 +313,7 @@ void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); float away=(1.-uTint.z)*
     geo.setAttribute('color', new T.Float32BufferAttribute(c, 3));
     geo.setAttribute('aM', new T.Float32BufferAttribute(M, 4));
     geo.setIndex(ix);
-    const m = new T.Mesh(geo, ridgeMat(true));
+    const m = new T.Mesh(geo, ridgeMat(relief));
     m.frustumCulled = false;
     m.renderOrder = 60 - k;
     g.add(m);

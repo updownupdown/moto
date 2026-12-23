@@ -113,7 +113,7 @@ export class World {
     g.add(props);
     this.lamps = props.userData.lamps || null;
     this.near = null;
-    this.sky = buildSky(th);
+    this.sky = buildSky(th, store.set.gfx !== 'low');
     g.add(this.sky);
     this.fx = new Particles();
     this.skids = new Skids();
