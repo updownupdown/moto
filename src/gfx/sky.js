@@ -1,19 +1,79 @@
 import * as T from '../../vendor/three.min.js';
 import { U, LIGHT, OUT, lin, fbm2 } from './common.js';
 // the last hour of daylight: low warm sun, long shadows, cooler shade
-const dusk = th => ({ ...th, sun: [th.sun[0], 13], sunCol: '#ffc792', sunI: 2.9, sky: '#a3b6dc', skyI: .9, zen: '#3c68ae', hor: '#ead0b4', fogC: '#cbbfb8', fogS: '#ffc98c', cloud: Math.min(.5, th.cloud), fog: th.fog * 1.25, dusk: 1 });
+const dusk = th => ({
+  ...th,
+  sun: [th.sun[0], 13],
+  sunCol: '#ffc792',
+  sunI: 2.9,
+  sky: '#a3b6dc',
+  skyI: 0.9,
+  zen: '#3c68ae',
+  hor: '#ead0b4',
+  fogC: '#cbbfb8',
+  fogS: '#ffc98c',
+  cloud: Math.min(0.5, th.cloud),
+  fog: th.fog * 1.25,
+  dusk: 1,
+});
 export function applyTheme(th0, late) {
-  const th = late && !th0.night ? dusk(th0) : th0; if (th.dusk) U.uTint.value.set(1, .84, .76); else U.uTint.value.set(1, 1, 1); const a = th.sun[0] * Math.PI / 180, e = th.sun[1] * Math.PI / 180; U.uSun.value.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
-  const s = (k, h, m = 1) => U[k].value.copy(lin(h)).multiplyScalar(m); s('uSunCol', th.sunCol, th.sunI); s('uSky', th.sky, th.skyI); s('uGnd', th.gnd, .42 * th.skyI); s('uZen', th.zen, 1.0); s('uHor', th.hor, 1.0); s('uFogCol', th.fogC, 1); s('uFogSun', th.fogS, 1.12);
-  U.uFogD.value = th.fog; U.uCloud.value = th.cloud; U.uNight.value = th.night ? 1 : 0;
+  const th = late && !th0.night ? dusk(th0) : th0;
+  if (th.dusk) U.uTint.value.set(1, 0.84, 0.76);
+  else U.uTint.value.set(1, 1, 1);
+  const a = (th.sun[0] * Math.PI) / 180,
+    e = (th.sun[1] * Math.PI) / 180;
+  U.uSun.value.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
+  const s = (k, h, m = 1) => U[k].value.copy(lin(h)).multiplyScalar(m);
+  s('uSunCol', th.sunCol, th.sunI);
+  s('uSky', th.sky, th.skyI);
+  s('uGnd', th.gnd, 0.42 * th.skyI);
+  s('uZen', th.zen, 1.0);
+  s('uHor', th.hor, 1.0);
+  s('uFogCol', th.fogC, 1);
+  s('uFogSun', th.fogS, 1.12);
+  U.uFogD.value = th.fog;
+  U.uCloud.value = th.cloud;
+  U.uNight.value = th.night ? 1 : 0;
 }
-const ridgeMat = () => new T.ShaderMaterial({ uniforms: U, side: T.DoubleSide, depthWrite: false, vertexColors: true, vertexShader: `varying vec3 vC,vD; void main(){ vC=color; vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*(position-vec3(0.,cameraPosition.y*.9,0.)),1.); gl_Position=p.xyww; }`, fragmentShader: `precision highp float; ${LIGHT} uniform vec3 uTint; varying vec3 vC,vD; void main(){ float s=pow(max(dot(normalize(vD),uSun),0.),4.); vec3 c=mix(vC*uTint,uFogSun,s*.45); c=mix(c,uFogCol*.62,uRain*.7); gl_FragColor=vec4(c,1.); ${OUT} }` });
+const ridgeMat = () =>
+  new T.ShaderMaterial({
+    uniforms: U,
+    side: T.DoubleSide,
+    depthWrite: false,
+    vertexColors: true,
+    vertexShader: `varying vec3 vC,vD; void main(){ vC=color; vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*(position-vec3(0.,cameraPosition.y*.9,0.)),1.); gl_Position=p.xyww; }`,
+    fragmentShader: `precision highp float; ${LIGHT} uniform vec3 uTint; varying vec3 vC,vD; void main(){ float s=pow(max(dot(normalize(vD),uSun),0.),4.); vec3 c=mix(vC*uTint,uFogSun,s*.45); c=mix(c,uFogCol*.62,uRain*.7); gl_FragColor=vec4(c,1.); ${OUT} }`,
+  });
 export function buildSky(th) {
-  const g = new T.Group(), geo = new T.BufferGeometry(), P = [], I = [], A = 40, B = 16;
-  for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) { const y = -.12 + 1.12 * Math.pow(j / B, 1.5), r = Math.sqrt(Math.max(0, 1 - Math.min(1, y * y))), a = i / A * 6.28319; P.push(Math.cos(a) * r, y, Math.sin(a) * r); }
-  for (let j = 0; j < B; j++) for (let i = 0; i < A; i++) { const p = j * (A + 1) + i, q = p + A + 1; I.push(p, p + 1, q, p + 1, q + 1, q); } geo.setAttribute('position', new T.Float32BufferAttribute(P, 3)); geo.setIndex(I);
-  const m = new T.Mesh(geo, new T.ShaderMaterial({ uniforms: U, side: T.DoubleSide, depthWrite: false, vertexShader: `varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position*100.,1.); gl_Position=p.xyww; }`,
-    fragmentShader: /* glsl */`precision highp float; ${LIGHT} uniform sampler2D uNoi; uniform float uCloud; uniform vec3 uTint; varying vec3 vD;
+  const g = new T.Group(),
+    geo = new T.BufferGeometry(),
+    P = [],
+    I = [],
+    A = 40,
+    B = 16;
+  for (let j = 0; j <= B; j++)
+    for (let i = 0; i <= A; i++) {
+      const y = -0.12 + 1.12 * Math.pow(j / B, 1.5),
+        r = Math.sqrt(Math.max(0, 1 - Math.min(1, y * y))),
+        a = (i / A) * 6.28319;
+      P.push(Math.cos(a) * r, y, Math.sin(a) * r);
+    }
+  for (let j = 0; j < B; j++)
+    for (let i = 0; i < A; i++) {
+      const p = j * (A + 1) + i,
+        q = p + A + 1;
+      I.push(p, p + 1, q, p + 1, q + 1, q);
+    }
+  geo.setAttribute('position', new T.Float32BufferAttribute(P, 3));
+  geo.setIndex(I);
+  const m = new T.Mesh(
+    geo,
+    new T.ShaderMaterial({
+      uniforms: U,
+      side: T.DoubleSide,
+      depthWrite: false,
+      vertexShader: `varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position*100.,1.); gl_Position=p.xyww; }`,
+      fragmentShader: /* glsl */ `precision highp float; ${LIGHT} uniform sampler2D uNoi; uniform float uCloud; uniform vec3 uTint; varying vec3 vD;
 void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); float away=(1.-uTint.z)*4.*(.5-.5*dot(normalize(d.xz+1e-4),normalize(uSun.xz))); vec3 c=mix(mix(uHor,uHor*vec3(.66,.80,1.12),away),uZen,pow(h,.52)); float sd=max(dot(d,uSun),0.); c=mix(c,uFogCol,exp(-h*16.)*.8);
   if(uNight<.5){ c+=uFogSun*(pow(sd,9.)*.20+pow(sd,90.)*.35)*(1.-uCloud*.5); }
   vec2 uv=d.xz/(d.y+.16); vec4 n1=texture2D(uNoi,uv*.075+uTime*.00035), n2=texture2D(uNoi,uv*.21-uTime*.0005), n3=texture2D(uNoi,uv*.55+.2);
@@ -22,20 +82,146 @@ void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); float away=(1.-uTint.z)*
   c=mix(c,lit,cl*.86); if(uNight<.5) c+=uSunCol*smoothstep(.99955,.99985,sd)*6.*(1.-cl*.96);
   else { vec3 g=d*190.; vec3 id=floor(g); float h3=fract(sin(dot(id,vec3(12.9,78.2,37.7)))*43758.5); float r=length(fract(g)-.5); c+=vec3(.75,.85,1.)*step(.9962,h3)*(1.-smoothstep(.0,.34,r))*.8*smoothstep(.12,.6,d.y)*(1.-cl); c+=vec3(.10,.085,.07)*exp(-h*7.); }
   c=mix(c,vec3(dot(c,vec3(.33)))*.62,uRain*.75);
-  gl_FragColor=vec4(c,1.); ${OUT} }` })); m.frustumCulled = false; m.renderOrder = 50; g.add(m);
-  if (th.night) { // a lit city on the horizon
-    const p = [], u = [], ix = []; let sd = 7; const rn = () => (sd = sd * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 74; i++) { const c = 5.35 + (rn() + rn() + rn() - 1.5) * .62, w = .006 + rn() * .013, h = 60 + rn() * rn() * 430 * Math.exp(-((c - 5.35) ** 2) * 5), R = 5200 + i, k = p.length / 3; for (const [a, y] of [[c - w, -60], [c + w, -60], [c + w, h], [c - w, h]]) p.push(Math.cos(a) * R, y, Math.sin(a) * R); const nx = Math.max(3, Math.round(w * 900)), ny = Math.max(4, Math.round(h / 13)); u.push(i * 40, 0, i * 40 + nx, 0, i * 40 + nx, ny, i * 40, ny); ix.push(k, k + 1, k + 2, k, k + 2, k + 3); }
-    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(p, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); geo.setIndex(ix); const m = new T.Mesh(geo, new T.ShaderMaterial({ uniforms: U, side: T.DoubleSide, depthWrite: false, vertexShader: 'varying vec2 v; varying float y; void main(){ v=uv; y=position.y; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*(position-vec3(0.,cameraPosition.y*.9,0.)),1.); gl_Position=p.xyww; }', fragmentShader: `precision highp float; ${LIGHT} varying vec2 v; varying float y; void main(){ vec2 c=floor(v); float h=fract(sin(dot(c,vec2(12.98,78.23)))*43758.54), b=fract(sin(floor(v.x/40.)*91.7)*4375.8); vec2 f=abs(fract(v)-.5); float fw=fwidth(v.y); float w=mix(step(.45,h)*step(f.x,.32)*step(f.y,.30),.16,clamp(fw*1.4-.3,0.,1.)); vec3 k=mix(vec3(1.,.78,.45),vec3(.65,.82,1.),step(.6,b)); gl_FragColor=vec4(vec3(.012,.016,.028)+k*w*(.10+.35*b)+uFogCol*.6*exp(-max(y,0.)*.012),1.); ${OUT} }` })); m.frustumCulled = false; m.renderOrder = 61; g.add(m); }
-  if (th.city) { // a daytime skyline in the haze: [direction, spread, height, colour]
-    const [a0, sp, H, col] = th.city, p = [], c = [], ix = [], base = lin(col), hz = lin(th.fogC); let sd = 11; const rn = () => (sd = sd * 16807 % 2147483647) / 2147483647, N = 150; for (let i = 0; i < N; i++) { const u = (rn() + rn() + rn()) / 1.5 - 1, a = a0 + u * sp * .5, w = .0035 + rn() * .0085, h = 25 + (18 + rn() * rn() * H) * Math.exp(-u * u * 3.2), R = 4300, k = p.length / 3, m = .52 + i / N * .34, l = .82 + rn() * .4; for (const [q, y] of [[a - w, -160], [a + w, -160], [a + w, h], [a - w, h]]) { p.push(Math.cos(q) * R, y, Math.sin(q) * R); const r = base.clone().multiplyScalar(l * (q > a ? .86 : 1.05)).lerp(hz, Math.min(.9, 1.12 - m)); c.push(r.x, r.y, r.z); } ix.push(k, k + 1, k + 2, k, k + 2, k + 3); }
-    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(p, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(c, 3)); geo.setIndex(ix); const m = new T.Mesh(geo, ridgeMat()); m.frustumCulled = false; m.renderOrder = 62; g.add(m); }
+  gl_FragColor=vec4(c,1.); ${OUT} }`,
+    }),
+  );
+  m.frustumCulled = false;
+  m.renderOrder = 50;
+  g.add(m);
+  if (th.night) {
+    // a lit city on the horizon
+    const p = [],
+      u = [],
+      ix = [];
+    let sd = 7;
+    const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 74; i++) {
+      const c = 5.35 + (rn() + rn() + rn() - 1.5) * 0.62,
+        w = 0.006 + rn() * 0.013,
+        h = 60 + rn() * rn() * 430 * Math.exp(-((c - 5.35) ** 2) * 5),
+        R = 5200 + i,
+        k = p.length / 3;
+      for (const [a, y] of [
+        [c - w, -60],
+        [c + w, -60],
+        [c + w, h],
+        [c - w, h],
+      ])
+        p.push(Math.cos(a) * R, y, Math.sin(a) * R);
+      const nx = Math.max(3, Math.round(w * 900)),
+        ny = Math.max(4, Math.round(h / 13));
+      u.push(i * 40, 0, i * 40 + nx, 0, i * 40 + nx, ny, i * 40, ny);
+      ix.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(p, 3));
+    geo.setAttribute('uv', new T.Float32BufferAttribute(u, 2));
+    geo.setIndex(ix);
+    const m = new T.Mesh(
+      geo,
+      new T.ShaderMaterial({
+        uniforms: U,
+        side: T.DoubleSide,
+        depthWrite: false,
+        vertexShader:
+          'varying vec2 v; varying float y; void main(){ v=uv; y=position.y; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*(position-vec3(0.,cameraPosition.y*.9,0.)),1.); gl_Position=p.xyww; }',
+        fragmentShader: `precision highp float; ${LIGHT} varying vec2 v; varying float y; void main(){ vec2 c=floor(v); float h=fract(sin(dot(c,vec2(12.98,78.23)))*43758.54), b=fract(sin(floor(v.x/40.)*91.7)*4375.8); vec2 f=abs(fract(v)-.5); float fw=fwidth(v.y); float w=mix(step(.45,h)*step(f.x,.32)*step(f.y,.30),.16,clamp(fw*1.4-.3,0.,1.)); vec3 k=mix(vec3(1.,.78,.45),vec3(.65,.82,1.),step(.6,b)); gl_FragColor=vec4(vec3(.012,.016,.028)+k*w*(.10+.35*b)+uFogCol*.6*exp(-max(y,0.)*.012),1.); ${OUT} }`,
+      }),
+    );
+    m.frustumCulled = false;
+    m.renderOrder = 61;
+    g.add(m);
+  }
+  if (th.city) {
+    // a daytime skyline in the haze: [direction, spread, height, colour]
+    const [a0, sp, H, col] = th.city,
+      p = [],
+      c = [],
+      ix = [],
+      base = lin(col),
+      hz = lin(th.fogC);
+    let sd = 11;
+    const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647,
+      N = 150;
+    for (let i = 0; i < N; i++) {
+      const u = (rn() + rn() + rn()) / 1.5 - 1,
+        a = a0 + u * sp * 0.5,
+        w = 0.0035 + rn() * 0.0085,
+        h = 25 + (18 + rn() * rn() * H) * Math.exp(-u * u * 3.2),
+        R = 4300,
+        k = p.length / 3,
+        m = 0.52 + (i / N) * 0.34,
+        l = 0.82 + rn() * 0.4;
+      for (const [q, y] of [
+        [a - w, -160],
+        [a + w, -160],
+        [a + w, h],
+        [a - w, h],
+      ]) {
+        p.push(Math.cos(q) * R, y, Math.sin(q) * R);
+        const r = base
+          .clone()
+          .multiplyScalar(l * (q > a ? 0.86 : 1.05))
+          .lerp(hz, Math.min(0.9, 1.12 - m));
+        c.push(r.x, r.y, r.z);
+      }
+      ix.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(p, 3));
+    geo.setAttribute('color', new T.Float32BufferAttribute(c, 3));
+    geo.setIndex(ix);
+    const m = new T.Mesh(geo, ridgeMat());
+    m.frustumCulled = false;
+    m.renderOrder = 62;
+    g.add(m);
+  }
   // distant ridges
   th.hills.forEach(([col, H, fr, R, snow], k) => {
-    const N = 300, p = [], c = [], ix = [], base = lin(col), hz = lin(th.fogC), S = 3; const hh = i => { const a = i / N * 6.28319, x = Math.cos(a) * fr * 2 + k * 9, y = Math.sin(a) * fr * 2 + k * 5; return Math.max(.03, (fbm2(x + 30, y + 30, 5) - .28) * 1.5) * H; };
-    for (let i = 0; i <= N; i++) { const a = i / N * 6.28319, h = hh(i % N), dh = hh((i + 1) % N) - hh((i + N - 1) % N), sl = Math.max(-1, Math.min(1, dh / H * 9)); for (let j = 0; j <= S; j++) { const v = j / S; p.push(Math.cos(a) * R, h * Math.pow(v, .8) - (j ? 0 : 160), Math.sin(a) * R); const l = .86 + .20 * sl * v, f = (1 - v) * .45 + .12 + k * .16; let r = base.clone().multiplyScalar(l); if (snow && v > .6 && h > H * .5) r.lerp(new T.Vector3(.8, .84, .9), (v - .6) * 1.6 * Math.min(1, (h / H - .5) * 3)); r.lerp(hz, Math.min(.8, f)); c.push(r.x, r.y, r.z); } }
-    for (let i = 0; i < N; i++) for (let j = 0; j < S; j++) { const a = i * (S + 1) + j, b = a + S + 1; ix.push(a, a + 1, b, b, a + 1, b + 1); }
-    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(p, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(c, 3)); geo.setIndex(ix);
-    const m = new T.Mesh(geo, ridgeMat()); m.frustumCulled = false; m.renderOrder = 60 - k; g.add(m);
+    const N = 300,
+      p = [],
+      c = [],
+      ix = [],
+      base = lin(col),
+      hz = lin(th.fogC),
+      S = 3;
+    const hh = i => {
+      const a = (i / N) * 6.28319,
+        x = Math.cos(a) * fr * 2 + k * 9,
+        y = Math.sin(a) * fr * 2 + k * 5;
+      return Math.max(0.03, (fbm2(x + 30, y + 30, 5) - 0.28) * 1.5) * H;
+    };
+    for (let i = 0; i <= N; i++) {
+      const a = (i / N) * 6.28319,
+        h = hh(i % N),
+        dh = hh((i + 1) % N) - hh((i + N - 1) % N),
+        sl = Math.max(-1, Math.min(1, (dh / H) * 9));
+      for (let j = 0; j <= S; j++) {
+        const v = j / S;
+        p.push(Math.cos(a) * R, h * Math.pow(v, 0.8) - (j ? 0 : 160), Math.sin(a) * R);
+        const l = 0.86 + 0.2 * sl * v,
+          f = (1 - v) * 0.45 + 0.12 + k * 0.16;
+        let r = base.clone().multiplyScalar(l);
+        if (snow && v > 0.6 && h > H * 0.5)
+          r.lerp(new T.Vector3(0.8, 0.84, 0.9), (v - 0.6) * 1.6 * Math.min(1, (h / H - 0.5) * 3));
+        r.lerp(hz, Math.min(0.8, f));
+        c.push(r.x, r.y, r.z);
+      }
+    }
+    for (let i = 0; i < N; i++)
+      for (let j = 0; j < S; j++) {
+        const a = i * (S + 1) + j,
+          b = a + S + 1;
+        ix.push(a, a + 1, b, b, a + 1, b + 1);
+      }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(p, 3));
+    geo.setAttribute('color', new T.Float32BufferAttribute(c, 3));
+    geo.setIndex(ix);
+    const m = new T.Mesh(geo, ridgeMat());
+    m.frustumCulled = false;
+    m.renderOrder = 60 - k;
+    g.add(m);
   });
   return g;
 }

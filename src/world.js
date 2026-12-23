@@ -1,82 +1,698 @@
 // Scene: circuit, bikes, camera and effects. Turns the race state into pictures.
-import * as T from '../vendor/three.min.js'; import { Track } from './track.js'; import { THEMES } from './gfx/themes.js'; import { U, loadTextures } from './gfx/common.js'; import { Land, buildLand } from './gfx/land.js'; import { applyTheme, buildSky } from './gfx/sky.js'; import { buildProps, shadeAt } from './gfx/props.js'; import { BikeView } from './gfx/bikeview.js'; import { Particles, Skids, Guide, Rain, Drops, Contacts } from './gfx/fx.js'; import { TEAMS } from './gfx/teams.js'; import { store, save, fmt } from './store.js';
-const { sin, cos, abs, max, min, atan2, hypot, exp, sign, PI } = Math, clamp = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t;
-const dispose = o => o.traverse(m => { if (m.geometry && !m.geometry.userData.keep) m.geometry.dispose(); const M = m.material; if (M) { for (const u of Object.values(M.uniforms || {})) if (u && u.value && u.value.isCanvasTexture) u.value.dispose(); M.dispose(); } });
+import * as T from '../vendor/three.min.js';
+import { Track } from './track.js';
+import { THEMES } from './gfx/themes.js';
+import { U, loadTextures } from './gfx/common.js';
+import { Land, buildLand } from './gfx/land.js';
+import { applyTheme, buildSky } from './gfx/sky.js';
+import { buildProps, shadeAt } from './gfx/props.js';
+import { BikeView } from './gfx/bikeview.js';
+import { Particles, Skids, Guide, Rain, Drops, Contacts } from './gfx/fx.js';
+import { TEAMS } from './gfx/teams.js';
+import { store, save, fmt } from './store.js';
+const { sin, cos, abs, max, min, atan2, hypot, exp, sign, PI } = Math,
+  clamp = (x, a, b) => (x < a ? a : x > b ? b : x),
+  lerp = (a, b, t) => a + (b - a) * t;
+const dispose = o =>
+  o.traverse(m => {
+    if (m.geometry && !m.geometry.userData.keep) m.geometry.dispose();
+    const M = m.material;
+    if (M) {
+      for (const u of Object.values(M.uniforms || {})) if (u && u.value && u.value.isCanvasTexture) u.value.dispose();
+      M.dispose();
+    }
+  });
 export const CAMS = ['Chase', 'Far', 'Helmet', 'Nose'];
 export class World {
   constructor(canvas) {
     if (!canvas.ownerDocument.createElement('canvas').getContext('webgl2')) throw new Error('WebGL2 is not available');
-    const r = this.r = new T.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance', alpha: false }); r.toneMapping = T.NeutralToneMapping; r.info.autoReset = true; this.scene = new T.Scene(); this.scene.matrixWorldAutoUpdate = true; this.cam = new T.PerspectiveCamera(62, 2, .18, 9000); this.q = { scale: clamp(store.scale || 1, .5, 1), n: 0, hz: 16.9, good: 0, slow: 0, hold: 0, top: 1 }; this.views = []; this.sm = { x: 0, y: 0, z: 0, yaw: 0, roll: 0, fov: 60, shake: 0, h: 0 }; this.orbit = 0; this.cache = new Map(); this.resize();
+    const r = (this.r = new T.WebGLRenderer({
+      canvas,
+      antialias: true,
+      stencil: true,
+      powerPreference: 'high-performance',
+      alpha: false,
+    }));
+    r.toneMapping = T.NeutralToneMapping;
+    r.info.autoReset = true;
+    this.scene = new T.Scene();
+    this.scene.matrixWorldAutoUpdate = true;
+    this.cam = new T.PerspectiveCamera(62, 2, 0.18, 9000);
+    this.q = { scale: clamp(store.scale || 1, 0.5, 1), n: 0, hz: 16.9, good: 0, slow: 0, hold: 0, top: 1 };
+    this.views = [];
+    this.sm = { x: 0, y: 0, z: 0, yaw: 0, roll: 0, fov: 60, shake: 0, h: 0 };
+    this.orbit = 0;
+    this.cache = new Map();
+    this.resize();
   }
-  async init() { this.tex = await loadTextures(); this.resize(); }
-  resize() { const w = innerWidth, h = innerHeight, c = this.q, cap = { auto: 2, high: 2.625, medium: 1.6, low: 1.15 }[store.set.gfx] || 2; this.dpr = min(devicePixelRatio || 1, cap) * (store.set.gfx === 'auto' ? c.scale : 1); this.r.setPixelRatio(this.dpr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.px = h * this.dpr; if (this.tex) { const a = store.set.gfx === 'high' ? 8 : store.set.gfx === 'low' ? 2 : 4; if (this.tex.detail.anisotropy !== a) { this.tex.detail.anisotropy = a; this.tex.detail.needsUpdate = true; } } }
+  async init() {
+    this.tex = await loadTextures();
+    this.resize();
+  }
+  resize() {
+    const w = innerWidth,
+      h = innerHeight,
+      c = this.q,
+      cap = { auto: 2, high: 2.625, medium: 1.6, low: 1.15 }[store.set.gfx] || 2;
+    this.dpr = min(devicePixelRatio || 1, cap) * (store.set.gfx === 'auto' ? c.scale : 1);
+    this.r.setPixelRatio(this.dpr);
+    this.r.setSize(w, h, false);
+    this.cam.aspect = w / h;
+    this.cam.updateProjectionMatrix();
+    this.px = h * this.dpr;
+    if (this.tex) {
+      const a = store.set.gfx === 'high' ? 8 : store.set.gfx === 'low' ? 2 : 4;
+      if (this.tex.detail.anisotropy !== a) {
+        this.tex.detail.anisotropy = a;
+        this.tex.detail.needsUpdate = true;
+      }
+    }
+  }
   async load(id, wet = 0, late = false) {
-    if (this.id === id && this.late === late) { this.setWet(wet); return this.track; } const d = await (await fetch(new URL(`./data/tracks/${id}.json`, import.meta.url))).json(); if (this.env) { this.scene.remove(this.env); dispose(this.env); }
-    const tr = this.track = new Track(d), th = this.theme = THEMES[d.theme]; this.id = id; this.late = late; applyTheme(th, late); this.r.toneMappingExposure = th.exp; const g = this.env = new T.Group(), land = this.land = new Land(tr, th); g.add(buildLand(tr, th, land)); await 0; g.add(buildProps(tr, th, land, this.tex)); this.sky = buildSky(th); g.add(this.sky); this.fx = new Particles(); this.skids = new Skids(); this.guide = new Guide(tr); this.guide.mesh.visible = false; this.rain = new Rain(); this.drops = new Drops(); this.contacts = new Contacts(); g.add(this.contacts.mesh, this.skids.mesh, this.guide.mesh, this.fx.mesh, this.rain.mesh, this.drops.mesh); this.scene.add(g); g.updateMatrixWorld(true); this.setWet(wet); return tr;
+    if (this.id === id && this.late === late) {
+      this.setWet(wet);
+      return this.track;
+    }
+    const d = await (await fetch(new URL(`./data/tracks/${id}.json`, import.meta.url))).json();
+    if (this.env) {
+      this.scene.remove(this.env);
+      dispose(this.env);
+    }
+    const tr = (this.track = new Track(d)),
+      th = (this.theme = THEMES[d.theme]);
+    this.id = id;
+    this.late = late;
+    applyTheme(th, late);
+    this.r.toneMappingExposure = th.exp;
+    const g = (this.env = new T.Group()),
+      land = (this.land = new Land(tr, th));
+    g.add(buildLand(tr, th, land));
+    await 0;
+    g.add(buildProps(tr, th, land, this.tex));
+    this.sky = buildSky(th);
+    g.add(this.sky);
+    this.fx = new Particles();
+    this.skids = new Skids();
+    this.guide = new Guide(tr);
+    this.guide.mesh.visible = false;
+    this.rain = new Rain();
+    this.drops = new Drops();
+    this.contacts = new Contacts();
+    g.add(this.contacts.mesh, this.skids.mesh, this.guide.mesh, this.fx.mesh, this.rain.mesh, this.drops.mesh);
+    this.scene.add(g);
+    g.updateMatrixWorld(true);
+    this.setWet(wet);
+    return tr;
   }
   // w: how wet the road is, rain: how hard it falls (both 0 to 1)
   setWet(w, rain = w) {
-    applyTheme(this.theme, this.late); this.wet = w; this.rainAmt = rain; if (this.rain) { this.rain.mesh.visible = rain > .02; this.rain.mesh.material.uniforms.uAmt && (this.rain.mesh.material.uniforms.uAmt.value = rain); } U.uWet.value = w; U.uRain.value = rain; if (!rain) return; const mx = (u, x, y, z) => { const c = u.value; c.set(lerp(c.x, x, rain), lerp(c.y, y, rain), lerp(c.z, z, rain)); };
-    U.uCloud.value = lerp(U.uCloud.value, .95, min(1, rain * 1.6)); U.uSunCol.value.multiplyScalar(lerp(1, this.theme.night ? .82 : .28, rain)); U.uSky.value.multiplyScalar(lerp(1, .8, rain)); U.uGnd.value.multiplyScalar(lerp(1, .7, rain)); if (!this.theme.night) { mx(U.uHor, .50, .54, .58); mx(U.uZen, .24, .28, .33); mx(U.uFogCol, .47, .51, .55); mx(U.uFogSun, .52, .55, .58); } U.uFogD.value *= lerp(1, 1.9, rain);
+    applyTheme(this.theme, this.late);
+    this.wet = w;
+    this.rainAmt = rain;
+    if (this.rain) {
+      this.rain.mesh.visible = rain > 0.02;
+      this.rain.mesh.material.uniforms.uAmt && (this.rain.mesh.material.uniforms.uAmt.value = rain);
+    }
+    U.uWet.value = w;
+    U.uRain.value = rain;
+    if (!rain) return;
+    const mx = (u, x, y, z) => {
+      const c = u.value;
+      c.set(lerp(c.x, x, rain), lerp(c.y, y, rain), lerp(c.z, z, rain));
+    };
+    U.uCloud.value = lerp(U.uCloud.value, 0.95, min(1, rain * 1.6));
+    U.uSunCol.value.multiplyScalar(lerp(1, this.theme.night ? 0.82 : 0.28, rain));
+    U.uSky.value.multiplyScalar(lerp(1, 0.8, rain));
+    U.uGnd.value.multiplyScalar(lerp(1, 0.7, rain));
+    if (!this.theme.night) {
+      mx(U.uHor, 0.5, 0.54, 0.58);
+      mx(U.uZen, 0.24, 0.28, 0.33);
+      mx(U.uFogCol, 0.47, 0.51, 0.55);
+      mx(U.uFogSun, 0.52, 0.55, 0.58);
+    }
+    U.uFogD.value *= lerp(1, 1.9, rain);
   }
-  setRace(race) { for (const v of this.views) { this.scene.remove(v.g); v.mesh.material.dispose(); v.u.uLiv.value.dispose(); } this.views = race.riders.map(r => { const v = new BikeView(r.team, { hero: r.me }); this.scene.add(v.g); r.view = v; return v; }); this.race = race; this.skids.clear(); this.snap = true; if (this.ghostV) { this.scene.remove(this.ghostV.g); this.ghostV = null; } }
-  setGhost(g) { this.ghost = g; const [ca, cb] = [['#9fb4c4', '#c9d6df'], ['#b9733f', '#d59a6b'], ['#aeb7c0', '#e3e9ee'], ['#e2ab22', '#f6d67a']][g?.medal || 0]; if (this.ghostV && this.ghostC !== ca) { this.scene.remove(this.ghostV.g); this.ghostV.u.uLiv.value.dispose(); this.ghostV = null; } if (g && !this.ghostV) { this.ghostC = ca; this.ghostV = new BikeView({ ...TEAMS[4], main: ca, second: cb, accent: '#ffffff', suit: ca, suit2: cb, helm: cb, num: '' }, { ghost: true }); this.scene.add(this.ghostV.g); } if (this.ghostV) this.ghostV.g.visible = !!g; }
+  setRace(race) {
+    for (const v of this.views) {
+      this.scene.remove(v.g);
+      v.mesh.material.dispose();
+      v.u.uLiv.value.dispose();
+    }
+    this.views = race.riders.map(r => {
+      const v = new BikeView(r.team, { hero: r.me });
+      this.scene.add(v.g);
+      r.view = v;
+      return v;
+    });
+    this.race = race;
+    this.skids.clear();
+    this.snap = true;
+    if (this.ghostV) {
+      this.scene.remove(this.ghostV.g);
+      this.ghostV = null;
+    }
+  }
+  setGhost(g) {
+    this.ghost = g;
+    const [ca, cb] = [
+      ['#9fb4c4', '#c9d6df'],
+      ['#b9733f', '#d59a6b'],
+      ['#aeb7c0', '#e3e9ee'],
+      ['#e2ab22', '#f6d67a'],
+    ][g?.medal || 0];
+    if (this.ghostV && this.ghostC !== ca) {
+      this.scene.remove(this.ghostV.g);
+      this.ghostV.u.uLiv.value.dispose();
+      this.ghostV = null;
+    }
+    if (g && !this.ghostV) {
+      this.ghostC = ca;
+      this.ghostV = new BikeView(
+        { ...TEAMS[4], main: ca, second: cb, accent: '#ffffff', suit: ca, suit2: cb, helm: cb, num: '' },
+        { ghost: true },
+      );
+      this.scene.add(this.ghostV.g);
+    }
+    if (this.ghostV) this.ghostV.g.visible = !!g;
+  }
   frame(dt, race, mode, dry) {
-    if (race.rain !== undefined && (abs(race.rain - this.rainAmt) > .008 || abs(race.wet - this.wet) > .008 || race.rain % 1 === 0 && race.rain !== this.rainAmt)) this.setWet(race.wet, race.rain); const me = race.me.b, tr = this.track; U.uTime.value += dt; this.px2 = this.px / (2 * Math.tan(this.cam.fov * PI / 360)); this.fx.mesh.material.uniforms.uPx.value = this.px2;
-    this.contacts.begin(); for (const r of race.riders) { const q = r.b, v = r.view; const d = hypot(q.x - this.cam.position.x, q.z - this.cam.position.z); v.g.visible = r.me || d < 900 && (mode !== 'ride' || d > 2.3) && (mode !== 'replay' || d > 1.2); if (!v.g.visible) continue; v.lod(d); v.update(q, dt, q.y); { const s = v.u.uShade, k = d < 160 ? shadeAt(this.track, q) * (1 - this.rainAmt * .8) : 0; s.value += (k - s.value) * Math.min(1, dt * 34); } if (d < 60 && !q.crashed) this.contacts.bike(q); if (d < 90) this.effects(r, dt); } this.contacts.end();
-    const hide = mode === 'ride' && store.set.cam >= 2 && !me.crashed; { const m = race.me.view.pose.m; this.headKeep = m.slice(96, 112); if (hide) for (let k = 0; k < 12; k++) m[6 * 16 + k] = 0; race.me.view.sh.visible = true; if (!hide) race.me.view.plain(); }
+    if (
+      race.rain !== undefined &&
+      (abs(race.rain - this.rainAmt) > 0.008 ||
+        abs(race.wet - this.wet) > 0.008 ||
+        (race.rain % 1 === 0 && race.rain !== this.rainAmt))
+    )
+      this.setWet(race.wet, race.rain);
+    const me = race.me.b,
+      tr = this.track;
+    U.uTime.value += dt;
+    this.px2 = this.px / (2 * Math.tan((this.cam.fov * PI) / 360));
+    this.fx.mesh.material.uniforms.uPx.value = this.px2;
+    this.contacts.begin();
+    for (const r of race.riders) {
+      const q = r.b,
+        v = r.view;
+      const d = hypot(q.x - this.cam.position.x, q.z - this.cam.position.z);
+      v.g.visible = r.me || (d < 900 && (mode !== 'ride' || d > 2.3) && (mode !== 'replay' || d > 1.2));
+      if (!v.g.visible) continue;
+      v.lod(d);
+      v.update(q, dt, q.y);
+      {
+        const s = v.u.uShade,
+          k = d < 160 ? shadeAt(this.track, q) * (1 - this.rainAmt * 0.8) : 0;
+        s.value += (k - s.value) * Math.min(1, dt * 34);
+      }
+      if (d < 60 && !q.crashed) this.contacts.bike(q);
+      if (d < 90) this.effects(r, dt);
+    }
+    this.contacts.end();
+    const hide = mode === 'ride' && store.set.cam >= 2 && !me.crashed;
+    {
+      const m = race.me.view.pose.m;
+      this.headKeep = m.slice(96, 112);
+      if (hide) for (let k = 0; k < 12; k++) m[6 * 16 + k] = 0;
+      race.me.view.sh.visible = true;
+      if (!hide) race.me.view.plain();
+    }
     if (this.ghostV && this.ghost && race.mode === 'trial') this.playGhost(race, dt);
-    this.fx.update(dt); if (mode === 'ride' && race.line) this.guide.update(me, race.refLap, race.auto ? 0 : race.line, .97 * (race.fast ?? 1)); else this.guide.mesh.visible = false;
-    if (mode === 'ride') this.ride(dt, me, race); else if (mode === 'orbit') this.orbitCam(dt, me); else if (mode === 'replay') this.replayCam(dt, me, race); else this.tv(dt, me);
-    { const w = innerWidth, h = innerHeight, ox = mode === 'orbit' ? -w * .19 : 0, oy = mode === 'ride' ? (store.set.cam < 2 ? h * .085 : 0) : mode === 'orbit' ? h * .05 : 0; this.cam.setViewOffset(w, h, ox, oy, w, h); }
-    this.drops.mesh.visible = hide && this.rainAmt > .05; this.drops.asp.value = this.cam.aspect; if (this.rainAmt > .02) { const c = this.cam.position, l = this.lc || (this.lc = c.clone()); let vx = (c.x - l.x) / dt, vz = (c.z - l.z) / dt; if (vx * vx + vz * vz > 2e4) vx = vz = 0; l.copy(c); this.rvx = lerp(this.rvx || 0, vx, .15); this.rvz = lerp(this.rvz || 0, vz, .15); this.rain.o.x += vx * dt * 0; this.rain.update(dt, this.rvx, this.rvz); }
-    U.uSpeed.value = lerp(U.uSpeed.value, mode === 'ride' ? me.vx : me.vx * .5, .2); if (!dry) this.r.render(this.scene, this.cam);
+    this.fx.update(dt);
+    if (mode === 'ride' && race.line) this.guide.update(me, race.refLap, race.auto ? 0 : race.line, 0.97 * (race.fast ?? 1));
+    else this.guide.mesh.visible = false;
+    if (mode === 'ride') this.ride(dt, me, race);
+    else if (mode === 'orbit') this.orbitCam(dt, me);
+    else if (mode === 'replay') this.replayCam(dt, me, race);
+    else this.tv(dt, me);
+    {
+      const w = innerWidth,
+        h = innerHeight,
+        ox = mode === 'orbit' ? -w * 0.19 : 0,
+        oy = mode === 'ride' ? (store.set.cam < 2 ? h * 0.085 : 0) : mode === 'orbit' ? h * 0.05 : 0;
+      this.cam.setViewOffset(w, h, ox, oy, w, h);
+    }
+    this.drops.mesh.visible = hide && this.rainAmt > 0.05;
+    this.drops.asp.value = this.cam.aspect;
+    if (this.rainAmt > 0.02) {
+      const c = this.cam.position,
+        l = this.lc || (this.lc = c.clone());
+      let vx = (c.x - l.x) / dt,
+        vz = (c.z - l.z) / dt;
+      if (vx * vx + vz * vz > 2e4) vx = vz = 0;
+      l.copy(c);
+      this.rvx = lerp(this.rvx || 0, vx, 0.15);
+      this.rvz = lerp(this.rvz || 0, vz, 0.15);
+      this.rain.o.x += vx * dt * 0;
+      this.rain.update(dt, this.rvx, this.rvz);
+    }
+    U.uSpeed.value = lerp(U.uSpeed.value, mode === 'ride' ? me.vx : me.vx * 0.5, 0.2);
+    if (!dry) this.r.render(this.scene, this.cam);
   }
   // where the ghost was at this point of the lap: seconds ahead (+) or behind (-)
-  ghostGap(race) { const g = this.ghost, me = race.me; if (!g || me.lap < 1 || me.b.crashed) return null; if (!g.s) { let i = -1, base = 0, last = 0; const L = this.track.len; g.s = g.a.map((q, n) => { const p = this.track.project(q[0], q[1], i, {}); i = p.i; if (n && p.s - last < -L / 2) base += L; if (!n && p.s > L / 2) base = -L; last = p.s; return p.s + base; }); } const s = me.prog - (me.lap - 1) * this.track.len, S = g.s; let k = this.gk || 0; if (k >= S.length || S[k] > s) k = 0; while (k < S.length - 2 && S[k + 1] < s) k++; this.gk = k; const f = (s - S[k]) / Math.max(.1, S[k + 1] - S[k]); return race.t - me.lapStart - (k + clamp(f, 0, 1)) * .1; }
-  playGhost(race, dt) { const g = this.ghost, a = g.a, u = (race.t - race.me.lapStart) * 10, i = Math.floor(u), f = u - i, v = this.ghostV; if (race.me.lap < 1 || i < 0 || i >= a.length - 1) { v.g.visible = false; return; } const A = a[i], B = a[i + 1], L = k => A[k] + (B[k] - A[k]) * f; let dp = B[3] - A[3]; dp = atan2(sin(dp), cos(dp)); const o = this.gb || (this.gb = { brk: 0, thr: 1, delta: 0, squat: 0, heave: 0, slope: 0, bank: 0 }); o.x = L(0); o.z = L(1); o.y = L(2); o.psi = A[3] + dp * f; o.phi = o.phiT = L(4); o.vx = L(5); o.pitch = L(6); o.w = o.vx / .325; const d = hypot(o.x - race.me.b.x, o.z - race.me.b.z); v.g.visible = d > 3.2 && d < 500; v.sh.visible = false; if (v.g.visible) v.update(o, dt, o.y); }
-  effects(r, dt) {
-    const b = r.b, c = cos(b.psi), s = sin(b.psi), v = b.vx, F = this.fx, y = b.y; const rx = b.x - c * .715, rz = b.z - s * .715, fx = b.x + c * .735, fz = b.z + s * .735, road = b.surf <= 2;
-    if (b.crashed) { this.skids.mark(r.id * 2, 0, 0, 0, 0, 0, 0, 0); if (b.cv > 4) { if (road) for (let i = 0; i < 2; i++) F.add(b.x + (Math.random() - .5), y + .05, b.z + (Math.random() - .5), cos(b.cpsi) * b.cv * .6 + (Math.random() - .5) * 5, 1 + Math.random() * 3.5, sin(b.cpsi) * b.cv * .6 + (Math.random() - .5) * 5, .035, 0, .5, 1, 1, 1, 2); else this.dust(b.x, y, b.z, b, .9); } return; }
-    if (b.thr < .12 && b.rpm > 9500 && v > 18 && Math.random() < dt * (b.shiftT > 0 ? 22 : 3.2)) { const m = r.view.g.matrix.elements, P = (X, Y, Z, z) => F.add(m[0] * X + m[4] * Y + m[8] * Z + m[12] - c * v * .96 * dt, m[1] * X + m[5] * Y + m[9] * Z + m[13], m[2] * X + m[6] * Y + m[10] * Z + m[14] - s * v * .96 * dt, c * v * .96, .1, s * v * .96, z, .5, .032 + Math.random() * .022, 1, 1, 1, 3); P(-.95, .93, .05, .13); if (Math.random() < .6) P(-.48, .30, .18, .10); }
-    const slideR = clamp((b.usedR - 1.0) * .8, 0, 1) * clamp(v / 8, 0, 1), slideF = clamp((b.usedF - 1.05) * .8, 0, 1) * clamp(v / 8, 0, 1); this.skids.mark(r.id * 2, rx, y + .008, rz, -s, c, .075, road && this.wet < .4 ? slideR * .7 : 0); this.skids.mark(r.id * 2 + 1, fx, y + .008, fz, -s, c, .045, road && this.wet < .4 ? slideF * .7 : 0);
-    if (road && this.wet < .4 && (slideR > .35 || slideF > .5) && Math.random() < dt * 40) F.add(rx, y + .1, rz, c * v * .25, .5, s * v * .25, .25, 1.9, .7, .8, .8, .82, .22 * max(slideR, slideF)); if (!road && v > 6 && Math.random() < dt * 60) this.dust(rx, y, rz, b, clamp(v / 30, .2, 1));
-    if (this.wet > .15 && road && v > 14 && Math.random() < dt * (r.me ? 45 : 70) * this.wet) F.add(rx - c * .3, y + .15, rz - s * .3, c * v * .55 + (Math.random() - .5) * 2, 1.4, s * v * .55 + (Math.random() - .5) * 2, .3, 2.6, .5, .85, .88, .92, .12 * clamp(v / 40, .3, 1));
-    if (r.me && abs(b.phi) > 1.06 && v > 18 && Math.random() < dt * 14) { const g = sign(b.phi); F.add(b.x - s * g * .55, y + .02, b.z + c * g * .55, c * v * .5, 1, s * v * .5, .02, 0, .25, 1, 1, 1, 2); }
+  ghostGap(race) {
+    const g = this.ghost,
+      me = race.me;
+    if (!g || me.lap < 1 || me.b.crashed) return null;
+    if (!g.s) {
+      let i = -1,
+        base = 0,
+        last = 0;
+      const L = this.track.len;
+      g.s = g.a.map((q, n) => {
+        const p = this.track.project(q[0], q[1], i, {});
+        i = p.i;
+        if (n && p.s - last < -L / 2) base += L;
+        if (!n && p.s > L / 2) base = -L;
+        last = p.s;
+        return p.s + base;
+      });
+    }
+    const s = me.prog - (me.lap - 1) * this.track.len,
+      S = g.s;
+    let k = this.gk || 0;
+    if (k >= S.length || S[k] > s) k = 0;
+    while (k < S.length - 2 && S[k + 1] < s) k++;
+    this.gk = k;
+    const f = (s - S[k]) / Math.max(0.1, S[k + 1] - S[k]);
+    return race.t - me.lapStart - (k + clamp(f, 0, 1)) * 0.1;
   }
-  dust(x, y, z, b, k) { const g = b.surf === 4; this.fx.add(x + (Math.random() - .5) * .3, y + .1, z + (Math.random() - .5) * .3, cos(b.psi) * b.vx * .3, 1 + Math.random(), sin(b.psi) * b.vx * .3, .35, 2.4, .9, g ? .74 : .5, g ? .64 : .46, g ? .48 : .30, .38 * k); }
+  playGhost(race, dt) {
+    const g = this.ghost,
+      a = g.a,
+      u = (race.t - race.me.lapStart) * 10,
+      i = Math.floor(u),
+      f = u - i,
+      v = this.ghostV;
+    if (race.me.lap < 1 || i < 0 || i >= a.length - 1) {
+      v.g.visible = false;
+      return;
+    }
+    const A = a[i],
+      B = a[i + 1],
+      L = k => A[k] + (B[k] - A[k]) * f;
+    let dp = B[3] - A[3];
+    dp = atan2(sin(dp), cos(dp));
+    const o = this.gb || (this.gb = { brk: 0, thr: 1, delta: 0, squat: 0, heave: 0, slope: 0, bank: 0 });
+    o.x = L(0);
+    o.z = L(1);
+    o.y = L(2);
+    o.psi = A[3] + dp * f;
+    o.phi = o.phiT = L(4);
+    o.vx = L(5);
+    o.pitch = L(6);
+    o.w = o.vx / 0.325;
+    const d = hypot(o.x - race.me.b.x, o.z - race.me.b.z);
+    v.g.visible = d > 3.2 && d < 500;
+    v.sh.visible = false;
+    if (v.g.visible) v.update(o, dt, o.y);
+  }
+  effects(r, dt) {
+    const b = r.b,
+      c = cos(b.psi),
+      s = sin(b.psi),
+      v = b.vx,
+      F = this.fx,
+      y = b.y;
+    const rx = b.x - c * 0.715,
+      rz = b.z - s * 0.715,
+      fx = b.x + c * 0.735,
+      fz = b.z + s * 0.735,
+      road = b.surf <= 2;
+    if (b.crashed) {
+      this.skids.mark(r.id * 2, 0, 0, 0, 0, 0, 0, 0);
+      if (b.cv > 4) {
+        if (road)
+          for (let i = 0; i < 2; i++)
+            F.add(
+              b.x + (Math.random() - 0.5),
+              y + 0.05,
+              b.z + (Math.random() - 0.5),
+              cos(b.cpsi) * b.cv * 0.6 + (Math.random() - 0.5) * 5,
+              1 + Math.random() * 3.5,
+              sin(b.cpsi) * b.cv * 0.6 + (Math.random() - 0.5) * 5,
+              0.035,
+              0,
+              0.5,
+              1,
+              1,
+              1,
+              2,
+            );
+        else this.dust(b.x, y, b.z, b, 0.9);
+      }
+      return;
+    }
+    if (b.thr < 0.12 && b.rpm > 9500 && v > 18 && Math.random() < dt * (b.shiftT > 0 ? 22 : 3.2)) {
+      const m = r.view.g.matrix.elements,
+        P = (X, Y, Z, z) =>
+          F.add(
+            m[0] * X + m[4] * Y + m[8] * Z + m[12] - c * v * 0.96 * dt,
+            m[1] * X + m[5] * Y + m[9] * Z + m[13],
+            m[2] * X + m[6] * Y + m[10] * Z + m[14] - s * v * 0.96 * dt,
+            c * v * 0.96,
+            0.1,
+            s * v * 0.96,
+            z,
+            0.5,
+            0.032 + Math.random() * 0.022,
+            1,
+            1,
+            1,
+            3,
+          );
+      P(-0.95, 0.93, 0.05, 0.13);
+      if (Math.random() < 0.6) P(-0.48, 0.3, 0.18, 0.1);
+    }
+    const slideR = clamp((b.usedR - 1.0) * 0.8, 0, 1) * clamp(v / 8, 0, 1),
+      slideF = clamp((b.usedF - 1.05) * 0.8, 0, 1) * clamp(v / 8, 0, 1);
+    this.skids.mark(r.id * 2, rx, y + 0.008, rz, -s, c, 0.075, road && this.wet < 0.4 ? slideR * 0.7 : 0);
+    this.skids.mark(r.id * 2 + 1, fx, y + 0.008, fz, -s, c, 0.045, road && this.wet < 0.4 ? slideF * 0.7 : 0);
+    if (road && this.wet < 0.4 && (slideR > 0.35 || slideF > 0.5) && Math.random() < dt * 40)
+      F.add(rx, y + 0.1, rz, c * v * 0.25, 0.5, s * v * 0.25, 0.25, 1.9, 0.7, 0.8, 0.8, 0.82, 0.22 * max(slideR, slideF));
+    if (!road && v > 6 && Math.random() < dt * 60) this.dust(rx, y, rz, b, clamp(v / 30, 0.2, 1));
+    if (this.wet > 0.15 && road && v > 14 && Math.random() < dt * (r.me ? 45 : 70) * this.wet)
+      F.add(
+        rx - c * 0.3,
+        y + 0.15,
+        rz - s * 0.3,
+        c * v * 0.55 + (Math.random() - 0.5) * 2,
+        1.4,
+        s * v * 0.55 + (Math.random() - 0.5) * 2,
+        0.3,
+        2.6,
+        0.5,
+        0.85,
+        0.88,
+        0.92,
+        0.12 * clamp(v / 40, 0.3, 1),
+      );
+    if (r.me && abs(b.phi) > 1.06 && v > 18 && Math.random() < dt * 14) {
+      const g = sign(b.phi);
+      F.add(b.x - s * g * 0.55, y + 0.02, b.z + c * g * 0.55, c * v * 0.5, 1, s * v * 0.5, 0.02, 0, 0.25, 1, 1, 1, 2);
+    }
+  }
+  dust(x, y, z, b, k) {
+    const g = b.surf === 4;
+    this.fx.add(
+      x + (Math.random() - 0.5) * 0.3,
+      y + 0.1,
+      z + (Math.random() - 0.5) * 0.3,
+      cos(b.psi) * b.vx * 0.3,
+      1 + Math.random(),
+      sin(b.psi) * b.vx * 0.3,
+      0.35,
+      2.4,
+      0.9,
+      g ? 0.74 : 0.5,
+      g ? 0.64 : 0.46,
+      g ? 0.48 : 0.3,
+      0.38 * k,
+    );
+  }
   ride(dt, b, race) {
-    const m = this.sm, C = this.cam, k = r => 1 - exp(-dt * r), v = b.vx, mode = b.crashed ? 1 : this.camMode ?? store.set.cam, tr = this.track; if (this.snap) { m.yaw = b.psi; m.roll = 0; m.y = b.y; m.pitch = 0; m.lx = m.lz = 0; this.snap = false; m.fov = 60; } const hd = b.crashed ? b.cpsi : b.psi; let dy = atan2(sin(hd - m.yaw), cos(hd - m.yaw)); const slip = b.crashed ? 0 : atan2(b.vy, max(v, 6)); dy += slip * .7; m.yaw += dy * k(b.crashed ? 1.5 : mode < 2 ? 7.5 : 26); m.y += (b.y - m.y) * k(24); m.sl = lerp(m.sl || 0, b.slope, k(7)); const w = clamp(v / 92, 0, 1); m.shake = lerp(m.shake, (b.surf === 1 ? .5 : b.surf >= 3 ? 1 : 0) * clamp(v / 25, 0, 1) + (b.crashed ? .3 : 0), k(12)); const sh = m.shake * .035 + w * w * .007, t = U.uTime.value, jx = (sin(t * 71) + sin(t * 43.7)) * sh, jy = (sin(t * 63) + sin(t * 97.3)) * sh; m.ax = lerp(m.ax || 0, clamp(b.ax / 12, -1.3, 1.1), k(5));
-    const c = cos(m.yaw), s = sin(m.yaw), lk = b.lookYaw || 0;
-    if (mode < 2) { const D = (mode ? 5.6 : 3.75) + m.ax * .28 + w * .35, H = (mode ? 2.05 : 1.48); m.lat = lerp(m.lat || 0, b.crashed ? 0 : sin(b.phi) * .38, k(6)); const x = b.x - c * D - s * m.lat, z = b.z - s * D + c * m.lat; let y = m.y - m.sl * D * .85 + H; const p = tr.project(x, z, b.i, this._p || (this._p = {})); y = max(y, tr.heightAt(p.s, p.d) + .6); C.position.set(x, y + jy, z); m.lk = lerp(m.lk || 0, lk * .35, k(3)); const ya = m.yaw + m.lk, L = 9; C.up.set(0, 1, 0); C.lookAt(b.x + cos(ya) * L + jx, m.y + m.sl * L + (mode ? .75 : .82), b.z + sin(ya) * L); m.roll = lerp(m.roll, b.crashed ? 0 : b.phi * (mode ? .16 : .24) * [0, 1, 1.9][store.set.tilt], k(6)); C.rotateZ(-m.roll); m.fov = lerp(m.fov, 56 + 17 * w + (b.thr > .9 ? 1.5 : 0), k(3));
-      if (race.intro && race.phase === 'grid' && race.count < race.intro + 1.3) { // a sweep from the front wheel round to the riding view while the grid settles
-        const u = clamp(race.count / (race.intro + 1.3), 0, 1), e = u * u * (3 - 2 * u), a = m.yaw + .42 + (PI - .42) * e, R = 3.1 + (D - 3.1) * e, V = this._i || (this._i = new T.Vector3()); V.set(b.x + cos(a) * R, m.y + .62 + (H - .62) * e, b.z + sin(a) * R); C.position.lerpVectors(V, C.position, e ** 3); C.up.set(0, 1, 0); V.set(b.x + cos(m.yaw) * L * e ** 2, m.y + .74 + .08 * e, b.z + sin(m.yaw) * L * e ** 2); C.lookAt(V); } }
-    else { // on the bike: the rider's own eyes, or the nose of the fairing
-      const h = mode === 2, view = race.me.view, M = view.g.matrix, V = this._v || (this._v = new T.Vector3()); if (h) { const p = view.pose.m, q = this._h || (this._h = new Float32Array(3)); if (this.snap2 !== race) { q[0] = p[108]; q[1] = p[109]; q[2] = p[110]; this.snap2 = race; } for (let i = 0; i < 3; i++) q[i] = lerp(q[i], p[108 + i], k(14)); V.set(min(q[0] + .07, .06), max(q[1] + .13, 1.27), q[2] * .55); view.dashboard(b, dt, store.set.units === 'mph', fmt(race.t - race.me.lapStart, 1)); } else { V.set(.64, 1.20, 0); view.plain(); } V.applyMatrix4(M); C.position.set(V.x + jx * .3, V.y + jy * .3, V.z);
-      m.lk = lerp(m.lk || 0, lk * (h ? .55 : .3), k(4)); const ya = b.psi + m.lk; m.pt = lerp(m.pt || 0, b.pitch, k(12)); C.up.set(0, 1, 0); C.lookAt(C.position.x + cos(ya) * 10, C.position.y + b.slope * 10 - (h ? 1.0 : .7) + m.ax * .35 + sin(m.pt) * 7, C.position.z + sin(ya) * 10); m.roll = lerp(m.roll, b.phi * (h ? [.18, .60, .85] : [.45, .92, 1])[store.set.tilt], k(16)); C.rotateZ(-m.roll); m.fov = lerp(m.fov, (h ? 64 : 62) + 14 * w, k(3)); }
-    if (abs(C.fov - m.fov) > .05) { C.fov = m.fov; C.updateProjectionMatrix(); }
+    const m = this.sm,
+      C = this.cam,
+      k = r => 1 - exp(-dt * r),
+      v = b.vx,
+      mode = b.crashed ? 1 : (this.camMode ?? store.set.cam),
+      tr = this.track;
+    if (this.snap) {
+      m.yaw = b.psi;
+      m.roll = 0;
+      m.y = b.y;
+      m.pitch = 0;
+      m.lx = m.lz = 0;
+      this.snap = false;
+      m.fov = 60;
+    }
+    const hd = b.crashed ? b.cpsi : b.psi;
+    let dy = atan2(sin(hd - m.yaw), cos(hd - m.yaw));
+    const slip = b.crashed ? 0 : atan2(b.vy, max(v, 6));
+    dy += slip * 0.7;
+    m.yaw += dy * k(b.crashed ? 1.5 : mode < 2 ? 7.5 : 26);
+    m.y += (b.y - m.y) * k(24);
+    m.sl = lerp(m.sl || 0, b.slope, k(7));
+    const w = clamp(v / 92, 0, 1);
+    m.shake = lerp(m.shake, (b.surf === 1 ? 0.5 : b.surf >= 3 ? 1 : 0) * clamp(v / 25, 0, 1) + (b.crashed ? 0.3 : 0), k(12));
+    const sh = m.shake * 0.035 + w * w * 0.007,
+      t = U.uTime.value,
+      jx = (sin(t * 71) + sin(t * 43.7)) * sh,
+      jy = (sin(t * 63) + sin(t * 97.3)) * sh;
+    m.ax = lerp(m.ax || 0, clamp(b.ax / 12, -1.3, 1.1), k(5));
+    const c = cos(m.yaw),
+      s = sin(m.yaw),
+      lk = b.lookYaw || 0;
+    if (mode < 2) {
+      const D = (mode ? 5.6 : 3.75) + m.ax * 0.28 + w * 0.35,
+        H = mode ? 2.05 : 1.48;
+      m.lat = lerp(m.lat || 0, b.crashed ? 0 : sin(b.phi) * 0.38, k(6));
+      const x = b.x - c * D - s * m.lat,
+        z = b.z - s * D + c * m.lat;
+      let y = m.y - m.sl * D * 0.85 + H;
+      const p = tr.project(x, z, b.i, this._p || (this._p = {}));
+      y = max(y, tr.heightAt(p.s, p.d) + 0.6);
+      C.position.set(x, y + jy, z);
+      m.lk = lerp(m.lk || 0, lk * 0.35, k(3));
+      const ya = m.yaw + m.lk,
+        L = 9;
+      C.up.set(0, 1, 0);
+      C.lookAt(b.x + cos(ya) * L + jx, m.y + m.sl * L + (mode ? 0.75 : 0.82), b.z + sin(ya) * L);
+      m.roll = lerp(m.roll, b.crashed ? 0 : b.phi * (mode ? 0.16 : 0.24) * [0, 1, 1.9][store.set.tilt], k(6));
+      C.rotateZ(-m.roll);
+      m.fov = lerp(m.fov, 56 + 17 * w + (b.thr > 0.9 ? 1.5 : 0), k(3));
+      if (race.intro && race.phase === 'grid' && race.count < race.intro + 1.3) {
+        // a sweep from the front wheel round to the riding view while the grid settles
+        const u = clamp(race.count / (race.intro + 1.3), 0, 1),
+          e = u * u * (3 - 2 * u),
+          a = m.yaw + 0.42 + (PI - 0.42) * e,
+          R = 3.1 + (D - 3.1) * e,
+          V = this._i || (this._i = new T.Vector3());
+        V.set(b.x + cos(a) * R, m.y + 0.62 + (H - 0.62) * e, b.z + sin(a) * R);
+        C.position.lerpVectors(V, C.position, e ** 3);
+        C.up.set(0, 1, 0);
+        V.set(b.x + cos(m.yaw) * L * e ** 2, m.y + 0.74 + 0.08 * e, b.z + sin(m.yaw) * L * e ** 2);
+        C.lookAt(V);
+      }
+    } else {
+      // on the bike: the rider's own eyes, or the nose of the fairing
+      const h = mode === 2,
+        view = race.me.view,
+        M = view.g.matrix,
+        V = this._v || (this._v = new T.Vector3());
+      if (h) {
+        const p = view.pose.m,
+          q = this._h || (this._h = new Float32Array(3));
+        if (this.snap2 !== race) {
+          q[0] = p[108];
+          q[1] = p[109];
+          q[2] = p[110];
+          this.snap2 = race;
+        }
+        for (let i = 0; i < 3; i++) q[i] = lerp(q[i], p[108 + i], k(14));
+        V.set(min(q[0] + 0.07, 0.06), max(q[1] + 0.13, 1.27), q[2] * 0.55);
+        view.dashboard(b, dt, store.set.units === 'mph', fmt(race.t - race.me.lapStart, 1));
+      } else {
+        V.set(0.64, 1.2, 0);
+        view.plain();
+      }
+      V.applyMatrix4(M);
+      C.position.set(V.x + jx * 0.3, V.y + jy * 0.3, V.z);
+      m.lk = lerp(m.lk || 0, lk * (h ? 0.55 : 0.3), k(4));
+      const ya = b.psi + m.lk;
+      m.pt = lerp(m.pt || 0, b.pitch, k(12));
+      C.up.set(0, 1, 0);
+      C.lookAt(
+        C.position.x + cos(ya) * 10,
+        C.position.y + b.slope * 10 - (h ? 1.0 : 0.7) + m.ax * 0.35 + sin(m.pt) * 7,
+        C.position.z + sin(ya) * 10,
+      );
+      m.roll = lerp(m.roll, b.phi * (h ? [0.18, 0.6, 0.85] : [0.45, 0.92, 1])[store.set.tilt], k(16));
+      C.rotateZ(-m.roll);
+      m.fov = lerp(m.fov, (h ? 64 : 62) + 14 * w, k(3));
+    }
+    if (abs(C.fov - m.fov) > 0.05) {
+      C.fov = m.fov;
+      C.updateProjectionMatrix();
+    }
   }
   // replay: a small director that mixes trackside, onboard, bike-to-bike and aerial shots
   replayCam(dt, b, race) {
-    const D = this.dir || (this.dir = { kind: 'tv', t: 0 }), C = this.cam; D.t -= dt; const want = race.shot || 'auto'; if (want !== 'auto') { if (D.kind !== want) { D.kind = want; this.snap = true; } } else if (D.t <= 0 || D.who !== race.me || b.crashed && D.kind !== 'tv' && D.kind !== 'heli') { const r = Math.random(), was = D.kind; D.kind = b.crashed ? 'heli' : was !== 'tv' ? 'tv' : r < .5 ? 'tv' : r < .66 ? 'front' : r < .82 ? 'nose' : 'heli'; D.t = D.kind === 'tv' ? 11 : 5.5; if (D.kind !== was || D.who !== race.me) this.snap = true; D.who = race.me; }
-    const k = r => 1 - exp(-dt * r); if (D.kind === 'tv') { this.camMode = undefined; this.tv(dt, b); return; } if (D.kind === 'nose' || D.kind === 'chase') { this.camMode = D.kind === 'nose' ? 3 : 1; this.ride(dt, b, race); this.camMode = undefined; return; }
-    if (D.kind === 'free') { // the viewer's own camera: drag to go round, pinch to come closer
-      const f = race.free, R = f.d * cos(f.p), a = b.psi + f.a, q = b.crashed && b.rider ? b.rider : b; C.position.set(q.x + cos(a) * R, b.y + .62 + f.d * sin(f.p), q.z + sin(a) * R); const p = this.track.project(C.position.x, C.position.z, b.i, this._p || (this._p = {})); C.position.y = max(C.position.y, this.track.heightAt(p.s, p.d) + .12); C.up.set(0, 1, 0); C.lookAt(q.x, b.y + .62, q.z); if (C.fov !== 42) { C.fov = 42; C.updateProjectionMatrix(); } return; }
-    const m = this.sm; if (this.snap) { m.yaw = b.crashed ? b.cpsi : b.psi; m.y = b.y; this.snap = false; } const h = b.crashed ? b.cpsi : b.psi; m.yaw += atan2(sin(h - m.yaw), cos(h - m.yaw)) * k(D.kind === 'heli' ? 1.2 : 9); m.y += (b.y - m.y) * k(8); const c = cos(m.yaw), s = sin(m.yaw), t = U.uTime.value; C.up.set(0, 1, 0);
-    if (D.kind === 'heli') { C.position.set(b.x - c * 17 + sin(t * .4) * .5, m.y + 10.5, b.z - s * 17); C.lookAt(b.x + c * 5, m.y + .5, b.z + s * 5); m.fov = 36; } else { const a = .28 * sin(t * .35) + .1; C.position.set(b.x + cos(m.yaw + a) * 4.3, m.y + .85 + sin(t * 37) * .006, b.z + sin(m.yaw + a) * 4.3); C.lookAt(b.x, m.y + .72, b.z); C.rotateZ(b.phi * .10); m.fov = 46; }
-    const p = this.track.project(C.position.x, C.position.z, b.i, this._p || (this._p = {})); C.position.y = max(C.position.y, this.track.heightAt(p.s, p.d) + .45); if (C.fov !== m.fov) { C.fov = m.fov; C.updateProjectionMatrix(); }
+    const D = this.dir || (this.dir = { kind: 'tv', t: 0 }),
+      C = this.cam;
+    D.t -= dt;
+    const want = race.shot || 'auto';
+    if (want !== 'auto') {
+      if (D.kind !== want) {
+        D.kind = want;
+        this.snap = true;
+      }
+    } else if (D.t <= 0 || D.who !== race.me || (b.crashed && D.kind !== 'tv' && D.kind !== 'heli')) {
+      const r = Math.random(),
+        was = D.kind;
+      D.kind = b.crashed ? 'heli' : was !== 'tv' ? 'tv' : r < 0.5 ? 'tv' : r < 0.66 ? 'front' : r < 0.82 ? 'nose' : 'heli';
+      D.t = D.kind === 'tv' ? 11 : 5.5;
+      if (D.kind !== was || D.who !== race.me) this.snap = true;
+      D.who = race.me;
+    }
+    const k = r => 1 - exp(-dt * r);
+    if (D.kind === 'tv') {
+      this.camMode = undefined;
+      this.tv(dt, b);
+      return;
+    }
+    if (D.kind === 'nose' || D.kind === 'chase') {
+      this.camMode = D.kind === 'nose' ? 3 : 1;
+      this.ride(dt, b, race);
+      this.camMode = undefined;
+      return;
+    }
+    if (D.kind === 'free') {
+      // the viewer's own camera: drag to go round, pinch to come closer
+      const f = race.free,
+        R = f.d * cos(f.p),
+        a = b.psi + f.a,
+        q = b.crashed && b.rider ? b.rider : b;
+      C.position.set(q.x + cos(a) * R, b.y + 0.62 + f.d * sin(f.p), q.z + sin(a) * R);
+      const p = this.track.project(C.position.x, C.position.z, b.i, this._p || (this._p = {}));
+      C.position.y = max(C.position.y, this.track.heightAt(p.s, p.d) + 0.12);
+      C.up.set(0, 1, 0);
+      C.lookAt(q.x, b.y + 0.62, q.z);
+      if (C.fov !== 42) {
+        C.fov = 42;
+        C.updateProjectionMatrix();
+      }
+      return;
+    }
+    const m = this.sm;
+    if (this.snap) {
+      m.yaw = b.crashed ? b.cpsi : b.psi;
+      m.y = b.y;
+      this.snap = false;
+    }
+    const h = b.crashed ? b.cpsi : b.psi;
+    m.yaw += atan2(sin(h - m.yaw), cos(h - m.yaw)) * k(D.kind === 'heli' ? 1.2 : 9);
+    m.y += (b.y - m.y) * k(8);
+    const c = cos(m.yaw),
+      s = sin(m.yaw),
+      t = U.uTime.value;
+    C.up.set(0, 1, 0);
+    if (D.kind === 'heli') {
+      C.position.set(b.x - c * 17 + sin(t * 0.4) * 0.5, m.y + 10.5, b.z - s * 17);
+      C.lookAt(b.x + c * 5, m.y + 0.5, b.z + s * 5);
+      m.fov = 36;
+    } else {
+      const a = 0.28 * sin(t * 0.35) + 0.1;
+      C.position.set(b.x + cos(m.yaw + a) * 4.3, m.y + 0.85 + sin(t * 37) * 0.006, b.z + sin(m.yaw + a) * 4.3);
+      C.lookAt(b.x, m.y + 0.72, b.z);
+      C.rotateZ(b.phi * 0.1);
+      m.fov = 46;
+    }
+    const p = this.track.project(C.position.x, C.position.z, b.i, this._p || (this._p = {}));
+    C.position.y = max(C.position.y, this.track.heightAt(p.s, p.d) + 0.45);
+    if (C.fov !== m.fov) {
+      C.fov = m.fov;
+      C.updateProjectionMatrix();
+    }
   }
-  orbitCam(dt, b) { const C = this.cam; this.orbit += dt * .10; const a = this.orbit + b.psi + 2.45, D = 3.7; C.position.set(b.x + cos(a) * D, b.y + 1.12, b.z + sin(a) * D); C.up.set(0, 1, 0); C.lookAt(b.x, b.y + .62, b.z); const f = 44; if (C.fov !== f) { C.fov = f; C.updateProjectionMatrix(); } const w = innerWidth, h = innerHeight; }
-  tv(dt, b) { const C = this.cam, tr = this.track; if (!this.tvs || abs(((b.p.s - this.tvs.s) % tr.len + tr.len * 1.5) % tr.len - tr.len / 2) > 130 || this.tvid !== this.id) { const s = b.p.s + 95, k = tr.lerp(tr.k, s), sd = k > 0 ? -1 : 1, o = tr.at(s, sd * (tr.hw + min(8, tr.runoff(s, sd) - 1.5)), {}); this.tvs = { s: tr.wrap(s), x: o.x, y: o.y + 1.3 + Math.random() * 2.2, z: o.z }; this.tvid = this.id; } const t = this.tvs; C.position.set(t.x, t.y, t.z); C.up.set(0, 1, 0); C.lookAt(b.x + cos(b.psi) * b.vx * .06, b.y + .7, b.z + sin(b.psi) * b.vx * .06); const d = hypot(b.x - t.x, b.z - t.z), f = clamp(560 / max(d, 9), 9, 46); C.fov = lerp(C.fov, f, .12); C.updateProjectionMatrix(); }
+  orbitCam(dt, b) {
+    const C = this.cam;
+    this.orbit += dt * 0.1;
+    const a = this.orbit + b.psi + 2.45,
+      D = 3.7;
+    C.position.set(b.x + cos(a) * D, b.y + 1.12, b.z + sin(a) * D);
+    C.up.set(0, 1, 0);
+    C.lookAt(b.x, b.y + 0.62, b.z);
+    const f = 44;
+    if (C.fov !== f) {
+      C.fov = f;
+      C.updateProjectionMatrix();
+    }
+    const w = innerWidth,
+      h = innerHeight;
+  }
+  tv(dt, b) {
+    const C = this.cam,
+      tr = this.track;
+    if (
+      !this.tvs ||
+      abs(((((b.p.s - this.tvs.s) % tr.len) + tr.len * 1.5) % tr.len) - tr.len / 2) > 130 ||
+      this.tvid !== this.id
+    ) {
+      const s = b.p.s + 95,
+        k = tr.lerp(tr.k, s),
+        sd = k > 0 ? -1 : 1,
+        o = tr.at(s, sd * (tr.hw + min(8, tr.runoff(s, sd) - 1.5)), {});
+      this.tvs = { s: tr.wrap(s), x: o.x, y: o.y + 1.3 + Math.random() * 2.2, z: o.z };
+      this.tvid = this.id;
+    }
+    const t = this.tvs;
+    C.position.set(t.x, t.y, t.z);
+    C.up.set(0, 1, 0);
+    C.lookAt(b.x + cos(b.psi) * b.vx * 0.06, b.y + 0.7, b.z + sin(b.psi) * b.vx * 0.06);
+    const d = hypot(b.x - t.x, b.z - t.z),
+      f = clamp(560 / max(d, 9), 9, 46);
+    C.fov = lerp(C.fov, f, 0.12);
+    C.updateProjectionMatrix();
+  }
   // keep the frame rate: measure, then trade resolution for smoothness
   // Keeps the picture smooth: sharpness steps down when frames are missed, creeps back up when there is room, and remembers what
   // this phone can hold. Works from missed frames, not averages, so a 90 Hz screen gets even pacing too.
   // one sharp still of the current view
-  photo() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(Math.min(4, 2400 / w)); this.r.setSize(w, h, false); this.px = h * this.r.getPixelRatio(); this.r.render(this.scene, this.cam); return new Promise(ok => { this.r.domElement.toBlob(b => ok(b), 'image/jpeg', .93); this.resize(); }); }
+  photo() {
+    const w = innerWidth,
+      h = innerHeight;
+    this.r.setPixelRatio(Math.min(4, 2400 / w));
+    this.r.setSize(w, h, false);
+    this.px = h * this.r.getPixelRatio();
+    this.r.render(this.scene, this.cam);
+    return new Promise(ok => {
+      this.r.domElement.toBlob(b => ok(b), 'image/jpeg', 0.93);
+      this.resize();
+    });
+  }
   pace(ms) {
-    const q = this.q; if (store.set.gfx !== 'auto' || ms > 90) return; const N = 60, b = q.buf || (q.buf = new Float32Array(N)); b[q.n++] = ms; if (q.n < N) return; q.n = 0; let a = 0; for (const x of b) a += x / N; b.sort(); q.avg = a; q.hz = Math.min(q.hz, clamp(b[8], 6.5, 16.9));
-    let miss = 0; for (const x of b) if (x > q.hz * 1.45) miss++; miss /= N; if (b[54] - b[6] < 2.5 && a < 17.6) { miss = 0; q.hz = clamp(a, 6.5, 16.9); } q.miss = miss; let s = q.scale; q.hold = Math.max(0, q.hold - 1); const fast = q.hz < 14, floor = a > 19.5 ? .5 : fast ? .75 : .5;
-    if ((miss > .12 || a > 19.5) && s > floor) { if (++q.slow > 1 || a > 24) { q.top = s * .97; q.hold = 60; s = Math.max(floor, s * (a > 26 ? .82 : .9)); q.good = q.slow = 0; } } else { q.slow = 0; if (miss < .04 && s < 1 && ++q.good > 4) { q.good = 0; if (!q.hold || s * 1.06 < q.top) s *= 1.06; } }
-    s = clamp(s, .5, 1); if (abs(s - q.scale) > .02) { q.scale = s; store.scale = s; save(); this.resize(); }
+    const q = this.q;
+    if (store.set.gfx !== 'auto' || ms > 90) return;
+    const N = 60,
+      b = q.buf || (q.buf = new Float32Array(N));
+    b[q.n++] = ms;
+    if (q.n < N) return;
+    q.n = 0;
+    let a = 0;
+    for (const x of b) a += x / N;
+    b.sort();
+    q.avg = a;
+    q.hz = Math.min(q.hz, clamp(b[8], 6.5, 16.9));
+    let miss = 0;
+    for (const x of b) if (x > q.hz * 1.45) miss++;
+    miss /= N;
+    if (b[54] - b[6] < 2.5 && a < 17.6) {
+      miss = 0;
+      q.hz = clamp(a, 6.5, 16.9);
+    }
+    q.miss = miss;
+    let s = q.scale;
+    q.hold = Math.max(0, q.hold - 1);
+    const fast = q.hz < 14,
+      floor = a > 19.5 ? 0.5 : fast ? 0.75 : 0.5;
+    if ((miss > 0.12 || a > 19.5) && s > floor) {
+      if (++q.slow > 1 || a > 24) {
+        q.top = s * 0.97;
+        q.hold = 60;
+        s = Math.max(floor, s * (a > 26 ? 0.82 : 0.9));
+        q.good = q.slow = 0;
+      }
+    } else {
+      q.slow = 0;
+      if (miss < 0.04 && s < 1 && ++q.good > 4) {
+        q.good = 0;
+        if (!q.hold || s * 1.06 < q.top) s *= 1.06;
+      }
+    }
+    s = clamp(s, 0.5, 1);
+    if (abs(s - q.scale) > 0.02) {
+      q.scale = s;
+      store.scale = s;
+      save();
+      this.resize();
+    }
   }
 }

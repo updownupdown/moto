@@ -1,37 +1,349 @@
 // Smoke, dust, sparks, rubber marks and the braking line.
-import * as T from '../../vendor/three.min.js'; import { U, LIGHT, OUT } from './common.js';
+import * as T from '../../vendor/three.min.js';
+import { U, LIGHT, OUT } from './common.js';
 export class Particles {
-  constructor(n = 380) { this.n = n; this.i = 0; this.a = new Float32Array(n * 4); this.c = new Float32Array(n * 4); this.v = new Float32Array(n * 5); const g = this.geo = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3)); this.pa = new T.BufferAttribute(this.a, 4).setUsage(T.DynamicDrawUsage); this.pc = new T.BufferAttribute(this.c, 4).setUsage(T.DynamicDrawUsage); g.setAttribute('aP', this.pa); g.setAttribute('aC', this.pc); g.boundingSphere = new T.Sphere(new T.Vector3(), 1e9);
-    this.mesh = new T.Points(g, new T.ShaderMaterial({ uniforms: { ...U, uPx: { value: 400 } }, transparent: true, depthWrite: false, vertexShader: `attribute vec4 aP,aC; varying vec4 vC; uniform float uPx; void main(){ vC=aC; vec4 p=viewMatrix*vec4(aP.xyz,1.); gl_Position=projectionMatrix*p; gl_PointSize=min(uPx*aP.w/max(.4,-p.z),220.); if(aC.a<=0.) gl_Position=vec4(2.,2.,2.,1.); }`, fragmentShader: `precision highp float; ${LIGHT} varying vec4 vC; void main(){ vec2 q=gl_PointCoord-.5; float r=length(q)*2.; if(vC.a>2.5){ float s=pow(max(0.,1.-r),1.6); gl_FragColor=vec4(mix(vec3(3.2,.95,.18),vec3(2.4,2.5,3.2),smoothstep(.40,.95,s)),min(1.,s*1.3)); } else if(vC.a>1.5){ float s=smoothstep(1.,.0,r); gl_FragColor=vec4(vec3(1.,.62,.22)*2.5,s); } else { float s=smoothstep(1.,.15,r); vec3 c=vC.rgb*(uSunCol*.34+uSky*.75); gl_FragColor=vec4(c,vC.a*s); } ${OUT} }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 110; }
-  add(x, y, z, vx, vy, vz, size, grow, life, r, g, b, al) { const i = this.i = (this.i + 1) % this.n; this.a.set([x, y, z, size], i * 4); this.c.set([r, g, b, al], i * 4); this.v.set([vx, vy, vz, grow, life], i * 5); this['l' + i] = [life, al]; }
-  update(dt) { const { a, c, v } = this; for (let i = 0; i < this.n; i++) { if (c[i * 4 + 3] <= 0) continue; const L = this['l' + i]; L[0] -= dt; if (L[0] <= 0) { c[i * 4 + 3] = 0; continue; } const sp = L[1] > 1.5; a[i * 4] += v[i * 5] * dt; a[i * 4 + 1] += v[i * 5 + 1] * dt; a[i * 4 + 2] += v[i * 5 + 2] * dt; a[i * 4 + 3] += v[i * 5 + 3] * dt; if (sp) v[i * 5 + 1] -= 9.8 * dt; else { const f = Math.exp(-dt * 1.8); v[i * 5] *= f; v[i * 5 + 1] *= f; v[i * 5 + 2] *= f; c[i * 4 + 3] = L[1] * L[0] / v[i * 5 + 4]; } } this.pa.needsUpdate = this.pc.needsUpdate = true; }
-}
-export class Contacts { // soft darkening where the tyres and the belly meet the road
-  constructor(n = 13) { this.n = n; const g = new T.BufferGeometry(), q = new Float32Array(n * 36), ix = []; this.p = new Float32Array(n * 36); this.al = new Float32Array(n * 12); for (let i = 0; i < n * 3; i++) { q.set([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], i * 12); ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2); } this.pa = new T.BufferAttribute(this.p, 3).setUsage(T.DynamicDrawUsage); this.aa = new T.BufferAttribute(this.al, 1).setUsage(T.DynamicDrawUsage); g.setAttribute('position', this.pa); g.setAttribute('aA', this.aa); g.setAttribute('aQ', new T.BufferAttribute(q, 3)); g.setIndex(ix); this.mesh = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -18, vertexShader: `attribute float aA; attribute vec3 aQ; varying vec3 v; void main(){ v=vec3(aQ.xy,aA); gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`, fragmentShader: `varying vec3 v; void main(){ float r=clamp(1.-dot(v.xy,v.xy),0.,1.); gl_FragColor=vec4(.008,.009,.012,r*r*v.z); }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 7; }
-  begin() { this.k = 0; }
-  quad(x, y, z, c, s, sl, bk, L, W, a) { const k = this.k++; if (k >= this.n * 3) return; let o = k * 12; for (const [u, w] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { this.p[o++] = x + c * u * L - s * w * W; this.p[o++] = y + .012 + sl * u * L - bk * w * W * 0; this.p[o++] = z + s * u * L + c * w * W; } this.al.fill(a, k * 4, k * 4 + 4); }
-  bike(b) { const c = Math.cos(b.psi), s = Math.sin(b.psi), y = b.y, sl = b.slope || 0, up = Math.max(0, b.pitch), dn = Math.max(0, -b.pitch); this.quad(b.x + c * .735, y + sl * .735, b.z + s * .735, c, s, sl, 0, .30, .13, .8 * Math.max(0, 1 - up * 6)); this.quad(b.x - c * .715, y - sl * .715, b.z - s * .715, c, s, sl, 0, .32, .17, .85 * Math.max(0, 1 - dn * 6)); const h = Math.sin(b.phi) * .30; this.quad(b.x - s * h, y, b.z + c * h, c, s, sl, 0, .95, .42, .42); }
-  end() { this.al.fill(0, this.k * 4); this.pa.needsUpdate = this.aa.needsUpdate = true; }
-}
-export class Skids {
-  constructor(n = 900) { this.n = n; this.k = 0; this.p = new Float32Array(n * 12); this.al = new Float32Array(n * 4); const g = new T.BufferGeometry(); this.pa = new T.BufferAttribute(this.p, 3).setUsage(T.DynamicDrawUsage); this.aa = new T.BufferAttribute(this.al, 1).setUsage(T.DynamicDrawUsage); g.setAttribute('position', this.pa); g.setAttribute('aA', this.aa); const ix = new Uint16Array(n * 6); for (let i = 0; i < n; i++) ix.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2], i * 6); g.setIndex(new T.BufferAttribute(ix, 1)); this.mesh = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -10, vertexShader: `attribute float aA; varying float v; void main(){ v=aA; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`, fragmentShader: `varying float v; void main(){ gl_FragColor=vec4(.012,.012,.014,v); }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; this.last = new Map(); }
-  mark(id, x, y, z, rx, rz, w, a) { const L = this.last.get(id); if (a <= .02) { if (L) this.last.delete(id); return; } const cur = [x - rx * w, y, z - rz * w, x + rx * w, y, z + rz * w, a]; if (L) { const d = Math.hypot(x - (L[0] + L[3]) / 2, z - (L[2] + L[5]) / 2); if (d < .35) return; if (d < 6) { const i = this.k; this.k = (this.k + 1) % this.n; this.p.set([...L.slice(0, 6), ...cur.slice(0, 6)], i * 12); this.al.set([L[6], L[6], a, a], i * 4); this.pa.needsUpdate = this.aa.needsUpdate = true; } } this.last.set(id, cur); }
-  clear() { this.al.fill(0); this.aa.needsUpdate = true; this.last.clear(); }
-}
-export class Guide { // the line to follow, coloured by how your speed compares
-  constructor(track) { this.t = track; const N = this.N = 46; this.p = new Float32Array(N * 12); this.c = new Float32Array(N * 16); const g = new T.BufferGeometry(); this.pa = new T.BufferAttribute(this.p, 3).setUsage(T.DynamicDrawUsage); this.ca = new T.BufferAttribute(this.c, 4).setUsage(T.DynamicDrawUsage); g.setAttribute('position', this.pa); g.setAttribute('aC', this.ca); const ix = []; for (let i = 0; i < N; i++) ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2); g.setIndex(ix); this.mesh = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -16, vertexShader: `attribute vec4 aC; varying vec4 v; void main(){ v=aC; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`, fragmentShader: `varying vec4 v; void main(){ gl_FragColor=v; }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; }
-  update(b, ref, mode, grip = 1) { this.mesh.visible = mode > 0; if (!mode) return; const t = this.t, st = 4, o = {}, s0 = Math.ceil((b.p.s + 5) / st) * st, v = b.vx; for (let i = 0; i < this.N; i++) { const s = s0 + i * st, d = t.lerp(t.off, s), w = .13, k = i * 12; for (const [q, ds, dd] of [[0, 0, -w], [3, 0, w], [6, 2.5, -w], [9, 2.5, w]]) { t.at(s + ds, d + (ds ? t.lerp(t.off, s + ds) - d : 0) + dd, o); this.p[k + q] = o.x; this.p[k + q + 1] = o.y + .02; this.p[k + q + 2] = o.z; }
-      const vr = t.lerp(ref, s) * grip, dist = s - b.p.s, can = Math.sqrt(Math.max(0, v * v - 2 * 9.6 * Math.max(0, dist - v * .22))), x = Math.max(-1, Math.min(1, (can - vr) / 5 + .1)); let r = .15, g = .75, B = .35; if (x > 0) { r = .95; g = .62 - .55 * x; B = .05; } const al = (mode === 1 && x <= 0 ? 0 : .5) * Math.min(1, (this.N - i) / 14); for (let q = 0; q < 4; q++) { this.c[i * 16 + q * 4] = r; this.c[i * 16 + q * 4 + 1] = g; this.c[i * 16 + q * 4 + 2] = B; this.c[i * 16 + q * 4 + 3] = al; } } this.pa.needsUpdate = this.ca.needsUpdate = true; }
-}
-
-export class Drops { // rain on the visor: beads that land, sit, then get pushed outwards by the wind
-  constructor(n = 64) {
-    const p = new Float32Array(n * 12), q = new Float32Array(n * 8), ix = []; for (let i = 0; i < n; i++) { const a = [Math.random(), Math.random(), Math.random()]; for (let k = 0; k < 4; k++) { p.set(a, (i * 4 + k) * 3); q.set([k & 1 ? 1 : -1, k >> 1 ? 1 : -1], (i * 4 + k) * 2); } ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('aQ', new T.BufferAttribute(q, 2)); g.setIndex(ix); this.asp = { value: 2 };
-    this.mesh = new T.Mesh(g, new T.ShaderMaterial({ uniforms: { ...U, uAsp: this.asp }, transparent: true, depthWrite: false, depthTest: false, side: T.DoubleSide, vertexShader: `attribute vec2 aQ; uniform float uTime,uSpeed,uRain,uAsp; varying vec2 vQ; varying float vA,vS; float h(float x){ return fract(sin(x*127.1)*43758.5); }
-      void main(){ float rate=.16+position.z*.22, t=uTime*rate+position.x*7., c=floor(t), f=t-c; vec2 o=vec2(h(c+position.x*91.),h(c*1.7+position.y*57.))*2.-1.; float run=smoothstep(.45,1.,f); run*=run*(.15+uSpeed*.011); vec2 dir=normalize(o*vec2(1.,.8)+vec2(0.,.25)); vec2 q=o+dir*run*1.3; float sz=(.010+.024*pow(h(c+position.z*33.),2.6))*(1.-run*.4)*step(position.z*1.1,uRain+.12)*smoothstep(0.,.04,f); vec2 ax=dir, ay=vec2(-dir.y,dir.x); vec2 e=(ax*aQ.y*(1.+run*3.5)+ay*aQ.x)*sz; vQ=aQ; vS=position.x; vA=(1.-smoothstep(.85,1.,f))*smoothstep(.12,.5,length(o)); gl_Position=vec4(q+e*vec2(1./uAsp*2.,2.),0.,1.); }`,
-      fragmentShader: `precision highp float; ${LIGHT} varying vec2 vQ; varying float vA,vS; void main(){ float an=atan(vQ.y,vQ.x), r=dot(vQ,vQ)*(1.12+.13*sin(an*2.+vS*40.)+.09*sin(an*3.+vS*91.)); if(r>1.) discard; float y=vQ.y; vec3 c=mix(uHor*1.05,uGnd*.22,smoothstep(-.5,.55,y)); c+=uHor*.7*(1.-smoothstep(.0,.32,length(vQ-vec2(-.3,.35)))); float a=mix(.16,.62,smoothstep(.30,1.,r))*(1.-smoothstep(.82,1.,r)); gl_FragColor=vec4(c,a*vA); ${OUT} }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 140; this.mesh.visible = false;
+  constructor(n = 380) {
+    this.n = n;
+    this.i = 0;
+    this.a = new Float32Array(n * 4);
+    this.c = new Float32Array(n * 4);
+    this.v = new Float32Array(n * 5);
+    const g = (this.geo = new T.BufferGeometry());
+    g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3));
+    this.pa = new T.BufferAttribute(this.a, 4).setUsage(T.DynamicDrawUsage);
+    this.pc = new T.BufferAttribute(this.c, 4).setUsage(T.DynamicDrawUsage);
+    g.setAttribute('aP', this.pa);
+    g.setAttribute('aC', this.pc);
+    g.boundingSphere = new T.Sphere(new T.Vector3(), 1e9);
+    this.mesh = new T.Points(
+      g,
+      new T.ShaderMaterial({
+        uniforms: { ...U, uPx: { value: 400 } },
+        transparent: true,
+        depthWrite: false,
+        vertexShader: `attribute vec4 aP,aC; varying vec4 vC; uniform float uPx; void main(){ vC=aC; vec4 p=viewMatrix*vec4(aP.xyz,1.); gl_Position=projectionMatrix*p; gl_PointSize=min(uPx*aP.w/max(.4,-p.z),220.); if(aC.a<=0.) gl_Position=vec4(2.,2.,2.,1.); }`,
+        fragmentShader: `precision highp float; ${LIGHT} varying vec4 vC; void main(){ vec2 q=gl_PointCoord-.5; float r=length(q)*2.; if(vC.a>2.5){ float s=pow(max(0.,1.-r),1.6); gl_FragColor=vec4(mix(vec3(3.2,.95,.18),vec3(2.4,2.5,3.2),smoothstep(.40,.95,s)),min(1.,s*1.3)); } else if(vC.a>1.5){ float s=smoothstep(1.,.0,r); gl_FragColor=vec4(vec3(1.,.62,.22)*2.5,s); } else { float s=smoothstep(1.,.15,r); vec3 c=vC.rgb*(uSunCol*.34+uSky*.75); gl_FragColor=vec4(c,vC.a*s); } ${OUT} }`,
+      }),
+    );
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 110;
+  }
+  add(x, y, z, vx, vy, vz, size, grow, life, r, g, b, al) {
+    const i = (this.i = (this.i + 1) % this.n);
+    this.a.set([x, y, z, size], i * 4);
+    this.c.set([r, g, b, al], i * 4);
+    this.v.set([vx, vy, vz, grow, life], i * 5);
+    this['l' + i] = [life, al];
+  }
+  update(dt) {
+    const { a, c, v } = this;
+    for (let i = 0; i < this.n; i++) {
+      if (c[i * 4 + 3] <= 0) continue;
+      const L = this['l' + i];
+      L[0] -= dt;
+      if (L[0] <= 0) {
+        c[i * 4 + 3] = 0;
+        continue;
+      }
+      const sp = L[1] > 1.5;
+      a[i * 4] += v[i * 5] * dt;
+      a[i * 4 + 1] += v[i * 5 + 1] * dt;
+      a[i * 4 + 2] += v[i * 5 + 2] * dt;
+      a[i * 4 + 3] += v[i * 5 + 3] * dt;
+      if (sp) v[i * 5 + 1] -= 9.8 * dt;
+      else {
+        const f = Math.exp(-dt * 1.8);
+        v[i * 5] *= f;
+        v[i * 5 + 1] *= f;
+        v[i * 5 + 2] *= f;
+        c[i * 4 + 3] = (L[1] * L[0]) / v[i * 5 + 4];
+      }
+    }
+    this.pa.needsUpdate = this.pc.needsUpdate = true;
   }
 }
-export class Rain { // streaks in a box that travels with the camera
-  constructor(n = 520) { const p = new Float32Array(n * 12), q = new Float32Array(n * 8), ix = []; for (let i = 0; i < n; i++) { const a = [Math.random(), Math.random(), Math.random()]; for (let k = 0; k < 4; k++) { p.set(a, (i * 4 + k) * 3); q.set([k & 1 ? 1 : -1, k >> 1], (i * 4 + k) * 2); } ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('aQ', new T.BufferAttribute(q, 2)); g.setIndex(ix); this.v = new T.Vector3(); this.o = new T.Vector3(); this.mesh = new T.Mesh(g, new T.ShaderMaterial({ uniforms: { ...U, uV: { value: this.v }, uO: { value: this.o } }, transparent: true, depthWrite: false, side: T.DoubleSide, vertexShader: `attribute vec2 aQ; uniform vec3 uV,uO; varying float vA; void main(){ vec3 B=vec3(22.,12.,22.); vec3 p=mod(position*B-uO,B)-B*.5+cameraPosition; vec3 d=normalize(uV); vec3 e=p-d*aQ.y*(.30+length(uV)*.014); vec3 s=normalize(cross(d,p-cameraPosition)); float D=length(p-cameraPosition); e+=s*aQ.x*(.004+D*.0009); vA=(1.-aQ.y*.8)*smoothstep(.8,2.5,D)*(1.-smoothstep(8.,12.,D)); gl_Position=projectionMatrix*viewMatrix*vec4(e,1.); }`, fragmentShader: `precision highp float; ${LIGHT} varying float vA; void main(){ gl_FragColor=vec4(uHor*1.15+.08,vA*.34*uRain); ${OUT} }` })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 130; }
-  update(dt, vx, vz) { this.v.set(1.2 - vx, -10.5, .6 - vz); this.o.x -= 1.2 * dt; this.o.y += 10.5 * dt; this.o.z -= .6 * dt; } }
+export class Contacts {
+  // soft darkening where the tyres and the belly meet the road
+  constructor(n = 13) {
+    this.n = n;
+    const g = new T.BufferGeometry(),
+      q = new Float32Array(n * 36),
+      ix = [];
+    this.p = new Float32Array(n * 36);
+    this.al = new Float32Array(n * 12);
+    for (let i = 0; i < n * 3; i++) {
+      q.set([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], i * 12);
+      ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2);
+    }
+    this.pa = new T.BufferAttribute(this.p, 3).setUsage(T.DynamicDrawUsage);
+    this.aa = new T.BufferAttribute(this.al, 1).setUsage(T.DynamicDrawUsage);
+    g.setAttribute('position', this.pa);
+    g.setAttribute('aA', this.aa);
+    g.setAttribute('aQ', new T.BufferAttribute(q, 3));
+    g.setIndex(ix);
+    this.mesh = new T.Mesh(
+      g,
+      new T.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: T.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -6,
+        polygonOffsetUnits: -18,
+        vertexShader: `attribute float aA; attribute vec3 aQ; varying vec3 v; void main(){ v=vec3(aQ.xy,aA); gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
+        fragmentShader: `varying vec3 v; void main(){ float r=clamp(1.-dot(v.xy,v.xy),0.,1.); gl_FragColor=vec4(.008,.009,.012,r*r*v.z); }`,
+      }),
+    );
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 7;
+  }
+  begin() {
+    this.k = 0;
+  }
+  quad(x, y, z, c, s, sl, bk, L, W, a) {
+    const k = this.k++;
+    if (k >= this.n * 3) return;
+    let o = k * 12;
+    for (const [u, w] of [
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
+    ]) {
+      this.p[o++] = x + c * u * L - s * w * W;
+      this.p[o++] = y + 0.012 + sl * u * L - bk * w * W * 0;
+      this.p[o++] = z + s * u * L + c * w * W;
+    }
+    this.al.fill(a, k * 4, k * 4 + 4);
+  }
+  bike(b) {
+    const c = Math.cos(b.psi),
+      s = Math.sin(b.psi),
+      y = b.y,
+      sl = b.slope || 0,
+      up = Math.max(0, b.pitch),
+      dn = Math.max(0, -b.pitch);
+    this.quad(b.x + c * 0.735, y + sl * 0.735, b.z + s * 0.735, c, s, sl, 0, 0.3, 0.13, 0.8 * Math.max(0, 1 - up * 6));
+    this.quad(b.x - c * 0.715, y - sl * 0.715, b.z - s * 0.715, c, s, sl, 0, 0.32, 0.17, 0.85 * Math.max(0, 1 - dn * 6));
+    const h = Math.sin(b.phi) * 0.3;
+    this.quad(b.x - s * h, y, b.z + c * h, c, s, sl, 0, 0.95, 0.42, 0.42);
+  }
+  end() {
+    this.al.fill(0, this.k * 4);
+    this.pa.needsUpdate = this.aa.needsUpdate = true;
+  }
+}
+export class Skids {
+  constructor(n = 900) {
+    this.n = n;
+    this.k = 0;
+    this.p = new Float32Array(n * 12);
+    this.al = new Float32Array(n * 4);
+    const g = new T.BufferGeometry();
+    this.pa = new T.BufferAttribute(this.p, 3).setUsage(T.DynamicDrawUsage);
+    this.aa = new T.BufferAttribute(this.al, 1).setUsage(T.DynamicDrawUsage);
+    g.setAttribute('position', this.pa);
+    g.setAttribute('aA', this.aa);
+    const ix = new Uint16Array(n * 6);
+    for (let i = 0; i < n; i++) ix.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2], i * 6);
+    g.setIndex(new T.BufferAttribute(ix, 1));
+    this.mesh = new T.Mesh(
+      g,
+      new T.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: T.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -3,
+        polygonOffsetUnits: -10,
+        vertexShader: `attribute float aA; varying float v; void main(){ v=aA; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
+        fragmentShader: `varying float v; void main(){ gl_FragColor=vec4(.012,.012,.014,v); }`,
+      }),
+    );
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 4;
+    this.last = new Map();
+  }
+  mark(id, x, y, z, rx, rz, w, a) {
+    const L = this.last.get(id);
+    if (a <= 0.02) {
+      if (L) this.last.delete(id);
+      return;
+    }
+    const cur = [x - rx * w, y, z - rz * w, x + rx * w, y, z + rz * w, a];
+    if (L) {
+      const d = Math.hypot(x - (L[0] + L[3]) / 2, z - (L[2] + L[5]) / 2);
+      if (d < 0.35) return;
+      if (d < 6) {
+        const i = this.k;
+        this.k = (this.k + 1) % this.n;
+        this.p.set([...L.slice(0, 6), ...cur.slice(0, 6)], i * 12);
+        this.al.set([L[6], L[6], a, a], i * 4);
+        this.pa.needsUpdate = this.aa.needsUpdate = true;
+      }
+    }
+    this.last.set(id, cur);
+  }
+  clear() {
+    this.al.fill(0);
+    this.aa.needsUpdate = true;
+    this.last.clear();
+  }
+}
+export class Guide {
+  // the line to follow, coloured by how your speed compares
+  constructor(track) {
+    this.t = track;
+    const N = (this.N = 46);
+    this.p = new Float32Array(N * 12);
+    this.c = new Float32Array(N * 16);
+    const g = new T.BufferGeometry();
+    this.pa = new T.BufferAttribute(this.p, 3).setUsage(T.DynamicDrawUsage);
+    this.ca = new T.BufferAttribute(this.c, 4).setUsage(T.DynamicDrawUsage);
+    g.setAttribute('position', this.pa);
+    g.setAttribute('aC', this.ca);
+    const ix = [];
+    for (let i = 0; i < N; i++) ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2);
+    g.setIndex(ix);
+    this.mesh = new T.Mesh(
+      g,
+      new T.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: T.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -5,
+        polygonOffsetUnits: -16,
+        vertexShader: `attribute vec4 aC; varying vec4 v; void main(){ v=aC; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
+        fragmentShader: `varying vec4 v; void main(){ gl_FragColor=v; }`,
+      }),
+    );
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 6;
+  }
+  update(b, ref, mode, grip = 1) {
+    this.mesh.visible = mode > 0;
+    if (!mode) return;
+    const t = this.t,
+      st = 4,
+      o = {},
+      s0 = Math.ceil((b.p.s + 5) / st) * st,
+      v = b.vx;
+    for (let i = 0; i < this.N; i++) {
+      const s = s0 + i * st,
+        d = t.lerp(t.off, s),
+        w = 0.13,
+        k = i * 12;
+      for (const [q, ds, dd] of [
+        [0, 0, -w],
+        [3, 0, w],
+        [6, 2.5, -w],
+        [9, 2.5, w],
+      ]) {
+        t.at(s + ds, d + (ds ? t.lerp(t.off, s + ds) - d : 0) + dd, o);
+        this.p[k + q] = o.x;
+        this.p[k + q + 1] = o.y + 0.02;
+        this.p[k + q + 2] = o.z;
+      }
+      const vr = t.lerp(ref, s) * grip,
+        dist = s - b.p.s,
+        can = Math.sqrt(Math.max(0, v * v - 2 * 9.6 * Math.max(0, dist - v * 0.22))),
+        x = Math.max(-1, Math.min(1, (can - vr) / 5 + 0.1));
+      let r = 0.15,
+        g = 0.75,
+        B = 0.35;
+      if (x > 0) {
+        r = 0.95;
+        g = 0.62 - 0.55 * x;
+        B = 0.05;
+      }
+      const al = (mode === 1 && x <= 0 ? 0 : 0.5) * Math.min(1, (this.N - i) / 14);
+      for (let q = 0; q < 4; q++) {
+        this.c[i * 16 + q * 4] = r;
+        this.c[i * 16 + q * 4 + 1] = g;
+        this.c[i * 16 + q * 4 + 2] = B;
+        this.c[i * 16 + q * 4 + 3] = al;
+      }
+    }
+    this.pa.needsUpdate = this.ca.needsUpdate = true;
+  }
+}
+
+export class Drops {
+  // rain on the visor: beads that land, sit, then get pushed outwards by the wind
+  constructor(n = 64) {
+    const p = new Float32Array(n * 12),
+      q = new Float32Array(n * 8),
+      ix = [];
+    for (let i = 0; i < n; i++) {
+      const a = [Math.random(), Math.random(), Math.random()];
+      for (let k = 0; k < 4; k++) {
+        p.set(a, (i * 4 + k) * 3);
+        q.set([k & 1 ? 1 : -1, k >> 1 ? 1 : -1], (i * 4 + k) * 2);
+      }
+      ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2);
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(p, 3));
+    g.setAttribute('aQ', new T.BufferAttribute(q, 2));
+    g.setIndex(ix);
+    this.asp = { value: 2 };
+    this.mesh = new T.Mesh(
+      g,
+      new T.ShaderMaterial({
+        uniforms: { ...U, uAsp: this.asp },
+        transparent: true,
+        depthWrite: false,
+        depthTest: false,
+        side: T.DoubleSide,
+        vertexShader: `attribute vec2 aQ; uniform float uTime,uSpeed,uRain,uAsp; varying vec2 vQ; varying float vA,vS; float h(float x){ return fract(sin(x*127.1)*43758.5); }
+      void main(){ float rate=.16+position.z*.22, t=uTime*rate+position.x*7., c=floor(t), f=t-c; vec2 o=vec2(h(c+position.x*91.),h(c*1.7+position.y*57.))*2.-1.; float run=smoothstep(.45,1.,f); run*=run*(.15+uSpeed*.011); vec2 dir=normalize(o*vec2(1.,.8)+vec2(0.,.25)); vec2 q=o+dir*run*1.3; float sz=(.010+.024*pow(h(c+position.z*33.),2.6))*(1.-run*.4)*step(position.z*1.1,uRain+.12)*smoothstep(0.,.04,f); vec2 ax=dir, ay=vec2(-dir.y,dir.x); vec2 e=(ax*aQ.y*(1.+run*3.5)+ay*aQ.x)*sz; vQ=aQ; vS=position.x; vA=(1.-smoothstep(.85,1.,f))*smoothstep(.12,.5,length(o)); gl_Position=vec4(q+e*vec2(1./uAsp*2.,2.),0.,1.); }`,
+        fragmentShader: `precision highp float; ${LIGHT} varying vec2 vQ; varying float vA,vS; void main(){ float an=atan(vQ.y,vQ.x), r=dot(vQ,vQ)*(1.12+.13*sin(an*2.+vS*40.)+.09*sin(an*3.+vS*91.)); if(r>1.) discard; float y=vQ.y; vec3 c=mix(uHor*1.05,uGnd*.22,smoothstep(-.5,.55,y)); c+=uHor*.7*(1.-smoothstep(.0,.32,length(vQ-vec2(-.3,.35)))); float a=mix(.16,.62,smoothstep(.30,1.,r))*(1.-smoothstep(.82,1.,r)); gl_FragColor=vec4(c,a*vA); ${OUT} }`,
+      }),
+    );
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 140;
+    this.mesh.visible = false;
+  }
+}
+export class Rain {
+  // streaks in a box that travels with the camera
+  constructor(n = 520) {
+    const p = new Float32Array(n * 12),
+      q = new Float32Array(n * 8),
+      ix = [];
+    for (let i = 0; i < n; i++) {
+      const a = [Math.random(), Math.random(), Math.random()];
+      for (let k = 0; k < 4; k++) {
+        p.set(a, (i * 4 + k) * 3);
+        q.set([k & 1 ? 1 : -1, k >> 1], (i * 4 + k) * 2);
+      }
+      ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2);
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(p, 3));
+    g.setAttribute('aQ', new T.BufferAttribute(q, 2));
+    g.setIndex(ix);
+    this.v = new T.Vector3();
+    this.o = new T.Vector3();
+    this.mesh = new T.Mesh(
+      g,
+      new T.ShaderMaterial({
+        uniforms: { ...U, uV: { value: this.v }, uO: { value: this.o } },
+        transparent: true,
+        depthWrite: false,
+        side: T.DoubleSide,
+        vertexShader: `attribute vec2 aQ; uniform vec3 uV,uO; varying float vA; void main(){ vec3 B=vec3(22.,12.,22.); vec3 p=mod(position*B-uO,B)-B*.5+cameraPosition; vec3 d=normalize(uV); vec3 e=p-d*aQ.y*(.30+length(uV)*.014); vec3 s=normalize(cross(d,p-cameraPosition)); float D=length(p-cameraPosition); e+=s*aQ.x*(.004+D*.0009); vA=(1.-aQ.y*.8)*smoothstep(.8,2.5,D)*(1.-smoothstep(8.,12.,D)); gl_Position=projectionMatrix*viewMatrix*vec4(e,1.); }`,
+        fragmentShader: `precision highp float; ${LIGHT} varying float vA; void main(){ gl_FragColor=vec4(uHor*1.15+.08,vA*.34*uRain); ${OUT} }`,
+      }),
+    );
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 130;
+  }
+  update(dt, vx, vz) {
+    this.v.set(1.2 - vx, -10.5, 0.6 - vz);
+    this.o.x -= 1.2 * dt;
+    this.o.y += 10.5 * dt;
+    this.o.z -= 0.6 * dt;
+  }
+}

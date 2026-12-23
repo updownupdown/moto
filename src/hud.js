@@ -1,40 +1,348 @@
-import { store, fmt, gap } from './store.js'; import { SPEC } from './bike.js'; import { CAMS } from './world.js';
-const $ = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstChild; };
-export const ICON = { cup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5.500a4 4 0 0 1-8 0zM8 5.500H4.500c0 3 1.200 4.700 3.700 5M16 5.500h3.500c0 3-1.200 4.700-3.700 5M12 13.500V17M8.500 20h7M9.500 17h5v3h-5z"/></svg>', play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.500v13l11-6.500z"/></svg>', gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>', pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="3.6" height="14" rx="1"/><rect x="13.9" y="5" width="3.6" height="14" rx="1"/></svg>', cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="7" width="12.5" height="10" rx="2"/><path d="m15.500 10.500 5-2.700v8.400l-5-2.700"/></svg>', full: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>' };
+import { store, fmt, gap } from './store.js';
+import { SPEC } from './bike.js';
+import { CAMS } from './world.js';
+const $ = h => {
+  const t = document.createElement('template');
+  t.innerHTML = h.trim();
+  return t.content.firstChild;
+};
+export const ICON = {
+  cup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5.500a4 4 0 0 1-8 0zM8 5.500H4.500c0 3 1.200 4.700 3.700 5M16 5.500h3.500c0 3-1.200 4.700-3.700 5M12 13.500V17M8.500 20h7M9.500 17h5v3h-5z"/></svg>',
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.500v13l11-6.500z"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>',
+  pause:
+    '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="3.6" height="14" rx="1"/><rect x="13.9" y="5" width="3.6" height="14" rx="1"/></svg>',
+  cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="7" width="12.5" height="10" rx="2"/><path d="m15.500 10.500 5-2.700v8.400l-5-2.700"/></svg>',
+  full: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+};
 export class Hud {
   constructor(el, on) {
-    this.el = el; el.innerHTML = `<div class="edge"></div><div class="tl"><div class="pos num"></div><div class="lapbox"><div class="k">Lap</div><div class="v num lapn"></div></div><div class="gapbox"><div class="k gk"></div><div class="v num gv"></div></div><div class="gapbox b2"><div class="k gk2"></div><div class="v num gv2"></div></div></div>
+    this.el = el;
+    el.innerHTML = `<div class="edge"></div><div class="tl"><div class="pos num"></div><div class="lapbox"><div class="k">Lap</div><div class="v num lapn"></div></div><div class="gapbox"><div class="k gk"></div><div class="v num gv"></div></div><div class="gapbox b2"><div class="k gk2"></div><div class="v num gv2"></div></div></div>
 <div class="tc"><div class="lt num"></div><div class="dl num"></div></div><canvas id="map" width="208" height="168"></canvas>
 <svg class="lean" width="150" height="26" viewBox="0 0 150 26"><path d="M8 5Q75 34 142 5" fill="none" stroke="rgba(243,241,236,.28)" stroke-width="2.5" stroke-linecap="round"/><circle r="5" fill="#f3f1ec"/></svg>
 <div class="bc"><div class="rev"><i></i></div><div class="gr num"></div><div class="sp num"></div><div class="un"></div><div class="tow">Slipstream</div><div class="tyres"><i><b></b></i><i><b></b></i></div></div>
 <div class="pad st"><div class="tr" style="left:-66px;top:-3px;width:132px;height:6px"></div><div class="kn"></div></div><div class="pad gb"><div class="tr" style="top:-58px;left:-3px;height:116px;width:6px"></div><div class="kn"></div></div>
 <div class="fps num"></div><div class="lights off"><i></i><i></i><i></i><i></i><i></i></div><div class="side l"></div><div class="side r"></div><div class="flag"></div><div class="note"></div>
 <div class="coach off"><div><svg viewBox="0 0 92 40" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"><circle cx="46" cy="20" r="11"/><path d="M27 20H7m6-6-6 6 6 6M65 20h20m-6-6 6 6-6 6"/></svg>Slide your left thumb to lean into corners</div><div><svg viewBox="0 0 92 92" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" style="width:70px"><circle cx="46" cy="46" r="11"/><path d="M46 27V7m-6 6 6-6 6 6M46 65v20m-6-6 6 6 6-6"/></svg>Slide your right thumb up for gas, down to brake</div></div><div class="fade"></div>`;
-    this.pauseB = $(`<button id="pauseb" class="ic" aria-label="Pause">${ICON.pause}</button>`); this.camB = $(`<button id="camb" class="ic" aria-label="Change camera">${ICON.cam}</button>`); this.shifters = $('<div class="shifters"><button aria-label="Shift up">+</button><button aria-label="Shift down">−</button></div>'); el.append(this.pauseB, this.camB, this.shifters); [1, -1].forEach((d, i) => this.shifters.children[i].addEventListener('pointerdown', e => { e.preventDefault(); on.shift(d); })); this.pauseB.onclick = on.pause; this.camB.onclick = on.cam;
-    const q = s => el.querySelector(s); Object.assign(this, { pos: q('.pos'), lapn: q('.lapn'), lapbox: q('.lapbox'), gk: q('.gk'), gv: q('.gv'), gk2: q('.gk2'), gv2: q('.gv2'), lt: q('.lt'), dl: q('.dl'), rev: q('.rev'), revI: q('.rev i'), gr: q('.gr'), sp: q('.sp'), un: q('.un'), tow: q('.tow'), ty: q('.tyres'), tyB: [...el.querySelectorAll('.tyres b')], fps: q('.fps'), lights: q('.lights'), note: q('.note'), flagE: q('.flag'), sL: q('.side.l'), sR: q('.side.r'), coach: q('.coach'), fade: q('.fade'), leanD: q('.lean circle'), st: q('.pad.st'), gb: q('.pad.gb'), map: q('#map') }); this.t = {}; this.dlT = 0; this.noteT = 0; this.last = 0;
+    this.pauseB = $(`<button id="pauseb" class="ic" aria-label="Pause">${ICON.pause}</button>`);
+    this.camB = $(`<button id="camb" class="ic" aria-label="Change camera">${ICON.cam}</button>`);
+    this.shifters = $(
+      '<div class="shifters"><button aria-label="Shift up">+</button><button aria-label="Shift down">−</button></div>',
+    );
+    el.append(this.pauseB, this.camB, this.shifters);
+    [1, -1].forEach((d, i) =>
+      this.shifters.children[i].addEventListener('pointerdown', e => {
+        e.preventDefault();
+        on.shift(d);
+      }),
+    );
+    this.pauseB.onclick = on.pause;
+    this.camB.onclick = on.cam;
+    const q = s => el.querySelector(s);
+    Object.assign(this, {
+      pos: q('.pos'),
+      lapn: q('.lapn'),
+      lapbox: q('.lapbox'),
+      gk: q('.gk'),
+      gv: q('.gv'),
+      gk2: q('.gk2'),
+      gv2: q('.gv2'),
+      lt: q('.lt'),
+      dl: q('.dl'),
+      rev: q('.rev'),
+      revI: q('.rev i'),
+      gr: q('.gr'),
+      sp: q('.sp'),
+      un: q('.un'),
+      tow: q('.tow'),
+      ty: q('.tyres'),
+      tyB: [...el.querySelectorAll('.tyres b')],
+      fps: q('.fps'),
+      lights: q('.lights'),
+      note: q('.note'),
+      flagE: q('.flag'),
+      sL: q('.side.l'),
+      sR: q('.side.r'),
+      coach: q('.coach'),
+      fade: q('.fade'),
+      leanD: q('.lean circle'),
+      st: q('.pad.st'),
+      gb: q('.pad.gb'),
+      map: q('#map'),
+    });
+    this.t = {};
+    this.dlT = 0;
+    this.noteT = 0;
+    this.last = 0;
   }
-  txt(k, v) { if (this.t[k] !== v) { this.t[k] = v; this[k].textContent = v; } }
-  show(v) { this.el.hidden = !v; }
-  begin(race) { this.race = race; this.tip = null; this.t = {}; this.lapbox.style.display = race.stretch ? 'none' : ''; this.ty.hidden = race.level === 'rookie'; this.shifters.hidden = store.set.gears !== 'manual'; this.shifters.classList.toggle('l', !store.set.swap); this.pos.style.display = race.mode === 'race' ? '' : 'none'; this.dl.textContent = ''; this.dlT = 0; this.drawMap(race.track); this.un.innerHTML = store.set.units === 'mph' ? 'mph' : 'km/h'; const first = !store.seen.coach; this.coach.classList.toggle('off', !first); this.coachT = first ? 9 : 0; this.setLights(race.mode === 'race' && !race.intro ? 0 : -1); this.say('', ''); }
-  mark(tip) { this.tip = tip ? this.race.track.at(tip.s, 0, {}) : null; }
-  setLights(n) { this.lights.classList.toggle('off', n < 0); [...this.lights.children].forEach((e, i) => e.classList.toggle('on', i < n)); }
-  flag(t, good) { this.flagE.textContent = t; this.flagE.classList.toggle('good2', !!good); this.flagE.classList.add('on'); clearTimeout(this.fT); this.fT = setTimeout(() => this.flagE.classList.remove('on'), 4200); }
-  say(a, b = '', t = 2) { this.note.innerHTML = a + (b ? `<small>${b}</small>` : ''); this.note.classList.toggle('on', !!(a || b)); this.noteT = t; }
-  delta(d, pre = '') { this.dl.innerHTML = `<span class="soft">${pre}</span> ${d == null ? '' : `<span class="${d <= 0 ? 'good' : 'bad'}">${gap(d)}</span>`}`; this.dlT = 3.2; }
-  drawMap(t) { const c = this.map, g = c.getContext('2d'), W = c.width, H = c.height, x0 = Math.min(...t.x), x1 = Math.max(...t.x), z0 = Math.min(...t.z), z1 = Math.max(...t.z), s = Math.min((W - 24) / (x1 - x0), (H - 24) / (z1 - z0)); this.mp = { s, ox: (W - (x1 - x0) * s) / 2 - x0 * s, oz: (H - (z1 - z0) * s) / 2 - z0 * s }; const b = this.mb = document.createElement('canvas'); b.width = W; b.height = H; const k = b.getContext('2d'); k.lineJoin = 'round'; for (const [w, col] of [[8, 'rgba(8,9,11,.5)'], [4, 'rgba(243,241,236,.9)']]) { k.lineWidth = w; k.strokeStyle = col; k.beginPath(); for (let i = 0; i <= t.n; i += 3) { const j = i % t.n; k.lineTo(t.x[j] * s + this.mp.ox, t.z[j] * s + this.mp.oz); } k.closePath(); k.stroke(); } }
+  txt(k, v) {
+    if (this.t[k] !== v) {
+      this.t[k] = v;
+      this[k].textContent = v;
+    }
+  }
+  show(v) {
+    this.el.hidden = !v;
+  }
+  begin(race) {
+    this.race = race;
+    this.tip = null;
+    this.t = {};
+    this.lapbox.style.display = race.stretch ? 'none' : '';
+    this.ty.hidden = race.level === 'rookie';
+    this.shifters.hidden = store.set.gears !== 'manual';
+    this.shifters.classList.toggle('l', !store.set.swap);
+    this.pos.style.display = race.mode === 'race' ? '' : 'none';
+    this.dl.textContent = '';
+    this.dlT = 0;
+    this.drawMap(race.track);
+    this.un.innerHTML = store.set.units === 'mph' ? 'mph' : 'km/h';
+    const first = !store.seen.coach;
+    this.coach.classList.toggle('off', !first);
+    this.coachT = first ? 9 : 0;
+    this.setLights(race.mode === 'race' && !race.intro ? 0 : -1);
+    this.say('', '');
+  }
+  mark(tip) {
+    this.tip = tip ? this.race.track.at(tip.s, 0, {}) : null;
+  }
+  setLights(n) {
+    this.lights.classList.toggle('off', n < 0);
+    [...this.lights.children].forEach((e, i) => e.classList.toggle('on', i < n));
+  }
+  flag(t, good) {
+    this.flagE.textContent = t;
+    this.flagE.classList.toggle('good2', !!good);
+    this.flagE.classList.add('on');
+    clearTimeout(this.fT);
+    this.fT = setTimeout(() => this.flagE.classList.remove('on'), 4200);
+  }
+  say(a, b = '', t = 2) {
+    this.note.innerHTML = a + (b ? `<small>${b}</small>` : '');
+    this.note.classList.toggle('on', !!(a || b));
+    this.noteT = t;
+  }
+  delta(d, pre = '') {
+    this.dl.innerHTML = `<span class="soft">${pre}</span> ${d == null ? '' : `<span class="${d <= 0 ? 'good' : 'bad'}">${gap(d)}</span>`}`;
+    this.dlT = 3.2;
+  }
+  drawMap(t) {
+    const c = this.map,
+      g = c.getContext('2d'),
+      W = c.width,
+      H = c.height,
+      x0 = Math.min(...t.x),
+      x1 = Math.max(...t.x),
+      z0 = Math.min(...t.z),
+      z1 = Math.max(...t.z),
+      s = Math.min((W - 24) / (x1 - x0), (H - 24) / (z1 - z0));
+    this.mp = { s, ox: (W - (x1 - x0) * s) / 2 - x0 * s, oz: (H - (z1 - z0) * s) / 2 - z0 * s };
+    const b = (this.mb = document.createElement('canvas'));
+    b.width = W;
+    b.height = H;
+    const k = b.getContext('2d');
+    k.lineJoin = 'round';
+    for (const [w, col] of [
+      [8, 'rgba(8,9,11,.5)'],
+      [4, 'rgba(243,241,236,.9)'],
+    ]) {
+      k.lineWidth = w;
+      k.strokeStyle = col;
+      k.beginPath();
+      for (let i = 0; i <= t.n; i += 3) {
+        const j = i % t.n;
+        k.lineTo(t.x[j] * s + this.mp.ox, t.z[j] * s + this.mp.oz);
+      }
+      k.closePath();
+      k.stroke();
+    }
+  }
   update(dt, race, input) {
-    const m = race.me, b = m.b, mph = store.set.units === 'mph'; this.revI.style.transform = `scaleX(${Math.max(.02, Math.min(1, (b.rpm - 3000) / 15000)).toFixed(3)})`; const hi = b.rpm > 16900; if (hi !== this.t.hi) { this.t.hi = hi; this.rev.classList.toggle('hi', hi); }
-    const a = Math.max(-1, Math.min(1, b.phi / 1.12)), x = 75 + a * 67, u = (x - 8) / 134; this.leanD.setAttribute('cx', x.toFixed(1)); this.leanD.setAttribute('cy', (5 * (1 - u) ** 2 + 34 * 2 * u * (1 - u) + 5 * u * u).toFixed(1)); const lc = b.usedF > .97 || b.usedR > 1.05 ? '#ff5436' : b.usedF > .85 || b.usedR > .9 ? '#f4b740' : '#f3f1ec'; if (lc !== this.t.lc) { this.t.lc = lc; this.leanD.setAttribute('fill', lc); }
-    if (race.phase === 'grid' && race.intro && !this.t.lit && race.count > race.intro + .9) { this.t.lit = 1; this.setLights(race.lights); }
-    const pad = (el, p, kx, ky) => { const on = !!p && input.on; if (on !== el._on) { el._on = on; el.classList.toggle('on', on); } if (on) { el.style.transform = `translate(${p.x0}px,${p.y0}px)`; el.lastChild.style.transform = `translate(${kx}px,${ky}px)`; } }; const tr = input.travel, cl = (v, l) => Math.max(-l, Math.min(l, v)); pad(this.st, input.L, input.L ? cl(input.L.x - input.L.x0, tr.x) : 0, 0); pad(this.gb, input.R, 0, input.R ? cl(input.R.y - input.R.y0, tr.y) : 0);
-    if (this.noteT > 0 && (this.noteT -= dt) <= 0) this.note.classList.remove('on'); if (this.dlT > 0 && (this.dlT -= dt) <= 0) this.dl.textContent = ''; if (this.coachT > 0 && race.phase !== 'grid') { this.coachT -= dt; if (this.coachT <= 0) { this.coach.classList.add('off'); store.seen.coach = 1; } }
-    this.last += dt; this.fn = (this.fn || 0) + 1; this.ft = (this.ft || 0) + dt; if (this.ft > .5) { this.txt('fps', store.set.fps ? `${Math.round(this.fn / this.ft)} fps, ${Math.round(this.q?.dpr * 100) / 100}x` : ''); this.fn = this.ft = 0; } if (this.last < .06) return; this.last = 0;
-    if (race.mode === 'race' && store.set.cam < 2 || this.t.nl > 0 || this.t.nr > 0) { let l = 0, r = 0; const c = Math.cos(b.psi), s = Math.sin(b.psi); if (!b.crashed && race.phase === 'go') for (const o of race.riders) if (o !== m && !o.b.crashed) { const x = o.b.x - b.x, z = o.b.z - b.z, f = x * c + z * s, d = -x * s + z * c; if (f > -9 && f < 1.6 && Math.abs(d) < 3.6) { const k = Math.min(1, (f + 9) / 6) * (f > .4 ? (1.6 - f) / 1.2 : 1); if (d < 0) l = Math.max(l, k); else r = Math.max(r, k); } } l = Math.round(l * 10) / 10; r = Math.round(r * 10) / 10; if (l !== this.t.nl) { this.t.nl = l; this.sL.style.opacity = l; } if (r !== this.t.nr) { this.t.nr = r; this.sR.style.opacity = r; } } { const c = store.set.cam === 2 && !b.crashed; if (c !== this.t.cp) { this.t.cp = c; this.el.classList.toggle('cockpit', c); } } this.txt('sp', String(Math.round(b.vx * (mph ? 2.23694 : 3.6)))); this.txt('gr', race.phase === 'grid' ? 'N' : String(b.gear));
-    { const y = b.ty; if (y && !this.ty.hidden) for (let i = 0; i < 2; i++) { const T = i ? y.tr : y.tf, w = i ? y.wr : y.wf, k = `${T < 66 ? 'cold' : T < 78 ? 'cool' : T > 134 ? 'hot' : 'ok'}${Math.round((1 - w) * 20)}`; if (this.t['ty' + i] !== k) { this.t['ty' + i] = k; const e = this.tyB[i]; e.className = k.replace(/\d+/, ''); e.style.height = `${Math.round((1 - w * .9) * 20) * 5}%`; } } }
-    const tw = b.drag < .84 && b.vx > 38 && b.thr > .5; if (tw !== this.t.tw) { this.t.tw = tw; this.tow.classList.toggle('on', tw); } const lap = Math.max(1, m.lap); this.txt('lapn', race.mode === 'race' ? `${Math.min(lap, race.laps)}/${race.laps}` : String(lap)); const st = race.stretch; this.txt('lt', st ? (st.t || 0).toFixed(1) : m.lap < 1 ? '0:00.0' : fmt(race.t - m.lapStart, 1));
-    if (race.mode === 'race') { const o = race.order, P = m.pos; if (this.t.P !== P) { const was = this.t.P; this.t.P = P; if (was && race.phase !== 'grid') { this.pos.classList.remove('up', 'down'); void this.pos.offsetWidth; this.pos.classList.add(P < was ? 'up' : 'down'); } this.pos.innerHTML = `${P}<sup>/${o.length}</sup>`; } const ah = o[P - 2], bh = o[P], q = ah && !ah.done ? ah : bh; if (q && race.phase !== 'grid') { const T = (q.prog - m.prog) / Math.max(12, (q === ah ? b : q.b).vx); this.txt('gk', `${q === ah ? 'Ahead' : 'Behind'}: ${q.team.name}`); this.txt('gv', Math.abs(T).toFixed(1)); } const z = ah && !ah.done && bh && race.phase !== 'grid' ? bh : null; this.txt('gk2', z ? `Behind: ${z.team.name}` : ''); this.txt('gv2', z ? Math.abs((m.prog - z.prog) / Math.max(12, z.b.vx)).toFixed(1) : ''); }
-    else if (st) { const G = st.done ? null : st.gap(), b = store.dares[`${race.dare.id}.${race.level}`]; this.dl.innerHTML = G == null || Math.abs(G) > 20 ? '' : `<span class="soft">Gold</span> <span class="num ${G <= 0 ? 'good' : 'bad'}">${gap(G)}</span>`; this.txt('gk2', ''); this.txt('gv2', ''); this.txt('gk', 'Best'); this.txt('gv', b ? `${b.x.toFixed(2)} s` : 'None yet'); }
-    else { const G = this.q?.ghostGap?.(race); if (G != null && this.dlT <= .01) { const w = Math.abs(G) < 9.95 ? gap(G) : ''; this.dl.innerHTML = `<span class="num ${G <= 0 ? 'good' : 'bad'}">${w}</span>`; } const best = store.best[race.key()]; this.txt('gk2', ''); this.txt('gv2', ''); this.txt('gk', 'Best'); this.txt('gv', best ? fmt(best.t, 2) : 'None yet'); }
-    const g = this.map.getContext('2d'), p = this.mp; g.clearRect(0, 0, 208, 168); g.drawImage(this.mb, 0, 0); if (this.tip) { g.beginPath(); g.arc(this.tip.x * p.s + p.ox, this.tip.z * p.s + p.oz, 10 + Math.sin(performance.now() / 260) * 1.6, 0, 7); g.lineWidth = 4; g.strokeStyle = '#f4b740'; g.stroke(); } for (const r of [...race.order].reverse()) { g.beginPath(); g.arc(r.b.x * p.s + p.ox, r.b.z * p.s + p.oz, r.me ? 8 : 5.5, 0, 7); g.fillStyle = r.me ? '#ff5436' : '#14161a'; g.fill(); g.lineWidth = 2; g.strokeStyle = r.me ? '#fff' : 'rgba(243,241,236,.95)'; g.stroke(); }
+    const m = race.me,
+      b = m.b,
+      mph = store.set.units === 'mph';
+    this.revI.style.transform = `scaleX(${Math.max(0.02, Math.min(1, (b.rpm - 3000) / 15000)).toFixed(3)})`;
+    const hi = b.rpm > 16900;
+    if (hi !== this.t.hi) {
+      this.t.hi = hi;
+      this.rev.classList.toggle('hi', hi);
+    }
+    const a = Math.max(-1, Math.min(1, b.phi / 1.12)),
+      x = 75 + a * 67,
+      u = (x - 8) / 134;
+    this.leanD.setAttribute('cx', x.toFixed(1));
+    this.leanD.setAttribute('cy', (5 * (1 - u) ** 2 + 34 * 2 * u * (1 - u) + 5 * u * u).toFixed(1));
+    const lc = b.usedF > 0.97 || b.usedR > 1.05 ? '#ff5436' : b.usedF > 0.85 || b.usedR > 0.9 ? '#f4b740' : '#f3f1ec';
+    if (lc !== this.t.lc) {
+      this.t.lc = lc;
+      this.leanD.setAttribute('fill', lc);
+    }
+    if (race.phase === 'grid' && race.intro && !this.t.lit && race.count > race.intro + 0.9) {
+      this.t.lit = 1;
+      this.setLights(race.lights);
+    }
+    const pad = (el, p, kx, ky) => {
+      const on = !!p && input.on;
+      if (on !== el._on) {
+        el._on = on;
+        el.classList.toggle('on', on);
+      }
+      if (on) {
+        el.style.transform = `translate(${p.x0}px,${p.y0}px)`;
+        el.lastChild.style.transform = `translate(${kx}px,${ky}px)`;
+      }
+    };
+    const tr = input.travel,
+      cl = (v, l) => Math.max(-l, Math.min(l, v));
+    pad(this.st, input.L, input.L ? cl(input.L.x - input.L.x0, tr.x) : 0, 0);
+    pad(this.gb, input.R, 0, input.R ? cl(input.R.y - input.R.y0, tr.y) : 0);
+    if (this.noteT > 0 && (this.noteT -= dt) <= 0) this.note.classList.remove('on');
+    if (this.dlT > 0 && (this.dlT -= dt) <= 0) this.dl.textContent = '';
+    if (this.coachT > 0 && race.phase !== 'grid') {
+      this.coachT -= dt;
+      if (this.coachT <= 0) {
+        this.coach.classList.add('off');
+        store.seen.coach = 1;
+      }
+    }
+    this.last += dt;
+    this.fn = (this.fn || 0) + 1;
+    this.ft = (this.ft || 0) + dt;
+    if (this.ft > 0.5) {
+      this.txt('fps', store.set.fps ? `${Math.round(this.fn / this.ft)} fps, ${Math.round(this.q?.dpr * 100) / 100}x` : '');
+      this.fn = this.ft = 0;
+    }
+    if (this.last < 0.06) return;
+    this.last = 0;
+    if ((race.mode === 'race' && store.set.cam < 2) || this.t.nl > 0 || this.t.nr > 0) {
+      let l = 0,
+        r = 0;
+      const c = Math.cos(b.psi),
+        s = Math.sin(b.psi);
+      if (!b.crashed && race.phase === 'go')
+        for (const o of race.riders)
+          if (o !== m && !o.b.crashed) {
+            const x = o.b.x - b.x,
+              z = o.b.z - b.z,
+              f = x * c + z * s,
+              d = -x * s + z * c;
+            if (f > -9 && f < 1.6 && Math.abs(d) < 3.6) {
+              const k = Math.min(1, (f + 9) / 6) * (f > 0.4 ? (1.6 - f) / 1.2 : 1);
+              if (d < 0) l = Math.max(l, k);
+              else r = Math.max(r, k);
+            }
+          }
+      l = Math.round(l * 10) / 10;
+      r = Math.round(r * 10) / 10;
+      if (l !== this.t.nl) {
+        this.t.nl = l;
+        this.sL.style.opacity = l;
+      }
+      if (r !== this.t.nr) {
+        this.t.nr = r;
+        this.sR.style.opacity = r;
+      }
+    }
+    {
+      const c = store.set.cam === 2 && !b.crashed;
+      if (c !== this.t.cp) {
+        this.t.cp = c;
+        this.el.classList.toggle('cockpit', c);
+      }
+    }
+    this.txt('sp', String(Math.round(b.vx * (mph ? 2.23694 : 3.6))));
+    this.txt('gr', race.phase === 'grid' ? 'N' : String(b.gear));
+    {
+      const y = b.ty;
+      if (y && !this.ty.hidden)
+        for (let i = 0; i < 2; i++) {
+          const T = i ? y.tr : y.tf,
+            w = i ? y.wr : y.wf,
+            k = `${T < 66 ? 'cold' : T < 78 ? 'cool' : T > 134 ? 'hot' : 'ok'}${Math.round((1 - w) * 20)}`;
+          if (this.t['ty' + i] !== k) {
+            this.t['ty' + i] = k;
+            const e = this.tyB[i];
+            e.className = k.replace(/\d+/, '');
+            e.style.height = `${Math.round((1 - w * 0.9) * 20) * 5}%`;
+          }
+        }
+    }
+    const tw = b.drag < 0.84 && b.vx > 38 && b.thr > 0.5;
+    if (tw !== this.t.tw) {
+      this.t.tw = tw;
+      this.tow.classList.toggle('on', tw);
+    }
+    const lap = Math.max(1, m.lap);
+    this.txt('lapn', race.mode === 'race' ? `${Math.min(lap, race.laps)}/${race.laps}` : String(lap));
+    const st = race.stretch;
+    this.txt('lt', st ? (st.t || 0).toFixed(1) : m.lap < 1 ? '0:00.0' : fmt(race.t - m.lapStart, 1));
+    if (race.mode === 'race') {
+      const o = race.order,
+        P = m.pos;
+      if (this.t.P !== P) {
+        const was = this.t.P;
+        this.t.P = P;
+        if (was && race.phase !== 'grid') {
+          this.pos.classList.remove('up', 'down');
+          void this.pos.offsetWidth;
+          this.pos.classList.add(P < was ? 'up' : 'down');
+        }
+        this.pos.innerHTML = `${P}<sup>/${o.length}</sup>`;
+      }
+      const ah = o[P - 2],
+        bh = o[P],
+        q = ah && !ah.done ? ah : bh;
+      if (q && race.phase !== 'grid') {
+        const T = (q.prog - m.prog) / Math.max(12, (q === ah ? b : q.b).vx);
+        this.txt('gk', `${q === ah ? 'Ahead' : 'Behind'}: ${q.team.name}`);
+        this.txt('gv', Math.abs(T).toFixed(1));
+      }
+      const z = ah && !ah.done && bh && race.phase !== 'grid' ? bh : null;
+      this.txt('gk2', z ? `Behind: ${z.team.name}` : '');
+      this.txt('gv2', z ? Math.abs((m.prog - z.prog) / Math.max(12, z.b.vx)).toFixed(1) : '');
+    } else if (st) {
+      const G = st.done ? null : st.gap(),
+        b = store.dares[`${race.dare.id}.${race.level}`];
+      this.dl.innerHTML =
+        G == null || Math.abs(G) > 20
+          ? ''
+          : `<span class="soft">Gold</span> <span class="num ${G <= 0 ? 'good' : 'bad'}">${gap(G)}</span>`;
+      this.txt('gk2', '');
+      this.txt('gv2', '');
+      this.txt('gk', 'Best');
+      this.txt('gv', b ? `${b.x.toFixed(2)} s` : 'None yet');
+    } else {
+      const G = this.q?.ghostGap?.(race);
+      if (G != null && this.dlT <= 0.01) {
+        const w = Math.abs(G) < 9.95 ? gap(G) : '';
+        this.dl.innerHTML = `<span class="num ${G <= 0 ? 'good' : 'bad'}">${w}</span>`;
+      }
+      const best = store.best[race.key()];
+      this.txt('gk2', '');
+      this.txt('gv2', '');
+      this.txt('gk', 'Best');
+      this.txt('gv', best ? fmt(best.t, 2) : 'None yet');
+    }
+    const g = this.map.getContext('2d'),
+      p = this.mp;
+    g.clearRect(0, 0, 208, 168);
+    g.drawImage(this.mb, 0, 0);
+    if (this.tip) {
+      g.beginPath();
+      g.arc(this.tip.x * p.s + p.ox, this.tip.z * p.s + p.oz, 10 + Math.sin(performance.now() / 260) * 1.6, 0, 7);
+      g.lineWidth = 4;
+      g.strokeStyle = '#f4b740';
+      g.stroke();
+    }
+    for (const r of [...race.order].reverse()) {
+      g.beginPath();
+      g.arc(r.b.x * p.s + p.ox, r.b.z * p.s + p.oz, r.me ? 8 : 5.5, 0, 7);
+      g.fillStyle = r.me ? '#ff5436' : '#14161a';
+      g.fill();
+      g.lineWidth = 2;
+      g.strokeStyle = r.me ? '#fff' : 'rgba(243,241,236,.95)';
+      g.stroke();
+    }
   }
 }

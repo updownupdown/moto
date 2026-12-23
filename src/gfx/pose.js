@@ -1,44 +1,278 @@
 // Rider and bike posing: a handful of targets blended by lean, tuck and braking, then two-bone limb solving.
 import { BONE as B, NB, DIM } from './bikemesh.js';
-const { sin, cos, hypot, sqrt, max, min, abs, atan2 } = Math, mix = (a, b, t) => a + (b - a) * t, mx = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)], clamp = (x, a, b) => x < a ? a : x > b ? b : x;
-const norm = v => { const l = hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }, sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const { sin, cos, hypot, sqrt, max, min, abs, atan2 } = Math,
+  mix = (a, b, t) => a + (b - a) * t,
+  mx = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)],
+  clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+const norm = v => {
+    const l = hypot(v[0], v[1], v[2]) || 1;
+    return [v[0] / l, v[1] / l, v[2] / l];
+  },
+  sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+  cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+  dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 // column-major 4x4 from axes and origin
-const put = (o, i, x, y, z, p) => { const k = i * 16; o[k] = x[0]; o[k + 1] = x[1]; o[k + 2] = x[2]; o[k + 3] = 0; o[k + 4] = y[0]; o[k + 5] = y[1]; o[k + 6] = y[2]; o[k + 7] = 0; o[k + 8] = z[0]; o[k + 9] = z[1]; o[k + 10] = z[2]; o[k + 11] = 0; o[k + 12] = p[0]; o[k + 13] = p[1]; o[k + 14] = p[2]; o[k + 15] = 1; };
-const spinZ = (o, i, a, cx, cy, s = 1) => { const c = cos(a) * s, d = sin(a) * s; put(o, i, [c, d, 0], [-d, c, 0], [0, 0, s], [cx - c * cx + d * cy, cy - d * cx - c * cy, 0]); };
+const put = (o, i, x, y, z, p) => {
+  const k = i * 16;
+  o[k] = x[0];
+  o[k + 1] = x[1];
+  o[k + 2] = x[2];
+  o[k + 3] = 0;
+  o[k + 4] = y[0];
+  o[k + 5] = y[1];
+  o[k + 6] = y[2];
+  o[k + 7] = 0;
+  o[k + 8] = z[0];
+  o[k + 9] = z[1];
+  o[k + 10] = z[2];
+  o[k + 11] = 0;
+  o[k + 12] = p[0];
+  o[k + 13] = p[1];
+  o[k + 14] = p[2];
+  o[k + 15] = 1;
+};
+const spinZ = (o, i, a, cx, cy, s = 1) => {
+  const c = cos(a) * s,
+    d = sin(a) * s;
+  put(o, i, [c, d, 0], [-d, c, 0], [0, 0, s], [cx - c * cx + d * cy, cy - d * cx - c * cy, 0]);
+};
 // limb: root a, target t, lengths, pole direction, bones; bind is straight down -y with +x to the pole
 function limb(o, bu, bl, a, t, L1, L2, pole) {
-  let d = sub(t, a), l = hypot(...d); const m = (L1 + L2) * .995; if (l > m) { d = d.map(v => v * m / l); l = m; t = [a[0] + d[0], a[1] + d[1], a[2] + d[2]]; } l = max(l, abs(L1 - L2) + .02); const u = norm(d), q = dot(pole, u); let w = norm([pole[0] - u[0] * q, pole[1] - u[1] * q, pole[2] - u[2] * q]);
-  const c = (L1 * L1 + l * l - L2 * L2) / (2 * L1 * l), s = sqrt(max(0, 1 - c * c)), j = [a[0] + (u[0] * c + w[0] * s) * L1, a[1] + (u[1] * c + w[1] * s) * L1, a[2] + (u[2] * c + w[2] * s) * L1];
-  const seg = (i, p, e, off) => { const y = norm(sub(p, e)); let x = sub(w, y.map(v => v * dot(w, y))); x = norm(x); const z = cross(x, y); put(o, i, x, y, z, [p[0] + y[0] * off, p[1] + y[1] * off, p[2] + y[2] * off]); return { x, y, z }; };
-  seg(bu, a, j, 0); const f = seg(bl, j, t, L1); return { j, t, f };
+  let d = sub(t, a),
+    l = hypot(...d);
+  const m = (L1 + L2) * 0.995;
+  if (l > m) {
+    d = d.map(v => (v * m) / l);
+    l = m;
+    t = [a[0] + d[0], a[1] + d[1], a[2] + d[2]];
+  }
+  l = max(l, abs(L1 - L2) + 0.02);
+  const u = norm(d),
+    q = dot(pole, u);
+  let w = norm([pole[0] - u[0] * q, pole[1] - u[1] * q, pole[2] - u[2] * q]);
+  const c = (L1 * L1 + l * l - L2 * L2) / (2 * L1 * l),
+    s = sqrt(max(0, 1 - c * c)),
+    j = [a[0] + (u[0] * c + w[0] * s) * L1, a[1] + (u[1] * c + w[1] * s) * L1, a[2] + (u[2] * c + w[2] * s) * L1];
+  const seg = (i, p, e, off) => {
+    const y = norm(sub(p, e));
+    let x = sub(
+      w,
+      y.map(v => v * dot(w, y)),
+    );
+    x = norm(x);
+    const z = cross(x, y);
+    put(o, i, x, y, z, [p[0] + y[0] * off, p[1] + y[1] * off, p[2] + y[2] * off]);
+    return { x, y, z };
+  };
+  seg(bu, a, j, 0);
+  const f = seg(bl, j, t, L1);
+  return { j, t, f };
 }
-const basis = (up, fwd) => { const y = norm(up); let x = sub(fwd, y.map(v => v * dot(fwd, y))); x = norm(x); return { x, y, z: cross(x, y) }; };
+const basis = (up, fwd) => {
+  const y = norm(up);
+  let x = sub(
+    fwd,
+    y.map(v => v * dot(fwd, y)),
+  );
+  x = norm(x);
+  return { x, y, z: cross(x, y) };
+};
 // A rider off the bike: loose limbs around a body lying along +x, then moved to bike space by matrix X (column-major, inverse bike * rider world)
 export function poseLoose(P, X, t, calm) {
-  const o = P.m, fl = 1 - calm, w = (a, b) => sin(t * a + b) * fl; const hip = [-.05, 0, 0], neck = [.47, .03 + .04 * w(7, 1), .03 * w(5, 2)]; const up = norm(sub(neck, hip)); const pv = basis(up, [0, 1, .15 * w(4, 0)]); put(o, B.pelvis, pv.x, pv.y, pv.z, hip); const cb = [neck[0] - pv.y[0] * .5, neck[1] - pv.y[1] * .5, neck[2] - pv.y[2] * .5]; put(o, B.chest, pv.x, pv.y, pv.z, cb); const hb = basis([1, .25, .2 * w(3, 4)], [-.15, 1, .1]); put(o, B.head, hb.x, hb.y, hb.z, [neck[0] + .03, neck[1] + .01, neck[2]]);
-  for (const r of [-1, 1]) { const R = r > 0, S = [cb[0] + pv.y[0] * .425, cb[1] + pv.y[1] * .425, r * .165], h = [.42 + .22 * w(6, r), .10 + .18 * w(8, r * 2), r * (.50 + .1 * w(5, r))]; limb(o, R ? B.uaR : B.uaL, R ? B.faR : B.faL, S, h, DIM.L1a, DIM.L2a, [-.6, .5, r * .4]); const hf = basis([0, 1, 0], [.4, 0, r]); put(o, R ? B.haR : B.haL, hf.x, hf.y, hf.z, h);
-    const H = [hip[0], hip[1], r * .095], f = [-.66 + .16 * w(5, r + 1) + (R ? .14 : 0), .0 + .16 * abs(w(6, r)), r * (.22 + .12 * w(4, r))]; limb(o, R ? B.thR : B.thL, R ? B.shR : B.shL, H, f, DIM.L1l, DIM.L2l, [.1, 1, r * .35]); const fb = basis([1, .3, 0], [-.2, 1, r * .4]); put(o, R ? B.ftR : B.ftL, fb.x, fb.y, fb.z, f); }
-  for (let i = B.pelvis; i <= B.ftR; i++) { const k = i * 16, m = o.slice(k, k + 16); for (let c = 0; c < 4; c++) for (let q = 0; q < 4; q++) o[k + c * 4 + q] = X[q] * m[c * 4] + X[4 + q] * m[c * 4 + 1] + X[8 + q] * m[c * 4 + 2] + X[12 + q] * m[c * 4 + 3]; }
+  const o = P.m,
+    fl = 1 - calm,
+    w = (a, b) => sin(t * a + b) * fl;
+  const hip = [-0.05, 0, 0],
+    neck = [0.47, 0.03 + 0.04 * w(7, 1), 0.03 * w(5, 2)];
+  const up = norm(sub(neck, hip));
+  const pv = basis(up, [0, 1, 0.15 * w(4, 0)]);
+  put(o, B.pelvis, pv.x, pv.y, pv.z, hip);
+  const cb = [neck[0] - pv.y[0] * 0.5, neck[1] - pv.y[1] * 0.5, neck[2] - pv.y[2] * 0.5];
+  put(o, B.chest, pv.x, pv.y, pv.z, cb);
+  const hb = basis([1, 0.25, 0.2 * w(3, 4)], [-0.15, 1, 0.1]);
+  put(o, B.head, hb.x, hb.y, hb.z, [neck[0] + 0.03, neck[1] + 0.01, neck[2]]);
+  for (const r of [-1, 1]) {
+    const R = r > 0,
+      S = [cb[0] + pv.y[0] * 0.425, cb[1] + pv.y[1] * 0.425, r * 0.165],
+      h = [0.42 + 0.22 * w(6, r), 0.1 + 0.18 * w(8, r * 2), r * (0.5 + 0.1 * w(5, r))];
+    limb(o, R ? B.uaR : B.uaL, R ? B.faR : B.faL, S, h, DIM.L1a, DIM.L2a, [-0.6, 0.5, r * 0.4]);
+    const hf = basis([0, 1, 0], [0.4, 0, r]);
+    put(o, R ? B.haR : B.haL, hf.x, hf.y, hf.z, h);
+    const H = [hip[0], hip[1], r * 0.095],
+      f = [-0.66 + 0.16 * w(5, r + 1) + (R ? 0.14 : 0), 0.0 + 0.16 * abs(w(6, r)), r * (0.22 + 0.12 * w(4, r))];
+    limb(o, R ? B.thR : B.thL, R ? B.shR : B.shL, H, f, DIM.L1l, DIM.L2l, [0.1, 1, r * 0.35]);
+    const fb = basis([1, 0.3, 0], [-0.2, 1, r * 0.4]);
+    put(o, R ? B.ftR : B.ftL, fb.x, fb.y, fb.z, f);
+  }
+  for (let i = B.pelvis; i <= B.ftR; i++) {
+    const k = i * 16,
+      m = o.slice(k, k + 16);
+    for (let c = 0; c < 4; c++)
+      for (let q = 0; q < 4; q++)
+        o[k + c * 4 + q] = X[q] * m[c * 4] + X[4 + q] * m[c * 4 + 1] + X[8 + q] * m[c * 4 + 2] + X[12 + q] * m[c * 4 + 3];
+  }
 }
-export function makePose() { return { m: new Float32Array(NB * 16), hang: 0, tuck: 0, sit: 0, leg: 0, look: 0, spin: 0, spinF: 0 }; }
+export function makePose() {
+  return { m: new Float32Array(NB * 16), hang: 0, tuck: 0, sit: 0, leg: 0, look: 0, spin: 0, spinF: 0 };
+}
 // st: {lean (rad), steer (rad), spinF, spinR, speed, tuck 0..1, brake 0..1, leg 0..1, look, bob}
 export function poseBike(P, st) {
-  const o = P.m, I = [1, 0, 0], J = [0, 1, 0], K = [0, 0, 1], h = clamp(st.hang, -1, 1), a = abs(h), s = h < 0 ? -1 : 1, tk = st.tuck * (1 - a * .85), br = st.brake;
-  put(o, B.body, I, J, K, [0, 0, 0]); { const sq = st.squat || 0; put(o, B.swing, I, J, K, [0, 0, 0]); }
+  const o = P.m,
+    I = [1, 0, 0],
+    J = [0, 1, 0],
+    K = [0, 0, 1],
+    h = clamp(st.hang, -1, 1),
+    a = abs(h),
+    s = h < 0 ? -1 : 1,
+    tk = st.tuck * (1 - a * 0.85),
+    br = st.brake;
+  put(o, B.body, I, J, K, [0, 0, 0]);
+  {
+    const sq = st.squat || 0;
+    put(o, B.swing, I, J, K, [0, 0, 0]);
+  }
   // steering about the raked axis through the head
-  const ax = norm([-sin(DIM.rake), cos(DIM.rake), 0]), c = cos(-st.steer), sn = sin(-st.steer), rot = v => { const d = dot(ax, v), x = cross(ax, v); return [v[0] * c + x[0] * sn + ax[0] * d * (1 - c), v[1] * c + x[1] * sn + ax[1] * d * (1 - c), v[2] * c + x[2] * sn + ax[2] * d * (1 - c)]; }; const hp = [DIM.head[0], DIM.head[1], 0], fd = -(st.dive || 0) * .035, X = rot(I), Y = rot(J), Z = rot(K), sp = v => { const r = rot(sub(v, hp)); return [r[0] + hp[0], r[1] + hp[1], r[2] + hp[2]]; }; const org = sp([0, 0, 0]); put(o, B.steer, X, Y, Z, org);
-  const blur = st.speed > 13; { const cw = cos(st.spinF), sw = sin(st.spinF), [fx, fy] = DIM.fw, lx = [cw, sw, 0], ly = [-sw, cw, 0], q = [fx - cw * fx + sw * fy, fy - sw * fx - cw * fy, 0]; const R = v => [X[0] * v[0] + Y[0] * v[1] + Z[0] * v[2], X[1] * v[0] + Y[1] * v[1] + Z[1] * v[2], X[2] * v[0] + Y[2] * v[1] + Z[2] * v[2]], t = R(q); put(o, B.wf, R(lx), R(ly), Z, [t[0] + org[0], t[1] + org[1], t[2] + org[2]]); if (blur) put(o, B.blurF, X, Y, Z, org); else put(o, B.blurF, [0, 0, 0], [0, 0, 0], [0, 0, 0], sp([fx, fy, 0])); }
-  spinZ(o, B.wr, st.spinR, ...DIM.rw); if (blur) put(o, B.blurR, I, J, K, [0, 0, 0]); else put(o, B.blurR, [0, 0, 0], [0, 0, 0], [0, 0, 0], [DIM.rw[0], DIM.rw[1], 0]);
+  const ax = norm([-sin(DIM.rake), cos(DIM.rake), 0]),
+    c = cos(-st.steer),
+    sn = sin(-st.steer),
+    rot = v => {
+      const d = dot(ax, v),
+        x = cross(ax, v);
+      return [
+        v[0] * c + x[0] * sn + ax[0] * d * (1 - c),
+        v[1] * c + x[1] * sn + ax[1] * d * (1 - c),
+        v[2] * c + x[2] * sn + ax[2] * d * (1 - c),
+      ];
+    };
+  const hp = [DIM.head[0], DIM.head[1], 0],
+    fd = -(st.dive || 0) * 0.035,
+    X = rot(I),
+    Y = rot(J),
+    Z = rot(K),
+    sp = v => {
+      const r = rot(sub(v, hp));
+      return [r[0] + hp[0], r[1] + hp[1], r[2] + hp[2]];
+    };
+  const org = sp([0, 0, 0]);
+  put(o, B.steer, X, Y, Z, org);
+  const blur = st.speed > 13;
+  {
+    const cw = cos(st.spinF),
+      sw = sin(st.spinF),
+      [fx, fy] = DIM.fw,
+      lx = [cw, sw, 0],
+      ly = [-sw, cw, 0],
+      q = [fx - cw * fx + sw * fy, fy - sw * fx - cw * fy, 0];
+    const R = v => [
+        X[0] * v[0] + Y[0] * v[1] + Z[0] * v[2],
+        X[1] * v[0] + Y[1] * v[1] + Z[1] * v[2],
+        X[2] * v[0] + Y[2] * v[1] + Z[2] * v[2],
+      ],
+      t = R(q);
+    put(o, B.wf, R(lx), R(ly), Z, [t[0] + org[0], t[1] + org[1], t[2] + org[2]]);
+    if (blur) put(o, B.blurF, X, Y, Z, org);
+    else put(o, B.blurF, [0, 0, 0], [0, 0, 0], [0, 0, 0], sp([fx, fy, 0]));
+  }
+  spinZ(o, B.wr, st.spinR, ...DIM.rw);
+  if (blur) put(o, B.blurR, I, J, K, [0, 0, 0]);
+  else put(o, B.blurR, [0, 0, 0], [0, 0, 0], [0, 0, 0], [DIM.rw[0], DIM.rw[1], 0]);
   // rider: hips slide off the seat, chest follows down and in, head stays level with the road
-  const bob = st.bob || 0; let hip = [mix(mix(-.31, -.40, tk), -.35, br), .925 - .015 * a + bob * .3, h * .205 - (st.stand || 0) * .055], neck = mx(mx([.055, 1.245, 0], [.135, 1.085, 0], tk), [-.005, 1.285, 0], br * (1 - .55 * a)); neck = mx(neck, [.115, 1.075, h * .385], a * .97); { const c = st.cheer || 0; if (c > .01) neck = mx(neck, [-.06, 1.33, 0], c * (1 - a) * .9); } neck[1] += bob;
-  const pe = basis(sub(mx(hip, neck, .5), mx([hip[0] - .10, hip[1] - .06, hip[2] * .8], hip, .25)), [1, -.2, h * .10]), up = norm(sub(neck, hip)); const pv = basis([up[0] * .8 + .0, up[1] + .12, up[2] * .7], [1, -.6, h * .25]); put(o, B.pelvis, pv.x, pv.y, pv.z, hip); const ch = basis(up, [.55, -.9, h * .55]);
-  const cb = [neck[0] - ch.y[0] * .50, neck[1] - ch.y[1] * .50, neck[2] - ch.y[2] * .50]; put(o, B.chest, ch.x, ch.y, ch.z, cb);
-  { const roll = -st.lean * .42, yaw = h * .42 + (st.look || 0), pit = mix(mix(.12, .30, tk), .10, br); const f = norm([cos(yaw) * cos(pit * .3), -sin(pit * .35), sin(yaw)]); const u = norm([sin(pit) * .35, cos(roll), sin(roll)]); const hb = basis(u, f), hx = [neck[0] + ch.y[0] * .035 + .035, neck[1] + ch.y[1] * .02 - .005, neck[2] + ch.y[2] * .03]; put(o, B.head, hb.x, hb.y, hb.z, hx); }
-  const loc = (b, v) => [b.x[0] * v[0] + b.y[0] * v[1] + b.z[0] * v[2], b.x[1] * v[0] + b.y[1] * v[1] + b.z[1] * v[2], b.x[2] * v[0] + b.y[2] * v[1] + b.z[2] * v[2]];
-  for (const r of [-1, 1]) { const R = r > 0, ins = r * h, inn = max(0, ins), out = max(0, -ins); const sh = loc(ch, [.005, .425, r * .165]), S = [cb[0] + sh[0], cb[1] + sh[1], cb[2] + sh[2]], g = sp([DIM.head[0] - .088, DIM.head[1] - .028, r * .285]), wr = [g[0] - .055, g[1] + .022, g[2] + r * .012]; const ch2 = R ? 0 : (st.cheer || 0) * (1 - a * .8); if (ch2 > .01) { const t = [S[0] + .12, S[1] + .50 + .07 * sin((st.time || 0) * 9), S[2] - .16]; for (let q = 0; q < 3; q++) { wr[q] = mix(wr[q], t[q], ch2); g[q] = mix(g[q], t[q] + (q === 1 ? .055 : 0), ch2); } }
-    const el = limb(o, R ? B.uaR : B.uaL, R ? B.faR : B.faL, S, wr, DIM.L1a, DIM.L2a, norm([-.25 - .3 * tk, -.75 - inn * .5 + out * .5, r * (.75 + .3 * inn - .3 * tk)])); const hf = basis([.15, 1, r * .1], [1, -.12, -r * .12]); put(o, R ? B.haR : B.haL, hf.x, hf.y, hf.z, [g[0], g[1] + .01, g[2]]);
-    const hj = loc(pv, [.01, -.045, r * .095]), H = [hip[0] + hj[0], hip[1] + hj[1], hip[2] + hj[2]]; const dang = clamp(st.leg * r * (st.legSide || 0), 0, 1); let ft = [-.335 - .02 * inn, .475 + .015 * inn, r * .195]; ft = mx(ft, [-.10, .235, r * .43], dang); const sd = R ? 0 : st.stand || 0; if (sd > .01) { ft = mx(ft, [-.21, .105, -.375], sd); ft[1] += .10 * sin(sd * 3.1416); }
-    const ld = st.lean, cl = cos(ld), sl = sin(ld), above = p => p[1] * cl - p[2] * sl; let io = inn; const dn = norm(sub(ft, H)), mid = mx(H, ft, .5); for (let q = 0; q < 7 && io > 0; q++) { const pz = norm([1 - .72 * io, .28 - .55 * io, r * (.16 + 1.25 * io)]), e = sqrt(max(0, DIM.L1l ** 2 - (hypot(...sub(ft, H)) / 2) ** 2)); if (above([mid[0] + pz[0] * e, mid[1] + pz[1] * e, mid[2] + pz[2] * e]) > .075) break; io -= inn * .12; }
-    const pole = norm([1 - .72 * io - .2 * dang, .28 - .55 * io + .1 * out, r * (.16 + 1.25 * io - .10 * out + .35 * dang)]); const kn = limb(o, R ? B.thR : B.thL, R ? B.shR : B.shL, H, ft, DIM.L1l, DIM.L2l, pole); const fb = basis([mix(.12 - .3 * dang, 0, sd), 1, -r * .12 * (1 - sd)], [1, mix(-.12 - .3 * dang - .1 * inn, 0, sd), r * (.10 + .35 * inn + .15 * sd)]); put(o, R ? B.ftR : B.ftL, fb.x, fb.y, fb.z, [kn.t[0], kn.t[1], kn.t[2]]); if (R) P.kneeR = kn.j; else P.kneeL = kn.j; }
+  const bob = st.bob || 0;
+  let hip = [mix(mix(-0.31, -0.4, tk), -0.35, br), 0.925 - 0.015 * a + bob * 0.3, h * 0.205 - (st.stand || 0) * 0.055],
+    neck = mx(mx([0.055, 1.245, 0], [0.135, 1.085, 0], tk), [-0.005, 1.285, 0], br * (1 - 0.55 * a));
+  neck = mx(neck, [0.115, 1.075, h * 0.385], a * 0.97);
+  {
+    const c = st.cheer || 0;
+    if (c > 0.01) neck = mx(neck, [-0.06, 1.33, 0], c * (1 - a) * 0.9);
+  }
+  neck[1] += bob;
+  const pe = basis(sub(mx(hip, neck, 0.5), mx([hip[0] - 0.1, hip[1] - 0.06, hip[2] * 0.8], hip, 0.25)), [1, -0.2, h * 0.1]),
+    up = norm(sub(neck, hip));
+  const pv = basis([up[0] * 0.8 + 0.0, up[1] + 0.12, up[2] * 0.7], [1, -0.6, h * 0.25]);
+  put(o, B.pelvis, pv.x, pv.y, pv.z, hip);
+  const ch = basis(up, [0.55, -0.9, h * 0.55]);
+  const cb = [neck[0] - ch.y[0] * 0.5, neck[1] - ch.y[1] * 0.5, neck[2] - ch.y[2] * 0.5];
+  put(o, B.chest, ch.x, ch.y, ch.z, cb);
+  {
+    const roll = -st.lean * 0.42,
+      yaw = h * 0.42 + (st.look || 0),
+      pit = mix(mix(0.12, 0.3, tk), 0.1, br);
+    const f = norm([cos(yaw) * cos(pit * 0.3), -sin(pit * 0.35), sin(yaw)]);
+    const u = norm([sin(pit) * 0.35, cos(roll), sin(roll)]);
+    const hb = basis(u, f),
+      hx = [neck[0] + ch.y[0] * 0.035 + 0.035, neck[1] + ch.y[1] * 0.02 - 0.005, neck[2] + ch.y[2] * 0.03];
+    put(o, B.head, hb.x, hb.y, hb.z, hx);
+  }
+  const loc = (b, v) => [
+    b.x[0] * v[0] + b.y[0] * v[1] + b.z[0] * v[2],
+    b.x[1] * v[0] + b.y[1] * v[1] + b.z[1] * v[2],
+    b.x[2] * v[0] + b.y[2] * v[1] + b.z[2] * v[2],
+  ];
+  for (const r of [-1, 1]) {
+    const R = r > 0,
+      ins = r * h,
+      inn = max(0, ins),
+      out = max(0, -ins);
+    const sh = loc(ch, [0.005, 0.425, r * 0.165]),
+      S = [cb[0] + sh[0], cb[1] + sh[1], cb[2] + sh[2]],
+      g = sp([DIM.head[0] - 0.088, DIM.head[1] - 0.028, r * 0.285]),
+      wr = [g[0] - 0.055, g[1] + 0.022, g[2] + r * 0.012];
+    const ch2 = R ? 0 : (st.cheer || 0) * (1 - a * 0.8);
+    if (ch2 > 0.01) {
+      const t = [S[0] + 0.12, S[1] + 0.5 + 0.07 * sin((st.time || 0) * 9), S[2] - 0.16];
+      for (let q = 0; q < 3; q++) {
+        wr[q] = mix(wr[q], t[q], ch2);
+        g[q] = mix(g[q], t[q] + (q === 1 ? 0.055 : 0), ch2);
+      }
+    }
+    const el = limb(
+      o,
+      R ? B.uaR : B.uaL,
+      R ? B.faR : B.faL,
+      S,
+      wr,
+      DIM.L1a,
+      DIM.L2a,
+      norm([-0.25 - 0.3 * tk, -0.75 - inn * 0.5 + out * 0.5, r * (0.75 + 0.3 * inn - 0.3 * tk)]),
+    );
+    const hf = basis([0.15, 1, r * 0.1], [1, -0.12, -r * 0.12]);
+    put(o, R ? B.haR : B.haL, hf.x, hf.y, hf.z, [g[0], g[1] + 0.01, g[2]]);
+    const hj = loc(pv, [0.01, -0.045, r * 0.095]),
+      H = [hip[0] + hj[0], hip[1] + hj[1], hip[2] + hj[2]];
+    const dang = clamp(st.leg * r * (st.legSide || 0), 0, 1);
+    let ft = [-0.335 - 0.02 * inn, 0.475 + 0.015 * inn, r * 0.195];
+    ft = mx(ft, [-0.1, 0.235, r * 0.43], dang);
+    const sd = R ? 0 : st.stand || 0;
+    if (sd > 0.01) {
+      ft = mx(ft, [-0.21, 0.105, -0.375], sd);
+      ft[1] += 0.1 * sin(sd * 3.1416);
+    }
+    const ld = st.lean,
+      cl = cos(ld),
+      sl = sin(ld),
+      above = p => p[1] * cl - p[2] * sl;
+    let io = inn;
+    const dn = norm(sub(ft, H)),
+      mid = mx(H, ft, 0.5);
+    for (let q = 0; q < 7 && io > 0; q++) {
+      const pz = norm([1 - 0.72 * io, 0.28 - 0.55 * io, r * (0.16 + 1.25 * io)]),
+        e = sqrt(max(0, DIM.L1l ** 2 - (hypot(...sub(ft, H)) / 2) ** 2));
+      if (above([mid[0] + pz[0] * e, mid[1] + pz[1] * e, mid[2] + pz[2] * e]) > 0.075) break;
+      io -= inn * 0.12;
+    }
+    const pole = norm([
+      1 - 0.72 * io - 0.2 * dang,
+      0.28 - 0.55 * io + 0.1 * out,
+      r * (0.16 + 1.25 * io - 0.1 * out + 0.35 * dang),
+    ]);
+    const kn = limb(o, R ? B.thR : B.thL, R ? B.shR : B.shL, H, ft, DIM.L1l, DIM.L2l, pole);
+    const fb = basis(
+      [mix(0.12 - 0.3 * dang, 0, sd), 1, -r * 0.12 * (1 - sd)],
+      [1, mix(-0.12 - 0.3 * dang - 0.1 * inn, 0, sd), r * (0.1 + 0.35 * inn + 0.15 * sd)],
+    );
+    put(o, R ? B.ftR : B.ftL, fb.x, fb.y, fb.z, [kn.t[0], kn.t[1], kn.t[2]]);
+    if (R) P.kneeR = kn.j;
+    else P.kneeL = kn.j;
+  }
   return P;
 }

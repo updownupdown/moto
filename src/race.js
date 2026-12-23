@@ -1,93 +1,626 @@
 // A session on track: riders, traffic, laps, positions, ghosts. Knows nothing about drawing.
-import { Bike, LEVELS, STEP } from './bike.js'; import { Pilot } from './pilot.js'; import { gridSlot } from './gfx/land.js'; import { store } from './store.js';
-const { abs, max, min, sin, cos, hypot, sign, round, floor, random, pow } = Math, clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+import { Bike, LEVELS, STEP } from './bike.js';
+import { Pilot } from './pilot.js';
+import { gridSlot } from './gfx/land.js';
+import { store } from './store.js';
+const { abs, max, min, sin, cos, hypot, sign, round, floor, random, pow } = Math,
+  clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 export const POINTS = [25, 20, 16, 13, 11, 10, 9, 8, 7, 6, 5, 4];
 // is somebody pushing this rider? 1 when a bike sits right behind
-const near2 = (R, r) => { for (const o of R.riders) if (o !== r) { const d = r.prog - o.prog; if (d > 0 && d < 12) return 1; } return 0; };
+const near2 = (R, r) => {
+  for (const o of R.riders)
+    if (o !== r) {
+      const d = r.prog - o.prog;
+      if (d > 0 && d < 12) return 1;
+    }
+  return 0;
+};
 export class Race {
-  constructor(track, { mode = 'race', level = 'club', laps = 3, rivals = 11, wet = 0, mixed = false, teams, aids = {}, slot: grid = null, intro = 0 } = {}) {
-    Object.assign(this, { track, mode, level, laps, wet }); const A = LEVELS[level]; this.t = 0; this.phase = mode === 'race' ? 'grid' : 'go'; this.count = 0; this.riders = []; this.events = []; this.mixed = mixed; this.rain = wet; this.fast = 1; if (mixed) { this.toRain = random() < .6; this.rain = this.wet = this.toRain ? 0 : 1; this.gripRef = 1; } this.grip = 1 - .28 * this.wet; const nR = mode === 'race' ? rivals : 0;
-    const ref = this.refLap = track.speedProfile({ mu: 1.5 * A.grip * (mixed ? 1 : this.grip), brake: 1.12, power: 212e3, cda: .295 }); this.refTime = ref.lap * 1.03; if (mixed) { this.turnAt = this.refTime * laps * (.16 + .34 * random()); this.fast = Math.sqrt(this.grip); } const skill = store.skill[level] ?? A.pace; this.skill = skill; { const n = track.n, c = this.refCum = new Float32Array(n + 1); for (let i = 0; i < n; i++) c[i + 1] = c[i] + track.ds / max(8, ref[i]); }
+  constructor(
+    track,
+    {
+      mode = 'race',
+      level = 'club',
+      laps = 3,
+      rivals = 11,
+      wet = 0,
+      mixed = false,
+      teams,
+      aids = {},
+      slot: grid = null,
+      intro = 0,
+    } = {},
+  ) {
+    Object.assign(this, { track, mode, level, laps, wet });
+    const A = LEVELS[level];
+    this.t = 0;
+    this.phase = mode === 'race' ? 'grid' : 'go';
+    this.count = 0;
+    this.riders = [];
+    this.events = [];
+    this.mixed = mixed;
+    this.rain = wet;
+    this.fast = 1;
+    if (mixed) {
+      this.toRain = random() < 0.6;
+      this.rain = this.wet = this.toRain ? 0 : 1;
+      this.gripRef = 1;
+    }
+    this.grip = 1 - 0.28 * this.wet;
+    const nR = mode === 'race' ? rivals : 0;
+    const ref = (this.refLap = track.speedProfile({
+      mu: 1.5 * A.grip * (mixed ? 1 : this.grip),
+      brake: 1.12,
+      power: 212e3,
+      cda: 0.295,
+    }));
+    this.refTime = ref.lap * 1.03;
+    if (mixed) {
+      this.turnAt = this.refTime * laps * (0.16 + 0.34 * random());
+      this.fast = Math.sqrt(this.grip);
+    }
+    const skill = store.skill[level] ?? A.pace;
+    this.skill = skill;
+    {
+      const n = track.n,
+        c = (this.refCum = new Float32Array(n + 1));
+      for (let i = 0; i < n; i++) c[i + 1] = c[i] + track.ds / max(8, ref[i]);
+    }
     // the player starts mid-grid; rivals are spread around the player's own recent pace
-    const slot = mode === 'race' ? min(nR, grid ?? floor(nR * .6)) : 0; let k = 0; for (let g = 0; g <= nR; g++) { const me = g === slot; const team = me ? teams[0] : teams[1 + k++]; const b = new Bike(track, me ? { ...A, ...aids } : { ...A, tc: 3, abs: 1, save: 2600, steer: 0, brake: 0 }); b.wet = this.grip; const r = { b, team, me, prog0: 0, prog: 0, lap: 0, lapStart: 0, laps: [], best: Infinity, done: false, time: 0, pos: g + 1, id: g, sect: [], hold: 0, contact: 0, safe: 0 };
-      if (mode === 'race') { const s = gridSlot(g, track); b.reset(s.s, s.d, 0); r.prog0 = s.s; } else { b.reset(-220, track.lerp(track.off, -220), 45); r.prog0 = -220; }
-      r.prog = r.prog0; if (!me) { const u = nR > 1 ? (g < slot ? g / nR : (g - 1) / nR) : .5; r.talent = 1.022 - .044 * clamp(u + (random() - .5) * .5, 0, 1); r.pilot = new Pilot(b, { profile: ref }); r.base = (random() - .5) * .8; r.react = .12 + random() * .28; b.power = clamp(.90 + (skill - .75) * .45, .88, 1.0); } else { this.me = r; b.fitTyres(mode === 'trial'); } this.riders.push(r); }
-    this.seed = floor(random() * 3); this.auto = null; this.order = [...this.riders];
-    if (mode === 'race') { this.lights = 0; this.intro = intro; this.lightAt = 1.4 + intro; this.goAt = this.lightAt + 5 * .62 + .7 + random() * 1.3; }
-    this.rec = null; this.line = store.set.line === 'auto' ? A.line : store.set.line === 'on' ? 2 : 0;
+    const slot = mode === 'race' ? min(nR, grid ?? floor(nR * 0.6)) : 0;
+    let k = 0;
+    for (let g = 0; g <= nR; g++) {
+      const me = g === slot;
+      const team = me ? teams[0] : teams[1 + k++];
+      const b = new Bike(track, me ? { ...A, ...aids } : { ...A, tc: 3, abs: 1, save: 2600, steer: 0, brake: 0 });
+      b.wet = this.grip;
+      const r = {
+        b,
+        team,
+        me,
+        prog0: 0,
+        prog: 0,
+        lap: 0,
+        lapStart: 0,
+        laps: [],
+        best: Infinity,
+        done: false,
+        time: 0,
+        pos: g + 1,
+        id: g,
+        sect: [],
+        hold: 0,
+        contact: 0,
+        safe: 0,
+      };
+      if (mode === 'race') {
+        const s = gridSlot(g, track);
+        b.reset(s.s, s.d, 0);
+        r.prog0 = s.s;
+      } else {
+        b.reset(-220, track.lerp(track.off, -220), 45);
+        r.prog0 = -220;
+      }
+      r.prog = r.prog0;
+      if (!me) {
+        const u = nR > 1 ? (g < slot ? g / nR : (g - 1) / nR) : 0.5;
+        r.talent = 1.022 - 0.044 * clamp(u + (random() - 0.5) * 0.5, 0, 1);
+        r.pilot = new Pilot(b, { profile: ref });
+        r.base = (random() - 0.5) * 0.8;
+        r.react = 0.12 + random() * 0.28;
+        b.power = clamp(0.9 + (skill - 0.75) * 0.45, 0.88, 1.0);
+      } else {
+        this.me = r;
+        b.fitTyres(mode === 'trial');
+      }
+      this.riders.push(r);
+    }
+    this.seed = floor(random() * 3);
+    this.auto = null;
+    this.order = [...this.riders];
+    if (mode === 'race') {
+      this.lights = 0;
+      this.intro = intro;
+      this.lightAt = 1.4 + intro;
+      this.goAt = this.lightAt + 5 * 0.62 + 0.7 + random() * 1.3;
+    }
+    this.rec = null;
+    this.line = store.set.line === 'auto' ? A.line : store.set.line === 'on' ? 2 : 0;
   }
-  emit(t, d) { this.events.push([t, d]); }
+  emit(t, d) {
+    this.events.push([t, d]);
+  }
   // changing weather: rain fades in or out, and the track follows more slowly
-  sky(dt) { if (this.t < this.turnAt) return; if (!this.turned) { this.turned = 1; this.emit('sky', this.toRain); } const w = this.toRain ? 1 : 0, m = (x, r) => x + clamp(w - x, -r * dt, r * dt); this.rain = m(this.rain, 1 / 22); if (this.toRain ? this.rain > .3 : this.rain < .5) this.wet = m(this.wet, this.toRain ? 1 / 45 : 1 / 80); this.grip = 1 - .28 * this.wet; this.fast = Math.sqrt(this.grip); for (const r of this.riders) r.b.wet = this.grip; }
+  sky(dt) {
+    if (this.t < this.turnAt) return;
+    if (!this.turned) {
+      this.turned = 1;
+      this.emit('sky', this.toRain);
+    }
+    const w = this.toRain ? 1 : 0,
+      m = (x, r) => x + clamp(w - x, -r * dt, r * dt);
+    this.rain = m(this.rain, 1 / 22);
+    if (this.toRain ? this.rain > 0.3 : this.rain < 0.5) this.wet = m(this.wet, this.toRain ? 1 / 45 : 1 / 80);
+    this.grip = 1 - 0.28 * this.wet;
+    this.fast = Math.sqrt(this.grip);
+    for (const r of this.riders) r.b.wet = this.grip;
+  }
   // braking help: how hard must we brake now to make the next slow point?
-  needBrake(b, grip = 1) { const t = this.track, v = b.vx; let need = 0; grip *= this.fast; for (let d = 4; d < 260; d += 6) { const w = t.lerp(this.refLap, b.p.s + d) * grip; if (w < v) need = max(need, (v * v - w * w) / (2 * max(1, d - v * .12))); } return need; }
+  needBrake(b, grip = 1) {
+    const t = this.track,
+      v = b.vx;
+    let need = 0;
+    grip *= this.fast;
+    for (let d = 4; d < 260; d += 6) {
+      const w = t.lerp(this.refLap, b.p.s + d) * grip;
+      if (w < v) need = max(need, (v * v - w * w) / (2 * max(1, d - v * 0.12)));
+    }
+    return need;
+  }
   update(dt, inp) {
-    this.t += dt; const me = this.me, A = me.b.a;
-    if (this.phase === 'grid') { this.count += dt; const n = clamp(floor((this.count - this.lightAt) / .62) + 1, 0, 5); if (n !== this.lights) { this.lights = n; this.emit('light', n); } if (this.count >= this.goAt) { this.phase = 'go'; this.lights = 0; this.emit('go'); this.t = 0; for (const r of this.riders) r.lapStart = 0; } }
-    const go = this.phase !== 'grid', n = max(1, Math.ceil(dt / STEP)), h = dt / n;
+    this.t += dt;
+    const me = this.me,
+      A = me.b.a;
+    if (this.phase === 'grid') {
+      this.count += dt;
+      const n = clamp(floor((this.count - this.lightAt) / 0.62) + 1, 0, 5);
+      if (n !== this.lights) {
+        this.lights = n;
+        this.emit('light', n);
+      }
+      if (this.count >= this.goAt) {
+        this.phase = 'go';
+        this.lights = 0;
+        this.emit('go');
+        this.t = 0;
+        for (const r of this.riders) r.lapStart = 0;
+      }
+    }
+    const go = this.phase !== 'grid',
+      n = max(1, Math.ceil(dt / STEP)),
+      h = dt / n;
     // --- player
-    const b = me.b; let I = inp; if (this.auto) { this.auto.pace = min(1, this.skill + .05) * this.fast; if (this.phase === 'end') { this.cool = max(.66, this.cool - dt * .05); this.auto.pace *= this.cool; this.auto.offset *= 1 - min(1, dt * .35); } I = this.auto.control(dt); }
-    const J = this._j || (this._j = {}); Object.assign(J, { lean: undefined }, I); if (!go) { J.brk = 0; J.thr = I.thr; }
-    if (A.brake && !this.auto && go && !me.done) { const need = this.needBrake(b, .93 * (1 - .06 * abs(b.phi))), lim = 7.2; if (need > lim) J.brk = max(J.brk, clamp((need - lim + 2.2) / 9.5, .15, 1)); if (need > lim - 2.5) J.thr *= clamp((lim - need) / 2.5, 0, 1); this.helping = J.brk > (I.brk || 0) + .05; } else this.helping = false;
-    b.legHint = b.brk > .4 ? sign(this.track.lerp(this.track.kl, b.p.s + 60 + b.vx)) : 0; b.lookYaw = clamp(this.track.lerp(this.track.k, b.p.s + 12 + b.vx * .5) * 26, -.6, .6);
-    if (go) { for (let i = 0; i < n; i++) b.step(h, J); b.post(dt); } else { b.thr += (J.thr - b.thr) * min(1, dt * 9); b.rpm += ((3600 + b.thr * 8400 + (b.thr > .7 ? sin(this.count * 60) * 500 : 0)) - b.rpm) * min(1, dt * 7); }
+    const b = me.b;
+    let I = inp;
+    if (this.auto) {
+      this.auto.pace = min(1, this.skill + 0.05) * this.fast;
+      if (this.phase === 'end') {
+        this.cool = max(0.66, this.cool - dt * 0.05);
+        this.auto.pace *= this.cool;
+        this.auto.offset *= 1 - min(1, dt * 0.35);
+      }
+      I = this.auto.control(dt);
+    }
+    const J = this._j || (this._j = {});
+    Object.assign(J, { lean: undefined }, I);
+    if (!go) {
+      J.brk = 0;
+      J.thr = I.thr;
+    }
+    if (A.brake && !this.auto && go && !me.done) {
+      const need = this.needBrake(b, 0.93 * (1 - 0.06 * abs(b.phi))),
+        lim = 7.2;
+      if (need > lim) J.brk = max(J.brk, clamp((need - lim + 2.2) / 9.5, 0.15, 1));
+      if (need > lim - 2.5) J.thr *= clamp((lim - need) / 2.5, 0, 1);
+      this.helping = J.brk > (I.brk || 0) + 0.05;
+    } else this.helping = false;
+    b.legHint = b.brk > 0.4 ? sign(this.track.lerp(this.track.kl, b.p.s + 60 + b.vx)) : 0;
+    b.lookYaw = clamp(this.track.lerp(this.track.k, b.p.s + 12 + b.vx * 0.5) * 26, -0.6, 0.6);
+    if (go) {
+      for (let i = 0; i < n; i++) b.step(h, J);
+      b.post(dt);
+    } else {
+      b.thr += (J.thr - b.thr) * min(1, dt * 9);
+      b.rpm += (3600 + b.thr * 8400 + (b.thr > 0.7 ? sin(this.count * 60) * 500 : 0) - b.rpm) * min(1, dt * 7);
+    }
     // --- rivals
-    const n2 = max(1, Math.ceil(dt / STEP / 2)), h2 = dt / n2; for (const r of this.riders) if (!r.me) { const q = r.b; if (!go) { q.rpm = 9000 + sin(this.count * 9 + r.id) * 1500; q.thr = .4; continue; } this.brain(r, dt); const c = this.t < r.react ? { lean: 0, thr: 0, brk: 0 } : r.pilot.control(dt); for (let i = 0; i < n2; i++) q.step(h2, c); q.post(dt); q.legHint = q.brk > .4 ? sign(this.track.lerp(this.track.kl, q.p.s + 60 + q.vx)) : 0; q.lookYaw = clamp(this.track.lerp(this.track.k, q.p.s + 12 + q.vx * .5) * 26, -.6, .6); }
-    if (!go) return; if (this.mixed) this.sky(dt); if (!me.done && !this.auto) this.unstick(dt); if (this.mode === 'race' && !me.done && !this.auto) this.matchPace(dt); if (this.mode === 'race') this.limits(dt); this.contacts(dt); this.tow();
-    for (const r of this.riders) { this.book(r); if (r.b.crashed) this.recover(r, dt); r.safe = max(0, r.safe - dt); }
-    this.order.sort((a, c) => (a.done && c.done ? a.time - c.time : a.done ? -1 : c.done ? 1 : c.prog - a.prog)); this.order.forEach((r, i) => { r.pos = i + 1; });
-    { const q = me.stat || (me.stat = { v: 0, lean: 0, up: 0, p: me.pos }), b = me.b; if (!me.done && !b.crashed) { q.v = max(q.v, b.vx); q.lean = max(q.lean, abs(b.phi)); if (this.t > 6 && me.pos < q.p) q.up += q.p - me.pos; q.p = me.pos; q.w = b.pitch > .03 && b.vx > 8 ? (q.w || 0) + dt : 0; q.wh = max(q.wh || 0, q.w); } if (b.crashed) me.ever = true; }
+    const n2 = max(1, Math.ceil(dt / STEP / 2)),
+      h2 = dt / n2;
+    for (const r of this.riders)
+      if (!r.me) {
+        const q = r.b;
+        if (!go) {
+          q.rpm = 9000 + sin(this.count * 9 + r.id) * 1500;
+          q.thr = 0.4;
+          continue;
+        }
+        this.brain(r, dt);
+        const c = this.t < r.react ? { lean: 0, thr: 0, brk: 0 } : r.pilot.control(dt);
+        for (let i = 0; i < n2; i++) q.step(h2, c);
+        q.post(dt);
+        q.legHint = q.brk > 0.4 ? sign(this.track.lerp(this.track.kl, q.p.s + 60 + q.vx)) : 0;
+        q.lookYaw = clamp(this.track.lerp(this.track.k, q.p.s + 12 + q.vx * 0.5) * 26, -0.6, 0.6);
+      }
+    if (!go) return;
+    if (this.mixed) this.sky(dt);
+    if (!me.done && !this.auto) this.unstick(dt);
+    if (this.mode === 'race' && !me.done && !this.auto) this.matchPace(dt);
+    if (this.mode === 'race') this.limits(dt);
+    this.contacts(dt);
+    this.tow();
+    for (const r of this.riders) {
+      this.book(r);
+      if (r.b.crashed) this.recover(r, dt);
+      r.safe = max(0, r.safe - dt);
+    }
+    this.order.sort((a, c) => (a.done && c.done ? a.time - c.time : a.done ? -1 : c.done ? 1 : c.prog - a.prog));
+    this.order.forEach((r, i) => {
+      r.pos = i + 1;
+    });
+    {
+      const q = me.stat || (me.stat = { v: 0, lean: 0, up: 0, p: me.pos }),
+        b = me.b;
+      if (!me.done && !b.crashed) {
+        q.v = max(q.v, b.vx);
+        q.lean = max(q.lean, abs(b.phi));
+        if (this.t > 6 && me.pos < q.p) q.up += q.p - me.pos;
+        q.p = me.pos;
+        q.w = b.pitch > 0.03 && b.vx > 8 ? (q.w || 0) + dt : 0;
+        q.wh = max(q.wh || 0, q.w);
+      }
+      if (b.crashed) me.ever = true;
+    }
     this.record(dt);
   }
   book(r) {
-    const L = this.track.len, q = r.b; r.prog = r.prog0 + q.dist; const lap = floor(r.prog / L) + 1; const sec = clamp(floor((r.prog - (lap - 1) * L) / L * 3), 0, 2);
-    if (r.me && r.lap === lap && sec !== r.sec && lap > 0) { if (sec > (r.sec ?? 0)) { const T = this.t - r.lapStart; r.sect[sec - 1] = T; const bs = store.best[this.key()]?.sect; this.emit('sector', { i: sec, t: T, d: bs?.[sec - 1] != null ? T - bs[sec - 1] : null }); } r.sec = sec; }
-    if (lap > r.lap) { const f = this.track.len ? (r.prog - (lap - 1) * L) / max(q.vx, 1) : 0, now = this.t - f; if (r.lap >= 1 && !r.done) { const T = now - r.lapStart; r.laps.push(T); const clean = !r.dirty; if (T < r.best) r.best = T; if (r.me) this.emit('lap', { t: T, n: r.lap, clean, rec: this.rec }); if (this.mode === 'race' && r.laps.length >= this.laps) { r.done = true; r.time = now + (r.pen || 0); if (this.order.filter(o => o.done).length <= 3) q.cheer = 1; if (r.me) { this.emit('finish', { pos: this.order.filter(o => o.done && o !== r).length + 1 }); this.auto = new Pilot(q, { profile: this.refLap }); this.auto.offset = this.auto.offT = q.p.d - this.track.lerp(this.track.off, q.p.s); this.cool = 1; this.phase = 'end'; } } } r.lap = lap; r.lapStart = now; r.sec = 0; r.sect = []; r.dirty = false; if (r.me && this.mode === 'trial') this.rec = { t: 0, a: [], s0: now }; }
-    if (r.me && abs(q.p.d) > this.track.hw + 1.6 && !q.crashed) { if (!r.dirty && r.lap > 0 && this.mode === 'trial') this.emit('dirty'); r.dirty = r.ever = true; }
+    const L = this.track.len,
+      q = r.b;
+    r.prog = r.prog0 + q.dist;
+    const lap = floor(r.prog / L) + 1;
+    const sec = clamp(floor(((r.prog - (lap - 1) * L) / L) * 3), 0, 2);
+    if (r.me && r.lap === lap && sec !== r.sec && lap > 0) {
+      if (sec > (r.sec ?? 0)) {
+        const T = this.t - r.lapStart;
+        r.sect[sec - 1] = T;
+        const bs = store.best[this.key()]?.sect;
+        this.emit('sector', { i: sec, t: T, d: bs?.[sec - 1] != null ? T - bs[sec - 1] : null });
+      }
+      r.sec = sec;
+    }
+    if (lap > r.lap) {
+      const f = this.track.len ? (r.prog - (lap - 1) * L) / max(q.vx, 1) : 0,
+        now = this.t - f;
+      if (r.lap >= 1 && !r.done) {
+        const T = now - r.lapStart;
+        r.laps.push(T);
+        const clean = !r.dirty;
+        if (T < r.best) r.best = T;
+        if (r.me) this.emit('lap', { t: T, n: r.lap, clean, rec: this.rec });
+        if (this.mode === 'race' && r.laps.length >= this.laps) {
+          r.done = true;
+          r.time = now + (r.pen || 0);
+          if (this.order.filter(o => o.done).length <= 3) q.cheer = 1;
+          if (r.me) {
+            this.emit('finish', { pos: this.order.filter(o => o.done && o !== r).length + 1 });
+            this.auto = new Pilot(q, { profile: this.refLap });
+            this.auto.offset = this.auto.offT = q.p.d - this.track.lerp(this.track.off, q.p.s);
+            this.cool = 1;
+            this.phase = 'end';
+          }
+        }
+      }
+      r.lap = lap;
+      r.lapStart = now;
+      r.sec = 0;
+      r.sect = [];
+      r.dirty = false;
+      if (r.me && this.mode === 'trial') this.rec = { t: 0, a: [], s0: now };
+    }
+    if (r.me && abs(q.p.d) > this.track.hw + 1.6 && !q.crashed) {
+      if (!r.dirty && r.lap > 0 && this.mode === 'trial') this.emit('dirty');
+      r.dirty = r.ever = true;
+    }
   }
   // track limits on Pro and Elite: running wide onto the paved run-off is noted, the fourth time costs three seconds
-  limits(dt) { const m = this.me, q = m.b; if (q.a.save > 1400 || q.crashed || m.done || this.auto) return; const wide = q.surf === 2 && abs(q.p.d) > this.track.hw + 1.1 && q.vx > 14 && !m.safe; this.wide = wide ? (this.wide || 0) + dt : 0; this.rest = max(0, (this.rest || 0) - dt); if (this.wide > .3 && !this.rest) { this.rest = 6; m.off = (m.off || 0) + 1; if (m.off > 3) { m.off = 0; m.pen = (m.pen || 0) + 3; } this.emit('limits', { n: m.off, pen: m.pen || 0 }); } }
+  limits(dt) {
+    const m = this.me,
+      q = m.b;
+    if (q.a.save > 1400 || q.crashed || m.done || this.auto) return;
+    const wide = q.surf === 2 && abs(q.p.d) > this.track.hw + 1.1 && q.vx > 14 && !m.safe;
+    this.wide = wide ? (this.wide || 0) + dt : 0;
+    this.rest = max(0, (this.rest || 0) - dt);
+    if (this.wide > 0.3 && !this.rest) {
+      this.rest = 6;
+      m.off = (m.off || 0) + 1;
+      if (m.off > 3) {
+        m.off = 0;
+        m.pen = (m.pen || 0) + 3;
+      }
+      this.emit('limits', { n: m.off, pen: m.pen || 0 });
+    }
+  }
   // reference time between two points of the lap, for judging pace from part of a lap
-  refBetween(a, b) { const L = this.track.len, C = this.refCum, n = this.track.n, f = s => { const l = floor(s / L), u = (s - l * L) / this.track.ds, i = min(n - 1, floor(u)); return l * C[n] + C[i] + (C[i + 1] - C[i]) * (u - i); }; return f(b) - f(a); }
+  refBetween(a, b) {
+    const L = this.track.len,
+      C = this.refCum,
+      n = this.track.n,
+      f = s => {
+        const l = floor(s / L),
+          u = (s - l * L) / this.track.ds,
+          i = min(n - 1, floor(u));
+        return l * C[n] + C[i] + (C[i + 1] - C[i]) * (u - i);
+      };
+    return f(b) - f(a);
+  }
   // rivals settle around the pace the player is really riding, checked every few hundred metres
   // stuck against a barrier or turned the wrong way: put the bike back on the road
-  unstick(dt) { const m = this.me, q = m.b; if (q.crashed || this.t < 6) { this.lost = 0; return; } const p = q.p, wrong = cos(q.psi) * p.tx + sin(q.psi) * p.tz < -.25, slow = q.vx < 4 && abs(p.d) > this.track.hw + .5 || q.vx < 1.5 && q.thr > .3; this.lost = wrong || slow ? (this.lost || 0) + dt : 0; if (this.lost > (wrong ? 1.8 : 3)) { this.lost = 0; const s = p.s, d = q.dist, k = this.track.lerp(this.track.off, s + 6); q.reset(s + 2, k, 13); q.dist = d + 2; m.safe = 2.5; m.dirty = true; this.emit('back', 1); } }
-  matchPace(dt) { const me = this.me, m = this.mp || (this.mp = { p: me.prog, t: this.t, bad: 1 }); if (me.b.crashed || abs(me.b.p.d) > this.track.hw + 2) m.bad = 1; if (me.prog - m.p < 420) return; const T = this.t - m.t, R = this.refBetween(m.p, me.prog) * 1.03 / this.fast; if (!m.bad && this.t > 14) { const p = clamp(pow(R / T, 1.25), .5, 1.0), k = { rookie: .20, club: .13, pro: .06, elite: .0 }[this.level]; this.skill += (p - this.skill) * k; } m.p = me.prog; m.t = this.t; m.bad = 0; }
-  key() { return `${this.track.id}.${this.level}${this.mixed ? '.mix' : this.wet ? '.wet' : ''}`; }
-  recover(r, dt) { const q = r.b; if (q.crashT > (r.me ? 3.1 : 3.4) && (q.cv < 6 || q.crashT > 4.5)) { const s = q.p.s, k = this.track.lerp(this.track.kl, s + 10); let d = this.track.lerp(this.track.off, s + 6); if (!r.me) d *= .6; const dist = q.dist, i = q.i; const g = Math.max(12, Math.min(26, this.track.lerp(this.refLap, s + 40) * .55)); const old = q.p.s; q.reset(s + 4, d, g); q.dist = dist + 4; r.safe = 2.5; if (r.me) { r.dirty = true; this.emit('back'); } } }
+  unstick(dt) {
+    const m = this.me,
+      q = m.b;
+    if (q.crashed || this.t < 6) {
+      this.lost = 0;
+      return;
+    }
+    const p = q.p,
+      wrong = cos(q.psi) * p.tx + sin(q.psi) * p.tz < -0.25,
+      slow = (q.vx < 4 && abs(p.d) > this.track.hw + 0.5) || (q.vx < 1.5 && q.thr > 0.3);
+    this.lost = wrong || slow ? (this.lost || 0) + dt : 0;
+    if (this.lost > (wrong ? 1.8 : 3)) {
+      this.lost = 0;
+      const s = p.s,
+        d = q.dist,
+        k = this.track.lerp(this.track.off, s + 6);
+      q.reset(s + 2, k, 13);
+      q.dist = d + 2;
+      m.safe = 2.5;
+      m.dirty = true;
+      this.emit('back', 1);
+    }
+  }
+  matchPace(dt) {
+    const me = this.me,
+      m = this.mp || (this.mp = { p: me.prog, t: this.t, bad: 1 });
+    if (me.b.crashed || abs(me.b.p.d) > this.track.hw + 2) m.bad = 1;
+    if (me.prog - m.p < 420) return;
+    const T = this.t - m.t,
+      R = (this.refBetween(m.p, me.prog) * 1.03) / this.fast;
+    if (!m.bad && this.t > 14) {
+      const p = clamp(pow(R / T, 1.25), 0.5, 1.0),
+        k = { rookie: 0.2, club: 0.13, pro: 0.06, elite: 0.0 }[this.level];
+      this.skill += (p - this.skill) * k;
+    }
+    m.p = me.prog;
+    m.t = this.t;
+    m.bad = 0;
+  }
+  key() {
+    return `${this.track.id}.${this.level}${this.mixed ? '.mix' : this.wet ? '.wet' : ''}`;
+  }
+  recover(r, dt) {
+    const q = r.b;
+    if (q.crashT > (r.me ? 3.1 : 3.4) && (q.cv < 6 || q.crashT > 4.5)) {
+      const s = q.p.s,
+        k = this.track.lerp(this.track.kl, s + 10);
+      let d = this.track.lerp(this.track.off, s + 6);
+      if (!r.me) d *= 0.6;
+      const dist = q.dist,
+        i = q.i;
+      const g = Math.max(12, Math.min(26, this.track.lerp(this.refLap, s + 40) * 0.55));
+      const old = q.p.s;
+      q.reset(s + 4, d, g);
+      q.dist = dist + 4;
+      r.safe = 2.5;
+      if (r.me) {
+        r.dirty = true;
+        this.emit('back');
+      }
+    }
+  }
   // simple racecraft: look for gaps, don't run into people, hold a side once chosen
   brain(r, dt) {
-    const q = r.b, p = r.pilot, t = this.track, me = this.me; const band = this.level === 'elite' ? .0 : this.level === 'pro' ? .014 : this.level === 'club' ? .035 : .05; const lead = me.done ? 0 : clamp((me.prog - r.prog) / 500, -1, 1); p.pace = clamp(this.skill * r.talent * (1 + lead * band + .013 * sin(this.t / (9 + r.id) + r.id * 2.1)), .5, 1.03) * this.fast * (1 - .0011 * r.laps.length * (.5 + r.id % 5 * .25)); p.limit = 1e9; if (r.done) { r.cool = max(.66, (r.cool ?? 1) - dt * .05); p.pace *= r.cool; }
+    const q = r.b,
+      p = r.pilot,
+      t = this.track,
+      me = this.me;
+    const band = this.level === 'elite' ? 0.0 : this.level === 'pro' ? 0.014 : this.level === 'club' ? 0.035 : 0.05;
+    const lead = me.done ? 0 : clamp((me.prog - r.prog) / 500, -1, 1);
+    p.pace =
+      clamp(this.skill * r.talent * (1 + lead * band + 0.013 * sin(this.t / (9 + r.id) + r.id * 2.1)), 0.5, 1.03) *
+      this.fast *
+      (1 - 0.0011 * r.laps.length * (0.5 + (r.id % 5) * 0.25));
+    p.limit = 1e9;
+    if (r.done) {
+      r.cool = max(0.66, (r.cool ?? 1) - dt * 0.05);
+      p.pace *= r.cool;
+    }
     // everyone gets it wrong now and then: too deep into a corner, or over the limit
-    if (r.err > 0) { r.err -= dt; p.pace *= 1.0 + .07 * min(1, r.err); r.hold = max(r.hold, .2); const o = sign(t.lerp(t.kl, q.p.s + 20)) || 1; p.offset += (-o * 3.4 - p.offset) * min(1, dt * 1.2); if (r.err <= 0) p.offset *= .5; }
-    else if (q.brk > .5 && q.vx > 30) { if (!r.zone) { r.zone = 1; const wild = .5 + this.wet + abs(near2(this, r)) * .8, u = random(); if (this.t > 12 && u < .0012 * wild) { r.fall = .9 + random() * .8; } else if (this.t > 12 && u < .016 * wild) r.err = 2.2; } } else if (q.brk < .1 && q.vx > 45) r.zone = 0;
-    if (r.fall > 0) { r.fall -= dt; if (r.fall <= 0 && abs(q.phi) > .5) { q.crash(random() < .6 ? 'lowside-front' : 'lowside'); if (!me.done && abs(me.prog - r.prog) < 700) this.emit('down', r); } else if (r.fall <= 0) r.fall = r.fall > -.05 && q.vx > 20 ? .3 : 0; }
-    r.hold -= dt; const ln = t.lerp(t.off, q.p.s + 8); let near = null, nd = 1e9; for (const o of this.riders) if (o !== r && !o.b.crashed) { let ds = (o.prog - r.prog) % t.len; if (ds < -t.len / 2) ds += t.len; if (ds > t.len / 2) ds -= t.len; const la = q.p.d - o.b.p.d; if (abs(ds) < 2.9 && abs(la) < 1.35 && this.t > 4) { p.offset += (sign(la) || 1) * dt * (o.me ? 3.2 : 2.2); r.hold = max(r.hold, .4); } if (ds > .2 && ds < 6 + q.vx * .55 && ds < nd && abs(o.b.p.d - q.p.d) < 3) { nd = ds; near = o; } }
-    if (this.t < 7) { p.offset = clamp(q.p.d - ln, -9, 9) * (this.t < 3.2 ? 1 : .985 ** (this.t * 2)); if (this.t < .6) p.offT = p.offset; }
-    if (near) { const o = near.b, cl = q.vx - o.vx, lat = abs(o.p.d - q.p.d); if (r.hold <= 0 && (cl > .4 || nd < 9) && nd < 5 + max(3, cl) * 2.2) { const k = t.lerp(t.kl, q.p.s + 30 + q.vx * .5), lim = t.hw - .9, a = o.p.d - 1.75, c = o.p.d + 1.75; let ca = abs(a - ln) + (a < -lim ? 9 : 0) + k * 60 + abs(a - q.p.d) * .4, cc = abs(c - ln) + (c > lim ? 9 : 0) - k * 60 + abs(c - q.p.d) * .4; p.offset = (ca < cc ? a : c) - ln; r.hold = 1.5 + random(); } const room = near.me ? 4.6 : 3.4; if (lat < (near.me ? 1.2 : .95) && nd < room + 1.6 + max(0, cl) * 1.1) p.limit = o.vx + (nd - room) * 1.1; }
-    else if (r.hold <= 0 && this.t > 7) { p.offset += (r.base - p.offset) * min(1, dt * .7); }
+    if (r.err > 0) {
+      r.err -= dt;
+      p.pace *= 1.0 + 0.07 * min(1, r.err);
+      r.hold = max(r.hold, 0.2);
+      const o = sign(t.lerp(t.kl, q.p.s + 20)) || 1;
+      p.offset += (-o * 3.4 - p.offset) * min(1, dt * 1.2);
+      if (r.err <= 0) p.offset *= 0.5;
+    } else if (q.brk > 0.5 && q.vx > 30) {
+      if (!r.zone) {
+        r.zone = 1;
+        const wild = 0.5 + this.wet + abs(near2(this, r)) * 0.8,
+          u = random();
+        if (this.t > 12 && u < 0.0012 * wild) {
+          r.fall = 0.9 + random() * 0.8;
+        } else if (this.t > 12 && u < 0.016 * wild) r.err = 2.2;
+      }
+    } else if (q.brk < 0.1 && q.vx > 45) r.zone = 0;
+    if (r.fall > 0) {
+      r.fall -= dt;
+      if (r.fall <= 0 && abs(q.phi) > 0.5) {
+        q.crash(random() < 0.6 ? 'lowside-front' : 'lowside');
+        if (!me.done && abs(me.prog - r.prog) < 700) this.emit('down', r);
+      } else if (r.fall <= 0) r.fall = r.fall > -0.05 && q.vx > 20 ? 0.3 : 0;
+    }
+    r.hold -= dt;
+    const ln = t.lerp(t.off, q.p.s + 8);
+    let near = null,
+      nd = 1e9;
+    for (const o of this.riders)
+      if (o !== r && !o.b.crashed) {
+        let ds = (o.prog - r.prog) % t.len;
+        if (ds < -t.len / 2) ds += t.len;
+        if (ds > t.len / 2) ds -= t.len;
+        const la = q.p.d - o.b.p.d;
+        if (abs(ds) < 2.9 && abs(la) < 1.35 && this.t > 4) {
+          p.offset += (sign(la) || 1) * dt * (o.me ? 3.2 : 2.2);
+          r.hold = max(r.hold, 0.4);
+        }
+        if (ds > 0.2 && ds < 6 + q.vx * 0.55 && ds < nd && abs(o.b.p.d - q.p.d) < 3) {
+          nd = ds;
+          near = o;
+        }
+      }
+    if (this.t < 7) {
+      p.offset = clamp(q.p.d - ln, -9, 9) * (this.t < 3.2 ? 1 : 0.985 ** (this.t * 2));
+      if (this.t < 0.6) p.offT = p.offset;
+    }
+    if (near) {
+      const o = near.b,
+        cl = q.vx - o.vx,
+        lat = abs(o.p.d - q.p.d);
+      if (r.hold <= 0 && (cl > 0.4 || nd < 9) && nd < 5 + max(3, cl) * 2.2) {
+        const k = t.lerp(t.kl, q.p.s + 30 + q.vx * 0.5),
+          lim = t.hw - 0.9,
+          a = o.p.d - 1.75,
+          c = o.p.d + 1.75;
+        let ca = abs(a - ln) + (a < -lim ? 9 : 0) + k * 60 + abs(a - q.p.d) * 0.4,
+          cc = abs(c - ln) + (c > lim ? 9 : 0) - k * 60 + abs(c - q.p.d) * 0.4;
+        p.offset = (ca < cc ? a : c) - ln;
+        r.hold = 1.5 + random();
+      }
+      const room = near.me ? 4.6 : 3.4;
+      if (lat < (near.me ? 1.2 : 0.95) && nd < room + 1.6 + max(0, cl) * 1.1) p.limit = o.vx + (nd - room) * 1.1;
+    } else if (r.hold <= 0 && this.t > 7) {
+      p.offset += (r.base - p.offset) * min(1, dt * 0.7);
+    }
     // racecraft: sit in the tow on the straights, cover the inside when somebody is close behind, dive late if that's your style
     if (this.t > 9 && !r.done && r.err <= 0) {
-      const s = q.p.s, v = q.vx, soon = t.lerp(this.refLap, s + v * 1.3) * this.fast < v * .93, k = t.lerp(t.kl, s + v * 1.9), str = abs(t.lerp(t.kl, s + 10)) < .0016 && abs(t.lerp(t.kl, s + v * .8)) < .0016, style = (r.id * 7 + this.seed) % 3; r.dive = max(0, (r.dive || 0) - dt);
+      const s = q.p.s,
+        v = q.vx,
+        soon = t.lerp(this.refLap, s + v * 1.3) * this.fast < v * 0.93,
+        k = t.lerp(t.kl, s + v * 1.9),
+        str = abs(t.lerp(t.kl, s + 10)) < 0.0016 && abs(t.lerp(t.kl, s + v * 0.8)) < 0.0016,
+        style = (r.id * 7 + this.seed) % 3;
+      r.dive = max(0, (r.dive || 0) - dt);
       if (r.dive > 0) p.pace *= 1.028;
-      else if (str && v > 45 && !soon) { let ah = null, ad = 34; for (const o of this.riders) if (o !== r && !o.b.crashed) { const d = o.prog - r.prog; if (d > 5 && d < ad && abs(o.b.p.d - q.p.d) < 5) { ad = d; ah = o; } } if (ah && r.hold <= 0 && ad > 8) p.offset += (ah.b.p.d - ln - p.offset) * min(1, dt * 1.6); }
-      else if (soon && str && v > 40 && !r.plan) { r.plan = 1.6; const side = sign(k) || 1; if (style === 1 && near && nd < 15 && near.b.p.d * side < t.hw - 2.4) { r.dive = 1.5; p.offset = near.b.p.d + side * 1.75 - ln; r.hold = 1.5; } else if (style === 0 && this.level !== 'rookie' && near2(this, r) && !near) { p.offset = side * t.hw * .34 - ln * .5; r.hold = 1.3; } }
+      else if (str && v > 45 && !soon) {
+        let ah = null,
+          ad = 34;
+        for (const o of this.riders)
+          if (o !== r && !o.b.crashed) {
+            const d = o.prog - r.prog;
+            if (d > 5 && d < ad && abs(o.b.p.d - q.p.d) < 5) {
+              ad = d;
+              ah = o;
+            }
+          }
+        if (ah && r.hold <= 0 && ad > 8) p.offset += (ah.b.p.d - ln - p.offset) * min(1, dt * 1.6);
+      } else if (soon && str && v > 40 && !r.plan) {
+        r.plan = 1.6;
+        const side = sign(k) || 1;
+        if (style === 1 && near && nd < 15 && near.b.p.d * side < t.hw - 2.4) {
+          r.dive = 1.5;
+          p.offset = near.b.p.d + side * 1.75 - ln;
+          r.hold = 1.5;
+        } else if (style === 0 && this.level !== 'rookie' && near2(this, r) && !near) {
+          p.offset = side * t.hw * 0.34 - ln * 0.5;
+          r.hold = 1.3;
+        }
+      }
       r.plan = max(0, (r.plan || 0) - dt);
     }
-    { const m = t.hw - (r.err > 0 ? -1.5 : .8); p.offset = clamp(ln + p.offset, -m, m) - ln; }
+    {
+      const m = t.hw - (r.err > 0 ? -1.5 : 0.8);
+      p.offset = clamp(ln + p.offset, -m, m) - ln;
+    }
   }
-  tow() { const R = this.riders, L = this.track.len; for (const a of R) { let d = 1; for (const b of R) if (a !== b && !b.b.crashed) { let ds = (b.prog - a.prog) % L; if (ds < 0) ds += L; if (ds > 1.5 && ds < 38) { const lat = abs(a.b.p.d - b.b.p.d); if (lat < 1.5) d = min(d, 1 - .34 * (1 - ds / 38) * (1 - lat / 1.5)); } } a.b.drag += (d - a.b.drag) * .12; } }
+  tow() {
+    const R = this.riders,
+      L = this.track.len;
+    for (const a of R) {
+      let d = 1;
+      for (const b of R)
+        if (a !== b && !b.b.crashed) {
+          let ds = (b.prog - a.prog) % L;
+          if (ds < 0) ds += L;
+          if (ds > 1.5 && ds < 38) {
+            const lat = abs(a.b.p.d - b.b.p.d);
+            if (lat < 1.5) d = min(d, 1 - 0.34 * (1 - ds / 38) * (1 - lat / 1.5));
+          }
+        }
+      a.b.drag += (d - a.b.drag) * 0.12;
+    }
+  }
   contacts(dt) {
-    const R = this.riders; for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) { const A = R[i], B = R[j], a = A.b, b = B.b, dx = b.x - a.x, dz = b.z - a.z; if (dx * dx + dz * dz > 5 || a.crashed || b.crashed || A.safe > 0 || B.safe > 0) continue; const c = cos(a.psi), s = sin(a.psi), f = dx * c + dz * s, l = -dx * s + dz * c, W = .72; if (abs(f) > 1.95 || abs(l) > W) continue;
-      const pen = W - abs(l), sg = sign(l) || 1, rel = abs(a.vx - b.vx), push = min(pen, .12) * .5; const ma = A.me ? .35 : .65; a.x += s * sg * push * 2 * ma; a.z -= c * sg * push * 2 * ma; b.x -= s * sg * push * 2 * (1 - ma); b.z += c * sg * push * 2 * (1 - ma); const imp = min(1.2, .35 + pen * 2); a.vy -= sg * imp * .35 * (A.me ? .6 : 1); b.vy += sg * imp * .35 * (B.me ? .6 : 1);
-      if (abs(f) > 1.1 && rel > 1.5) { const F = f > 0 ? [A, B] : [B, A], hit = F[0].b.vx - F[1].b.vx; if (hit > 0) { F[0].b.vx -= hit * .55; F[1].b.vx += hit * .25; if (hit > 9 && this.level !== 'rookie') F[0].b.crash('tangle'); } }
-      const me = A.me ? A : B.me ? B : null; if (me && this.t - me.contact > .35) { me.contact = this.t; const oth = me === A ? B : A, ff = me === A ? f : -f, ll = me === A ? l : -l; this.lastTouch = { ff, ll, rel: oth.b.vx - me.b.vx, brk: me.b.brk, off: oth.pilot.offset, hold: oth.hold }; this.emit('touch', min(1, rel * .12 + .3)); } }
+    const R = this.riders;
+    for (let i = 0; i < R.length; i++)
+      for (let j = i + 1; j < R.length; j++) {
+        const A = R[i],
+          B = R[j],
+          a = A.b,
+          b = B.b,
+          dx = b.x - a.x,
+          dz = b.z - a.z;
+        if (dx * dx + dz * dz > 5 || a.crashed || b.crashed || A.safe > 0 || B.safe > 0) continue;
+        const c = cos(a.psi),
+          s = sin(a.psi),
+          f = dx * c + dz * s,
+          l = -dx * s + dz * c,
+          W = 0.72;
+        if (abs(f) > 1.95 || abs(l) > W) continue;
+        const pen = W - abs(l),
+          sg = sign(l) || 1,
+          rel = abs(a.vx - b.vx),
+          push = min(pen, 0.12) * 0.5;
+        const ma = A.me ? 0.35 : 0.65;
+        a.x += s * sg * push * 2 * ma;
+        a.z -= c * sg * push * 2 * ma;
+        b.x -= s * sg * push * 2 * (1 - ma);
+        b.z += c * sg * push * 2 * (1 - ma);
+        const imp = min(1.2, 0.35 + pen * 2);
+        a.vy -= sg * imp * 0.35 * (A.me ? 0.6 : 1);
+        b.vy += sg * imp * 0.35 * (B.me ? 0.6 : 1);
+        if (abs(f) > 1.1 && rel > 1.5) {
+          const F = f > 0 ? [A, B] : [B, A],
+            hit = F[0].b.vx - F[1].b.vx;
+          if (hit > 0) {
+            F[0].b.vx -= hit * 0.55;
+            F[1].b.vx += hit * 0.25;
+            if (hit > 9 && this.level !== 'rookie') F[0].b.crash('tangle');
+          }
+        }
+        const me = A.me ? A : B.me ? B : null;
+        if (me && this.t - me.contact > 0.35) {
+          me.contact = this.t;
+          const oth = me === A ? B : A,
+            ff = me === A ? f : -f,
+            ll = me === A ? l : -l;
+          this.lastTouch = { ff, ll, rel: oth.b.vx - me.b.vx, brk: me.b.brk, off: oth.pilot.offset, hold: oth.hold };
+          this.emit('touch', min(1, rel * 0.12 + 0.3));
+        }
+      }
   }
-  record(dt) { const r = this.rec; if (!r || this.mode !== 'trial') return; r.t += dt; const b = this.me.b; while (r.a.length * .1 <= this.t - r.s0) r.a.push([round(b.x * 100) / 100, round(b.z * 100) / 100, round(b.y * 100) / 100, round(b.psi * 1e3) / 1e3, round(b.phi * 100) / 100, round(b.vx * 10) / 10, round(b.pitch * 100) / 100]); }
+  record(dt) {
+    const r = this.rec;
+    if (!r || this.mode !== 'trial') return;
+    r.t += dt;
+    const b = this.me.b;
+    while (r.a.length * 0.1 <= this.t - r.s0)
+      r.a.push([
+        round(b.x * 100) / 100,
+        round(b.z * 100) / 100,
+        round(b.y * 100) / 100,
+        round(b.psi * 1e3) / 1e3,
+        round(b.phi * 100) / 100,
+        round(b.vx * 10) / 10,
+        round(b.pitch * 100) / 100,
+      ]);
+  }
 }
 // rival pace that would match a given lap time
-export const paceFor = (race, lap) => clamp(pow(race.refTime / lap, 1.25), .55, 1.02);
+export const paceFor = (race, lap) => clamp(pow(race.refTime / lap, 1.25), 0.55, 1.02);
 // medal times for a circuit and level: bronze, silver, gold
-const MEDAL = { rookie: [.72, .81, .90], club: [.79, .87, .94], pro: [.86, .92, .97], elite: [.88, .935, .98] };
-export const targets = (track, level, wet) => { const ref = track.speedProfile({ mu: 1.5 * LEVELS[level].grip * (wet ? .72 : 1), brake: 1.12, power: 212e3, cda: .295 }).lap * 1.03; return MEDAL[level].map(p => ref / pow(p, 1 / 1.25)); };
+const MEDAL = { rookie: [0.72, 0.81, 0.9], club: [0.79, 0.87, 0.94], pro: [0.86, 0.92, 0.97], elite: [0.88, 0.935, 0.98] };
+export const targets = (track, level, wet) => {
+  const ref =
+    track.speedProfile({ mu: 1.5 * LEVELS[level].grip * (wet ? 0.72 : 1), brake: 1.12, power: 212e3, cda: 0.295 }).lap * 1.03;
+  return MEDAL[level].map(p => ref / pow(p, 1 / 1.25));
+};
 export const medalFor = (T, t) => T.reduce((n, x) => n + (t <= x ? 1 : 0), 0);
