@@ -1,7 +1,7 @@
 // Real blades of grass along the edge of the track, close to the rider only: they break the hard line where the tarmac ends
 // and give the eye something to measure speed by. One instanced draw; tufts are laid ahead and picked up behind as you go.
 import * as T from '../../vendor/three.min.js';
-import { U, LIGHT, OUT, lin, rng } from './common.js';
+import { U, LIGHT, DRIFT, OUT, lin, rng } from './common.js';
 import { shadeAt } from './props.js';
 const CELL = 0.17,
   BACK = 14,
@@ -57,7 +57,8 @@ export class Grass {
         side: T.DoubleSide,
         uniforms: { ...U, uG1: { value: lin(theme.grass[0]) }, uG2: { value: lin(theme.grass[1]) }, uMe: this.me },
         // aT: where the tuft stands, then its size in whole thousandths plus how much shade it is in
-        vertexShader: /* glsl */ `precision highp float; attribute vec4 aT; uniform sampler2D uNoi; uniform vec3 uMe; uniform float uTime; varying vec3 vW,vC; varying float vSh; uniform vec3 uG1,uG2; attribute vec2 aS;
+        vertexShader: /* glsl */ `precision highp float; attribute vec4 aT; uniform sampler2D uNoi; uniform vec3 uMe; uniform float uTime,uCloud,uNight,uRain; varying float vCl; ${DRIFT}
+ varying vec3 vW,vC; varying float vSh; uniform vec3 uG1,uG2; attribute vec2 aS;
 void main(){
   float size=floor(aT.w)*.001, sh=fract(aT.w); vec3 o=aT.xyz; float D=distance(o,cameraPosition);
   size*=1.-smoothstep(34.,58.,D);
@@ -68,10 +69,10 @@ void main(){
   vec2 aw=o.xz-uMe.xz; float l=length(aw); q.xz+=aw/max(l,.1)*up*.07*size*(1.-smoothstep(.6,2.4,l)); q.y*=1.-.45*(1.-smoothstep(.5,2.,l));
   vW=o+q; vec4 mac=textureLod(uNoi,o.xz*.011,0.), m2=textureLod(uNoi,o.xz*.0023+.4,1.);
   float gm=clamp(mac.r*.75+m2.g*.85-.3,0.,1.); vC=mix(uG1,uG2,clamp(gm+(fract(an*7.)-.5)*.5,0.,1.))*mix(1.02,1.55,clamp(up,0.,1.));
-  vSh=sh; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
+  vCl=drift(o.xz); vSh=sh; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
 }`,
-        fragmentShader: /* glsl */ `precision highp float; ${LIGHT} varying vec3 vW,vC; varying float vSh;
-void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float L=lamps(vW), nl=lit(vec3(0.,1.,0.),L); vec3 c=vC*(1.-.05*uWet)*(uSunCol*nl*(1.+1.1*pow(max(dot(t,uSun),0.),3.))+ambient(vec3(0.,1.,0.))*dim(L))*(1.-.33*vSh*(1.-.85*uRain)); if(uWet>.01) c=mix(c,skyRefl(vec3(t.x,abs(t.y)+.02,t.z))*.8,(.09+.85*pow(max(1.+t.y,0.),5.))*uWet*.21); gl_FragColor=vec4(haze(c,t,D),1.); ${OUT} }`,
+        fragmentShader: /* glsl */ `precision highp float; ${LIGHT} varying vec3 vW,vC; varying float vSh,vCl;
+void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float L=lamps(vW), nl=lit(vec3(0.,1.,0.),L)*vCl; vec3 c=vC*(1.-.05*uWet)*(uSunCol*nl*(1.+1.1*pow(max(dot(t,uSun),0.),3.))+ambient(vec3(0.,1.,0.))*dim(L))*(1.-.33*vSh*(1.-.85*uRain)); if(uWet>.01) c=mix(c,skyRefl(vec3(t.x,abs(t.y)+.02,t.z))*.8,(.09+.85*pow(max(1.+t.y,0.),5.))*uWet*.21); gl_FragColor=vec4(haze(c,t,D),1.); ${OUT} }`,
       }),
     );
     this.mesh.frustumCulled = false;

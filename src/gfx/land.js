@@ -1,6 +1,6 @@
 // The ground: road, kerbs, run-off, verges and the land beyond, built from track data as chunked meshes with one shader.
 import * as T from '../../vendor/three.min.js';
-import { U, LIGHT, OUT, lin, smooth, fbm2 } from './common.js';
+import { U, LIGHT, DRIFT, OUT, lin, smooth, fbm2 } from './common.js';
 import { Track } from '../track.js';
 
 export function groundMaterial(theme, track) {
@@ -29,6 +29,7 @@ void main(){ vG=aG; vH=aH; vK=aK; vW=position; vN=normal; gl_Position=projection
     fragmentShader: /* glsl */ `precision highp float; ${LIGHT}
 uniform sampler2D uDet,uNoi; uniform vec4 uMast[6]; uniform float uHW,uStr,uTrap,uLandM,uCloud; uniform vec3 uAsph,uG1,uG2,uGrav,uRun,uK1,uK2,uS1,uS2,uLand; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN;
 float band(float x,float a,float b,float w){ return smoothstep(a-w,a+w,x)*(1.-smoothstep(b-w,b+w,x)); }
+${DRIFT}
 float glint(float x){ return x/(1.+.34*x); }
 void main(){
   vec3 toP=vW-cameraPosition; float dist=length(toP); toP/=dist; vec3 n=normalize(vN);
@@ -75,7 +76,7 @@ void main(){
   // after rain the racing line dries first, with ragged edges
   float wet=uWet; if(uDry>.01&&kind<.5){ float q=(d-vG.z)/1.9, l=exp(-q*q)*smoothstep(-.35,.45,mac.r+.6*det2.r)*(1.-smoothstep(-.3,.1,e)), k=min(1.,uDry*1.5)*smoothstep(0.,.35,uWet); wet*=1.-uDry*l; a=mix(a*(1.-.6*k*gloss),uAsph*(1.12+.45*det.r),k*l*.9); }
   float puddle=0.; if(wet>.01&&gloss>.05){ puddle=smoothstep(.62-.25*wet,.80,mac.g*.6+mac2.r*.5)*wet; a*=mix(1.,.55,wet*min(1.,gloss*1.5)); }
-  float L=lamps(vW), nl=lit(n,L); vec3 c=a*(uSunCol*nl+ambient(n)*dim(L));
+  float L=lamps(vW), cs=drift(vW.xz), nl=lit(n,L)*cs; vec3 c=a*(uSunCol*nl+ambient(n)*dim(L));
   if(gloss<.4) c+=a*uSunCol*nl*pow(max(dot(toP,uSun),0.),3.)*(.7+.6*det.g); // blades of grass glow with the sun behind them
   // Sun on tarmac: stone chips polished by tyres throw it back at a low angle, so the road ahead lights up when you ride towards it.
   // The racing line, coated in rubber, is smoother than the rest. Single chips twinkle close by.
@@ -84,7 +85,7 @@ void main(){
     float al=mix(.34,.23,polish), a2=al*al, nh=max(dot(m,h),0.), q=nh*nh*(a2-1.)+1., s1=max(nl,.02), v1=max(nv,.012);
     float lobe=a2/(q*q)*.5/(s1*(v1*(1.-al)+al)+v1*(s1*(1.-al)+al)), F=.04+.96*pow(1.-max(dot(uSun,h),0.),5.);
     float tw=.80; if(near>.01) tw+=near*(1.15*smoothstep(.50,.84,textureGrad(uDet,uv*1.9,gx*1.9,gy*1.9).b)+.25*smoothstep(.5,.85,det.b)-.22);
-    c+=gloss*(1.-wet*.7)*(fr*.20*uHor+uSunCol*L*glint(lobe*F*nl*tw)*mix(.8,.36,smoothstep(.45,.8,uCloud))); }
+    c+=gloss*(1.-wet*.7)*(fr*.20*uHor+uSunCol*L*cs*cs*glint(lobe*F*nl*tw)*mix(.8,.36,smoothstep(.45,.8,uCloud))); }
   // hot air over the far road bends the sky into it: a mirage that shivers and stays ahead of you
   if(gloss>.9&&uWet<.05&&uNight<.5&&dist>70.){ float q=nv+.0016*sin(uTime*7.+vW.x*.13+vW.z*.17)+.0011*sin(uTime*11.3-vW.x*.21+vW.z*.09), mg=(1.-smoothstep(.0030,.0125,q))*smoothstep(70.,190.,dist)*(1.-smoothstep(.3,.75,uCloud));
     c=mix(c,skyRefl(normalize(vec3(r.x,abs(r.y)+.015,r.z)))*.92,mg*.55); }
