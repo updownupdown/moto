@@ -1,18 +1,20 @@
 import * as T from '../../vendor/three.min.js';
 import { U, LIGHT, OUT, lin, fbm2 } from './common.js';
-export function applyTheme(th) {
-  const a = th.sun[0] * Math.PI / 180, e = th.sun[1] * Math.PI / 180; U.uSun.value.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
+// the last hour of daylight: low warm sun, long shadows, cooler shade
+const dusk = th => ({ ...th, sun: [th.sun[0], 13], sunCol: '#ffc792', sunI: 2.9, sky: '#a3b6dc', skyI: .9, zen: '#3c68ae', hor: '#ead0b4', fogC: '#cbbfb8', fogS: '#ffc98c', cloud: Math.min(.5, th.cloud), fog: th.fog * 1.25, dusk: 1 });
+export function applyTheme(th0, late) {
+  const th = late && !th0.night ? dusk(th0) : th0; if (th.dusk) U.uTint.value.set(1, .84, .76); else U.uTint.value.set(1, 1, 1); const a = th.sun[0] * Math.PI / 180, e = th.sun[1] * Math.PI / 180; U.uSun.value.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
   const s = (k, h, m = 1) => U[k].value.copy(lin(h)).multiplyScalar(m); s('uSunCol', th.sunCol, th.sunI); s('uSky', th.sky, th.skyI); s('uGnd', th.gnd, .42 * th.skyI); s('uZen', th.zen, 1.0); s('uHor', th.hor, 1.0); s('uFogCol', th.fogC, 1); s('uFogSun', th.fogS, 1.12);
   U.uFogD.value = th.fog; U.uCloud.value = th.cloud; U.uNight.value = th.night ? 1 : 0;
 }
-const ridgeMat = () => new T.ShaderMaterial({ uniforms: U, side: T.DoubleSide, depthWrite: false, vertexColors: true, vertexShader: `varying vec3 vC,vD; void main(){ vC=color; vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*(position-vec3(0.,cameraPosition.y*.9,0.)),1.); gl_Position=p.xyww; }`, fragmentShader: `precision mediump float; ${LIGHT} varying vec3 vC,vD; void main(){ float s=pow(max(dot(normalize(vD),uSun),0.),4.); vec3 c=mix(vC,uFogSun,s*.45); c=mix(c,uFogCol*.62,uRain*.7); gl_FragColor=vec4(c,1.); ${OUT} }` });
+const ridgeMat = () => new T.ShaderMaterial({ uniforms: U, side: T.DoubleSide, depthWrite: false, vertexColors: true, vertexShader: `varying vec3 vC,vD; void main(){ vC=color; vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*(position-vec3(0.,cameraPosition.y*.9,0.)),1.); gl_Position=p.xyww; }`, fragmentShader: `precision mediump float; ${LIGHT} uniform vec3 uTint; varying vec3 vC,vD; void main(){ float s=pow(max(dot(normalize(vD),uSun),0.),4.); vec3 c=mix(vC*uTint,uFogSun,s*.45); c=mix(c,uFogCol*.62,uRain*.7); gl_FragColor=vec4(c,1.); ${OUT} }` });
 export function buildSky(th) {
   const g = new T.Group(), geo = new T.BufferGeometry(), P = [], I = [], A = 40, B = 16;
   for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) { const y = -.12 + 1.12 * Math.pow(j / B, 1.5), r = Math.sqrt(Math.max(0, 1 - Math.min(1, y * y))), a = i / A * 6.28319; P.push(Math.cos(a) * r, y, Math.sin(a) * r); }
   for (let j = 0; j < B; j++) for (let i = 0; i < A; i++) { const p = j * (A + 1) + i, q = p + A + 1; I.push(p, p + 1, q, p + 1, q + 1, q); } geo.setAttribute('position', new T.Float32BufferAttribute(P, 3)); geo.setIndex(I);
   const m = new T.Mesh(geo, new T.ShaderMaterial({ uniforms: U, side: T.DoubleSide, depthWrite: false, vertexShader: `varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position*100.,1.); gl_Position=p.xyww; }`,
-    fragmentShader: /* glsl */`precision highp float; ${LIGHT} uniform sampler2D uNoi; uniform float uCloud; varying vec3 vD;
-void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); vec3 c=mix(uHor,uZen,pow(h,.52)); float sd=max(dot(d,uSun),0.); c=mix(c,uFogCol,exp(-h*16.)*.8);
+    fragmentShader: /* glsl */`precision highp float; ${LIGHT} uniform sampler2D uNoi; uniform float uCloud; uniform vec3 uTint; varying vec3 vD;
+void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); float away=(1.-uTint.z)*4.*(.5-.5*dot(normalize(d.xz+1e-4),normalize(uSun.xz))); vec3 c=mix(mix(uHor,uHor*vec3(.66,.80,1.12),away),uZen,pow(h,.52)); float sd=max(dot(d,uSun),0.); c=mix(c,uFogCol,exp(-h*16.)*.8);
   if(uNight<.5){ c+=uFogSun*(pow(sd,9.)*.20+pow(sd,90.)*.35)*(1.-uCloud*.5); }
   vec2 uv=d.xz/(d.y+.16); vec4 n1=texture2D(uNoi,uv*.075+uTime*.00035), n2=texture2D(uNoi,uv*.21-uTime*.0005), n3=texture2D(uNoi,uv*.55+.2);
   float den=n1.r*.62+n2.g*.28+n3.g*.10; float cl=smoothstep(1.-uCloud*.92-.12,1.-uCloud*.92+.20,den+.12)*smoothstep(.015,.16,d.y);

@@ -4,7 +4,7 @@ export const lin = h => { const c = new T.Color(h); return new T.Vector3(c.r, c.
 const v3 = (x = 0, y = 0, z = 0) => ({ value: new T.Vector3(x, y, z) }), f = (v = 0) => ({ value: v });
 export const U = {
   uSun: v3(0, 1, 0), uSunCol: v3(1, 1, 1), uSky: v3(.3, .4, .6), uGnd: v3(.2, .2, .15), uFogCol: v3(.6, .7, .8), uFogSun: v3(1, .9, .7), uFogD: f(.0006), uTime: f(0), uWet: f(0), uSpeed: f(0), uNight: f(0),
-  uDet: f(null), uNoi: f(null), uZen: v3(.1, .25, .6), uHor: v3(.6, .7, .85), uCloud: f(.4), uExp: f(1), uHead: v3(1, 0, 0), uRain: f(0),
+  uDet: f(null), uNoi: f(null), uZen: v3(.1, .25, .6), uHor: v3(.6, .7, .85), uCloud: f(.4), uExp: f(1), uHead: v3(1, 0, 0), uRain: f(0), uTint: v3(1, 1, 1),
 };
 export const LIGHT = /* glsl */`
 uniform vec3 uSun,uSunCol,uSky,uGnd,uFogCol,uFogSun,uZen,uHor,uHead; uniform float uFogD,uTime,uWet,uSpeed,uNight,uExp,uRain;

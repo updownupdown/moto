@@ -36,12 +36,13 @@ export class Race {
     if (!go) return; if (this.mixed) this.sky(dt); this.contacts(dt); this.tow();
     for (const r of this.riders) { this.book(r); if (r.b.crashed) this.recover(r, dt); r.safe = max(0, r.safe - dt); }
     this.order.sort((a, c) => (a.done && c.done ? a.time - c.time : a.done ? -1 : c.done ? 1 : c.prog - a.prog)); this.order.forEach((r, i) => { r.pos = i + 1; });
+    { const q = me.stat || (me.stat = { v: 0, lean: 0, up: 0, p: me.pos }), b = me.b; if (!me.done && !b.crashed) { q.v = max(q.v, b.vx); q.lean = max(q.lean, abs(b.phi)); if (this.t > 6 && me.pos < q.p) q.up += q.p - me.pos; q.p = me.pos; } }
     this.record(dt);
   }
   book(r) {
     const L = this.track.len, q = r.b; r.prog = r.prog0 + q.dist; const lap = floor(r.prog / L) + 1; const sec = clamp(floor((r.prog - (lap - 1) * L) / L * 3), 0, 2);
     if (r.me && r.lap === lap && sec !== r.sec && lap > 0) { if (sec > (r.sec ?? 0)) { const T = this.t - r.lapStart; r.sect[sec - 1] = T; const bs = store.best[this.key()]?.sect; this.emit('sector', { i: sec, t: T, d: bs?.[sec - 1] != null ? T - bs[sec - 1] : null }); } r.sec = sec; }
-    if (lap > r.lap) { const f = this.track.len ? (r.prog - (lap - 1) * L) / max(q.vx, 1) : 0, now = this.t - f; if (r.lap >= 1 && !r.done) { const T = now - r.lapStart; r.laps.push(T); const clean = !r.dirty; if (T < r.best) r.best = T; if (r.me) this.emit('lap', { t: T, n: r.lap, clean }); if (this.mode === 'race' && r.laps.length >= this.laps) { r.done = true; r.time = now; if (r.me) { this.emit('finish', { pos: this.order.filter(o => o.done && o !== r).length + 1 }); this.auto = new Pilot(q, { profile: this.refLap }); this.phase = 'end'; } } } r.lap = lap; r.lapStart = now; r.sec = 0; r.sect = []; r.dirty = false; if (r.me && this.mode === 'trial') this.rec = { t: 0, a: [], s0: now }; }
+    if (lap > r.lap) { const f = this.track.len ? (r.prog - (lap - 1) * L) / max(q.vx, 1) : 0, now = this.t - f; if (r.lap >= 1 && !r.done) { const T = now - r.lapStart; r.laps.push(T); const clean = !r.dirty; if (T < r.best) r.best = T; if (r.me) this.emit('lap', { t: T, n: r.lap, clean, rec: this.rec }); if (this.mode === 'race' && r.laps.length >= this.laps) { r.done = true; r.time = now; if (r.me) { this.emit('finish', { pos: this.order.filter(o => o.done && o !== r).length + 1 }); this.auto = new Pilot(q, { profile: this.refLap }); this.phase = 'end'; } } } r.lap = lap; r.lapStart = now; r.sec = 0; r.sect = []; r.dirty = false; if (r.me && this.mode === 'trial') this.rec = { t: 0, a: [], s0: now }; }
     if (r.me && abs(q.p.d) > this.track.hw + 1.6 && !q.crashed) { if (!r.dirty && r.lap > 0 && this.mode === 'trial') this.emit('dirty'); r.dirty = true; }
   }
   key() { return `${this.track.id}.${this.level}${this.mixed ? '.mix' : this.wet ? '.wet' : ''}`; }
