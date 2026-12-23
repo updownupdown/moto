@@ -23,6 +23,8 @@ import { settings } from './settings.js';
 export async function menu() {
   G.champ = false;
   G.drill = null;
+  // whoever has never tried a challenge starts at the first lesson
+  if (!S.dare && S.mode !== 'dare' && !Object.keys(store.dares).length) S.dare = 100;
   G.paused = false;
   input.on = false;
   hud.show(false);
