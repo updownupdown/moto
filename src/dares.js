@@ -212,6 +212,34 @@ export const DARES = [
     goal: [7, 4, 2],
     about: 'One lap in the rain, from tenth place',
   },
+  {
+    id: 'snail',
+    name: 'The snail',
+    track: 'shanghai',
+    from: 60,
+    to: 1000,
+    about: 'A corner that keeps tightening, then two that let you out',
+  },
+  {
+    id: 'signes',
+    name: 'Signes',
+    track: 'ricard',
+    from: 3250,
+    to: 4600,
+    about: 'Flat out down the Mistral, and hardly any brake at the end of it',
+  },
+  {
+    id: 'carnival',
+    name: 'Carnival',
+    track: 'rio',
+    race: 1,
+    dawn: 1,
+    laps: 2,
+    slot: 11,
+    rivals: 11,
+    goal: [6, 3, 1],
+    about: 'Two morning laps in Rio, from the back to the front',
+  },
 ];
 // one more race that changes every day: circuit, weather and grid place are drawn from the date, the same for everyone
 let day = null;
