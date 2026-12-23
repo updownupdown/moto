@@ -527,6 +527,30 @@ export function liveryTexture(team, size = 1024) {
   g.fill();
   g.fillRect(B[0] + 40, B[1] + 170, 8, 86);
   g.fillRect(B[0] + 208, B[1] + 170, 8, 86);
+  // a stretch panel across the small of the back, which opens as the rider crouches: ribbed, and stitched round
+  {
+    const [x, y, w, h] = [B[0] + 56, B[1] + 224, 144, 32];
+    g.fillStyle = '#121317';
+    g.fillRect(x, y, w, h);
+    for (let i = 1; i < h; i += 5) {
+      g.fillStyle = 'rgba(255,255,255,.17)';
+      g.fillRect(x, y + i, w, 1.6);
+      g.fillStyle = 'rgba(0,0,0,.5)';
+      g.fillRect(x, y + i + 2.2, w, 1.4);
+    }
+    g.strokeStyle = 'rgba(0,0,0,.45)';
+    g.lineWidth = 1.6;
+    g.strokeRect(x - 3, y - 3, w + 6, h + 6);
+  }
+  // the seams between the panels of hide, pulled in along the spine
+  g.strokeStyle = 'rgba(0,0,0,.3)';
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(B[0] + 52, B[1] + 90);
+  g.quadraticCurveTo(B[0] + 62, B[1] + 160, B[0] + 48, B[1] + 256);
+  g.moveTo(B[0] + 204, B[1] + 90);
+  g.quadraticCurveTo(B[0] + 194, B[1] + 160, B[0] + 208, B[1] + 256);
+  g.stroke();
   g.fillStyle = team.suitInk || '#fff';
   g.font = '900 74px Arial';
   g.fillText(String(team.num), B[0] + 128, B[1] + 160);
