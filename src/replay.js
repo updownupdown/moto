@@ -1,8 +1,9 @@
 // Records every rider while a race runs, then plays it back for the replay cameras.
+import { ord } from './ui.js';
 const N = 26,
   HZ = 12.5,
   MAX = 60 * 9 * HZ,
-  { atan2, sin, cos, floor, min, max } = Math;
+  { atan2, sin, cos, floor, min, max, hypot } = Math;
 export class Tape {
   constructor(race) {
     this.race = race;
@@ -208,4 +209,54 @@ export class Replay {
       b.legHint = b.brk > 0.4 ? Math.sign(T.lerp(T.kl, p.s + 60 + b.vx)) : 0;
     });
   }
+}
+
+// The moments worth a second look for the rider in question: from a to b in tape time, whom to follow, and words for each instant.
+export function moments(tape, end = Infinity) {
+  const F = tape.f,
+    R = tape.R,
+    me = R.findIndex(r => r.me),
+    out = [],
+    pos = (i, k) => F[i][k * N + 17],
+    down = (i, k) => F[i][k * N + 16] > 0,
+    n = min(F.length, floor(min(end, 1e5) * HZ) + 1),
+    add = (i, before, after, who, text) =>
+      out.push({ a: max(0, i / HZ - before), b: i / HZ + after, who, caps: [[i / HZ, text]] });
+  if (me < 0 || R.length < 2 || n < 15 * HZ) return out;
+  add(0, 0, 7.5, me, 'The start');
+  for (let i = floor(8 * HZ); i < n - 2; i++) {
+    const was = pos(i - 1, me),
+      now = pos(i, me);
+    if (now < was && !down(i, me)) {
+      // a place gained counts when it is still held a moment later, and not when the other rider was on the ground
+      const k = R.findIndex((_, k) => k !== me && pos(i - 1, k) < was && pos(i, k) > now);
+      if (k >= 0 && !down(i, k) && pos(min(n - 1, i + floor(2.2 * HZ)), me) <= now)
+        add(i, 4, 2.2, me, `Past ${R[k].team.name} for ${ord(now)}`);
+    }
+    for (let k = 0; k < R.length; k++)
+      if (down(i, k) && !down(i - 1, k)) {
+        const f = F[i],
+          d = hypot(f[k * N] - f[me * N], f[k * N + 1] - f[me * N + 1]);
+        if (k === me) add(i, 3.2, 2.8, me, 'Down');
+        else if (d < 130) add(i, 2.6, 2.6, k, `${R[k].team.name} falls`);
+      }
+  }
+  if (end < 1e5) {
+    add(floor(end * HZ), 5.5, 3, me, 'The finish');
+    out[out.length - 1].b = min(tape.length, end + 3);
+  }
+  // join what runs together, and drop some of the middle when there is a lot of it
+  const J = [];
+  for (const m of out.sort((x, y) => x.caps[0][0] - y.caps[0][0])) {
+    const l = J[J.length - 1];
+    if (l && l.who === m.who && m.a < l.b + 1) {
+      l.b = max(l.b, m.b);
+      l.caps.push(...m.caps);
+    } else {
+      if (l && m.a < l.b) m.a = l.b;
+      J.push(m);
+    }
+  }
+  for (let i = 1; J.length > 10; i = 1 + ((i + 2) % (J.length - 2))) J.splice(i, 1);
+  return J.filter(m => m.b - m.a > 1);
 }

@@ -1,7 +1,7 @@
 // The replay screen: cameras, scrubbing, the order chart and photos.
 import { G, ui, world, snd, hud } from './game.js';
 import { ICON } from './hud.js';
-import { Replay } from './replay.js';
+import { Replay, moments } from './replay.js';
 import { fmt } from './store.js';
 import { cornerAt } from './corners.js';
 import { el, ord } from './ui.js';
@@ -35,7 +35,7 @@ export function replay() {
     ];
   let cam = 0;
   const v = el(
-      `<div class="rep"><div class="drag"></div><div class="who"><button aria-label="Previous rider">‹</button><span></span><button aria-label="Next rider">›</button></div><div class="at"></div><div class="ctl"><button class="ic" aria-label="Pause">${ICON.pause}</button><button class="pill num">1×</button><div class="tl2"><svg preserveAspectRatio="none" viewBox="0 0 1000 10"></svg><input type="range" min="0" max="${L}" step=".1" value="0" aria-label="Position in the race"></div><span class="num tm"></span><button class="pill cam">Auto</button><button class="pill shot">Photo</button><button class="pill hot">Done</button></div></div>`,
+      `<div class="rep"><div class="drag"></div><div class="who"><button aria-label="Previous rider">‹</button><span></span><button aria-label="Next rider">›</button></div><button class="pill best">Highlights</button><div class="at"></div><div class="cap"></div><div class="ctl"><button class="ic" aria-label="Pause">${ICON.pause}</button><button class="pill num">1×</button><div class="tl2"><svg preserveAspectRatio="none" viewBox="0 0 1000 10"></svg><input type="range" min="0" max="${L}" step=".1" value="0" aria-label="Position in the race"></div><span class="num tm"></span><button class="pill cam">Auto</button><button class="pill shot">Photo</button><button class="pill hot">Done</button></div></div>`,
     ),
     q = x => v.querySelector(x),
     w = q('.who'),
@@ -120,6 +120,55 @@ export function replay() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   };
+  // highlights: the start, the passes, the falls and the finish, one after the other and slowed down at the instant itself
+  const fin = G.race.me.done ? G.race.me.time - (G.race.me.pen || 0) - (G.tape.t0 || 0) : Infinity,
+    M = moments(G.tape, fin),
+    cap = q('.cap');
+  let reel = -1;
+  const cut = i => {
+      reel = i;
+      q('.best').textContent = i < 0 ? 'Highlights' : 'Whole race';
+      cap.classList.remove('on');
+      if (i < 0) {
+        G.rep.focus = G.rep.riders.findIndex(r => r.hero);
+        G.rep.look(0);
+        G.rep.rate = 1;
+        c.children[1].textContent = '1×';
+        return;
+      }
+      G.rep.focus = M[i].who;
+      G.rep.look(0);
+      G.rep.seek(M[i].a);
+      world.skids.clear();
+      world.snap = true;
+      world.tvs = null;
+      world.dir = null;
+      who();
+    },
+    direct = () => {
+      const m = M[reel],
+        t = G.rep.t,
+        near = m.caps.find(x => t > x[0] - 1.6 && t < x[0] + 2.4);
+      if (t >= m.b) {
+        if (reel + 1 < M.length) cut(reel + 1);
+        else {
+          cut(-1);
+          setPlay(false);
+        }
+        return;
+      }
+      cap.classList.toggle('on', !!near);
+      if (near) cap.textContent = near[1];
+      const slow = reel > 0 && m.caps.some(x => t > x[0] - 0.7 && t < x[0] + 0.5);
+      G.rep.rate += ((slow ? 0.4 : 1) - G.rep.rate) * 0.12;
+    };
+  q('.best').hidden = M.length < 3;
+  q('.best').onclick = () => {
+    if (reel >= 0) return cut(-1);
+    if (names[cam][0] !== 'auto') setCam(0);
+    setPlay(true);
+    cut(0);
+  };
   const who = () => {
     const r = G.rep.me;
     w.children[1].innerHTML = `<i style="background:${r.team.main}"></i>${r.team.name}<em class="num">${ord(r.pos || 1)}</em>`;
@@ -137,6 +186,7 @@ export function replay() {
     if (play && G.rep.t >= L - 0.1) G.rep.seek(0);
   };
   c.children[1].onclick = () => {
+    if (reel >= 0) cut(-1);
     G.rep.rate = { 1: 0.4, 0.4: 2, 2: 1 }[G.rep.rate];
     c.children[1].textContent = { 1: '1×', 0.4: 'Slow', 2: '2×' }[G.rep.rate];
   };
@@ -158,6 +208,7 @@ export function replay() {
   };
   sl.oninput = () => {
     drag = true;
+    if (reel >= 0) cut(-1);
     G.rep.seek(+sl.value);
     world.skids.clear();
     world.snap = true;
@@ -191,6 +242,7 @@ export function replay() {
       play = false;
       c.children[0].innerHTML = ICON.play;
     }
+    if (on && reel >= 0) direct();
     if (!drag) sl.value = G.rep.t;
     tm.textContent = fmt(G.rep.t, 0);
     {

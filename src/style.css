@@ -794,6 +794,35 @@ input[type='range'] {
   font-style: normal;
   color: var(--dim);
 }
+.rep .best {
+  position: absolute;
+  left: calc(282px + var(--sl));
+  top: 13px;
+}
+.rep .best[hidden] {
+  display: none;
+}
+.rep .cap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(74px + var(--sb));
+  text-align: center;
+  font-weight: 700;
+  font-style: italic;
+  font-size: 34px;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 0.3s,
+    transform 0.3s;
+  pointer-events: none;
+}
+.rep .cap.on {
+  opacity: 1;
+  transform: none;
+}
 .rep .at {
   position: absolute;
   right: calc(22px + var(--sr));
