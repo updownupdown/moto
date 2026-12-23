@@ -428,3 +428,65 @@ void main(){ float w=uTime*5.5, a=sin(w)*.62; vec2 side=vec2(-uD.y,uD.x)*-uD.z; 
     this.place(this.list[2], won ? track.finishPost : null);
   }
 }
+// The pit board: your place, the gap and the laps to go, held over the wall once a lap
+export class PitBoard {
+  constructor(at) {
+    this.at = at;
+    const c = (this.c = document.createElement('canvas'));
+    c.width = 192;
+    c.height = 256;
+    this.tex = new T.CanvasTexture(c);
+    this.tex.colorSpace = T.SRGBColorSpace;
+    this.mesh = new T.Mesh(
+      new T.PlaneGeometry(1.9, 2.53),
+      new T.ShaderMaterial({
+        side: T.DoubleSide,
+        uniforms: { ...U, uMap: { value: this.tex } },
+        vertexShader:
+          'varying vec2 vU; varying vec3 vW; void main(){ vU=uv; vec4 p=modelMatrix*vec4(position,1.); vW=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }',
+        fragmentShader: `precision highp float; ${LIGHT} uniform sampler2D uMap; varying vec2 vU; varying vec3 vW; void main(){ vec3 a=gl_FrontFacing?texture2D(uMap,vU).rgb:vec3(.05); vec3 t=vW-cameraPosition; float D=length(t); vec3 c=a*(uSunCol*.30+uSky*.62+vec3(.10)); c=haze(c,t/D,D); gl_FragColor=vec4(c,1.); ${OUT} }`,
+      }),
+    );
+    this.mesh.visible = !!at;
+    if (!at) return;
+    this.mesh.position.set(at.p[0], at.p[1] + 1.27, at.p[2]);
+    this.mesh.rotation.y = Math.atan2(-at.tx, -at.tz);
+    this.write(['MOTO']);
+  }
+  write(L) {
+    const key = L.join('|');
+    if (key === this.key) return;
+    this.key = key;
+    const g = this.c.getContext('2d');
+    g.fillStyle = '#0c0d10';
+    g.fillRect(0, 0, 192, 256);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    L.forEach((x, i) => {
+      g.fillStyle = i ? '#f4f2ea' : '#ffd21f';
+      g.font = `700 ${x.length > 5 ? 62 : 84}px BC, sans-serif`;
+      g.fillText(x, 96, L.length === 1 ? 128 : 48 + i * 80, 176);
+    });
+    this.tex.needsUpdate = true;
+  }
+  // the crew chalks it up as you come round the last part of the lap
+  update(race, track) {
+    if (!this.at || !race.me?.b.p) return;
+    const m = race.me,
+      d = (this.at.s - (m.b.p.s ?? 0) + track.len) % track.len;
+    if (d > 520 || d < 90 || m.lap < 1 || m.done || m.b.crashed) return;
+    if (race.mode === 'race') {
+      const P = race.order.indexOf(m),
+        o = race.order[P ? P - 1 : 1],
+        gap = o ? Math.abs(o.prog - m.prog) / Math.max(20, m.b.vx) : null,
+        left = race.laps - m.lap;
+      if (this.lap === m.lap) return;
+      this.lap = m.lap;
+      this.write([`P${P + 1}`, gap === null ? '' : `${P ? '+' : '−'}${gap.toFixed(1)}`, left > 0 ? `L${left}` : 'LAST']);
+    } else if (this.lap !== m.lap) {
+      this.lap = m.lap;
+      const t = m.laps[m.laps.length - 1];
+      this.write([`L${m.lap}`, ...(t ? [`${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`] : [])]);
+    }
+  }
+}

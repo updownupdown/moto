@@ -485,6 +485,17 @@ export function buildProps(track, theme, land, tex) {
     st(c.s - 60, -c.d, 60, 12 + (q % 3) * 3, 8);
     if (q < 4) st(c.s + 25, -c.d, 52, 12, 10);
   });
+  // somebody standing: legs, body, arms, head and cap
+  const person = (b, u, tt, rr, col, cap = [0.85, 0.85, 0.82], legs = [0.1, 0.1, 0.13]) => {
+    const y = u[1];
+    b.box([u[0] - tt[0] * 0.1, y, u[2] - tt[1] * 0.1], tt, rr, 0.15, 0.84, 0.17, legs);
+    b.box([u[0] + tt[0] * 0.1, y, u[2] + tt[1] * 0.1], tt, rr, 0.15, 0.84, 0.17, legs);
+    b.box([u[0], y + 0.82, u[2]], tt, rr, 0.44, 0.6, 0.24, col);
+    b.box([u[0] - tt[0] * 0.29, y + 0.86, u[2] - tt[1] * 0.29], tt, rr, 0.11, 0.54, 0.14, col);
+    b.box([u[0] + tt[0] * 0.29, y + 0.86, u[2] + tt[1] * 0.29], tt, rr, 0.11, 0.54, 0.14, col);
+    b.box([u[0], y + 1.45, u[2]], tt, rr, 0.2, 0.25, 0.21, [0.7, 0.52, 0.4]);
+    b.box([u[0], y + 1.64, u[2]], tt, rr, 0.23, 0.09, 0.25, cap);
+  };
   // --- pit building and wall details
   if (straight0.length > 30) {
     const a = -200,
@@ -511,6 +522,20 @@ export function buildProps(track, theme, land, tex) {
       });
       b.box(up(base, 4.6), tt, rr, L, 3.6, 13, W, { front: CELL.glass, back: CELL.glass, top: CELL.roof, side: CELL.glass });
       b.box(up(base, 8.2), tt, rr, L + 0.1, 0.5, 16, [0.85, 0.86, 0.88]);
+      for (let j = 0; j < 3; j++) {
+        // a team colour over every garage
+        const c = lin(['#c9141c', '#1c4fa8', '#e9e6dc', '#0f8a6a', '#f0a21c', '#6a2f9c', '#20242c', '#e2571d'][(k * 3 + j) % 8]),
+          f = ((j - 1) * L) / 3;
+        b.box(
+          [base[0] - rr[0] * 7.05 + tt[0] * f, base[1] + 3.5, base[2] - rr[1] * 7.05 + tt[1] * f],
+          tt,
+          rr,
+          L / 3 - 0.5,
+          0.85,
+          0.14,
+          [c.x, c.y, c.z],
+        );
+      }
       if (k % 3 === 1) {
         const q = up([base[0] - rr[0] * 8.05, 0, base[2] - rr[1] * 8.05], base[1] + 8.1);
         const u = L * 0.42;
@@ -521,6 +546,35 @@ export function buildProps(track, theme, land, tex) {
           : b.quad(A, Z, up(Z, 1.6), up(A, 1.6), W, CELL.board(k % 12));
       }
       taken.push([p[0], p[2], 26]);
+    }
+    // the pit wall: a painted top rail, crews leaning over it, and a covered desk for every other team
+    const TEAM = ['#c9141c', '#1c4fa8', '#e9e6dc', '#0f8a6a', '#f0a21c', '#6a2f9c', '#20242c', '#e2571d'].map(lin);
+    t.board = null;
+    for (let k = 0, s = -188; s < 84; s += 11.5, k++) {
+      const i = Math.round(t.wrap(s) / t.ds) % t.n;
+      if (Math.abs(t.k[i]) > 1 / 700) continue;
+      const D = lim(i, pitSide),
+        c = TEAM[((k >> 1) + t.n) % TEAM.length],
+        col = [c.x, c.y, c.z],
+        b = ch(i),
+        w = at(s, pitSide * (D + 0.22)),
+        tt = [o.tx, o.tz],
+        rr = [-o.tz * pitSide, o.tx * pitSide],
+        by = (f, a) => [w[0] + rr[0] * a + tt[0] * f, w[1], w[2] + rr[1] * a + tt[1] * f];
+      b.box(up(w, 1.0), tt, rr, 11.4, 0.09, 0.5, col);
+      if (k % 2) {
+        const q = by(0, 1.7);
+        b.box(up(q, 0.45), tt, rr, 4.2, 0.95, 0.5, [0.16, 0.17, 0.2]);
+        for (const f of [-2, 2]) b.box([q[0] + tt[0] * f, q[1], q[2] + tt[1] * f], tt, rr, 0.09, 2.95, 0.09, [0.5, 0.51, 0.54]);
+        b.box(up(by(0, 1.9), 2.95), tt, rr, 4.7, 0.16, 2.1, col);
+        for (const f of [-1.1, 0.2, 1.3]) person(b, up(by(f, 2.35), 0.4), tt, rr, col, col);
+      } else
+        for (const f of [-3.2, -1.1, 2.6]) person(b, up(by(f + ((k * 5) % 7) * 0.2, 0.75), 0.42), tt, rr, col, [0.9, 0.9, 0.88]);
+      if (!t.board && s > -72) {
+        const q = up(by(5.4, 0.5), 0.42);
+        person(b, q, tt, rr, [0.75, 0.05, 0.06], [0.9, 0.9, 0.88]);
+        t.board = { s: t.wrap(s + 5.4), p: up(by(5.2, 0.35), 2.0), tx: tt[0], tz: tt[1] };
+      }
     }
     // paddock floor strip in front of the garages is part of the verge; a few trucks behind
     for (let k = 0; k < 9; k++) {
@@ -586,15 +640,8 @@ export function buildProps(track, theme, land, tex) {
     const u = at(s, d),
       tt = [o.tx, o.tz],
       rr = [-o.tz, o.tx],
-      b = ch(Math.round(t.wrap(s) / t.ds) % t.n),
-      y = u[1];
-    b.box([u[0] - tt[0] * 0.1, y, u[2] - tt[1] * 0.1], tt, rr, 0.15, 0.84, 0.17, [0.1, 0.1, 0.13]);
-    b.box([u[0] + tt[0] * 0.1, y, u[2] + tt[1] * 0.1], tt, rr, 0.15, 0.84, 0.17, [0.1, 0.1, 0.13]);
-    b.box([u[0], y + 0.82, u[2]], tt, rr, 0.44, 0.6, 0.24, col);
-    b.box([u[0] - tt[0] * 0.29, y + 0.86, u[2] - tt[1] * 0.29], tt, rr, 0.11, 0.54, 0.14, col);
-    b.box([u[0] + tt[0] * 0.29, y + 0.86, u[2] + tt[1] * 0.29], tt, rr, 0.11, 0.54, 0.14, col);
-    b.box([u[0], y + 1.45, u[2]], tt, rr, 0.2, 0.25, 0.21, [0.7, 0.52, 0.4]);
-    b.box([u[0], y + 1.64, u[2]], tt, rr, 0.23, 0.09, 0.25, [0.85, 0.85, 0.82]);
+      b = ch(Math.round(t.wrap(s) / t.ds) % t.n);
+    person(b, u, tt, rr, col);
     return { s: t.wrap(s), p: u, side: Math.sign(d), tx: tt[0], tz: tt[1] };
   };
   t.finishPost = marshal(7, -pitSide * Math.min(lim(2, -pitSide) - 0.7, hw + 2.6), [0.86, 0.87, 0.88]);

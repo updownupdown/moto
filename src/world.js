@@ -8,7 +8,7 @@ import { Land, buildLand } from './gfx/land.js';
 import { applyTheme, buildSky } from './gfx/sky.js';
 import { buildProps, shadeAt } from './gfx/props.js';
 import { BikeView, geometry } from './gfx/bikeview.js';
-import { Particles, Skids, Guide, Rain, Drops, Contacts, Flags } from './gfx/fx.js';
+import { Particles, Skids, Guide, Rain, Drops, Contacts, Flags, PitBoard } from './gfx/fx.js';
 import { TEAMS } from './gfx/teams.js';
 import { store, save, fmt } from './store.js';
 const { sin, cos, abs, max, min, atan2, hypot, exp, sign, PI } = Math,
@@ -119,7 +119,17 @@ export class World {
     this.drops = new Drops();
     this.contacts = new Contacts();
     this.flags = new Flags();
-    g.add(this.flags.mesh, this.contacts.mesh, this.skids.mesh, this.guide.mesh, this.fx.mesh, this.rain.mesh, this.drops.mesh);
+    this.board = new PitBoard(tr.board);
+    g.add(
+      this.board.mesh,
+      this.flags.mesh,
+      this.contacts.mesh,
+      this.skids.mesh,
+      this.guide.mesh,
+      this.fx.mesh,
+      this.rain.mesh,
+      this.drops.mesh,
+    );
     this.scene.add(g);
     g.updateMatrixWorld(true);
     this.setWet(wet);
@@ -241,6 +251,7 @@ export class World {
     }
     this.contacts.end();
     this.flags.update(this.track, race.riders);
+    if (race.order) this.board.update(race, this.track);
     const hide = mode === 'ride' && store.set.cam >= 2 && !me.crashed;
     {
       const v = race.me.view;
