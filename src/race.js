@@ -58,7 +58,7 @@ export class Race {
         const u = random();
         return u < 0.38 ? 'soft' : u < 0.74 ? 'medium' : 'hard';
       },
-      rate = clamp({ rookie: 1, club: 170000, pro: 118000, elite: 71000 }[level] / (laps * track.len), 1, 16);
+      rate = (spec.wear || 1) * clamp({ rookie: 1, club: 170000, pro: 118000, elite: 71000 }[level] / (laps * track.len), 1, 16);
     const ref = (this.refLap = track.speedProfile({
       mu: 1.5 * A.grip * (mixed ? 1 : this.grip),
       brake: 1.12,

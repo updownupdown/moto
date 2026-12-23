@@ -13,6 +13,7 @@ const curve = pts => rpm => {
 export const CLASSES = {
   // single cylinder, 60 hp: little power, so everything is about carrying speed and catching a tow
   250: {
+    wear: 1.5, // so light that its tyres would hardly notice a race
     id: '250',
     name: '250 single',
     blurb: '60 horsepower. Keep your speed up and catch a tow',
