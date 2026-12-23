@@ -110,9 +110,13 @@ export class EngineCore {
     this.wob = this.wv = 0;
     this.w1 = this.w2 = this.w3 = 0;
     this.sway = Math.random() * 6;
-    this.hx = this.hy = this.lp = 0;
     this.ex2 = this.lvl = 0;
-    this.eq = [this.peak(750, 0.7, 3), this.peak(2100, 0.8, 5), this.peak(4200, 0.9, 5)];
+    // one tone control and one last filter for each ear
+    const eq = () => [this.peak(750, 0.7, 3), this.peak(2100, 0.8, 5), this.peak(4200, 0.9, 5)];
+    this.eq = [eq(), eq()];
+    this.hx = [0, 0];
+    this.lp = [0, 0];
+    this.wide = 0;
     this.kind(0);
   }
   kind(k) {
@@ -170,7 +174,7 @@ export class EngineCore {
       if (u > 0.988 - 0.05 * this.fresh) this.popA = 0.5 + 1.7 * (this.rnd() * 0.5 + 0.5) ** 3;
     }
   }
-  render(out, n) {
+  render(out, n, right) {
     const sr = this.sr,
       K = this.K,
       N1 = this.n,
@@ -243,7 +247,8 @@ export class EngineCore {
         if (q.length > 8) q.length = 8;
       }
       // --- collectors and tailpipes
-      let ex = 0;
+      let ex = 0,
+        wd = 0;
       for (let b = 0; b < (this.two ? 2 : 1); b++) {
         const home = tap(tb[b], dt[b]),
           J = share[b] * ((b ? s1 : s0) + home);
@@ -253,7 +258,9 @@ export class EngineCore {
         // the open end sends low notes back upside down and lets high ones go
         end[b] += (o - end[b]) * 0.42;
         put(tb[b], end[b] * -0.62);
-        ex += (o - was[b]) * 1.5 + o * 0.62;
+        const e = (o - was[b]) * 1.5 + o * 0.62;
+        ex += e;
+        wd += b ? -e : e;
         was[b] = o;
       }
       // strong pulses pile up into something close to a shock wave
@@ -280,18 +287,28 @@ export class EngineCore {
       // the road under the bike sends a copy back a moment later, and that moment keeps changing
       this.sway += 0.9 / sr;
       put(this.gnd, y);
-      y += tap(this.gnd, sr * (0.0021 + 0.00035 * Math.sin(this.sway) + 0.0002 * Math.sin(this.sway * 2.7))) * 0.42;
-      for (const b of this.eq) {
-        const o = b.b0 * y + b.z1;
-        b.z1 = b.b1 * y - b.a1 * o + b.z2;
-        b.z2 = b.b2 * y - b.a2 * o;
-        y = o;
-        if (lite && b === this.eq[1]) break;
+      const w1 = Math.sin(this.sway),
+        w2 = Math.sin(this.sway * 2.7),
+        dull = (0.2 + 0.3 * (0.5 * ld + 0.5 * hi)) * (1 - 0.22 * fc), // duller when it coasts
+        loud = (1.1 + 0.3 * ld + 0.35 * hi) * K.gain;
+      // two ears: each tailpipe leans to its own side, and the copy off the road reaches one ear before the other
+      this.wide += ((this.two ? wd : 0) * 0.2 - this.wide) * 0.6;
+      for (let q = 0; q < (right ? 2 : 1); q++) {
+        let z =
+          y +
+          (right ? (q ? -this.wide : this.wide) : 0) +
+          tap(this.gnd, sr * (q ? 0.00245 - 0.0003 * w1 + 0.0002 * w2 : 0.0021 + 0.00035 * w1 + 0.0002 * w2)) * 0.42;
+        for (const b of this.eq[q]) {
+          const o = b.b0 * z + b.z1;
+          b.z1 = b.b1 * z - b.a1 * o + b.z2;
+          b.z2 = b.b2 * z - b.a2 * o;
+          z = o;
+          if (lite && b === this.eq[q][1]) break;
+        }
+        this.hx[q] += (z - this.hx[q]) * 0.007;
+        this.lp[q] += (z - this.hx[q] - this.lp[q]) * dull;
+        (q ? right : out)[i] = Math.tanh(this.lp[q] * loud) * 0.8;
       }
-      this.hx += (y - this.hx) * 0.007;
-      y -= this.hx;
-      this.lp += (y - this.lp) * (0.2 + 0.3 * (0.5 * ld + 0.5 * hi)) * (1 - 0.22 * fc); // duller when it coasts
-      out[i] = Math.tanh(this.lp * (1.1 + 0.3 * ld + 0.35 * hi) * K.gain) * 0.8;
     }
   }
 }

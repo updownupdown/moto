@@ -25,8 +25,7 @@ registerProcessor(
     process(_, outs) {
       const o = outs[0];
       if (!o || !o[0]) return this.on;
-      this.e.render(o[0], o[0].length);
-      for (let c = 1; c < o.length; c++) o[c].set(o[0]);
+      this.e.render(o[0], o[0].length, o[1]);
       return this.on;
     }
   },

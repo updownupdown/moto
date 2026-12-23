@@ -179,7 +179,7 @@ export class Sound {
   engine(lite) {
     return new AudioWorkletNode(this.ctx, 'moto-engine', {
       numberOfInputs: 0,
-      outputChannelCount: [1],
+      outputChannelCount: [lite ? 1 : 2],
       processorOptions: { lite },
     });
   }
