@@ -69,7 +69,7 @@ void main(){
     // resurfaced in sections: each has its own shade of grey, and only some show the paver's joint
     float sg=s*.0043+.37, si=floor(sg), sh=fract(sin(si*12.9898+4.1)*437.5453), sj=fract(sh*17.31), fs=(abs(dFdx(s))+abs(dFdy(s)))*.0043;
     float sp1=fract(sin((si+1.)*12.9898+4.1)*437.5453); road*=mix(.90+.17*sh,.90+.17*sp1,smoothstep(1.-fs-.0002,1.,fract(sg)));
-    road*=1.-band(abs(d+(sj-.5)*uHW*1.1),.0,.035,fd)*.35*step(.42,sh);
+    road*=1.-band(abs(d+(sj-.5)*uHW*1.1),.0,.035,fd)*.20*step(.42,sh);
     // worn patches, the same ones the riding model feels: polished crests, dirty hollows
     if(uRough>0.){ float pt=clamp(.35+.65*sin(s*.0137+1.7*sin(s*.0041)),0.,1.)*uRough; float rp=.62*sin(s*.71+1.9*sin(s*.093))+.38*sin(s*1.83+.7); road*=1.+pt*(.15*rp*(.55+.45*wide)-.07)+pt*.10*(det2.g-.5); }
     float rub=(line*.62+wide*.22)*(.35+.65*vG.w)*(.55+.75*str); road=mix(road,vec3(.018,.018,.020),clamp(rub,0.,.8)); gloss=1.; polish=clamp(rub*1.1,0.,1.);

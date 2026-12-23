@@ -21,14 +21,14 @@ export class Grass {
       f = [],
       g = new T.InstancedBufferGeometry();
     // a tuft: thin blades, each one triangle, leaning every way
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 34; i++) {
       const a = r() * 6.283,
         q = Math.sqrt(r()) * 0.42,
         x = Math.cos(a) * q,
         z = Math.sin(a) * q,
         b = r() * 6.283,
-        w = 0.006 + r() * 0.006,
-        h = 0.045 + r() * 0.075,
+        w = 0.004 + r() * 0.0045,
+        h = 0.03 + r() * 0.055,
         l = h * (0.25 + r() * 0.7),
         c = r() * 6.283;
       f.push(-Math.cos(b), -Math.sin(b), Math.cos(b), Math.sin(b), 0, 0);
@@ -68,7 +68,7 @@ void main(){
   q.x+=up*up*size*.02*sin(uTime*2.6+o.x*.6+o.z*.4);
   vec2 aw=o.xz-uMe.xz; float l=length(aw); q.xz+=aw/max(l,.1)*up*.07*size*(1.-smoothstep(.6,2.4,l)); q.y*=1.-.45*(1.-smoothstep(.5,2.,l));
   vW=o+q; vec4 mac=textureLod(uNoi,o.xz*.011,0.), m2=textureLod(uNoi,o.xz*.0023+.4,1.);
-  float gm=clamp(mac.r*.75+m2.g*.85-.3,0.,1.); vC=mix(uG1,uG2,clamp(gm+(fract(an*7.)-.5)*.3,0.,1.))*mix(1.,1.34,clamp(up,0.,1.));
+  float gm=clamp(mac.r*.75+m2.g*.85-.3,0.,1.); vC=mix(uG1,uG2,clamp(gm+(fract(an*7.)-.5)*.3,0.,1.))*mix(.80,1.20,clamp(up,0.,1.)); // dark at the root, like the turf it grows out of
   vCl=drift(o.xz); vSh=sh; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
 }`,
         fragmentShader: /* glsl */ `precision highp float; ${LIGHT} varying vec3 vW,vC; varying float vSh,vCl;
