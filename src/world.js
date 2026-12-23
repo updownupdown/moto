@@ -10,6 +10,7 @@ import { buildProps, shadeAt } from './gfx/props.js';
 import { Clouds } from './gfx/clouds.js';
 import { Grass } from './gfx/grass.js';
 import { BikeView, geometry } from './gfx/bikeview.js';
+import { SHAPES } from './gfx/bikemesh.js';
 import { Particles, Skids, Guide, Rain, Drops, Contacts, Flags, PitBoard } from './gfx/fx.js';
 import { TEAMS } from './gfx/teams.js';
 import { store, save, fmt } from './store.js';
@@ -44,6 +45,26 @@ const dispose = (o, r) =>
     if (m.geometry && !m.geometry.userData.keep) m.geometry.dispose();
     if (m.material) retire(m.material, r);
   });
+// where each kind of exhaust ends, and the size of the flame that a shut throttle sends out of it
+const MOUTHS = {
+  under: [
+    [-0.95, 0.93, 0.05, 0.13],
+    [-0.48, 0.3, 0.18, 0.1],
+  ],
+  twin: [
+    [-0.95, 0.93, 0.045, 0.11],
+    [-0.95, 0.93, -0.045, 0.11],
+  ],
+  low: [[-0.56, 0.37, 0.205, 0.15]],
+  side: [
+    [-0.54, 0.33, 0.17, 0.1],
+    [-0.62, 0.62, 0.205, 0.12],
+  ],
+  high: [
+    [-0.95, 0.93, -0.055, 0.12],
+    [-0.64, 0.7, 0.185, 0.12],
+  ],
+};
 export const CAMS = ['Chase', 'Far', 'Helmet', 'Nose'];
 export class World {
   constructor(canvas) {
@@ -515,8 +536,7 @@ export class World {
             1,
             3,
           );
-      P(-0.95, 0.93, 0.05, 0.13);
-      if (Math.random() < 0.6) P(-0.48, 0.3, 0.18, 0.1);
+      for (const [X, Y, Z, z] of MOUTHS[SHAPES[r.team.make]?.pipes] || MOUTHS.under) if (Math.random() < 0.7) P(X, Y, Z, z);
     }
     const slideR = clamp((b.usedR - 1.0) * 0.8, 0, 1) * clamp(v / 8, 0, 1),
       slideF = clamp((b.usedF - 1.05) * 0.8, 0, 1) * clamp(v / 8, 0, 1);
