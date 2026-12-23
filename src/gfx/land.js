@@ -72,7 +72,11 @@ void main(){
     road*=1.-band(abs(d+(sj-.5)*uHW*1.1),.0,.035,fd)*.20*step(.42,sh);
     // worn patches, the same ones the riding model feels: polished crests, dirty hollows
     if(uRough>0.){ float pt=clamp(.35+.65*sin(s*.0137+1.7*sin(s*.0041)),0.,1.)*uRough; float rp=.62*sin(s*.71+1.9*sin(s*.093))+.38*sin(s*1.83+.7); road*=1.+pt*(.15*rp*(.55+.45*wide)-.07)+pt*.10*(det2.g-.5); }
-    float rub=(line*.62+wide*.22)*(.35+.65*vG.w)*(.55+.75*str); road=mix(road,vec3(.018,.018,.020),clamp(rub,0.,.8)); gloss=1.; polish=clamp(rub*1.1,0.,1.);
+    // The racing line: rubber laid lap after lap. A broad grey band everywhere, black and glossy where bikes brake, lean and drive out,
+    // drawn out into the narrow streaks that single tyres leave.
+    float fs1=1.-smoothstep(.05,.22,fd), tyre=.5; if(fs1>.01&&ad<uHW){ vec2 tv=vec2(d*1.9+.11,s*.0034), tx=gx*vec2(1.9,.0034), ty=gy*vec2(1.9,.0034); tyre=mix(.5,textureGrad(uNoi,tv,tx,ty).b,fs1); }
+    float hard=smoothstep(.30,.85,vG.w), rub=(line*mix(.62,.90,hard)+wide*mix(.24,.27,hard))*(.62+.55*str+(tyre-.5)*1.5*(.5+hard));
+    road=mix(road,vec3(.012,.012,.014),clamp(rub,0.,.88)); gloss=1.; polish=clamp(rub*1.15,0.,1.);
     float wl=band(ad,uHW-.34,uHW-.18,fd*.7); road=mix(road,vec3(.66)*(.75+.35*det.r)*(.78+.3*str),wl*(1.-.35*line));
     a=road;
     if(e>-.6){
@@ -101,7 +105,7 @@ void main(){
     float al=mix(.34,.23,polish), a2=al*al, nh=max(dot(m,h),0.), q=nh*nh*(a2-1.)+1., s1=max(nl,.02), v1=max(nv,.012);
     float lobe=a2/(q*q)*.5/(s1*(v1*(1.-al)+al)+v1*(s1*(1.-al)+al)), F=.04+.96*pow(1.-max(dot(uSun,h),0.),5.);
     float tw=.80; if(near>.01) tw+=near*(.75*smoothstep(.56,.94,tf.g)+.25*smoothstep(.5,.85,det.b)-.22);
-    c+=gloss*(1.-wet*.7)*(fr*.20*uHor+uSunCol*L*cs*cs*glint(lobe*F*nl*tw)*mix(.8,.36,smoothstep(.45,.8,uCloud))); }
+    c+=gloss*(1.-wet*.7)*(1.-.68*polish*smoothstep(.12,.5,uSun.y))*(fr*.20*uHor+uSunCol*L*cs*cs*glint(lobe*F*nl*tw)*mix(.8,.36,smoothstep(.45,.8,uCloud))); }
   // hot air over the far road bends the sky into it: a mirage that shivers and stays ahead of you
   if(gloss>.9&&uWet<.05&&uNight<.5&&dist>70.){ float q=nv+.0016*sin(uTime*7.+vW.x*.13+vW.z*.17)+.0011*sin(uTime*11.3-vW.x*.21+vW.z*.09), mg=(1.-smoothstep(.0045,.0150,q))*smoothstep(60.,150.,dist)*(1.-smoothstep(.45,.9,uCloud));
     c=mix(c,skyRefl(normalize(vec3(r.x,abs(r.y)+.015,r.z)))*.92,mg*.72); }
