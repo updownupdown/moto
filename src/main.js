@@ -1321,12 +1321,19 @@ function events() {
   race.events.length = 0;
 }
 let wasSurf = 0,
+  pulse = 0,
   wasCrash = false;
 function feel(b) {
   if (b.surf !== wasSurf) {
-    if (b.surf === 1) buzz([12, 18, 12, 18, 12]);
     if (b.surf >= 3) buzz(40);
     wasSurf = b.surf;
+  }
+  // through the phone: kerbs rumble, and a sliding tyre pulses harder the further it goes
+  if (b.time > pulse || b.time < pulse - 1) {
+    const slide = b.crashed || b.vx < 8 ? 0 : Math.max(b.usedR - 1, b.usedF - 0.96);
+    if (slide > 0.04) buzz(Math.round(10 + Math.min(1, slide * 2) * 22));
+    else if (b.surf === 1 && b.vx > 6) buzz(9);
+    pulse = b.time + 0.1;
   }
   if (b.wallHit > 2) {
     snd.hit(b.wallHit / 14, 70);
