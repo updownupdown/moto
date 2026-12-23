@@ -41,14 +41,14 @@ def noisetex(n=512):
 def seed(s):
     global R; R=np.random.default_rng(s)
 def crowd(w=512,h=256):
-    seed(3); S=2; im=Image.new('RGB',(w*S,h*S),(58,60,66)); d=ImageDraw.Draw(im); rows=8; rh=h*S/rows; pal=[(186,40,36),(230,226,216),(36,64,128),(30,30,34),(224,176,44),(210,210,214),(70,120,70),(214,104,38),(120,126,136),(90,40,90),(240,240,240),(40,92,150)]
+    seed(3); S=2; im=Image.new('RGB',(w*S,h*S),(104,103,102)); d=ImageDraw.Draw(im); rows=8; rh=h*S/rows; pal=[(186,40,36),(230,226,216),(36,64,128),(70,74,84),(224,176,44),(210,210,214),(70,120,70),(214,104,38),(120,126,136),(90,40,90),(240,240,240),(40,92,150)]
     for r in range(rows):
         y=(r+1)*rh; d.rectangle([0,y-rh*.16,w*S,y],fill=(92,94,100)); x=0
         while x<w*S:
             if R.random()<.9:
                 c=pal[R.integers(len(pal))]; sk=[(224,184,150),(190,140,104),(120,84,60),(236,200,170)][R.integers(4)]; hh=R.uniform(-.08,.08)*rh; bw=rh*.30; f=R.uniform(.7,1.05); c=tuple(int(min(255,v*f)) for v in c)
-                d.rounded_rectangle([x-bw*.8,y-rh*.62+hh,x+bw*.8,y-rh*.08],radius=bw*.4,fill=c); d.ellipse([x-bw*.42,y-rh*.94+hh,x+bw*.42,y-rh*.56+hh],fill=sk)
-                hr=R.random(); d.pieslice([x-bw*.48,y-rh*.98+hh,x+bw*.48,y-rh*.56+hh],180,360,fill=pal[R.integers(len(pal))] if hr<.45 else (40,30,24))
+                d.rounded_rectangle([x-bw*.8,y-rh*.66+hh,x+bw*.8,y-rh*.08],radius=bw*.4,fill=c); d.ellipse([x-bw*.42,y-rh*.94+hh,x+bw*.42,y-rh*.56+hh],fill=sk)
+                hr=R.random(); d.pieslice([x-bw*.48,y-rh*.98+hh,x+bw*.48,y-rh*.56+hh],180,360,fill=pal[R.integers(len(pal))] if hr<.55 else (64,48,38))
             x+=rh*R.uniform(.52,.72)
     im.resize((w,h),Image.LANCZOS).save(f'{OUT}/crowd.webp',quality=84,method=6)
 if __name__=='__main__':

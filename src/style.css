@@ -170,3 +170,10 @@ input[type=range]{width:100%;accent-color:var(--hot);height:32px;touch-action:no
 @media (max-height:350px){.top .mark{font-size:28px}.opts{gap:6px}.blurb{display:none}.ic{width:36px;height:36px}}
 @media (min-height:560px){.opts{align-self:end;margin-bottom:26px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* tyres: front above rear, colour for temperature, height for what is left of them */
+.tyres{position:absolute;right:calc(100% + 12px);bottom:3px;display:grid;gap:4px}
+.tyres i{display:flex;align-items:flex-end;width:9px;height:17px;border-radius:4px;background:rgba(0,0,0,.42);overflow:hidden}
+.tyres b{display:block;width:100%;height:100%;background:var(--ink);opacity:.88;transition:background .6s}
+.tyres .cold{background:#5fa8f5}.tyres .cool{background:#b4d3f3}.tyres .hot{background:var(--hot)}
+.tyres[hidden]{display:none}

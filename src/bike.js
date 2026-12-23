@@ -16,10 +16,10 @@ export const torque = rpm => {  // Nm at the crank, 1000 cc V4 prototype
   return x < 13 ? 66 + 68 * Math.pow((x - 3) / 10, .85) : x < 16 ? 134 - 1.0 * (x - 13) * (x - 13) * .35 : max(0, 130.8 - 3.2 * (x - 16) - 2.6 * (x - 16) * (x - 16));
 };
 export const LEVELS = {
-  rookie: { lift: 0, tail: 0, name: 'Rookie', grip: 1.16, steer: .55, brake: 1, tc: 3, abs: 1, save: 2600, line: 2, pace: .72, blurb: 'Brakes help you, steering leans in, hard to fall off' },
-  club: { lift: .05, tail: .018, name: 'Club', grip: 1.08, steer: .28, brake: 0, tc: 2, abs: 1, save: 1500, line: 2, pace: .82, blurb: 'You brake. Light steering help and a forgiving bike' },
-  pro: { lift: .05, tail: .04, name: 'Pro', grip: 1.04, steer: .08, brake: 0, tc: 1, abs: .8, save: 900, line: 1, pace: .90, blurb: 'Real grip, mild electronics. Crashes are on you' },
-  elite: { lift: .06, tail: .06, name: 'Elite', grip: 1.03, steer: 0, brake: 0, tc: .62, abs: .6, save: 720, line: 0, pace: 1.0, blurb: 'Full simulation. The front will tuck, the rear will spin' },
+  rookie: { tyre: .15, lift: 0, tail: 0, name: 'Rookie', grip: 1.16, steer: .55, brake: 1, tc: 3, abs: 1, save: 2600, line: 2, pace: .72, blurb: 'Brakes help you, steering leans in, hard to fall off' },
+  club: { tyre: .5, lift: .05, tail: .018, name: 'Club', grip: 1.08, steer: .28, brake: 0, tc: 2, abs: 1, save: 1500, line: 2, pace: .82, blurb: 'You brake. Light steering help and a forgiving bike' },
+  pro: { tyre: 1, lift: .05, tail: .04, name: 'Pro', grip: 1.04, steer: .08, brake: 0, tc: 1, abs: .8, save: 900, line: 1, pace: .90, blurb: 'Real grip, mild electronics. Crashes are on you' },
+  elite: { tyre: 1, lift: .06, tail: .06, name: 'Elite', grip: 1.03, steer: 0, brake: 0, tc: .62, abs: .6, save: 720, line: 0, pace: 1.0, blurb: 'Full simulation. The front will tuck, the rear will spin' },
 };
 const SURFP = [ // grip, rolling drag (m/s2), bump amplitude
   { mu: 1, rr: .0, b: 0 }, { mu: .97, rr: 0, b: .5 }, { mu: .93, rr: 0, b: .12 }, { mu: .52, rr: 1.0, b: .7 }, { mu: .56, rr: 5.2, b: 1 }];
@@ -30,6 +30,15 @@ export class Bike {
     this.reset(0, 0, 0);
   }
   setAids(a) { this.a = { ...a }; }
+  // Tyres: temperature (front, rear) and wear. Off the warmers they need a few corners; sliding heats and wears them, rain cools them.
+  fitTyres(fresh) { this.ty = { fresh, tf: fresh ? 98 : 82, tr: fresh ? 100 : 84, wf: 0, wr: 0, gf: 1, gr: 1 }; this.tyres(0); }
+  tyres(dt) {
+    const y = this.ty, v = this.vx, k = this.a.tyre ?? 1, rain = 1 - this.wet, amb = 45 - 50 * rain, lo = 90 - 110 * rain, n = SPEC.m * G / 2; if (!this.crashed) {
+      const heat = (u, N, sl) => min(1.4, u) ** 1.4 * (N / n) * (.35 + v / 90) * 6.8 + sl, cool = T => (T - amb) * (.010 + v * .00042) + max(0, T - 112) ** 2 * .006;
+      const qf = heat(this.usedF, this.nf, 0) * (.8 + .6 * this.brk), qr = .86 * heat(this.usedR, this.nr, clamp(abs(this.slipR) - .10, 0, .15) * 28); y.tf += (qf - cool(y.tf)) * dt; y.tr += (qr - cool(y.tr)) * dt;
+      if (!y.fresh) { const w = (q, T) => q * (1 + max(0, T - 118) * .05) * dt * 1.15e-4; y.wf = min(1, y.wf + w(qf, y.tf)); y.wr = min(1, y.wr + w(qr, y.tr) * 1.15); } }
+    const g = (T, w) => 1 - k * (.05 * clamp((lo - T) / 40, 0, 1) ** 1.3 + .03 * clamp((T - 124) / 30, 0, 1) + .07 * w ** 1.25); y.gf = g(y.tf, y.wf); y.gr = g(y.tr, y.wr);
+  }
   reset(s, d, v = 0) {
     const q = this.t.at(s, d); this.x = q.x; this.z = q.z; this.psi = atan2(q.tz, q.tx); this.vx = v; this.vy = 0; this.r = 0;
     this.phi = 0; this.dphi = 0; this.phiT = 0; this.pitch = 0; this.dpitch = 0; this.w = v / SPEC.R; this.delta = 0; this.axf = 0; this.ax = 0; this.ay = 0;
@@ -78,7 +87,7 @@ export class Bike {
     if (wheelie) { Nf = 0; Nr = N; } if (stoppie) { Nr = 0; Nf = N; }
     if (Nf < 0) { Nr += Nf; Nf = 0; } if (Nr < 0) { Nf += Nr; Nr = 0; }
     this.nf = Nf; this.nr = Nr;
-    const mu = 1.62 * A.grip * sp.mu * this.wet, muF = mu * 1.02, muR = mu;
+    const mu = 1.62 * A.grip * sp.mu * this.wet, ty = this.ty, muF = mu * 1.02 * (ty ? ty.gf : 1), muR = mu * (ty ? ty.gr : 1);
     // --- slip angles
     const vs = max(v, 3), aF0 = atan2(this.vy + S.lf * this.r, vs), aR = -atan2(this.vy - S.lr * this.r, vs), cam = CG * this.phi / AP;
     // --- steering: the rider gives the front the slip the balance needs, plus yaw damping (which counter-steers slides by itself)
@@ -183,7 +192,7 @@ export class Bike {
       }
       this.project();
     }
-    let ds = o.s - this.s0; if (ds > t.len / 2) ds -= t.len; if (ds < -t.len / 2) ds += t.len; this.dist += ds; this.s0 = o.s;
+    if (this.ty) this.tyres(dt); let ds = o.s - this.s0; if (ds > t.len / 2) ds -= t.len; if (ds < -t.len / 2) ds += t.len; this.dist += ds; this.s0 = o.s;
   }
 }
 export const STEP = 1 / 480;
