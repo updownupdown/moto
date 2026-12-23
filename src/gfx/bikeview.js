@@ -65,10 +65,7 @@ const shadowMat = () =>
     stencilZPass: T.IncrementStencilOp,
     vertexShader:
       VERT.replace('HEAD', '') +
-      `vec3 w=(modelMatrix*vec4(q,1.)).xyz; float k=(dot(w,uPl.xyz)-uPl.w)/max(.2,dot(uSun,uPl.xyz)); k=max(k,0.); vW=w-uSun*k; vK=k; gl_Position=projectionMatrix*viewMatrix*vec4(vW+uPl.xyz*.015,1.); }`.replace(
-        'vec3 w=',
-        'vec3 w=',
-      ),
+      `vec3 w=(modelMatrix*vec4(q,1.)).xyz; float k=(dot(w,uPl.xyz)-uPl.w)/max(.2,dot(uSun,uPl.xyz)); k=max(k,0.); vW=w-uSun*k; vK=k; gl_Position=projectionMatrix*viewMatrix*vec4(vW+uPl.xyz*.015,1.); gl_Position.z-=.075/max(gl_Position.w,.5); }`, // nudged towards the eye, so that it also falls across raised kerbs
     fragmentShader: `precision highp float; uniform float uSh; varying float vK; varying vec3 vW; void main(){ gl_FragColor=vec4(.01,.012,.02,uSh); }`,
   });
 // The bike seen in a wet road: every point is mirrored in the ground, then drawn where the line of sight meets the tarmac. A trace of the
