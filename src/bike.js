@@ -102,6 +102,7 @@ export class Bike {
     this.k = spec.redline / 18000; // engine speeds below are written for the 1000 and scaled
     this.setAids(aids);
     this.p = {};
+    this.ty = null;
     this.wet = 1;
     this.power = 1;
     this.weight = 0;
@@ -196,6 +197,9 @@ export class Bike {
     this.assist = 0;
     this.wallHit = 0;
     this.offT = 0;
+    this.lock = this.fyf = this.fyr = this.fx = 0;
+    this.crashT = this.cv = this.cpsi = this.crashSide = this.cr = 0;
+    this.shifted = this.legHint = this.lookYaw = this.cheer = 0;
   }
   project() {
     const o = this.p;
@@ -300,7 +304,7 @@ export class Bike {
       cam = (CG * this.phi) / AP;
     // --- steering: the rider gives the front the slip the balance needs, plus yaw damping (which counter-steers slides by itself)
     const rBal = (gz * tan(clamp(this.phi, -1.25, 1.25))) / vs,
-      Mz = (this.fx || 0) * S.h * sin(this.phi),
+      Mz = this.fx * S.h * sin(this.phi),
       need = Nf > 1 ? (S.m * gz * tan(this.phi) * S.lr - Mz) / L / (muF * Nf) : 0;
     const want_aF = clamp((mfInv(need) - cam) * AP, -AP * 1.05, AP * 1.05),
       low = clamp(v / 6, 0, 1);
@@ -313,7 +317,7 @@ export class Bike {
       stop = v < 0.6 ? v / 0.6 : 1;
     let Ff = brk * S.m * G * 1.28 * stop,
       Fr = brk * S.m * G * 0.22 * stop * clamp(Nr / (N * 0.5), 0, 1);
-    const fyfN = min(1, abs(this.fyf || 0) / (muF * Nf + 1)),
+    const fyfN = min(1, abs(this.fyf) / (muF * Nf + 1)),
       capF = muF * Nf * sqrt(max(0.03, 1 - fyfN * fyfN)) * 0.97;
     const tf = (A.tail || 0) * clamp(1 - abs(this.phi) * 3.5, 0, 1) * clamp((v - 14) / 10, 0, 1),
       up = tf > 0.004 ? clamp((tf + this.pitch) / tf, 0, 1) : 0,
@@ -382,7 +386,7 @@ export class Bike {
         clamp(over * 9 * min(1, A.tc), 0, 0.9),
         clamp((this.usedR - 1.02 - 0.3 * (1 - A.tc / 3)) * 1.3, 0, 0.95) * min(1, A.tc),
       );
-      const room = 1 - min(1, abs(this.fyr || 0) / (muR * Nr + 1)) ** 2,
+      const room = 1 - min(1, abs(this.fyr) / (muR * Nr + 1)) ** 2,
         capR = muR * Nr * sqrt(max(0.02, room)) * (1.02 + 0.16 * (1 - min(1, A.tc / 2)));
       const F = (Te * gr * 0.95) / S.R;
       if (F > capR) tc = max(tc, (1 - capR / F) * min(1, A.tc));

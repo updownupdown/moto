@@ -104,6 +104,24 @@ export class Race {
         hold: 0,
         contact: 0,
         safe: 0,
+        // everything a rider will ever carry is declared here, so all twelve keep one shape and the engine can run them fast
+        talent: 1,
+        pilot: null,
+        base: 0,
+        react: 0,
+        tyre: 'medium',
+        stat: null,
+        sec: 0,
+        zone: 0,
+        dirty: false,
+        ever: false,
+        cool: 1,
+        fall: 0,
+        err: 0,
+        dive: 0,
+        plan: 0,
+        off: 0,
+        pen: 0,
       };
       if (mode === 'race') {
         const s = gridSlot(g, track);
@@ -289,7 +307,7 @@ export class Race {
     const lap = floor(r.prog / L) + 1;
     const sec = clamp(floor(((r.prog - (lap - 1) * L) / L) * 3), 0, 2);
     if (r.me && r.lap === lap && sec !== r.sec && lap > 0) {
-      if (sec > (r.sec ?? 0)) {
+      if (sec > r.sec) {
         const T = this.t - r.lapStart;
         r.sect[sec - 1] = T;
         const bs = store.best[this.key()]?.sect;
@@ -341,10 +359,10 @@ export class Race {
     this.rest = max(0, (this.rest || 0) - dt);
     if (this.wide > 0.3 && !this.rest) {
       this.rest = 6;
-      m.off = (m.off || 0) + 1;
+      m.off = m.off + 1;
       if (m.off > 3) {
         m.off = 0;
-        m.pen = (m.pen || 0) + 3;
+        m.pen = m.pen + 3;
       }
       this.emit('limits', { n: m.off, pen: m.pen || 0 });
     }
@@ -448,7 +466,7 @@ export class Race {
       this.fade(r);
     p.limit = 1e9;
     if (r.done) {
-      r.cool = max(0.66, (r.cool ?? 1) - dt * 0.05);
+      r.cool = max(0.66, r.cool - dt * 0.05);
       p.pace *= r.cool;
     }
     // everyone gets it wrong now and then: too deep into a corner, or over the limit
@@ -526,7 +544,7 @@ export class Race {
         k = t.lerp(t.kl, s + v * 1.9),
         str = abs(t.lerp(t.kl, s + 10)) < 0.0016 && abs(t.lerp(t.kl, s + v * 0.8)) < 0.0016,
         style = (r.id * 7 + this.seed) % 3;
-      r.dive = max(0, (r.dive || 0) - dt);
+      r.dive = max(0, r.dive - dt);
       if (r.dive > 0) p.pace *= 1.028;
       else if (str && v > 45 && !soon) {
         let ah = null,
@@ -552,7 +570,7 @@ export class Race {
           r.hold = 1.3;
         }
       }
-      r.plan = max(0, (r.plan || 0) - dt);
+      r.plan = max(0, r.plan - dt);
     }
     {
       const m = t.hw - (r.err > 0 ? -1.5 : 0.8);
