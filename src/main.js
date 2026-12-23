@@ -877,6 +877,15 @@ function results() {
   });
   if (got.length)
     stats += `<br><em>${got.length > 1 ? 'Milestones' : 'Milestone'}: ${got.slice(0, 2).join(', ')}${got.length > 2 ? ` and ${got.length - 2} more` : ''}</em>`;
+  // three wins in a row against a real field: suggest the next level, once
+  if (!race.dare && o.length > 4) {
+    const L = Object.keys(LEVELS),
+      up = L[L.indexOf(race.level) + 1],
+      w = store.streak?.level === race.level ? store.streak.n : 0;
+    store.streak = { level: race.level, n: P === 1 ? w + 1 : 0 };
+    save();
+    if (up && store.streak.n === 3) stats += `<br><em>Three wins in a row. You look ready for ${LEVELS[up].name}</em>`;
+  }
   if (got.paint.length) stats += `<br><em>New paint: ${got.paint.join(' and ')}</em>`;
   let next = 'Race again';
   if (champ) {
