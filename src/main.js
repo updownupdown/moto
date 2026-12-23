@@ -8,6 +8,7 @@ import { Hud, ICON } from './hud.js';
 import { Sound } from './audio/audio.js';
 import { Tape, Replay } from './replay.js';
 import { store, save, fmt, gap, ghostKey, saveGhost, loadGhost, rank } from './store.js';
+import { SCHOOL, Lesson, score, marks } from './school.js';
 import { DARES, today, dareKey, dareGoals, dareMedal, Stretch } from './dares.js';
 import { medalGhost } from './ghost.js';
 import { Coach } from './coach.js';
@@ -85,11 +86,11 @@ async function menu() {
       if (!race || race.track.id !== dare().track) return;
       const d = dare(),
         r = Object.assign(Object.create(race), { level: S.level }),
-        T = dareGoals(d, r);
+        T = d.lesson ? marks(d, r) : dareGoals(d, r);
       goals.innerHTML = [3, 2, 1]
         .map(
           n =>
-            `<span>${medal(n)}<em class="num">${d.race ? (T[n - 1] === 1 ? 'Win' : `Top ${T[n - 1]}`) : T[n - 1].toFixed(1)}</em></span>`,
+            `<span>${medal(n)}<em class="num">${d.race ? (T[n - 1] === 1 ? 'Win' : `Top ${T[n - 1]}`) : d.lesson ? score(d, T[n - 1], S.units === 'mph') : T[n - 1].toFixed(1)}</em></span>`,
         )
         .join('');
       return;
@@ -126,7 +127,9 @@ async function menu() {
             ? `Forecast for round ${season().round + 1}: ${SKY[wx()]}`
             : S.mode === 'trial' && got.length
               ? `${LEVELS[S.level].name} medals: ${got.join(', ')}`
-              : LEVELS[S.level].blurb;
+              : store.miles.first || SCHOOL.some(d => store.dares[dareKey(d, S.level)])
+                ? LEVELS[S.level].blurb
+                : 'New here? Four short lessons wait under Challenges';
     }
     const tk = TRACKS.find(t => t.id === S.track);
     m.querySelector('.go small').textContent =
@@ -272,11 +275,15 @@ async function menu() {
     cards = () => {
       strip.innerHTML = '';
       if (S.mode === 'dare') {
-        [[today(TRACKS.map(t => t.id)), DARES.length], ...DARES.map((d, i) => [d, i])].forEach(([d, i]) => {
+        // the school first until it has been tried, then today's race
+        const school = SCHOOL.map((d, i) => [d, 100 + i]),
+          all = [[today(TRACKS.map(t => t.id)), DARES.length], ...DARES.map((d, i) => [d, i])];
+        all.splice(SCHOOL.some(d => store.dares[dareKey(d, S.level)]) ? all.length : 1, 0, ...school);
+        all.forEach(([d, i]) => {
           const t = TRACKS.find(t => t.id === d.track),
             b = store.dares[dareKey(d, S.level)],
             c = el(
-              `<button class="tk ${i === S.dare ? 'on' : ''}">${outline(t)}<span><b>${d.name}</b><small>${t.name}${d.race && !d.daily ? ', race' : ''}</small><small class="num">${b ? (b.m ? medal(b.m) : '') + (d.race ? ord(b.x) : `${b.x.toFixed(2)} s`) : 'Not tried yet'}</small></span></button>`,
+              `<button class="tk ${i === S.dare ? 'on' : ''}">${outline(t)}<span><b>${d.name}</b><small>${t.name}${d.race && !d.daily ? ', race' : ''}</small><small class="num">${b ? (b.m ? medal(b.m) : '') + (d.race ? ord(b.x) : score(d, b.x, S.units === 'mph')) : 'Not tried yet'}</small></span></button>`,
             );
           c.onclick = async () => {
             if (busy || i === S.dare) return;
@@ -455,14 +462,14 @@ async function start(intro = 0) {
       wet: wx() === 'wet' ? 1 : 0,
       mixed: wx() === 'mixed' && !solo,
       teams: T,
-      aids: help(),
+      aids: { ...help(), ...D?.aids },
       cls: machine(),
       tyre: D ? null : S.tyre,
       intro,
     });
     race.quali = quali;
     race.dare = D;
-    race.stretch = D && !D.race ? new Stretch(D, race) : null;
+    race.stretch = D && !D.race ? new (D.lesson ? Lesson : Stretch)(D, race) : null;
     race.coach = trial && !D ? new Coach(race) : null;
     race.me.b.manual = S.gears === 'manual';
     tape = new Tape(race);
@@ -949,12 +956,16 @@ function dareDone(k) {
   const st = race.stretch,
     d = race.dare,
     ok = k === 'done',
-    m = ok ? dareMedal(st.goals, st.t) : 0,
+    les = d.lesson,
+    x = les ? st.x : st.t,
+    m = ok ? (les ? st.medal : dareMedal(st.goals, st.t)) : 0,
     key = dareKey(d, race.level),
     b = store.dares[key],
-    rec = ok && (!b || st.t < b.x);
+    better = (p, q) => (d.more ? p > q : p < q),
+    say = v => (les ? score(d, v, S.units === 'mph') : v.toFixed(2)),
+    rec = ok && (!b || (les && m > b.m) || (better(x, b.x) && (!les || m >= b.m)));
   if (rec) {
-    store.dares[key] = { x: st.t, m: Math.max(m, b?.m || 0) };
+    store.dares[key] = { x, m: Math.max(m, b?.m || 0) };
     save();
   }
   if (ok) {
@@ -971,15 +982,16 @@ function dareDone(k) {
       hud.show(false);
       snd.quiet();
       race.auto = race.auto || new Pilot(race.me.b, { profile: race.refLap, pace: 0.8 });
-      const nx = m < 3 ? st.goals[m] : null,
-        i = DARES.indexOf(d);
+      const nx = m < 3 ? (les ? st.marks : st.goals)[m] : null,
+        L = les ? SCHOOL : DARES,
+        i = L.indexOf(d);
       const v = el(
-          `<div class="veil" style="background:linear-gradient(90deg,rgba(8,9,11,.78),rgba(8,9,11,.25))"><div class="sheet res" style="background:rgba(18,21,26,.90)"><div class="big"><b>${ok ? st.t.toFixed(2) : k === 'wide' ? 'Off track' : 'Down'}</b><span>${d.name}${ok ? `, ${m ? `${medal(m)}${MEDALS[m].toLowerCase()}` : 'no medal yet'}` : ''}<br>${ok ? (nx ? `${MEDALS[m + 1]} is ${nx.toFixed(2)}, ${(st.t - nx).toFixed(2)} to find` : `${(st.goals[2] - st.t).toFixed(2)} under gold`) : 'Stay between the lines to set a time'}${rec && b ? `<br><em>New best by ${(b.x - st.t).toFixed(2)}</em>` : ''}</span></div><div class="acts"><button class="btn">Menu</button><button class="btn">Next challenge</button><button class="btn hot">Try again</button></div></div></div>`,
+          `<div class="veil" style="background:linear-gradient(90deg,rgba(8,9,11,.78),rgba(8,9,11,.25))"><div class="sheet res" style="background:rgba(18,21,26,.90)"><div class="big"><b>${ok ? say(x) : k === 'wide' ? 'Off track' : 'Down'}</b><span>${d.name}${ok ? `, ${m ? `${medal(m)}${MEDALS[m].toLowerCase()}` : 'no medal yet'}` : ''}<br>${ok ? (nx ? (les ? `${MEDALS[m + 1]} is ${say(nx)}${st.slow ? ', at a better pace' : ''}` : `${MEDALS[m + 1]} is ${nx.toFixed(2)}, ${(st.t - nx).toFixed(2)} to find`) : les ? 'You have this one' : `${(st.goals[2] - st.t).toFixed(2)} under gold`) : `Stay between the lines to ${les ? 'finish the lesson' : 'set a time'}`}${rec && b ? `<br><em>New best${les ? '' : ` by ${(b.x - st.t).toFixed(2)}`}</em>` : ''}</span></div><div class="acts"><button class="btn">Menu</button><button class="btn">Next ${les ? 'lesson' : 'challenge'}</button><button class="btn hot">Try again</button></div></div></div>`,
         ),
         q = v.querySelectorAll('.btn');
       q[0].onclick = () => fade(menu);
       q[1].onclick = () => {
-        S.dare = (i + 1) % DARES.length;
+        S.dare = les ? (i + 1 < L.length ? 101 + i : 0) : (i + 1) % L.length;
         save();
         start();
       };
@@ -989,7 +1001,7 @@ function dareDone(k) {
     },
     ok ? 1100 : 1500,
   );
-  if (ok) hud.say(st.t.toFixed(2), m ? `${medal(m)}${MEDALS[m]}` : '', 1.6);
+  if (ok) hud.say(say(x), m ? `${medal(m)}${MEDALS[m]}` : '', 1.6);
 }
 function replay() {
   if (busy || !tape || tape.length < 3) return;
@@ -1459,9 +1471,11 @@ function tick(now) {
       if (race.stretch) {
         const k = race.stretch.tick();
         if (k === 'go') {
-          hud.say('Go', '', 0.9);
+          if (!race.dare.lesson) hud.say('Go', '', 0.9);
           buzz(30);
         } else if (k) dareDone(k);
+        const h = !race.stretch.done && race.stretch.hint?.();
+        if (h) hud.say(h[1], h[2], 2.8);
       }
       sounds(dt);
       hud.update(dt, race, input);

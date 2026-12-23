@@ -1,4 +1,5 @@
 import { store, fmt, gap } from './store.js';
+import { score } from './school.js';
 const $ = h => {
   const t = document.createElement('template');
   t.innerHTML = h.trim();
@@ -282,7 +283,18 @@ export class Hud {
     const lap = Math.max(1, m.lap);
     this.txt('lapn', race.mode === 'race' ? `${Math.min(lap, race.laps)}/${race.laps}` : String(lap));
     const st = race.stretch;
-    this.txt('lt', st ? (st.t || 0).toFixed(1) : m.lap < 1 ? '0:00.0' : fmt(race.t - m.lapStart, 1));
+    this.txt(
+      'lt',
+      st?.marks !== undefined
+        ? st.t === null
+          ? ''
+          : score(race.dare, st.x, mph)
+        : st
+          ? (st.t || 0).toFixed(1)
+          : m.lap < 1
+            ? '0:00.0'
+            : fmt(race.t - m.lapStart, 1),
+    );
     if (race.mode === 'race') {
       const o = race.order,
         P = m.pos;
@@ -314,12 +326,14 @@ export class Hud {
         b = store.dares[`${race.dare.id}.${race.level}`];
       this.dl.innerHTML =
         G == null || Math.abs(G) > 20
-          ? ''
+          ? st.marks && !st.done
+            ? `<span class="soft">Gold</span> <span class="num">${score(race.dare, st.marks[2], mph)}</span>`
+            : ''
           : `<span class="soft">Gold</span> <span class="num ${G <= 0 ? 'good' : 'bad'}">${gap(G)}</span>`;
       this.txt('gk2', '');
       this.txt('gv2', '');
       this.txt('gk', 'Best');
-      this.txt('gv', b ? `${b.x.toFixed(2)} s` : 'None yet');
+      this.txt('gv', b ? score(race.dare, b.x, store.set.units === 'mph') : 'None yet');
     } else {
       const G = this.q?.ghostGap?.(race);
       if (G != null && this.dlT <= 0.01) {

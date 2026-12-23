@@ -1,6 +1,7 @@
 // What to ride: the list of circuits, the season's calendar and forecast, challenges and today's race.
 import { store, save } from './store.js';
 import { DARES, today } from './dares.js';
+import { SCHOOL } from './school.js';
 const S = store.set;
 export const TRACKS = await (await fetch(new URL('./data/tracks/index.json', import.meta.url))).json();
 // a season brings its own weather: a forecast for each round, drawn once
@@ -29,7 +30,12 @@ export const season = () => {
   }
   return s;
 };
-export const dare = () => (S.dare === DARES.length ? today(TRACKS.map(t => t.id)) : DARES[S.dare] || DARES[0]); // the place after the last one is today's race
+export const dare = () =>
+  S.dare >= 100
+    ? SCHOOL[S.dare - 100] || SCHOOL[0]
+    : S.dare === DARES.length
+      ? today(TRACKS.map(t => t.id))
+      : DARES[S.dare] || DARES[0]; // the place after the last one is today's race
 // the class of motorcycle: a season keeps the one it began with, and challenges use the 1000 unless they say otherwise
 export const machine = () => (S.mode === 'season' ? season().cls || '1000' : S.mode === 'dare' ? dare().cls || '1000' : S.cls);
 // the weather for whatever is selected
