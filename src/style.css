@@ -1467,6 +1467,38 @@ input[type='range'] {
   height: 4px;
   background: var(--ink);
 }
+.ped em {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--za) * 100%);
+  height: calc((var(--zb) - var(--za)) * 100%);
+}
+.pad.gb .ga em {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(50% + var(--za) * 50%);
+  height: calc((var(--zb) - var(--za)) * 50%);
+}
+.ped em,
+.pad.gb .ga em {
+  border: solid var(--ink);
+  border-width: 1.5px 0;
+  background: rgba(243, 241, 236, 0.3);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+[data-zone='on'] .ped em,
+[data-zone='in'] .ped em,
+[data-zone='on'] .pad.gb .ga em,
+[data-zone='in'] .pad.gb .ga em {
+  opacity: 1;
+}
+[data-zone='in'] .ped em,
+[data-zone='in'] .pad.gb .ga em {
+  background: rgba(243, 241, 236, 0.75);
+}
 .ped .held {
   box-shadow: 0 0 0 2px var(--aid);
   overflow: hidden;

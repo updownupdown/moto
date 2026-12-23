@@ -1,3 +1,4 @@
+import { LAUNCH } from './classes.js';
 import { store, fmt, gap } from './store.js';
 import { score } from './school.js';
 const $ = h => {
@@ -23,8 +24,8 @@ export class Hud {
     el.innerHTML = `<div class="edge"></div><div class="tl"><div class="pos num"></div><div class="lapbox"><div class="k">Lap</div><div class="v num lapn"></div></div><div class="gapbox"><div class="k gk"></div><div class="v num gv"></div></div><div class="gapbox b2"><div class="k gk2"></div><div class="v num gv2"></div></div></div>
 <div class="tc"><div class="lt num"></div><div class="dl num"></div></div><canvas id="map" width="208" height="168"></canvas>
 <svg class="lean" width="150" height="26" viewBox="0 0 150 26"><path d="M8 5Q75 34 142 5" fill="none" stroke="rgba(243,241,236,.28)" stroke-width="2.5" stroke-linecap="round"/><path class="ask" d="M0 -8V8" stroke="#f3f1ec" stroke-width="2.5" stroke-linecap="round"/><circle r="5" fill="#f3f1ec"/></svg>
-<div class="bc"><div class="rev"><i></i></div><div class="gr num"></div><div class="sp num"></div><div class="un"></div><div class="ped"><i class="k"><b></b><s></s></i><i class="g"><b></b><s></s></i></div><div class="tow">Slipstream</div><div class="tyres"><i><b></b></i><i><b></b></i></div></div>
-<div class="pad st"><div class="ga"><i></i><b></b><u></u></div><div class="kn"></div></div><div class="pad gb"><div class="ga"><i></i><b></b><u></u></div><div class="kn"></div></div>
+<div class="bc"><div class="rev"><i></i></div><div class="gr num"></div><div class="sp num"></div><div class="un"></div><div class="ped"><i class="k"><b></b><s></s></i><i class="g"><b></b><em></em><s></s></i></div><div class="tow">Slipstream</div><div class="tyres"><i><b></b></i><i><b></b></i></div></div>
+<div class="pad st"><div class="ga"><i></i><b></b><u></u></div><div class="kn"></div></div><div class="pad gb"><div class="ga"><i></i><b></b><u></u><em></em></div><div class="kn"></div></div>
 <div class="fps num"></div><div class="lights off"><i></i><i></i><i></i><i></i><i></i></div><div class="side l"></div><div class="side r"></div><div class="flag"></div><div class="note"></div>
 <div class="coach off"><div><svg viewBox="0 0 92 40" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"><circle cx="46" cy="20" r="11"/><path d="M27 20H7m6-6-6 6 6 6M65 20h20m-6-6 6 6-6 6"/></svg>Slide your left thumb to lean into corners</div><div><svg viewBox="0 0 92 92" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" style="width:70px"><circle cx="46" cy="46" r="11"/><path d="M46 27V7m-6 6 6-6 6 6M46 65v20m-6-6 6 6 6-6"/></svg>Slide your right thumb up for gas, down to brake</div></div><div class="fade"></div>`;
     this.pauseB = $(`<button id="pauseb" class="ic" aria-label="Pause">${ICON.pause}</button>`);
@@ -126,6 +127,10 @@ export class Hud {
     this.offer(0);
     this.setLights(race.mode === 'race' && !race.intro ? 0 : -1);
     this.say('', '');
+    const z = LAUNCH[race.spec.id] || LAUNCH[1000];
+    this.zone = race.mode === 'race' && race.level !== 'rookie' ? z : null;
+    this.el.style.setProperty('--za', z.from);
+    this.el.style.setProperty('--zb', z.to);
   }
   // What the thumbs ask for, and what the bike makes of it. Green is gas, red is brake, amber is grip running out, and blue is
   // help: electronics holding gas or brake back, or a hand on the steering.
@@ -135,6 +140,12 @@ export class Hud {
       down = !!b.crashed,
       k = Math.min(1, dt * 18),
       s = this.sm || (this.sm = [0, 0, 0, 0]);
+    // on the grid, the span of gas that gets this bike away best
+    const zone = !this.zone || go ? '' : o.thr >= this.zone.from && o.thr <= this.zone.to ? 'in' : 'on';
+    if (zone !== this.t.zone) {
+      this.t.zone = zone;
+      this.el.dataset.zone = zone;
+    }
     const ask = [o.brk || 0, o.thr || 0],
       give = down
         ? [0, 0]

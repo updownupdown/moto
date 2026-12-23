@@ -10,6 +10,12 @@ const curve = pts => rpm => {
     }
   return 0;
 };
+// Race starts: the span of gas that gets each class away best, and a good time from standing to 100 km/h
+export const LAUNCH = {
+  1000: { from: 0.6, to: 0.73, par: 2.8 },
+  765: { from: 0.79, to: 0.92, par: 2.95 },
+  250: { from: 0.9, to: 1, par: 4.3 },
+};
 export const CLASSES = {
   // single cylinder, 60 hp: little power, so everything is about carrying speed and catching a tow
   250: {

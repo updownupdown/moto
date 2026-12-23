@@ -1,8 +1,9 @@
 // Runs the frame, reacts to what happens in a race, and starts the app.
+import { LAUNCH } from './classes.js';
 import { keepFresh } from './version.js';
 import { G, world, input, snd, hud, awake, boot } from './game.js';
 import { buzz } from './input.js';
-import { store, fmt } from './store.js';
+import { store, fmt, save } from './store.js';
 import { cornerAt } from './corners.js';
 import { $, ord } from './ui.js';
 import { menu } from './menu.js';
@@ -11,10 +12,40 @@ import { gridSheet, results, dareDone } from './results.js';
 import { replay } from './theatre.js';
 import { sounds, repSounds } from './mix.js';
 
+// the start, judged: a time to beat, and what to change while it is new to you
+function launched({ t, spin, gas }) {
+  const id = G.race.spec.id,
+    z = LAUNCH[id],
+    all = (store.launch ||= {}),
+    best = !all[id] || t < all[id] - 0.004,
+    text = `${store.set.units === 'mph' ? '0 to 62' : '0 to 100'} in ${t.toFixed(2)} s`;
+  if (best) {
+    all[id] = +t.toFixed(3);
+    save();
+  }
+  const fix =
+    G.race.level === 'rookie' || t < z.par * 1.07
+      ? ''
+      : spin > 0.2 || gas > z.to + 0.04
+        ? 'Hold a little less gas at the lights'
+        : gas < z.from
+          ? 'Hold a little more gas at the lights'
+          : '';
+  if (fix && (store.seen.start || 0) < 4) {
+    store.seen.start = (store.seen.start || 0) + 1;
+    hud.say(spin > 0.2 ? 'Wheelspin' : 'Slow away', fix, 2.2);
+  } else hud.flag(best ? `${text}, your best` : text, best || t < z.par);
+}
+
 function events() {
   for (const [t, d] of G.race.events) {
-    if (t === 'light') hud.setLights(d);
-    else if (t === 'go') {
+    if (t === 'light') {
+      hud.setLights(d);
+      if (d === 1 && hud.zone && store.seen.coach && (store.seen.band || 0) < 2) {
+        store.seen.band = (store.seen.band || 0) + 1;
+        hud.say('Hold the gas in the white band', 'Too much and the rear wheel spins', 2.8);
+      }
+    } else if (t === 'go') {
       snd.cheer(0.7);
       hud.setLights(0);
       setTimeout(() => hud.setLights(-1), 500);
@@ -28,6 +59,7 @@ function events() {
         d ? 'Brake earlier as the track gets wet' : 'A dry line will form where everyone rides',
         3.2,
       );
+    else if (t === 'launch') launched(d);
     else if (t === 'cold') {
       if ((store.seen.cold || 0) < 3) {
         store.seen.cold = (store.seen.cold || 0) + 1;
@@ -147,25 +179,6 @@ function feel(b, dt) {
       if ((store.seen.paint || 0) < 2) {
         store.seen.paint = (store.seen.paint || 0) + 1;
         hud.say('Slippery paint', 'Kerbs and white lines have less grip in the rain', 2.2);
-      }
-    }
-    // a wheel left spinning on the grid
-    if (
-      !told &&
-      b.vx < 14 &&
-      b.vx > 2 &&
-      b.gear === 1 &&
-      b.slipR > 0.6 &&
-      Math.abs(b.phi) < 0.2 &&
-      b.thr > 0.6 &&
-      G.race.mode === 'race' &&
-      b.surf < 3
-    ) {
-      told = true;
-      slip = 0.3;
-      if ((store.seen.spin || 0) < 3) {
-        store.seen.spin = (store.seen.spin || 0) + 1;
-        hud.say('Wheelspin', 'Half gas until it rolls, then open it up', 1.9);
       }
     }
     if (!slip) {

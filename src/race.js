@@ -356,6 +356,17 @@ export class Race {
       }
       if (b.crashed) me.ever = true;
     }
+    // how the bike got off the line: the time to 100 km/h, and how long the rear wheel span
+    if (this.mode === 'race' && !this.away && !this.auto) {
+      const q = this.off || (this.off = { spin: 0, gas: 0 }),
+        b = me.b;
+      if (b.slipR > 0.3) q.spin += dt;
+      if (this.t < 0.6) q.gas = max(q.gas, b.thr);
+      if (b.vx > 27.8 || b.crashed || this.t > 9 || b.brk > 0.2) {
+        this.away = true;
+        if (b.vx > 27.8) this.emit('launch', { t: this.t, spin: q.spin, gas: q.gas });
+      }
+    }
     // a corner coming up that leans on a shoulder with no heat in it
     if (!me.done && this.t > 25 && !this.wet && !this.mixed && me.b.ty && (LEVELS[this.level].tyre ?? 1) >= 0.5) {
       const y = me.b.ty,
