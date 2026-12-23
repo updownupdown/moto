@@ -242,9 +242,14 @@ export function dareDone(k) {
       G.race.auto = G.race.auto || new Pilot(G.race.me.b, { profile: G.race.refLap, pace: 0.8 });
       const nx = m < 3 ? (les ? st.marks : st.goals)[m] : null,
         L = les ? SCHOOL : DARES,
-        i = L.indexOf(d);
+        i = L.indexOf(d),
+        u = S.units === 'mph' ? 2.23694 : 3.6,
+        z = ok && !les && m < 3 ? st.speeds().map(x => Math.round(x * u)) : null,
+        pace = z
+          ? `<br>Slowest point ${z[0]}, exit ${z[2]} ${S.units === 'mph' ? 'mph' : 'km/h'}. Gold is about ${z[1]} and ${z[3]}`
+          : '';
       const v = el(
-          `<div class="veil" style="background:linear-gradient(90deg,rgba(8,9,11,.78),rgba(8,9,11,.25))"><div class="sheet res" style="background:rgba(18,21,26,.90)"><div class="big"><b>${ok ? say(x) : k === 'wide' ? 'Off track' : 'Down'}</b><span>${d.name}${ok ? `, ${m ? `${medal(m)}${MEDALS[m].toLowerCase()}` : 'no medal yet'}` : ''}<br>${ok ? (nx ? (les ? `${MEDALS[m + 1]} is ${say(nx)}${st.slow ? ', at a better pace' : ''}` : `${MEDALS[m + 1]} is ${nx.toFixed(2)}, ${Math.max(0.01, st.t - nx).toFixed(2)} to find`) : les ? 'You have this one' : `${(st.goals[2] - st.t).toFixed(2)} under gold`) : `Stay between the lines to ${les ? 'finish the lesson' : 'set a time'}`}${rec && b ? `<br><em>New best${les ? '' : ` by ${(b.x - st.t).toFixed(2)}`}</em>` : ''}</span></div><div class="acts"><button class="btn">Menu</button><button class="btn">Show me how</button><button class="btn">${G.drill ? (S.mode === 'trial' ? 'Full lap' : 'Race') : `Next ${les ? 'lesson' : 'challenge'}`}</button><button class="btn hot">Try again</button></div></div></div>`,
+          `<div class="veil" style="background:linear-gradient(90deg,rgba(8,9,11,.78),rgba(8,9,11,.25))"><div class="sheet res" style="background:rgba(18,21,26,.90)"><div class="big"><b>${ok ? say(x) : k === 'wide' ? 'Off track' : 'Down'}</b><span>${d.name}${ok ? `, ${m ? `${medal(m)}${MEDALS[m].toLowerCase()}` : 'no medal yet'}` : ''}<br>${ok ? (nx ? (les ? `${MEDALS[m + 1]} is ${say(nx)}${st.slow ? ', at a better pace' : ''}` : `${MEDALS[m + 1]} is ${nx.toFixed(2)}, ${Math.max(0.01, st.t - nx).toFixed(2)} to find`) : les ? 'You have this one' : `${(st.goals[2] - st.t).toFixed(2)} under gold`) : `Stay between the lines to ${les ? 'finish the lesson' : 'set a time'}`}${pace}${rec && b ? `<br><em>New best${les ? '' : ` by ${(b.x - st.t).toFixed(2)}`}</em>` : ''}</span></div><div class="acts"><button class="btn">Menu</button><button class="btn">Show me how</button><button class="btn">${G.drill ? (S.mode === 'trial' ? 'Full lap' : 'Race') : `Next ${les ? 'lesson' : 'challenge'}`}</button><button class="btn hot">Try again</button></div></div></div>`,
         ),
         q = v.querySelectorAll('.btn');
       q[0].onclick = () => fade(menu);

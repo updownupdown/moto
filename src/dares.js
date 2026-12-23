@@ -351,6 +351,8 @@ export class Stretch {
       return null;
     }
     this.t = r.t - this.t0;
+    this.slowest = Math.min(this.slowest ?? 999, b.vx);
+    this.out = b.vx;
     if (s >= this.d.to) {
       this.t -= (s - this.d.to) / Math.max(b.vx, 1);
       return this.end('done');
@@ -363,6 +365,16 @@ export class Stretch {
   end(k) {
     this.done = k;
     return k;
+  }
+  // the slowest and the last speed of this run, and of a gold one, in metres a second
+  speeds() {
+    const { from, to } = this.d,
+      L = this.r.track,
+      k = this.r.refBetween(from, to) / this.goals[2],
+      at = s => this.r.refLap[Math.round(L.wrap(s) / L.ds) % L.n] * k;
+    let low = 999;
+    for (let s = from; s <= to; s += L.ds) low = Math.min(low, at(s));
+    return [this.slowest, low, this.out, at(to)];
   }
   // seconds behind (+) or ahead (-) of the gold pace right now
   gap() {
