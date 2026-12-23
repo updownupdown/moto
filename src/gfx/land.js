@@ -18,7 +18,7 @@ void main(){
   // speed smears the surface along the direction of travel
   vec2 uv=land?vW.xz:vec2(d,s); vec2 gx=dFdx(uv),gy=dFdy(uv); if(!land){ float sm=uSpeed*.011/(1.+dist*.02); gy.y+=(gy.y<0.?-1.:1.)*sm; }
   vec3 det=textureGrad(uDet,uv*.25,gx*.25,gy*.25).rgb, det2=textureGrad(uDet,uv*.071+.3,gx*.071,gy*.071).rgb;
-  vec4 mac=texture2D(uNoi,vW.xz*.011), mac2=texture2D(uNoi,vW.xz*.0023+.4);
+  vec4 mac=texture2D(uNoi,vW.xz*.011), mac2=textureLod(uNoi,vW.xz*.0023+.4,1.);
   float fd=abs(dFdx(d))+abs(dFdy(d))+1e-4, ad=abs(d), e=ad-uHW, gloss=0.; vec3 a;
   float gm=clamp(mac.r*.75+mac2.g*.85-.3,0.,1.);
   vec3 grass=mix(uG1,uG2,gm)*(.42+.72*det.g+.42*det2.g);
