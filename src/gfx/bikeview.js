@@ -24,7 +24,14 @@ const mainMat = () =>
         'if(uNoHead>.5){ if(abs(aB.x-5.)<1.5) b0*=0.; if(abs(aB.y-5.)<1.5) b1*=0.; }',
       ) +
       `occl(q,normalize(n)); vP=position; vC=aC; vM=aM; vU=uv; vN=mat3(modelMatrix)*n; vW=(modelMatrix*vec4(q,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
-    fragmentShader: /* glsl */ `precision highp float; ${LIGHT} uniform sampler2D uLiv; uniform vec3 uPal[7]; uniform float uHeat,uBrakeL,uCock,uShade,uMet; uniform vec3 uBand; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW,vP; varying vec2 vA; varying float vY; uniform sampler2D uNoi;
+    fragmentShader: /* glsl */ `precision highp float; ${LIGHT} uniform sampler2D uLiv; uniform vec3 uPal[7]; uniform float uHeat,uBrakeL,uCock,uShade,uMet,uFoot; uniform vec3 uBand; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW,vP; varying vec2 vA; varying float vY; uniform sampler2D uNoi; uniform float uCloud;
+// what polished paint reflects: clouds above, a ragged line of trees and stands around, and the road running by underneath
+vec3 world(vec3 r,float ro,float D){ vec3 c=skyRefl(r); if(ro>.6||D>24.) return c; vec3 w=c;
+  if(r.y>0.){ float cl=texture2D(uNoi,r.xz/(r.y+.45)*.22+vW.xz*.0006,1.).r; w=mix(w,(uSunCol*.30+uSky*.55),smoothstep(.62-.35*uCloud,.95-.3*uCloud,cl)*smoothstep(.02,.35,r.y)*(1.-uNight)); }
+  float az=atan(r.z,r.x), sl=dot(vW.xz,vec2(-r.z,r.x))*.006, th=.05+.24*textureLod(uNoi,vec2(az*.62+sl,.31),2.).g*(.5+textureLod(uNoi,vec2(az*2.7+sl*3.,.77),1.).r);
+  float e=.02+ro*.12; w=mix((uGnd*.55+vec3(.012,.02,.01)),w,smoothstep(th-e,th+e,r.y));
+  if(r.y<.05){ float h=max(vW.y-uFoot,.05), k=min(h/max(-r.y,.02),14.); vec2 g=vW.xz+r.xz*k; float q=textureLod(uNoi,g*.09,1.5).g; w=mix(w,(uSunCol*max(uSun.y,.1)*.8+uSky)*(.055+.09*q),smoothstep(.05,-.05,r.y)); }
+  return mix(w,c,smoothstep(12.,24.,D)); }
 void main(){
 #ifdef GHOST
  vec2 gq=floor(gl_FragCoord.xy); if(mod(gq.x+gq.y,2.)<.5||mod(gq.x+floor(gq.y*.5),2.)<.5) discard;
@@ -52,8 +59,8 @@ void main(){
     float h=texture2D(uNoi,vec2(vP.x+vP.z*.8,vP.y*.5)*1.5,3.6).g*.8+texture2D(uNoi,vP.zy*vec2(2.6,1.2)+.3,3.2).r*.4; vec3 dx=dFdx(vW),dy=dFdy(vW); vec3 r1=cross(dy,n),r2=cross(n,dx); float dt=dot(dx,r1); vec3 gr=(dFdx(h)*r1+dFdy(h)*r2)*sign(dt); n=normalize((abs(dt)+1e-9)*n-gr*.022*smoothstep(10.,3.,D)); a*=.86+.24*h; }
   if(uCock>.5&&vC.a>3.5&&vC.a<8.5) ro=max(ro,.82);
   float ao=mix(.42,1.,smoothstep(.0,.75,vY))*mix(.62,1.,smoothstep(-1.,.35,n.y))*vA.x; float L=lamps(vW), nl=(uNight>.5?.3+.7*max(dot(n,uSun),0.):max(dot(n,uSun),0.))*L*vA.y*(1.-.82*uShade), nv=max(dot(n,-t),0.001); vec3 r=reflect(t,n);
-  vec3 F0=mix(vec3(.04),a,me); float gl=1.-ro; vec3 F=F0+(max(vec3(gl),F0)-F0)*pow(max(1.-nv,0.),5.); vec3 h=normalize(uSun-t); float al=ro*ro+.003, nh=max(dot(n,h),0.), dd=nh*nh*(al*al-1.)+1.; float sp=al*al/(3.14159*dd*dd)*.25/max(.12,nv*.7+.3);
-  vec3 env=mix(skyRefl(r),ambient(r)*.8,smoothstep(.15,.75,ro)); vec3 c=a*(1.-me)*(uSunCol*nl*.95+ambient(n)*ao*dim(L))+env*F*ao+uSunCol*nl*min(sp,14.)*F;
+  vec3 F0=mix(vec3(vC.a>8.5&&ro<.4?.17:.04),a,me); float gl=1.-ro; vec3 F=F0+(max(vec3(gl),F0)-F0)*pow(max(1.-nv,0.),5.); vec3 h=normalize(uSun-t); float al=ro*ro+.003, nh=max(dot(n,h),0.), dd=nh*nh*(al*al-1.)+1.; float sp=al*al/(3.14159*dd*dd)*.25/max(.12,nv*.7+.3);
+  vec3 env=mix(world(r,ro,D),ambient(r)*.8,smoothstep(.15,.75,ro)); vec3 c=a*(1.-me)*(uSunCol*nl*.95+ambient(n)*ao*dim(L))+env*F*ao+uSunCol*nl*min(sp,14.)*F;
   if(uHeat>.01&&vC.a<.5&&abs(vC.r-.10)<.002) c+=vec3(3.2,.55,.06)*uHeat*uHeat*(.035+.9*uNight); if(vC.a<.5&&vC.r>.88&&vC.g<.06) c+=vec3(1.6,.05,.02)*uBrakeL;
   c=haze(c,t,D);
 #ifdef GLASS
@@ -490,6 +497,7 @@ export class BikeView {
       uBrakeL: { value: 0 },
       uCock: { value: 0 },
       uMet: { value: team.metal || 0 },
+      uFoot: { value: 0 }, // height of the road under the bike
       uNoHead: { value: 0 },
       uShade: { value: 0 },
       uPl: { value: new T.Vector4(0, 1, 0, 0) },
@@ -772,6 +780,7 @@ export class BikeView {
     const nx = -sl * c - bank * sn,
       nz = -sl * sn + bank * c,
       l = Math.hypot(nx, 1, nz);
+    this.u.uFoot.value = gy;
     this.u.uPl.value.set(nx / l, 1 / l, nz / l, (nx * b.x + gy + nz * b.z) / l);
     this.u.uSh.value = U.uNight.value ? 0.42 : 0.6 * (1 - U.uCloud.value * 0.45) * (1 - U.uRain.value * 0.7);
     this.u.uHeat.value = k(this.u.uHeat.value, b.brk > 0.3 && b.vx > 20 ? 1 : 0, b.brk > 0.3 ? 0.9 : 0.45);
