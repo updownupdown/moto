@@ -29,6 +29,7 @@ void main(){ vG=aG; vH=aH; vK=aK; vW=position; vN=normal; gl_Position=projection
     fragmentShader: /* glsl */ `precision highp float; ${LIGHT}
 uniform sampler2D uDet,uNoi; uniform vec4 uMast[6]; uniform float uHW,uStr,uTrap,uLandM,uCloud; uniform vec3 uAsph,uG1,uG2,uGrav,uRun,uK1,uK2,uS1,uS2,uLand; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN;
 float band(float x,float a,float b,float w){ return smoothstep(a-w,a+w,x)*(1.-smoothstep(b-w,b+w,x)); }
+float glint(float x){ return x/(1.+.34*x); }
 void main(){
   vec3 toP=vW-cameraPosition; float dist=length(toP); toP/=dist; vec3 n=normalize(vN);
   float d=vG.x,s=vG.y,kind=vK.x; bool land=kind>2.5;
@@ -43,7 +44,11 @@ void main(){
   else if(kind>1.5){ a=vec3(.72)*(.72+.45*det.r)*mix(.55,1.,smoothstep(.25,.6,mac.g+det2.r*.4)); gloss=.5; }
   else if(kind>.5){ // kerb
     float fs=abs(dFdx(s))+abs(dFdy(s))+uSpeed*.006; float q=sin(s*3.14159/1.25); float w=smoothstep(-fs*2.6,fs*2.6,q); a=mix(uK1,uK2,mix(w,.5,clamp(fs*.55,0.,1.)));
-    a*=(.72+.4*det.r)*(.8+.3*mac.g); a=mix(a,vec3(.035),.55*(1.-smoothstep(.0,.75,vK.y))*vG.w*texture2D(uNoi,vec2(d*.7,s*.01)).b); gloss=.6; }
+    a*=(.72+.4*det.r)*(.8+.3*mac.g); a=mix(a,vec3(.035),.55*(1.-smoothstep(.0,.75,vK.y))*vG.w*texture2D(uNoi,vec2(d*.7,s*.01)).b); gloss=.6;
+    // cast concrete: sawtooth ridges across the kerb, worn bright on top and dirty in the grooves
+    { vec3 p1=dFdx(vW),p2=dFdy(vW); float s1=dFdx(s),s2=dFdy(s); vec3 tg=s1*cross(p2,n)+s2*cross(n,p1); float tl=length(tg); float rd=fract(s*1.6), k=1.-smoothstep(.10,.34,(abs(s1)+abs(s2)+uSpeed*.006)*1.6);
+      if(tl>1e-9&&k>.01){ tg/=tl; float up=smoothstep(.0,.72,rd)*(1.-smoothstep(.80,1.,rd)); float sl=rd<.76?-.22:.9; n=normalize(n+tg*sl*k*sign(dot(cross(p1,p2),n))); a*=mix(1.,.66+.42*up,k); }
+      a=mix(a,a*vec3(.72,.68,.62),(1.-smoothstep(.25,.6,mac2.r+det2.g*.3))*.5); } }
   else {
     float str=textureGrad(uNoi,vec2(d*.33,s*.006),gx*vec2(.33,.006),gy*vec2(.33,.006)).b, str2=textureGrad(uNoi,vec2(d*.09+.37,s*.0021),gx*vec2(.09,.0021),gy*vec2(.09,.0021)).b;
     float dl=d-vG.z, line=exp(-dl*dl/2.4025), wide=exp(-dl*dl/11.56);
@@ -77,8 +82,8 @@ void main(){
   if(gloss>.02){ float near=1.-smoothstep(6.,38.,dist); vec3 m=normalize(n+vec3(det.r-.5,0.,det.b-.5)*(.16+.30*near)), h=normalize(uSun-toP);
     float al=mix(.34,.23,polish), a2=al*al, nh=max(dot(m,h),0.), q=nh*nh*(a2-1.)+1., s1=max(nl,.02), v1=max(nv,.012);
     float lobe=a2/(q*q)*.5/(s1*(v1*(1.-al)+al)+v1*(s1*(1.-al)+al)), F=.04+.96*pow(1.-max(dot(uSun,h),0.),5.);
-    float tw=.72+near*1.5*smoothstep(.50,.85,det.b);
-    c+=gloss*(1.-wet*.7)*(fr*.20*uHor+uSunCol*L*min(lobe*F*nl*tw,3.)*mix(.8,.36,smoothstep(.45,.8,uCloud))); }
+    float tw=.80; if(near>.01) tw+=near*(1.9*smoothstep(.52,.80,textureGrad(uDet,uv*1.9,gx*1.9,gy*1.9).b)+.5*smoothstep(.5,.85,det.b)-.35);
+    c+=gloss*(1.-wet*.7)*(fr*.20*uHor+uSunCol*L*glint(lobe*F*nl*tw)*mix(.8,.36,smoothstep(.45,.8,uCloud))); }
   if(wet>.01){ vec3 rn=normalize(vec3(r.x+(det.r-.5)*.12*(1.-puddle),abs(r.y)+.02,r.z)); float f2=(.09+.85*fr)*wet*min(1.,gloss*1.5); c=mix(c,skyRefl(rn)*(.75+.25*puddle),clamp(f2*(.55+.45*puddle),0.,.9)); c+=uSunCol*pow(max(dot(rn,uSun),0.),180.)*.5*wet*gloss*(1.-.95*uRain*(1.-uNight)); }
   // the nearest floodlights stand in the road as long streaks
   if(uNight>.5&&gloss>.05){ float al=mix(mix(.36,.24,polish),mix(.17,.08,puddle),wet), a2=al*al, m=0.; vec3 k=normalize(n+vec3(det.r-.5,0.,det.b-.5)*mix(.14,.05,wet));

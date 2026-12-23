@@ -24,13 +24,22 @@ const mainMat = () =>
         'if(uNoHead>.5){ if(abs(aB.x-6.)<.5) b0*=0.; if(abs(aB.y-6.)<.5) b1*=0.; }',
       ) +
       `occl(q,normalize(n)); vP=position; vC=aC; vM=aM; vU=uv; vN=mat3(modelMatrix)*n; vW=(modelMatrix*vec4(q,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
-    fragmentShader: /* glsl */ `precision highp float; ${LIGHT} uniform sampler2D uLiv; uniform vec3 uPal[7]; uniform float uHeat,uBrakeL,uCock,uShade,uMet; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW,vP; varying vec2 vA; varying float vY; uniform sampler2D uNoi;
+    fragmentShader: /* glsl */ `precision highp float; ${LIGHT} uniform sampler2D uLiv; uniform vec3 uPal[7]; uniform float uHeat,uBrakeL,uCock,uShade,uMet; uniform vec3 uBand; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW,vP; varying vec2 vA; varying float vY; uniform sampler2D uNoi;
 void main(){
 #ifdef GHOST
  vec2 gq=floor(gl_FragCoord.xy); if(mod(gq.x+gq.y,2.)<.5||mod(gq.x+floor(gq.y*.5),2.)<.5) discard;
 #endif
  vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; vec3 a=vC.rgb; float cloth=0.; bool inside=!gl_FrontFacing&&vC.a>8.5&&vM.x<.4; float ro=vM.x,me=vM.y;
-  if(inside){ a=vec3(.016); ro=.8; me=0.; } else if(vC.a>8.5){ vec4 L=texture2D(uLiv,vU); a=L.rgb; if(ro<.4&&vP.x>.66){ vec2 q=vec2(-vP.z/.112,(vP.y-.917)/.064); float e=dot(q,q); if(e<1.1) a=mix(a,textureLod(uLiv,vec2((192.+q.x*40.)/1024.,1.-(294.-q.y*36.)/512.),0.).rgb,1.-smoothstep(.94,1.02,e)); } if(uCock>.5&&ro<.4&&vP.x>.28&&vP.y>.93){ float b=1.-smoothstep(.62,.63,vP.x); a=mix(a,vec3(.014),b); ro=mix(ro,.85,b); } if(ro<.4){ me=max(me,uMet*.85); ro=mix(ro,.24,uMet); } } else if(vC.a>.5) a=uPal[int(vC.a+.5)];
+  if(inside){ a=vec3(.016); ro=.8; me=0.; } else if(vC.a>8.5){ vec4 L=texture2D(uLiv,vU); a=L.rgb; if(ro<.4&&vP.x>.66){ vec2 q=vec2(-vP.z/.112,(vP.y-.917)/.064); float e=dot(q,q); if(e<1.1) a=mix(a,textureLod(uLiv,vec2((192.+q.x*40.)/1024.,1.-(294.-q.y*36.)/512.),0.).rgb,1.-smoothstep(.94,1.02,e)); } if(ro<.4&&vP.x>.56){ float k=(1.-smoothstep(-.005,.005,vP.y-.815-max(0.,vP.x-.86)*.45))*smoothstep(.56,.60,vP.x-max(0.,.74-vP.y)); a=mix(a,vec3(.022),k); me*=1.-k; ro=mix(ro,.32,k); } if(uCock>.5&&ro<.4&&vP.x>.28&&vP.y>.93){ float b=1.-smoothstep(.62,.63,vP.x); a=mix(a,vec3(.014),b); ro=mix(ro,.85,b); } if(ro<.4){ me=max(me,uMet*.85); ro=mix(ro,.24,uMet); } } else if(vC.a>.5) a=uPal[int(vC.a+.5)];
+  if(vC.a<3.5&&vP.y<.67&&(abs(vC.r-.0151)<.0036&&abs(ro-.76)<.05||vC.a>2.5)){ // tyres: a coloured band and lettering for the compound, a polished crown, shoulders torn grey by the road
+    bool fr=vP.x>0.; vec2 q=vP.xy-(fr?vec2(.735,.3):vec2(-.715,.325)); float R=fr?.3:.325, w=fr?.058:.097, r=length(q), z=abs(vP.z)/w, inn=R-w;
+    float fast=clamp(uSpeed*.05,0.,1.), th=atan(q.y,q.x)/6.28318;
+    if(vC.a>2.5){ if(abs(r-inn)<.05) a=uBand; }
+    else if(r<inn+w*.17){ float u=fract((vP.z>0.?-th:th)*4.)*3.-1., v=(r-.219)/(fr?.027:.022), tx=0.;
+      if(u>0.&&u<1.&&v>0.&&v<1.) tx=textureLod(uLiv,vec2((54.-v*46.)/1024.,(8.+u*240.)/512.),clamp(log2(D*.55),0.,4.)).r;
+      a=mix(a,uBand*.9,mix(tx,.10,fast)); }
+    else { float sh=smoothstep(.30,.62,z)*(1.-smoothstep(.93,1.,z)), g1=texture2D(uNoi,vec2(z*1.7,abs(th)*mix(3.,.02,fast))).b, g2=texture2D(uNoi,vec2(z*5.,abs(th)*mix(21.,.05,fast))).r;
+      a=mix(a,vec3(.052,.052,.056),sh*(.35+.8*g1)*(.55+.6*g2)); ro=mix(.52,.86,sh); } }
   float rib=0.; if(vU.x>1.5&&vC.a>3.5&&vC.a<8.5){ // sleeves and legs: side stripe, ribbed stretch panels, stitched seams. vU = along the limb, around it (outer side .25)
     bool leg=vU.x>3.5; float f=vU.x-(leg?4.:2.), v=vU.y, wf=fwidth(f)*1.2+.002, wv=fwidth(v)*1.2+.004, o=abs(v-.25), in1=abs(v-.75), bk=leg?abs(v-.5):min(v,1.-v);
     #define BND(x,a) (1.-smoothstep((a)-wv,(a)+wv,x))
@@ -100,6 +109,10 @@ export const geometry = (q, wings = true) => {
     GEO[k].userData.keep = true;
   }
   return GEO[k];
+};
+const dark = c => {
+  const v = lin(c);
+  return v.x * 0.3 + v.y * 0.6 + v.z * 0.1 < 0.2;
 };
 export function liveryTexture(team, size = 1024) {
   const c = document.createElement('canvas');
@@ -293,7 +306,7 @@ export function liveryTexture(team, size = 1024) {
     g.restore();
     const T0 = flip ? 512 : 0,
       X = x => T0 + (flip ? 512 - x : x); // text is upright on both sides
-    const txt = (t, x, y, px, col, ang = 0, w = 900) => {
+    const txt = (t, x, y, px, col, ang = 0, w = 900, edge = 0) => {
       g.save();
       g.translate(X(x), y);
       g.rotate(flip ? ang : -ang);
@@ -301,16 +314,23 @@ export function liveryTexture(team, size = 1024) {
       g.font = `italic ${w} ${px}px Arial, sans-serif`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText(t, 0, 0);
+      if (edge) {
+        g.strokeStyle = col;
+        g.lineJoin = 'round';
+        g.lineWidth = edge;
+        g.strokeText(t, 0, 0);
+      } else g.fillText(t, 0, 0);
       g.restore();
     };
     {
       g.font = 'italic 900 40px Arial, sans-serif';
       const w = g.measureText(team.sponsor).width;
-      txt(team.sponsor, 312, 170, Math.min(46, (40 * 168) / w), ink, -0.16);
+      const px = Math.min(46, (40 * 168) / w);
+      txt(team.sponsor, 312, 156, px, dark(ink) ? '#ffffff' : '#101116', -0.16, 900, 5); // an edge keeps it readable across stripes
+      txt(team.sponsor, 312, 156, px, ink, -0.16);
     }
-    txt((MAKES[team.make] || MAKES.felsina).name.toUpperCase(), 306, 208, 21, ink, -0.1);
-    txt(team.sponsor2, 330, 236, 13, ink);
+    txt((MAKES[team.make] || MAKES.felsina).name.toUpperCase(), 300, 187, 19, ink, -0.1);
+    txt(team.sponsor2, 300, 238, 12, ink);
     txt(String(team.num), 80, 46, 34, ink, -0.1);
   };
   side(false);
@@ -336,6 +356,16 @@ export function liveryTexture(team, size = 1024) {
   g.translate(192, 470);
   g.scale(1.5, 0.8);
   g.fillText(String(team.num), 0, 0);
+  g.restore();
+  // lettering for the tyres, in the outer edge of the strip that no panel uses
+  g.save();
+  g.fillStyle = '#000';
+  g.fillRect(0, 256, 62, 256);
+  g.translate(31, 384);
+  g.rotate(-Math.PI / 2);
+  g.fillStyle = '#fff';
+  g.font = 'italic 900 48px Arial, sans-serif';
+  g.fillText('PARALLAX', 0, 2, 236);
   g.restore();
   // front number plate: the unused nose end of the strip, projected from the front in the shader
   g.save();
@@ -425,6 +455,8 @@ export function liveryTexture(team, size = 1024) {
   t.minFilter = T.LinearMipmapLinearFilter;
   return t;
 }
+// the marking on the sidewall tells the compound
+const BAND = { soft: '#d8202a', medium: '#f0c21c', hard: '#e9e9e4', wet: '#2f7fe0' };
 export class BikeView {
   constructor(team, { hero = false, ghost = false, spec = TOP } = {}) {
     this.spec = spec;
@@ -452,6 +484,7 @@ export class BikeView {
         ],
       },
       uHeat: { value: 0 },
+      uBand: { value: lin(BAND.medium) },
       uBrakeL: { value: 0 },
       uCock: { value: 0 },
       uMet: { value: team.metal || 0 },
@@ -591,6 +624,9 @@ export class BikeView {
       this.sh.geometry = geometry(d < 16 ? 0.5 : 0.25, this.wings);
     }
     this.sh.visible = d < 140;
+  }
+  shoe(kind) {
+    this.u.uBand.value = lin(BAND[kind] || BAND.medium);
   }
   // b: physics state (Bike or anything with the same fields); gy: ground height, n: ground tilt
   update(b, dt, gy = b.y) {

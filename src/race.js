@@ -189,6 +189,7 @@ export class Race {
     r.b.wet = g - w * this.wet;
     r.fast = Math.sqrt(r.b.wet);
     if (r.me) this.fast = r.fast;
+    r.view?.shoe(gum === 'rain' ? 'wet' : r.tyre);
   }
   // which tyre looks right from a forecast that may be off by this share of the race
   guessGum(err) {

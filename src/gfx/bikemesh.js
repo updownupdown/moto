@@ -738,7 +738,17 @@ export function buildBike(q = 1, wings = true) {
     { sub: hi ? 3 : 1, uv: (x, y, z) => sideUV(x, y, z), cap: false },
   );
   if (q < 1) screen(b, n);
-  b.box([0.945, 0.834, 0], [0.014, 0.011, 0.05], 'black');
+  // the mouth that feeds the airbox
+  b.rings(
+    [
+      { c: [0.958, 0.842, 0], a: [0, 0, 0.05], b: [0, 0.021, 0], e: 3 },
+      { c: [0.966, 0.842, 0], a: [0, 0, 0.054], b: [0, 0.024, 0], e: 3 },
+      { c: [0.962, 0.842, 0], a: [0, 0, 0.044], b: [0, 0.016, 0], e: 3 },
+      { c: [0.93, 0.845, 0], a: [0, 0, 0.036], b: [0, 0.012, 0], e: 3 },
+    ],
+    n(16),
+    'black',
+  );
   if (mid) {
     b.box([0.475, 1.005, 0], [0.01, 0.04, 0.068], 'black', 0.55);
     b.box([0.53, 0.97, 0], [0.05, 0.012, 0.1], 'carbon', -0.2);
@@ -767,8 +777,37 @@ export function buildBike(q = 1, wings = true) {
       n(8),
       'second',
     );
-    if (mid) wing(0.3, 0.3, 0.165, 0.235, 0.09, -0.05);
+    if (mid) wing(0.3, 0.36, 0.17, 0.25, 0.08, -0.03);
   }
+  // the swollen belly that pulls the bike down when it leans, and a spoon ahead of the rear wheel
+  if (wings && mid)
+    for (const s of [-1, 1]) {
+      b.rings(
+        [
+          { c: [0.43, 0.31, s * 0.13], a: [0, 0.03, 0], b: [0, 0, 0.02], e: 2.6 },
+          { c: [0.33, 0.295, s * 0.168], a: [0, 0.046, 0], b: [0, 0, 0.034], e: 2.8 },
+          { c: [0.16, 0.282, s * 0.182], a: [0, 0.052, 0], b: [0, 0, 0.036], e: 2.8 },
+          { c: [0.0, 0.272, s * 0.176], a: [0, 0.046, 0], b: [0, 0, 0.026], e: 2.8 },
+          { c: [-0.12, 0.268, s * 0.165], a: [0, 0.034, 0], b: [0, 0, 0.01], e: 2.6 },
+        ],
+        n(14),
+        'carbon',
+        { sub: hi ? 3 : 2 },
+      );
+      // ducts that cool the front brakes, and covers over the fork feet
+      b.bone = BONE.steer;
+      b.rings(
+        [
+          { c: [DIM.fw[0] + 0.05, DIM.fw[1] + 0.175, s * 0.105], a: [0, 0.03, 0], b: [0, 0, 0.018], e: 3 },
+          { c: [DIM.fw[0] - 0.05, DIM.fw[1] + 0.135, s * 0.104], a: [0, 0.045, 0], b: [0, 0, 0.018], e: 3 },
+          { c: [DIM.fw[0] - 0.115, DIM.fw[1] + 0.03, s * 0.1], a: [0.035, 0.03, 0], b: [0, 0, 0.012], e: 3 },
+        ],
+        n(10),
+        'carbon',
+        { sub: hi ? 3 : 1 },
+      );
+      b.bone = BONE.body;
+    }
   // tank, seat, tail
   const uvT = { uv: (x, y, z, u, v) => (Math.abs(z) > 0.1 ? sideUV(x, y, z) : topUV(x, y, z)) };
   b.rings(
@@ -816,6 +855,20 @@ export function buildBike(q = 1, wings = true) {
         n(8),
         'second',
       ); // tail winglets
+  if (hi && wings)
+    for (const s of [-1, 1])
+      for (const [x, y] of [
+        [-0.6, 1.025],
+        [-0.7, 1.035],
+      ])
+        b.rings(
+          [
+            { c: [x, y - 0.02, s * 0.06], a: [0.05, 0, 0], b: [0, 0, 0.004] },
+            { c: [x - 0.035, y + 0.05, s * 0.066], a: [0.028, 0, 0], b: [0, 0, 0.003] },
+          ],
+          n(8),
+          'second',
+        ); // and fins
   // subframe under the seat, exhausts
   b.rings(
     [

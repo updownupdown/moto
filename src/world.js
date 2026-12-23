@@ -185,6 +185,7 @@ export class World {
     }
     this.views = race.riders.map(r => {
       const v = new BikeView(r.team, { hero: r.me, spec: race.spec });
+      v.shoe(race.wet || r.gum === 'rain' ? 'wet' : r.tyre);
       this.scene.add(v.g);
       r.view = v;
       return v;
