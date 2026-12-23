@@ -1,4 +1,4 @@
-// Quick checks before the site is published: every file is there, every bike can lap every circuit, saved laps survive packing.
+// Quick checks before the site is published: every file is there, every bike can lap every circuit, no bank spills onto a road, saved laps survive packing.
 import fs from 'fs';
 import path from 'path';
 const store = new Map();
@@ -42,7 +42,46 @@ const { Track } = await import('../src/track.js'),
   { CLASSES } = await import('../src/classes.js'),
   { Pilot } = await import('../src/pilot.js'),
   { targets } = await import('../src/race.js'),
-  { packGhost, unpackGhost } = await import('../src/store.js');
+  { packGhost, unpackGhost } = await import('../src/store.js'),
+  { Land, buildLand } = await import('../src/gfx/land.js'),
+  { THEMES } = await import('../src/gfx/themes.js');
+
+// how far the banks beyond the barriers rise above the road anywhere on the lap: it should be nowhere
+function covered(t, theme) {
+  const cell = 8,
+    grid = new Map(),
+    key = (x, z) => `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
+  for (let i = 0; i < t.n; i++) {
+    const k = key(t.x[i], t.z[i]);
+    grid.has(k) ? grid.get(k).push(i) : grid.set(k, [i]);
+  }
+  let worst = 0;
+  for (const { geometry: g } of buildLand(t, theme, new Land(t, theme)).children) {
+    if (!g.attributes.aK) continue;
+    const p = g.attributes.position.array,
+      lane = g.attributes.aG.array,
+      kind = g.attributes.aK.array,
+      ix = g.index.array;
+    for (let q = 0; q < ix.length; q += 3) {
+      const v = [ix[q], ix[q + 1], ix[q + 2]];
+      if ((kind[v[0] * 2] !== 0 && kind[v[0] * 2] !== 3) || v.some(i => Math.abs(lane[i * 4]) < t.hw + 1)) continue;
+      for (let a = 0; a <= 4; a++)
+        for (let b = 0; b <= 4 - a; b++) {
+          const [x, y, z] = [0, 1, 2].map(k => (p[v[0] * 3 + k] * a + p[v[1] * 3 + k] * b + p[v[2] * 3 + k] * (4 - a - b)) / 4);
+          for (let i = -1; i < 2; i++)
+            for (let j = -1; j < 2; j++)
+              for (const r of grid.get(key(x + i * cell, z + j * cell)) || []) {
+                const dx = x - t.x[r],
+                  dz = z - t.z[r],
+                  side = dz * t.tx[r] - dx * t.tz[r];
+                if (Math.abs(dx * t.tx[r] + dz * t.tz[r]) < t.ds && Math.abs(side) < t.hw - 0.3)
+                  worst = Math.max(worst, y - t.heightAt(r * t.ds, side));
+              }
+        }
+    }
+  }
+  return worst;
+}
 
 for (const { id } of JSON.parse(read('src/data/tracks/index.json'))) {
   const t = new Track(JSON.parse(read(`src/data/tracks/${id}.json`)));
@@ -66,6 +105,8 @@ for (const { id } of JSON.parse(read('src/data/tracks/index.json'))) {
     out.push(`${c}: ${b.crashed || T.toFixed(1)}`);
   }
   ok(id, fine, out.join(', '));
+  const over = covered(t, THEMES[t.data.theme]);
+  ok(`${id}: nothing covers the road`, over < 0.1, over.toFixed(2));
 }
 
 {

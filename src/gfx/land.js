@@ -196,13 +196,32 @@ export function buildLand(track, theme, land) {
     const b0 = t.at(i * t.ds, sd * lim, {});
     let base = b0.y;
     const tight = t.k[i] * sd > 0 ? Math.max(0, 0.92 / Math.abs(t.k[i]) - lim) : 99;
-    for (const e of [2.5, 9, 22, 40]) {
-      const q = t.at(i * t.ds, sd * (lim + Math.min(e, tight)), {});
+    // where another part of the circuit runs close by, stop half-way to it, so that both banks meet there
+    const alien = e => {
+      const q = t.at(i * t.ds, sd * (lim + e), {}),
+        j = Math.abs(land.near(q.x, q.z).i - i);
+      return Math.min(j, n - j) * t.ds > 90;
+    };
+    let reach = 40;
+    if (tight > 40 && alien(40)) {
+      let a = 0;
+      for (let k = 0; k < 5; k++) {
+        const m = (a + reach) / 2;
+        alien(m) ? (reach = m) : (a = m);
+      }
+      reach = a + 1.6;
+    }
+    for (const e0 of [2.5, 9, 22, 40]) {
+      const e = Math.min(e0, reach),
+        q = t.at(i * t.ds, sd * (lim + Math.min(e, tight)), {});
       const nr = land.near(q.x, q.z),
         H = land.h(q.x, q.z, nr),
-        f = smooth(0, 26, e);
+        f = smooth(0, Math.min(26, reach), e);
       q.y =
-        (base - 0.05) * (1 - f) + H * f + (e > 30 ? -0.9 : 0.08) - (nr.edge < e - 3 && nr.i !== i && nr.out < e - 4 ? 1.4 : 0);
+        (base - 0.05) * (1 - f) +
+        H * f +
+        (e > 30 ? -0.9 : 0.08) -
+        (reach === 40 && nr.edge < e - 3 && nr.i !== i && nr.out < e - 4 ? 1.4 : 0);
       q.lat = sd * (lim + e);
       r.push(q);
     }
