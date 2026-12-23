@@ -245,6 +245,7 @@ export class World {
     const me = race.me.b,
       tr = this.track;
     U.uTime.value += dt;
+    U.uLean.value = this.lean() ? 1 : 0;
     if (this.lamps) this.mast(me);
     this.px2 = this.px / (2 * Math.tan((this.cam.fov * PI) / 360));
     this.fx.mesh.material.uniforms.uPx.value = this.px2;
@@ -269,7 +270,7 @@ export class World {
       if (d < 90) this.effects(r, dt);
     }
     this.contacts.end();
-    this.grass.mesh.visible = !PLAIN && store.set.gfx !== 'low' && me.p.s !== undefined;
+    this.grass.mesh.visible = !PLAIN && store.set.gfx !== 'low' && !this.lean() && me.p.s !== undefined;
     if (this.grass.mesh.visible) this.grass.update(me.p.s, me.x, me.y, me.z);
     this.flags.update(this.track, race.riders);
     if (race.order) this.board.update(race, this.track);
@@ -522,8 +523,7 @@ export class World {
       this.wet > 0.15 &&
       road &&
       v > 14 &&
-      Math.random() <
-        dt * (r.me ? 45 : store.set.gfx === 'high' ? 70 : store.set.gfx === 'low' ? 22 : 44) * this.wet * (1 - U.uDry.value)
+      Math.random() < dt * (r.me ? 45 : store.set.gfx === 'high' ? 70 : this.lean() ? 22 : 44) * this.wet * (1 - U.uDry.value)
     ) {
       // a plume off the back wheel: it climbs, spreads and hangs in the air for whoever is behind
       const k = clamp((v - 14) / 50, 0, 1),
@@ -844,6 +844,10 @@ export class World {
       this.resize();
     });
   }
+  // on automatic, a phone that has trouble keeping up goes without grass, dense spray and detailed reflections
+  lean() {
+    return store.set.gfx === 'low' || (store.set.gfx === 'auto' && !!store.lite);
+  }
   pace(ms) {
     const q = this.q;
     if (store.set.gfx !== 'auto' || ms > 90) return;
@@ -874,6 +878,12 @@ export class World {
         q.top = s * 0.97;
         q.hold = 60;
         s = Math.max(floor, s * (a > 26 ? 0.82 : 0.9));
+        // already well below full sharpness: leave out the finer touches before the picture gets any softer
+        if (s < 0.72 && !store.lite) {
+          store.lite = true;
+          s = q.scale;
+          save();
+        }
         q.good = q.slow = 0;
       }
     } else {

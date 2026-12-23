@@ -24,13 +24,13 @@ const mainMat = () =>
         'if(uNoHead>.5){ if(abs(aB.x-5.)<1.5) b0*=0.; if(abs(aB.y-5.)<1.5) b1*=0.; }',
       ) +
       `occl(q,normalize(n)); vP=position; vC=aC; vM=aM; vU=uv; vN=mat3(modelMatrix)*n; vW=(modelMatrix*vec4(q,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
-    fragmentShader: /* glsl */ `precision highp float; ${LIGHT} uniform sampler2D uLiv; uniform vec3 uPal[7]; uniform float uHeat,uBrakeL,uCock,uShade,uMet,uFoot; uniform vec3 uBand; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW,vP; varying vec2 vA; varying float vY; uniform sampler2D uNoi; uniform float uCloud; uniform vec4 uMast[6];
+    fragmentShader: /* glsl */ `precision highp float; ${LIGHT} uniform sampler2D uLiv; uniform vec3 uPal[7]; uniform float uHeat,uBrakeL,uCock,uShade,uMet,uFoot; uniform vec3 uBand; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW,vP; varying vec2 vA; varying float vY; uniform sampler2D uNoi; uniform float uCloud,uLean; uniform vec4 uMast[6];
 // what polished paint reflects: clouds above, a ragged line of trees and stands around, and the road running by underneath
 vec3 world(vec3 r,float ro,float D){ vec3 c=skyRefl(r);
 #ifdef PLAIN
   return c;
 #else
-  if(ro>.6||D>24.) return c; vec3 w=c;
+  if(ro>.6||D>24.||uLean>.5) return c; vec3 w=c;
   if(r.y>0.){ float cl=texture2D(uNoi,r.xz/(r.y+.45)*.22+vW.xz*.0006,1.).r; w=mix(w,(uSunCol*.30+uSky*.55),smoothstep(.62-.35*uCloud,.95-.3*uCloud,cl)*smoothstep(.02,.35,r.y)*(1.-uNight)); }
   float az=atan(r.z,r.x), sl=dot(vW.xz,vec2(-r.z,r.x))*.006, th=.05+.24*textureLod(uNoi,vec2(az*.62+sl,.31),2.).g*(.5+textureLod(uNoi,vec2(az*2.7+sl*3.,.77),1.).r);
   float e=.02+ro*.12; w=mix((uGnd*.55+vec3(.012,.02,.01)),w,smoothstep(th-e,th+e,r.y));

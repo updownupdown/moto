@@ -188,7 +188,10 @@ export function settings() {
         ['medium', 'Medium'],
         ['low', 'Low'],
       ],
-      () => world.resize(),
+      () => {
+        store.lite = false; // choosing again gives every touch another chance
+        world.resize();
+      },
     ),
   );
   add(

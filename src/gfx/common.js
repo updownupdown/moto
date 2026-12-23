@@ -47,6 +47,7 @@ export const U = {
   uExp: f(1),
   uHead: v3(1, 0, 0),
   uRain: f(0),
+  uLean: f(0), // 1 leaves out costly touches
   uTint: v3(1, 1, 1),
   uLamp: f(null), // light from the masts on the ground, seen from above (night only)
   uLampB: { value: new T.Vector4(0, 0, 1, 1) }, // where that picture lies: corner, and one over its size

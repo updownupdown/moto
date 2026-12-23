@@ -31,6 +31,7 @@ const KEY = 'moto.v1',
     },
     best: {},
     skill: {},
+    lite: false, // this phone is spared the costlier graphics
     season: null,
     seasons: [], // finished ones, newest last
     days: null,
