@@ -1,0 +1,36 @@
+// Challenges: one famous stretch of road against the clock, or a short race with a job to do. Built for a spare minute.
+import { targets } from './race.js';
+export const DARES = [
+  { id: 'arrabbiata', name: 'Arrabbiata', track: 'mugello', from: 2210, to: 2960, about: 'Two blind uphill rights, flat out if you dare' },
+  { id: 'eau', name: 'Eau Rouge', track: 'spa', from: 520, to: 1620, about: 'Down the hill, through the dip and up the other side' },
+  { id: 'dip', name: 'The first dip', track: 'portimao', from: 230, to: 1150, about: 'Turn one falls away beneath you' },
+  { id: 'esses', name: 'The esses', track: 'cota', from: 700, to: 1950, about: 'Side to side, seven corners in a row' },
+  { id: 'charge', name: 'Charge', track: 'catalunya', race: 1, laps: 1, slot: 11, rivals: 11, goal: [8, 5, 3], about: 'One lap from last place on the grid' },
+  { id: 'downhill', name: 'Downhill rights', track: 'spielberg', from: 3380, to: 4200, about: 'The last two corners decide the lap' },
+  { id: 'long', name: 'The long left', track: 'istanbul', from: 2200, to: 2900, about: 'One corner, four apexes' },
+  { id: 'becketts', name: 'Becketts', track: 'silverstone', from: 640, to: 1560, about: 'Five bends that tighten as you go' },
+  { id: 'hold', name: 'Hold them off', track: 'spielberg', race: 1, laps: 2, slot: 0, rivals: 11, goal: [4, 2, 1], about: 'Start first, two laps, stay there' },
+  { id: 'island', name: 'Wet island', track: 'montreal', from: 1310, to: 2400, wet: 1, about: 'Kerbs, walls and standing water' },
+  { id: 'maze', name: 'The maze', track: 'sepang', from: 2160, to: 3420, about: 'Every corner sets up the next' },
+  { id: 'ess', name: 'The downhill S', track: 'interlagos', from: 170, to: 1050, late: 1, about: 'Drop left, flick right, then full gas' },
+  { id: 'rain', name: 'Rain charge', track: 'silverstone', race: 1, laps: 1, slot: 11, rivals: 11, wet: 1, goal: [8, 5, 3], about: 'One wet lap from the back' },
+  { id: 'stadium', name: 'Last sector', track: 'catalunya', from: 3230, to: 4480, about: 'Two tight ones, then two on the throttle' },
+  { id: 'lights', name: 'Under the lights', track: 'lusail', from: 3370, to: 4420, about: 'Three fast rights and a sting on the end' },
+  { id: 'night', name: 'Night sprint', track: 'lusail', race: 1, laps: 2, slot: 6, rivals: 11, goal: [5, 3, 1], about: 'Two laps from the middle of the pack' },
+];
+export const dareKey = (d, level) => `${d.id}.${level}`;
+// medal goals: times for a stretch (its share of the lap goals), places for a race
+export function dareGoals(d, race) { if (d.race) return d.goal; const k = race.refBetween(d.from, d.to) / race.refBetween(0, race.track.len); return targets(race.track, race.level, d.wet).map(t => t * k); }
+export const dareMedal = (goals, x) => goals.reduce((n, g) => n + (x <= g + 1e-9 ? 1 : 0), 0);
+// the clock for a stretch: rolls in before the start, stops at the end
+export class Stretch {
+  constructor(d, race) { this.d = d; this.r = race; this.goals = dareGoals(d, race); this.t = null; this.done = 0; const b = race.me.b, s = d.from - 210, L = race.track, i = Math.round(L.wrap(s) / L.ds) % L.n; b.reset(s, L.lerp(L.off, s), Math.min(62, race.refLap[i] * .8)); this.base = s; race.me.prog0 = s; race.me.prog = s; race.me.lap = 1; }
+  // returns 'go', 'done' or 'fail' at the moment it happens
+  tick() {
+    if (this.done) return null; const r = this.r, b = r.me.b, s = this.base + b.dist; this.s = s; if (this.t === null) { if (s >= this.d.from) { this.t0 = r.t - (s - this.d.from) / Math.max(b.vx, 1); this.t = r.t - this.t0; return 'go'; } if (b.crashed) return this.end('fail'); return null; }
+    this.t = r.t - this.t0; if (s >= this.d.to) { this.t -= (s - this.d.to) / Math.max(b.vx, 1); return this.end('done'); } if (b.crashed) return this.end('fail'); if (Math.abs(b.p.d) > r.track.hw + 1.6) return this.end('wide'); if (this.t > 180) return this.end('fail'); return null;
+  }
+  end(k) { this.done = k; return k; }
+  // seconds behind (+) or ahead (-) of the gold pace right now
+  gap() { const f = this.r.refBetween(this.d.from, Math.max(this.d.from, this.s)) / this.r.refBetween(this.d.from, this.d.to); return this.t === null ? null : this.t - this.goals[2] * f; }
+}

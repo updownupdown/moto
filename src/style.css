@@ -54,6 +54,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--hot);outline-of
 .tk path{fill:none;stroke:var(--dim);stroke-width:3.2;stroke-linejoin:round}
 .tk.on path{stroke:var(--ink)}
 .tk b{display:block;font-weight:600;font-size:19px;line-height:1.05}
+.tk b{white-space:nowrap}
 .tk small{display:block;color:var(--dim);font-size:14px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .go{flex:0 0 132px;border-radius:11px;background:var(--hot);color:#160704;font-weight:700;font-style:italic;font-size:32px;line-height:1;transition:transform .1s,filter .15s}
 .go:active{transform:scale(.97);filter:brightness(.92)}

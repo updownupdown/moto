@@ -1,5 +1,5 @@
 // Milestones: small long-term goals, checked when a lap or a race ends. Each one is kept once reached.
-import { store, save } from './store.js'; import { LEVELS } from './bike.js';
+import { store, save } from './store.js'; import { LEVELS } from './bike.js'; import { DARES } from './dares.js';
 const RANK = Object.keys(LEVELS), kmh = v => v * 3.6, mph = () => store.set.units === 'mph';
 const win = c => c.end && c.P === 1 && c.n > 4;  // a real field, not a duel
 export const MILES = [
@@ -8,6 +8,7 @@ export const MILES = [
   ['rain', 'Win in the rain', c => win(c) && c.race.rain > .5 && !c.race.mixed], ['mixed', 'Win a race with changing weather', c => win(c) && c.race.mixed], ['sunset', 'Win at sunset', c => win(c) && c.late], ['night', 'Win under the lights at Lusail', c => win(c) && c.race.track.id === 'lusail'],
   ['pro', 'Win on Pro', c => win(c) && c.rank >= 2], ['elite', 'Win on Elite', c => win(c) && c.rank >= 3], ['manual', 'Win with manual gears', c => win(c) && store.set.gears === 'manual'], ['helmet', 'Win in helmet view', c => win(c) && store.set.cam === 2 && !c.me.swapped], ['long', 'Finish a race of ten laps or more', c => c.end && c.race.laps >= 10],
   ['lean', 'Lean past 60 degrees', c => c.me.stat.lean > 1.0472], ['fast', () => `Reach ${mph() ? '205 mph' : '330 km/h'}`, c => kmh(c.me.stat.v) >= 330], ['wheelie', 'Hold a wheelie for two seconds', c => (c.me.stat.wh || 0) >= 2],
+  ['dares', 'Win a medal in every challenge', () => DARES.every(d => RANK.some(l => store.dares[`${d.id}.${l}`]?.m))], ['tengold', 'Win gold in ten challenges', () => DARES.filter(d => RANK.some(l => store.dares[`${d.id}.${l}`]?.m > 2)).length >= 10],
   ['ghost', 'Beat your own ghost', c => c.ghost], ['pole', 'Qualify first for a season round', c => c.pole], ['champ', 'Win a season', c => c.champ],
   ['all', 'Set a time at every circuit', c => c.tracks && c.tracks.every(t => timed(t.id))], ['medals', 'Win a medal at every circuit', c => c.tracks && c.tracks.every(t => top(t.id) > 0)], ['golds', 'Win gold at every circuit', c => c.tracks && c.tracks.every(t => top(t.id) > 2)],
   ['km', () => `Ride ${mph() ? '300 miles' : '500 km'}`, () => (store.km || 0) >= (mph() ? 482.8 : 500)],
