@@ -150,6 +150,13 @@ function feel(b, dt) {
       grab = -20;
       hud.say('Squeeze the brake', 'Past the white mark the front chatters and you stop later', 2.6);
     }
+  } else if (b.greed > 0.5 && !b.crashed && b.vx > 14 && G.race.phase === 'go' && !G.race.stretch) {
+    grab += dt;
+    if (grab > 0.8 && (store.seen.greed || 0) < 3) {
+      store.seen.greed = (store.seen.greed || 0) + 1;
+      grab = -20;
+      hud.say('Roll the gas on', 'Follow the white mark up as the bike stands up, and it drives out harder', 2.8);
+    }
   } else grab = grab < 0 ? grab + dt : 0;
   // the first few times, say how to catch it; after that, only credit the big ones
   {

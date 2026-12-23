@@ -43,7 +43,7 @@ export const SCHOOL = [
     about: 'Leave the last corner fast: only your speed far down the straight counts',
     hints: [
       [3080, 'Gas', 'Enter calmly. The exit is what counts'],
-      [3530, '', 'Slide up bit by bit as the bike stands up'],
+      [3530, 'Gas', 'Follow the white mark up as the bike stands up', 'Slide up bit by bit as the bike stands up'],
     ],
   },
   {

@@ -55,6 +55,7 @@ export class Pilot {
       o.thr = 0;
       o.brk = clamp(-want / 9.81 / 1.35, 0, min(1, b.best * 1.02));
     }
+    if (b.a.greed) o.thr = min(o.thr, b.gasMax);
     return o;
   }
 }

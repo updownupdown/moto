@@ -658,6 +658,7 @@ export class World {
       m.lx = m.lz = 0;
       this.snap = false;
       m.fov = 60;
+      m.nod = m.nv = 0;
     }
     const hd = b.crashed ? b.cpsi : b.psi;
     let dy = atan2(sin(hd - m.yaw), cos(hd - m.yaw));
@@ -688,6 +689,13 @@ export class World {
       jx = (sin(t * 71) + sin(t * 43.7)) * sh,
       jy = (sin(t * 63) + sin(t * 97.3)) * sh;
     m.ax = lerp(m.ax || 0, clamp(b.ax / 12, -1.3, 1.1), k(5));
+    // the view nods with the weight: down on the brakes, up on the gas, and once past before it settles
+    {
+      const to = b.crashed ? 0 : clamp(-(b.moved ?? b.axf ?? 0) / 10, -1, 1.3),
+        h = min(dt, 0.033);
+      m.nv = ((m.nv || 0) + (to - (m.nod || 0)) * 90 * h) * exp(-10 * h);
+      m.nod = clamp((m.nod || 0) + m.nv * h, -1.5, 1.8);
+    }
     const c = cos(m.yaw),
       s = sin(m.yaw),
       lk = b.lookYaw || 0;
@@ -700,12 +708,12 @@ export class World {
       let y = m.y - m.sl * D * 0.85 + H + abs(m.lk || 0) * 0.55; // a little higher in tight corners, to see over the rider
       const p = tr.project(x, z, b.i, this._p || (this._p = {}));
       y = max(y, tr.heightAt(p.s, p.d) + 0.6);
-      C.position.set(x - s * heave * 0.6, y + jy + heave * 0.35, z + c * heave * 0.6);
+      C.position.set(x - s * heave * 0.6, y + jy + heave * 0.35 - m.nod * 0.05, z + c * heave * 0.6);
       m.lk = lerp(m.lk || 0, lk * 0.68, k(3));
       const ya = m.yaw + m.lk,
         L = 9;
       C.up.set(0, 1, 0);
-      C.lookAt(b.x + cos(ya) * L + jx, m.y + m.sl * L + (mode ? 0.75 : 0.82), b.z + sin(ya) * L);
+      C.lookAt(b.x + cos(ya) * L + jx, m.y + m.sl * L + (mode ? 0.75 : 0.82) - m.nod * 0.17, b.z + sin(ya) * L);
       m.roll = lerp(m.roll, b.crashed ? 0 : b.phi * (mode ? 0.16 : 0.24) * [0, 1, 1.9][store.set.tilt] - slip * 0.5, k(6));
       C.rotateZ(-m.roll);
       m.fov = lerp(m.fov, 56 + 17 * w + (b.thr > 0.9 ? 1.5 : 0), k(3));

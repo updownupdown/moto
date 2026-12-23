@@ -1516,15 +1516,34 @@ input[type='range'] {
 .pad.gb .ga var {
   top: calc(50% + var(--bk, 0.6) * 50%);
 }
-[data-brake='on'] .ped var,
-[data-brake='on'] .pad.gb .ga var,
-[data-brake='over'] .ped var,
-[data-brake='over'] .pad.gb .ga var {
+[data-brake='on'] .ped .k var,
+[data-brake='on'] .pad.gb .ga var:not(.g),
+[data-brake='over'] .ped .k var,
+[data-brake='over'] .pad.gb .ga var:not(.g) {
   opacity: 1;
 }
 [data-brake='over'] .ped .k b,
 [data-brake='over'] .pad.gb[data-c='k'] .ga i,
 [data-brake='over'] .pad.gb[data-c='k'] .ga b {
+  background: var(--warn);
+}
+/* the same for the gas and the rear tyre */
+.ped .g var {
+  bottom: calc(var(--gk, 0.6) * 100%);
+}
+.pad.gb .ga var.g {
+  top: auto;
+  bottom: calc(50% + var(--gk, 0.6) * 50%);
+}
+[data-gas='on'] .ped .g var,
+[data-gas='on'] .pad.gb .ga var.g,
+[data-gas='over'] .ped .g var,
+[data-gas='over'] .pad.gb .ga var.g {
+  opacity: 1;
+}
+[data-gas='over'] .ped .g b,
+[data-gas='over'] .pad.gb[data-c='g'] .ga i,
+[data-gas='over'] .pad.gb[data-c='g'] .ga b {
   background: var(--warn);
 }
 .ped .held {

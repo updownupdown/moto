@@ -24,8 +24,8 @@ export class Hud {
     el.innerHTML = `<div class="edge"></div><div class="tl"><div class="pos num"></div><div class="lapbox"><div class="k">Lap</div><div class="v num lapn"></div></div><div class="gapbox"><div class="k gk"></div><div class="v num gv"></div></div><div class="gapbox b2"><div class="k gk2"></div><div class="v num gv2"></div></div></div>
 <div class="tc"><div class="lt num"></div><div class="dl num"></div></div><canvas id="map" width="208" height="168"></canvas>
 <svg class="lean" width="150" height="26" viewBox="0 0 150 26"><path d="M8 5Q75 34 142 5" fill="none" stroke="rgba(243,241,236,.28)" stroke-width="2.5" stroke-linecap="round"/><path class="ask" d="M0 -8V8" stroke="#f3f1ec" stroke-width="2.5" stroke-linecap="round"/><circle r="5" fill="#f3f1ec"/></svg>
-<div class="bc"><div class="rev"><i></i></div><div class="gr num"></div><div class="sp num"></div><div class="un"></div><div class="ped"><i class="k"><b></b><s></s><var></var></i><i class="g"><b></b><em></em><s></s></i></div><div class="tow">Slipstream</div><div class="tyres"><i><b></b></i><i><b></b></i></div></div>
-<div class="pad st"><div class="ga"><i></i><b></b><u></u></div><div class="kn"></div></div><div class="pad gb"><div class="ga"><i></i><b></b><u></u><em></em><var></var></div><div class="kn"></div></div>
+<div class="bc"><div class="rev"><i></i></div><div class="gr num"></div><div class="sp num"></div><div class="un"></div><div class="ped"><i class="k"><b></b><s></s><var></var></i><i class="g"><b></b><em></em><s></s><var></var></i></div><div class="tow">Slipstream</div><div class="tyres"><i><b></b></i><i><b></b></i></div></div>
+<div class="pad st"><div class="ga"><i></i><b></b><u></u></div><div class="kn"></div></div><div class="pad gb"><div class="ga"><i></i><b></b><u></u><em></em><var></var><var class="g"></var></div><div class="kn"></div></div>
 <div class="fps num"></div><div class="lights off"><i></i><i></i><i></i><i></i><i></i></div><div class="side l"></div><div class="side r"></div><div class="flag"></div><div class="note"></div>
 <div class="coach off"><div><svg viewBox="0 0 92 40" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"><circle cx="46" cy="20" r="11"/><path d="M27 20H7m6-6-6 6 6 6M65 20h20m-6-6 6 6-6 6"/></svg>Slide your left thumb to lean into corners</div><div><svg viewBox="0 0 92 92" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" style="width:70px"><circle cx="46" cy="46" r="11"/><path d="M46 27V7m-6 6 6-6 6 6M46 65v20m-6-6 6 6 6-6"/></svg>Slide your right thumb up for gas, down to brake</div></div><div class="fade"></div>`;
     this.pauseB = $(`<button id="pauseb" class="ic" aria-label="Pause">${ICON.pause}</button>`);
@@ -163,6 +163,17 @@ export class Hud {
         this.el.dataset.brake = w;
       }
       if (on) this.el.style.setProperty('--bk', this.bk.toFixed(3));
+    }
+    // and the most gas the rear can use: little while leaned over, more as the bike stands up
+    {
+      const on = go && !down && b.a.deep && b.brk < 0.03 && b.vx > 7 && b.gasMax < 0.97 && (o.thr || 0) > 0.03;
+      this.gk0 = on ? (this.gk0 || b.gasMax) + (b.gasMax - (this.gk0 || b.gasMax)) * Math.min(1, dt * 14) : 0;
+      const w = on ? (b.greed > 0.15 ? 'over' : 'on') : '';
+      if (w !== this.t.gw) {
+        this.t.gw = w;
+        this.el.dataset.gas = w;
+      }
+      if (on) this.el.style.setProperty('--gk', this.gk0.toFixed(3));
     }
     for (let i = 0; i < 2; i++) {
       s[i] += (give[i] - s[i]) * k;

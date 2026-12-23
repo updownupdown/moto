@@ -56,6 +56,7 @@ export const LEVELS = {
   club: {
     deep: 1.04, // a thumb can ask for this much more brake than the bike can use
     snatch: 0.4,
+    greed: 0.22,
     back: 3,
     cap: 0.99,
     sit: 0.7,
@@ -84,6 +85,7 @@ export const LEVELS = {
   pro: {
     deep: 1.1,
     snatch: 0.75,
+    greed: 0.38,
     back: 1,
     cap: 1.03,
     corner: 0.2,
@@ -111,6 +113,7 @@ export const LEVELS = {
   elite: {
     deep: 1.15,
     snatch: 1,
+    greed: 0.42,
     bumps: 1.2,
     back: 0,
     cap: 1.07,
@@ -231,6 +234,8 @@ export class Bike {
     this.axf = 0;
     this.moved = 0; // the share of that force that has reached the tyres as weight
     this.snatch = 0; // how badly the brake was grabbed
+    this.gasMax = 1;
+    this.greed = 0; // the same for the gas
     this.best = 1; // the most brake the front can use right now
     this.ax = 0;
     this.ay = 0;
@@ -432,6 +437,8 @@ export class Bike {
           ? (A.burn || 0) * clamp((thr - 0.65) * 4, 0, 1) * clamp((17 - v) / 9, 0, 1) * clamp(1 - abs(this.phi) * 2, 0, 1)
           : 0,
       muR = mu * 1.02 * (ty ? ty.gr : 1) * (1 - 0.33 * burn);
+    this.muF = muF;
+    this.muR = muR;
     // --- slip angles
     const vs = max(v, 3),
       aF0 = atan2(this.vy + S.lf * this.r, vs),
@@ -573,6 +580,7 @@ export class Bike {
     const wl =
       clamp((this.pitch - max(0.02, fl) - 0.06 * (1 - min(1, A.tc / 2))) * 9 + this.dpitch * 1.1, 0, 1) *
       (A.tc > 0 ? clamp(0.45 + A.tc * 0.3, 0, 1) : 0.25);
+    if (Te > 0) Te *= 1 - (A.greed || 0) * this.greed;
     if (Te > 0) Te *= (1 - max(tc, wl)) * clamp(1 - (this.pitch - 0.2) * 4.5 - max(0, this.dpitch - 1.2) * 0.5, 0, 1);
     this.tcCut = Te > 0 ? tc : 0;
     // --- rear tyre
@@ -703,6 +711,36 @@ export class Bike {
     this.dheave += (-this.heave * 900 - this.dheave * 26 + b * 14 + (gz - G) * -1.4) * dt;
     this.heave += this.dheave * dt;
     this.checkFall(v, tip2, Mm);
+  }
+  // What the tyres have left for each thumb this moment: the most lean, and the most gas. The gauges mark both.
+  room() {
+    const S = this.S,
+      L = S.lf + S.lr,
+      N = S.m * G * this.load,
+      side = abs(tan(this.phi)),
+      gas = this.brk < 0.03;
+    // leaning costs the front its share, more so while it brakes; on the gas the rear is the one to run out
+    const share = gas ? min(0.98, max(0, this.fx) / (this.muR * this.nr + 1)) : min(0.98, this.askB),
+      hold = gas ? (this.muR * max(this.nr, N * 0.3) * L) / (N * S.lf) : (this.muF * max(this.nf, N * 0.3) * L) / (N * S.lr);
+    this.leanMax = atan(hold * sqrt(1 - share * share) * 0.97);
+    // the drive the rear can pass on beside its share of the corner, or before the front wheel lifts
+    const cap = this.muR * this.nr,
+      used = min(0.99, (N * S.lf * side) / L / (cap + 1)),
+      push = min(cap * sqrt(1 - used * used) * 1.02, (N * S.lr) / (S.h * cos(this.phi))),
+      gr = S.gears[this.gear],
+      x = (push * S.R) / (gr * 0.95 * S.torque(max(this.rpm, S.idle)) * this.power + 1);
+    let lo = 0,
+      hi = 1;
+    if (x < 1)
+      for (let i = 0; i < 8; i++) {
+        const t = (lo + hi) / 2;
+        if (0.45 * t + 0.55 * t * t * (3 - 2 * t) < x) lo = t;
+        else hi = t;
+      }
+    this.gasMax = min(1, hi * 0.985);
+    // more gas than that and the electronics have to step in. They keep you upright, but a good thumb drives out harder.
+    const over = clamp((this.thr / this.gasMax - 1.07) * 2.5, 0, 1);
+    this.greed += (over - this.greed) * (over > this.greed ? 0.2 : 0.12);
   }
   // leaned far enough for a slide to matter
   tilt() {

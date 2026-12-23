@@ -13,14 +13,14 @@ import { BUILD, label, newest, update, look } from './version.js';
 const pick = (k, on, off) => (S[k] === 'on' ? on : S[k] === 'off' ? off : {});
 export const help = () => ({
   ...pick('aRoad', { guard: 0.9 }, { guard: 0 }),
-  ...pick('aBrake', { brake: 1 }, { brake: 0 }),
+  ...pick('aBrake', { brake: 1, snatch: 0 }, { brake: 0 }),
   ...pick('aSteer', { steer: 0.55 }, { steer: 0 }),
   ...pick(
     'aSlide',
     { corner: 1, kick: 0.15, hold: 0.5, slip: 0.6, save: 1700, cap: 0.97 },
     { corner: 0, kick: 0.85, hold: 1.15, slip: 1.35, save: 900, cap: 1.03 },
   ),
-  ...{ high: { tc: 1.7 }, low: { tc: 0.6 }, off: { tc: 0 } }[S.aTc],
+  ...{ high: { tc: 1.7, greed: 0.1 }, low: { tc: 0.6 }, off: { tc: 0, greed: 0 } }[S.aTc],
 });
 // put a change to work on the bike being ridden
 const refit = () => {

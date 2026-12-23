@@ -99,7 +99,7 @@ export class Race {
       const team = me ? teams[0] : teams[1 + k++];
       const b = new Bike(
         track,
-        me ? { ...A, ...aids } : { ...A, tc: 3, abs: 1, snatch: 0, save: 2600, hold: 0, kick: 0, steer: 0, brake: 0 },
+        me ? { ...A, ...aids } : { ...A, tc: 3, abs: 1, snatch: 0, greed: 0, save: 2600, hold: 0, kick: 0, steer: 0, brake: 0 },
         me && !stock ? tuned(spec, setup(spec.id), team.make) : spec,
       );
       b.wet = this.grip;
@@ -301,6 +301,7 @@ export class Race {
     if (go) {
       for (let i = 0; i < n; i++) b.step(h, J);
       b.post(dt);
+      if (b.a.deep) b.room();
     } else {
       b.thr += (J.thr - b.thr) * min(1, dt * 9);
       b.rpm += (b.k * (3600 + b.thr * 8400 + (b.thr > 0.7 ? sin(this.count * 60) * 500 : 0)) - b.rpm) * min(1, dt * 7);
