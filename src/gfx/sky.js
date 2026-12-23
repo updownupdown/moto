@@ -93,14 +93,27 @@ export function applyTheme(th0, hour, track) {
   U.uCloud.value = th.cloud;
   U.uNight.value = th.night ? 1 : 0;
 }
-const ridgeMat = () =>
+// Far hills. With relief on, gullies run down from the crest, lit on the side the sun is on, with woods low down and bare ground above.
+const ridgeMat = (relief = false) =>
   new T.ShaderMaterial({
     uniforms: U,
     side: T.DoubleSide,
     depthWrite: false,
     vertexColors: true,
-    vertexShader: `varying vec3 vC,vD; void main(){ vC=color; vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*(position-vec3(0.,cameraPosition.y*.9,0.)),1.); gl_Position=p.xyww; }`,
-    fragmentShader: `precision highp float; ${LIGHT} uniform vec3 uTint; varying vec3 vC,vD; void main(){ float s=pow(max(dot(normalize(vD),uSun),0.),4.); vec3 c=mix(vC*uTint,uFogSun,s*.45); c=mix(c,uFogCol*.62,uRain*.7); if(uMist.x>0.) c=mix(c,uFogCol,.85*mist(normalize(vD),2600.)); gl_FragColor=vec4(c,1.); ${OUT} }`,
+    vertexShader: `${relief ? 'attribute vec4 aM; varying vec4 vM;' : ''} varying vec3 vC,vD; void main(){ ${relief ? 'vM=aM;' : ''} vC=color; vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*(position-vec3(0.,cameraPosition.y*.9,0.)),1.); gl_Position=p.xyww; }`,
+    fragmentShader: `precision highp float; ${LIGHT} uniform vec3 uTint; uniform sampler2D uNoi; ${relief ? 'varying vec4 vM;' : ''} varying vec3 vC,vD; void main(){ float s=pow(max(dot(normalize(vD),uSun),0.),4.); vec3 k=vC; ${
+      relief
+        ? `{ // vM: metres along the ridge, height, height of the crest here, how much shows through the haze
+        float dn=(vM.z-vM.y)/vM.w; vec2 q=vec2(vM.x+dn*.0,vM.y/vM.w*.55); float bend=texture2D(uNoi,q*vec2(.55,.5)).r-.5;
+        vec2 g=vec2(q.x*1.7+bend*.35,q.y*.42), e=vec2(.012,0.); float a=texture2D(uNoi,g).r, b=texture2D(uNoi,g+e).r, a2=texture2D(uNoi,g*2.7).r, b2=texture2D(uNoi,g*2.7+e).r;
+        vec3 o=normalize(vec3(vD.x,0.,vD.z)); float side=dot(uSun,vec3(-o.z,0.,o.x)); float rel=((a-b)*7.+(a2-b2)*3.)*(side*1.3+.35);
+        float wood=smoothstep(.42,.6,texture2D(uNoi,vec2(q.x*2.3,q.y*3.1)).g+.35*(.5-vM.y/max(vM.z,1.)));
+        k*=1.+clamp(rel*clamp(vM.w/420.,.3,1.),-.38,.36*clamp(vM.w/420.,.3,1.))*VIS-.13*wood*VIS; }`.replaceAll(
+            'VIS',
+            'smoothstep(0.,.35,vM.y/max(vM.z,1.))',
+          )
+        : ''
+    } vec3 c=mix(k*uTint,uFogSun,s*.45); c=mix(c,uFogCol*.62,uRain*.7); if(uMist.x>0.) c=mix(c,uFogCol,.85*mist(normalize(vD),2600.)); gl_FragColor=vec4(c,1.); ${OUT} }`,
   });
 export function buildSky(th) {
   const g = new T.Group(),
@@ -260,6 +273,7 @@ void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); float away=(1.-uTint.z)*
       p = [],
       c = [],
       ix = [],
+      M = [],
       base = lin(col),
       hz = lin(th.fogC),
       S = 3;
@@ -278,6 +292,7 @@ void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); float away=(1.-uTint.z)*
       for (let j = 0; j <= S; j++) {
         const v = j / S;
         p.push(Math.cos(a) * R, h * Math.pow(v, 0.8) - (j ? 0 : 160), Math.sin(a) * R);
+        M.push((a * R) / 1000 / Math.max(0.75, H / 260), h * Math.pow(v, 0.8) - (j ? 0 : 160), h, H);
         const l = 0.86 + 0.2 * sl * v,
           f = (1 - v) * 0.36 + 0.24 + k * 0.14;
         let r = base.clone().multiplyScalar(l);
@@ -296,8 +311,9 @@ void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); float away=(1.-uTint.z)*
     const geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.Float32BufferAttribute(p, 3));
     geo.setAttribute('color', new T.Float32BufferAttribute(c, 3));
+    geo.setAttribute('aM', new T.Float32BufferAttribute(M, 4));
     geo.setIndex(ix);
-    const m = new T.Mesh(geo, ridgeMat());
+    const m = new T.Mesh(geo, ridgeMat(true));
     m.frustumCulled = false;
     m.renderOrder = 60 - k;
     g.add(m);

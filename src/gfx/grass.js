@@ -67,11 +67,11 @@ void main(){
   q.x+=up*up*size*.02*sin(uTime*2.6+o.x*.6+o.z*.4);
   vec2 aw=o.xz-uMe.xz; float l=length(aw); q.xz+=aw/max(l,.1)*up*.07*size*(1.-smoothstep(.6,2.4,l)); q.y*=1.-.45*(1.-smoothstep(.5,2.,l));
   vW=o+q; vec4 mac=textureLod(uNoi,o.xz*.011,0.), m2=textureLod(uNoi,o.xz*.0023+.4,1.);
-  float gm=clamp(mac.r*.75+m2.g*.85-.3,0.,1.); vC=mix(uG1,uG2,clamp(gm+(fract(an*7.)-.5)*.5,0.,1.))*mix(.92,1.5,clamp(up,0.,1.));
+  float gm=clamp(mac.r*.75+m2.g*.85-.3,0.,1.); vC=mix(uG1,uG2,clamp(gm+(fract(an*7.)-.5)*.5,0.,1.))*mix(1.02,1.55,clamp(up,0.,1.));
   vSh=sh; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);
 }`,
         fragmentShader: /* glsl */ `precision highp float; ${LIGHT} varying vec3 vW,vC; varying float vSh;
-void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float L=lamps(vW), nl=lit(vec3(0.,1.,0.),L); vec3 c=vC*(1.-.25*uWet)*(uSunCol*nl*(1.+1.1*pow(max(dot(t,uSun),0.),3.))+ambient(vec3(0.,1.,0.))*dim(L))*(1.-.46*vSh*(1.-.85*uRain)); gl_FragColor=vec4(haze(c,t,D),1.); ${OUT} }`,
+void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float L=lamps(vW), nl=lit(vec3(0.,1.,0.),L); vec3 c=vC*(1.-.25*uWet)*(uSunCol*nl*(1.+1.1*pow(max(dot(t,uSun),0.),3.))+ambient(vec3(0.,1.,0.))*dim(L))*(1.-.33*vSh*(1.-.85*uRain)); gl_FragColor=vec4(haze(c,t,D),1.); ${OUT} }`,
       }),
     );
     this.mesh.frustumCulled = false;

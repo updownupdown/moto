@@ -50,7 +50,8 @@ export class Particles {
       a[i * 4 + 1] += v[i * 5 + 1] * dt;
       a[i * 4 + 2] += v[i * 5 + 2] * dt;
       a[i * 4 + 3] += v[i * 5 + 3] * dt;
-      if (sp || L[1] === 0.998) v[i * 5 + 1] -= 9.8 * dt; // sparks, stones and turf fall
+      if (sp || L[1] === 0.998)
+        v[i * 5 + 1] -= 9.8 * dt; // sparks, stones and turf fall
       else if (L[1] === 0.999)
         a[i * 4] += Math.sin(L[0] * 5 + i) * 0.5 * dt; // confetti flutters down at its own pace
       else {
