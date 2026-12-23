@@ -25,7 +25,7 @@ const mainMat = () =>
         'if(uNoHead>.5){ if(abs(aB.x-5.)<1.5) b0*=0.; if(abs(aB.y-5.)<1.5) b1*=0.; }',
       ) +
       `occl(q,normalize(n)); vP=position; vC=aC; vM=aM; vU=uv; vN=mat3(modelMatrix)*n; vW=(modelMatrix*vec4(q,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
-    fragmentShader: /* glsl */ `precision highp float; ${LIGHT} uniform sampler2D uLiv; uniform vec3 uPal[7]; uniform float uHeat,uBrakeL,uCock,uShade,uMet,uFoot; uniform vec3 uBand; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW,vP; varying vec2 vA; varying float vY; uniform sampler2D uNoi; uniform float uCloud,uLean; uniform vec4 uMast[6]; ${DRIFT} ${PICTURE}
+    fragmentShader: /* glsl */ `precision highp float; ${LIGHT} uniform sampler2D uLiv; uniform vec3 uPal[7]; uniform float uTread,uHeat,uBrakeL,uCock,uShade,uMet,uFoot; uniform vec3 uBand; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW,vP; varying vec2 vA; varying float vY; uniform sampler2D uNoi; uniform float uCloud,uLean; uniform vec4 uMast[6]; ${DRIFT} ${PICTURE}
 // what polished paint reflects: clouds above, a ragged line of trees and stands around, and the road running by underneath
 vec3 world(vec3 r,float ro,float D){ vec3 c=skyRefl(r);
 #ifdef PLAIN
@@ -53,7 +53,10 @@ void main(){
       if(u>0.&&u<1.&&v>0.&&v<1.) tx=textureLod(uLiv,vec2((54.-v*46.)/1024.,(8.+u*240.)/512.),clamp(log2(D*.55),0.,4.)).r;
       a=mix(a,uBand*.9,mix(tx,.10,fast)); }
     else { rub=1.; float sh=smoothstep(.30,.62,z)*(1.-smoothstep(.93,1.,z)), g1=texture2D(uNoi,vec2(z*1.7,abs(th)*mix(3.,.02,fast))).b, g2=texture2D(uNoi,vec2(z*5.,abs(th)*mix(21.,.05,fast))).r;
-      a=mix(a,vec3(.052,.052,.056),sh*(.35+.8*g1)*(.55+.6*g2)); ro=mix(.44,.86,sh); a*=vec3(.86,1.,1.16); rub=1.+1.6*(1.-smoothstep(.1,.42,z)); } }
+      a=mix(a,vec3(.052,.052,.056),sh*(.35+.8*g1)*(.55+.6*g2)); ro=mix(.44,.86,sh); a*=vec3(.86,1.,1.16); rub=1.+1.6*(1.-smoothstep(.1,.42,z));
+      if(uTread>.5){ float zz=z*1.05, q=abs(fract(th*24.-zz*1.6)-.5)*2., fq=fwidth(th*24.-zz*1.6)*2., bar=smoothstep(.76-min(fq,.4),.8+min(fq,.4),q)*step(.08,z), ring=max(1.-smoothstep(.035,.06+fwidth(z),abs(z-.26)),1.-smoothstep(.035,.06+fwidth(z),abs(z-.62)));
+        float cut=max(mix(bar,.22,fast),ring*.8)*(1.-smoothstep(.93,1.,z)); a*=1.-.8*cut; ro=mix(ro,.95,cut); rub*=1.-.7*cut; } } }
+  if(uCock>.5&&vC.a<.5&&vP.x>.16&&vP.x<.72&&vP.y<.915&&abs(vP.z)<.17){ a*=.22; me*=.3; ro=max(ro,.7); }
   float rib=0.; if(vU.x>1.5&&vC.a>3.5&&vC.a<8.5){ // sleeves and legs: side stripe, ribbed stretch panels, stitched seams. vU = along the limb, around it (outer side .25)
     bool leg=vU.x>3.5; float f=vU.x-(leg?4.:2.), v=vU.y, wf=fwidth(f)*1.2+.002, wv=fwidth(v)*1.2+.004, o=abs(v-.25), in1=abs(v-.75), bk=leg?abs(v-.5):min(v,1.-v);
     #define BND(x,a) (1.-smoothstep((a)-wv,(a)+wv,x))
@@ -579,6 +582,7 @@ export class BikeView {
       },
       uHeat: { value: 0 },
       uBand: { value: lin(BAND.medium) },
+      uTread: { value: 0 }, // rain tyres are cut with grooves
       uBrakeL: { value: 0 },
       uCock: { value: 0 },
       uMet: { value: team.metal || 0 },
@@ -725,6 +729,7 @@ export class BikeView {
   }
   shoe(kind) {
     this.u.uBand.value = lin(BAND[kind] || BAND.medium);
+    this.u.uTread.value = kind === 'wet' ? 1 : 0;
   }
   // full detail for a rival close by is built ahead of time; until then the simpler one does
   shape(q) {
