@@ -25,6 +25,8 @@ const ABOUT = {
   estoril:
     'Close to the Atlantic, where the wind changes from lap to lap. Hosted the Portuguese motorcycle Grand Prix from 2000 to 2012.',
   sepang: 'Opened in 1999 next to Kuala Lumpur’s airport. Two long straights lie back to back, with a hairpin between them.',
+  suzuka:
+    'Drawn as a test track in 1962 and still the only great circuit shaped like a figure of eight. Home of an eight hour motorcycle race every summer.',
   magnycours: 'Its corners are named after famous ones elsewhere: Adelaide, Estoril, Nürburgring, Imola.',
   interlagos: 'The name means between the lakes. It runs anticlockwise round a natural bowl in the south of São Paulo.',
   imola: 'Named after Enzo Ferrari and his son Dino, and run anticlockwise over the hills beside the Santerno river.',

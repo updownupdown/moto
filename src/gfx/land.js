@@ -191,6 +191,13 @@ export function buildLand(track, theme, land) {
   const CH = 64,
     o = {},
     chunks = Math.ceil(n / CH);
+  // does this edge of the road hang over the other road, where the lap crosses itself?
+  const low = t.over && t.at(t.over[0], 0, {}),
+    deck = (i, d) => {
+      if (!low || Math.abs(i * t.ds - t.over[1]) > 40) return false;
+      const q = t.at(i * t.ds, d, {});
+      return Math.abs(-(q.x - low.x) * low.tz + (q.z - low.z) * low.tx) < hw + 3.4;
+    };
   const skirt = (i, sd) => {
     // outer edge positions and heights beyond the barrier
     const lim = hw + (sd < 0 ? t.rl[i] : t.rr[i]),
@@ -198,6 +205,21 @@ export function buildLand(track, theme, land) {
     const b0 = t.at(i * t.ds, sd * lim, {});
     let base = b0.y;
     const tight = t.k[i] * sd > 0 ? Math.max(0, 0.92 / Math.abs(t.k[i]) - lim) : 99;
+    // on a bridge the ground stops at the edge of the deck
+    if (deck(i, sd * lim)) {
+      for (const [e, y] of [
+        [0.02, 0],
+        [0.03, 0.4],
+        [0.04, 0.8],
+        [0.05, 1.1],
+      ]) {
+        const q = t.at(i * t.ds, sd * (lim + e), {});
+        q.y = base - y;
+        q.lat = sd * (lim + 2.5);
+        r.push(q);
+      }
+      return r;
+    }
     // where another part of the circuit runs close by, stop half-way to it, so that both banks meet there
     const alien = e => {
       const q = t.at(i * t.ds, sd * (lim + e), {}),
@@ -345,7 +367,7 @@ export function buildLand(track, theme, land) {
       const x = X0 + i * cell,
         z = Z0 + j * cell,
         r = land.near(x, z);
-      H[j * (nx + 1) + i] = land.h(x, z, r) - (r.out < 14 ? 5 : 0) - 0;
+      H[j * (nx + 1) + i] = land.h(x, z, r) - (r.out < 14 ? 5 : 0) - (low && Math.hypot(x - low.x, z - low.z) < 55 ? 7 : 0);
     }
   land.grid = { X0, Z0, nx, nz, cell, H };
   const TC = 16;

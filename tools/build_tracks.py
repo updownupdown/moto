@@ -113,6 +113,7 @@ def build(key,T,src,plot=None):
       x=q2(q[:,0],100),z=q2(q[:,1],100),y=q2(y,100),bank=q2(bank,1000),k=q2(k,1e5),off=q2(off,100),kl=q2(kl,1e5),v=q2(v,10),
       rl=q2(ro[0],10),rr=q2(ro[1],10),tl=q2(trap[0],10),tr=q2(trap[1],10),kb=[int(a+2*b) for a,b in zip(kerb[0],kerb[1])],
       corners=[dict(s=round(c[1]*ds),a=round(c[0]*ds),b=round(c[2]*ds),d=1 if c[3]>0 else -1,r=round(c[4]),ang=round(abs(np.degrees(c[3])))) for c in cs])
+    if 'over' in T: out['over']=T['over']   # where the lap crosses itself: distance of the lower road, then of the bridge
     print(f"{key:12s} {l:.0f} m n={n} lap {int(lap//60)}:{lap%60:05.2f} ref {T['ref']} vmax {v.max()*3.6:.0f} vmin {v.min()*3.6:.0f} elev {np.ptp(y):.0f} grade {np.abs(np.gradient(y)/ds).max()*100:.1f}% corners {len(cs)}")
     if plot is not None:
         a=plot; tt=np.vstack; hwv=hw[:,None]

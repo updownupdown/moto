@@ -284,7 +284,7 @@ export function buildProps(track, theme, land, tex) {
   const pitSide = (() => {
     let a = 0;
     for (let i = 0; i < t.n; i++) a += t.k[i];
-    return a > 0 ? 1 : -1;
+    return a > -1 ? 1 : -1; // a figure of eight adds up to nothing: pits on the right
   })();
   // --- barriers: 2 nodes per panel
   for (const sd of [-1, 1])
@@ -599,7 +599,7 @@ export function buildProps(track, theme, land, tex) {
   };
   t.finishPost = marshal(7, -pitSide * Math.min(lim(2, -pitSide) - 0.7, hw + 2.6), [0.86, 0.87, 0.88]);
   for (const c of t.data.corners) {
-    const s = c.a - 10,
+    const s = c.a - (t.over && Math.abs(c.a - 10 - t.over[1]) < 32 ? 60 : 10), // not on the bridge
       i = Math.round(t.wrap(s) / t.ds) % t.n,
       sd = -c.d,
       p = at(s, sd * (lim(i, sd) + 2.6)),
@@ -809,6 +809,144 @@ export function buildProps(track, theme, land, tex) {
       ring(c, 8.6, 28, 8.8, 32, 18, [0.8, 0.79, 0.75]);
       ring(c, 8.8, 32, 0.1, 34, 18, [0.7, 0.69, 0.66]);
       taken.push([c[0], c[2], 12]);
+    }
+  }
+  const sun = U.uSun.value;
+  // where the lap crosses over itself: a deck, walls that carry it, and its shade on the road below
+  if (t.over) {
+    const [s0, s1] = t.over,
+      lo = t.at(s0, 0, {}),
+      hi = t.at(s1, 0, {}),
+      half = hw + 8,
+      wall = [0.5, 0.5, 0.48],
+      i0 = Math.round(s0 / t.ds) % t.n,
+      i1 = Math.round(s1 / t.ds) % t.n;
+    for (const sd of [-1, 1]) {
+      // edge beam with a painted band, from wall to wall
+      const a = t.at(s1, sd * (lim(i1, sd) + 0.32), {}),
+        u = q => Math.abs(-(a.x + hi.tx * q - lo.x) * lo.tz + (a.z + hi.tz * q - lo.z) * lo.tx) < hw + 3.6;
+      let e0 = -30,
+        e1 = 30;
+      while (!u(e0) && e0 < 30) e0 += 0.5;
+      while (!u(e1) && e1 > -30) e1 -= 0.5;
+      const mid = (e0 + e1) / 2,
+        beam = (out, y, l, h, w, col) =>
+          LB.box(
+            [a.x + hi.tx * mid - hi.tz * sd * out, y, a.z + hi.tz * mid + hi.tx * sd * out],
+            [hi.tx, hi.tz],
+            [-hi.tz, hi.tx],
+            l,
+            h,
+            w,
+            col,
+          );
+      beam(0, hi.y - 1.45, e1 - e0, 1.75, 0.55, [0.62, 0.62, 0.6]);
+      beam(0.3, hi.y - 0.95, e1 - e0 - 1.5, 0.75, 0.06, [0.62, 0.05, 0.04]);
+      // abutment, just as long as the deck above it
+      const dd = sd * (lim(i0, sd) + 0.6),
+        w = t.at(s0, dd, {}),
+        v = q => Math.abs(-(w.x + lo.tx * q - hi.x) * hi.tz + (w.z + lo.tz * q - hi.z) * hi.tx) < hw + 3;
+      let q0 = -30,
+        q1 = 30;
+      while (!v(q0) && q0 < 30) q0 += 0.5;
+      while (!v(q1) && q1 > -30) q1 -= 0.5;
+      const c = t.at(s0, dd + sd * 2.75, {}),
+        m = (q0 + q1) / 2;
+      LB.box([c.x + lo.tx * m, lo.y - 1, c.z + lo.tz * m], [lo.tx, lo.tz], [-lo.tz, lo.tx], q1 - q0 + 2, hi.y - lo.y, 5.5, wall);
+    }
+    // underside
+    const U4 = (a, b) => {
+      const p = t.at(s1 + a * half, b * (hw + 2), {});
+      return [p.x, hi.y - 1.2, p.z];
+    };
+    LB.quad(U4(-1, -1), U4(1, -1), U4(1, 1), U4(-1, 1), [0.16, 0.16, 0.16]);
+    LB.quad(U4(-1, 1), U4(1, 1), U4(1, -1), U4(-1, -1), [0.16, 0.16, 0.16]);
+    taken.push([lo.x, lo.z, 34]);
+    // shade: straight below the deck, and where the sun throws it
+    const p = [],
+      a = [],
+      ix = [],
+      N = 60,
+      M = 16,
+      L0 = -lim(i0, -1),
+      L1 = lim(i0, 1),
+      f = (hi.y - lo.y) / Math.max(0.35, sun.y);
+    for (let r = 0; r <= N; r++)
+      for (let q = 0; q <= M; q++) {
+        const d = L0 + ((L1 - L0) * q) / M,
+          w = t.at(s0 + r - N / 2, d, {}),
+          off = (x, z) => Math.abs(-(x - hi.x) * hi.tz + (z - hi.z) * hi.tx),
+          soft = v => Math.max(0, Math.min(1, (hw + 2.3 - v) / 0.9 + 0.5));
+        p.push(w.x, w.y + 0.03, w.z);
+        a.push(1 - (1 - 0.5 * soft(off(w.x + sun.x * f, w.z + sun.z * f))) * (1 - 0.45 * soft(off(w.x, w.z))));
+        if (r < N && q < M) {
+          const k = r * (M + 1) + q;
+          ix.push(k, k + 1, k + M + 1, k + 1, k + M + 2, k + M + 1);
+        }
+      }
+    const sg = new T.BufferGeometry();
+    sg.setAttribute('position', new T.Float32BufferAttribute(p, 3));
+    sg.setAttribute('aA', new T.Float32BufferAttribute(a, 1));
+    sg.setIndex(ix);
+    const m = new T.Mesh(
+      sg,
+      new T.ShaderMaterial({
+        uniforms: U,
+        transparent: true,
+        depthWrite: false,
+        side: T.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -3,
+        polygonOffsetUnits: -8,
+        vertexShader:
+          'attribute float aA; varying float vA; void main(){ vA=aA; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
+        fragmentShader:
+          'precision highp float; uniform float uRain; varying float vA; void main(){ gl_FragColor=vec4(0.,0.,0.,vA*(1.-.35*uRain)); }',
+      }),
+    );
+    m.matrixAutoUpdate = false;
+    m.renderOrder = 4;
+    g.add(m);
+  }
+  // the big wheel of the amusement park next door
+  if (t.id === 'suzuka') {
+    const c = clear(5560, -1, 60, 34);
+    if (c) {
+      const P = (q, r, w) => [c[0] + Math.cos(q) * r * 0.8, c[1] + 30 + Math.sin(q) * r, c[2] + Math.cos(q) * r * 0.6 + w],
+        wh = [0.85, 0.85, 0.87],
+        K = 24;
+      for (let k = 0; k < K; k++) {
+        const a = (k / K) * 6.2832,
+          b = ((k + 1) / K) * 6.2832;
+        for (const w of [-1.2, 1.2]) {
+          LB.quad(P(a, 25.4, w), P(b, 25.4, w), P(b, 26, w), P(a, 26, w), wh);
+          LB.quad(P(b, 25.4, w), P(a, 25.4, w), P(a, 26, w), P(b, 26, w), wh);
+          LB.quad(P(a - 0.006, 0, w), P(a - 0.006, 26, w), P(a + 0.006, 26, w), P(a + 0.02, 0, w), wh);
+          LB.quad(P(a + 0.02, 0, w), P(a + 0.006, 26, w), P(a - 0.006, 26, w), P(a - 0.006, 0, w), wh);
+        }
+        const q = P(a, 26.4, 0),
+          col = [
+            [0.75, 0.06, 0.05],
+            [0.9, 0.62, 0.05],
+            [0.05, 0.32, 0.62],
+            [0.1, 0.45, 0.18],
+          ][k & 3];
+        LB.box([q[0], q[1] - 2.6, q[2]], [1, 0], [0, 1], 2.1, 2.3, 2.1, col);
+      }
+      for (const w of [-4, 4])
+        for (const x of [-9, 9])
+          for (const e of [0, 1]) {
+            const A = [c[0] + x, c[1] - 2, c[2] + w * 1.6],
+              T0 = [c[0], c[1] + 30, c[2] + w * 0.4],
+              v = [
+                [A[0] - 0.6, A[1], A[2]],
+                [A[0] + 0.6, A[1], A[2]],
+                [T0[0] + 0.5, T0[1], T0[2]],
+                [T0[0] - 0.5, T0[1], T0[2]],
+              ];
+            LB.quad(...(e ? v : v.reverse()), wh);
+          }
+      taken.push([c[0], c[2], 30]);
     }
   }
   // the ruined castle on its hill, a kilometre north of the start

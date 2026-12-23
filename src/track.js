@@ -27,6 +27,7 @@ export class Track {
     this.rr = f(d.rr, 0.1);
     this.tl = f(d.tl, 0.1);
     this.tr = f(d.tr, 0.1);
+    this.over = d.over || null; // the lap crosses itself: distance below, distance on the bridge
     this.kb = Uint8Array.from(d.kb);
     const n = d.n;
     this.tx = new Float32Array(n);

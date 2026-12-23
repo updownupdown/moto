@@ -22,6 +22,8 @@ const NAMES = {
   nurburgring:
     'the Arena,the Arena,the Arena,the Arena,,,Dunlop,the Schumacher S,the Schumacher S,,,,the last chicane,the last chicane,the last corner',
   kyalami: 'Crowthorne,,,Barbeque,Sunset,Clubhouse,the Esses,the Esses,,Leeukop,Mineshaft,the Crocodiles,,Cheetah,Ingwe',
+  suzuka:
+    'the first corner,the second corner,the S curves,the S curves,the S curves,the S curves,Dunlop,Dunlop,Dunlop,,Degner,Degner,,the hairpin,,Spoon,Spoon,130R,the last chicane,the last chicane,the last corner,',
   watkinsglen: 'the 90,the Esses,the Esses,the Outer Loop,the Chute,the Toe,the Heel,,,the last corner',
 };
 const lists = {};

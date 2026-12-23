@@ -71,6 +71,7 @@ const V = 'moto-__BUILD__',
       'nurburgring',
       'kyalami',
       'watkinsglen',
+      'suzuka',
     ].map(t => `src/data/tracks/${t}.json`),
   ];
 self.addEventListener('install', e =>

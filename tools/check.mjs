@@ -55,7 +55,8 @@ function covered(t, theme) {
     const k = key(t.x[i], t.z[i]);
     grid.has(k) ? grid.get(k).push(i) : grid.set(k, [i]);
   }
-  let worst = 0;
+  let worst = 0,
+    where = 0;
   for (const { geometry: g } of buildLand(t, theme, new Land(t, theme)).children) {
     if (!g.attributes.aK) continue;
     const p = g.attributes.position.array,
@@ -74,13 +75,16 @@ function covered(t, theme) {
                 const dx = x - t.x[r],
                   dz = z - t.z[r],
                   side = dz * t.tx[r] - dx * t.tz[r];
-                if (Math.abs(dx * t.tx[r] + dz * t.tz[r]) < t.ds && Math.abs(side) < t.hw - 0.3)
-                  worst = Math.max(worst, y - t.heightAt(r * t.ds, side));
+                if (Math.abs(dx * t.tx[r] + dz * t.tz[r]) < t.ds && Math.abs(side) < t.hw - 0.3) {
+                  const over = y - t.heightAt(r * t.ds, side),
+                    bridge = t.over && Math.abs(r * t.ds - t.over[0]) < 26 && over > 5.5; // the deck belongs up there
+                  if (!bridge && over > worst) [worst, where] = [over, r * t.ds];
+                }
               }
         }
     }
   }
-  return worst;
+  return [worst, where];
 }
 
 for (const { id } of JSON.parse(read('src/data/tracks/index.json'))) {
@@ -105,8 +109,8 @@ for (const { id } of JSON.parse(read('src/data/tracks/index.json'))) {
     out.push(`${c}: ${b.crashed || T.toFixed(1)}`);
   }
   ok(id, fine, out.join(', '));
-  const over = covered(t, THEMES[t.data.theme]);
-  ok(`${id}: nothing covers the road`, over < 0.1, over.toFixed(2));
+  const [over, where] = covered(t, THEMES[t.data.theme]);
+  ok(`${id}: nothing covers the road`, over < 0.1, over < 0.1 ? '' : `${over.toFixed(2)} m at ${where | 0}`);
 }
 
 {

@@ -185,6 +185,14 @@ export const DARES = [
     about: 'Over the top, then straight down the hill',
   },
   {
+    id: 'scurves',
+    name: 'The S curves',
+    track: 'suzuka',
+    from: 780,
+    to: 1950,
+    about: 'Five corners uphill in one breath: miss one and you miss them all',
+  },
+  {
     id: 'boot',
     name: 'Into the boot',
     track: 'watkinsglen',
