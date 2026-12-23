@@ -48,7 +48,10 @@ void main(){
     float str=textureGrad(uNoi,vec2(d*.33,s*.006),gx*vec2(.33,.006),gy*vec2(.33,.006)).b, str2=textureGrad(uNoi,vec2(d*.09+.37,s*.0021),gx*vec2(.09,.0021),gy*vec2(.09,.0021)).b;
     float dl=d-vG.z, line=exp(-dl*dl/2.4025), wide=exp(-dl*dl/11.56);
     vec3 road=uAsph*(.70+.42*det.r+.20*det2.r)*(.80+.34*mac.g+.12*str2);
-    float seam=band(abs(d+uHW*.02),.0,.035,fd)*.35; road*=1.-seam;
+    // resurfaced in sections: each has its own shade of grey, and only some show the paver's joint
+    float sg=s*.0043+.37, si=floor(sg), sh=fract(sin(si*12.9898+4.1)*437.5453), sj=fract(sh*17.31), fs=(abs(dFdx(s))+abs(dFdy(s)))*.0043;
+    float sp1=fract(sin((si+1.)*12.9898+4.1)*437.5453); road*=mix(.90+.17*sh,.90+.17*sp1,smoothstep(1.-fs-.0002,1.,fract(sg)));
+    road*=1.-band(abs(d+(sj-.5)*uHW*1.1),.0,.035,fd)*.35*step(.42,sh);
     float rub=(line*.62+wide*.22)*(.35+.65*vG.w)*(.55+.75*str); road=mix(road,vec3(.018,.018,.020),clamp(rub,0.,.8)); gloss=1.;
     float wl=band(ad,uHW-.34,uHW-.18,fd*.7); road=mix(road,vec3(.66)*(.75+.35*det.r)*(.78+.3*str),wl*(1.-.35*line));
     a=road;
@@ -64,12 +67,12 @@ void main(){
       a=mix(a,o,w1); gloss=mix(1.,.15,w1);
     }
   }
-  float puddle=0.; if(uWet>.01&&gloss>.05){ puddle=smoothstep(.62-.25*uWet,.80,mac.g*.6+mac2.r*.5)*uWet; a*=mix(1.,.42,uWet*min(1.,gloss*1.5)); }
+  float puddle=0.; if(uWet>.01&&gloss>.05){ puddle=smoothstep(.62-.25*uWet,.80,mac.g*.6+mac2.r*.5)*uWet; a*=mix(1.,.55,uWet*min(1.,gloss*1.5)); }
   float nl=max(dot(n,uSun),0.); vec3 c=a*(uSunCol*nl+ambient(n));
   // low-angle sheen
   float nv=max(dot(n,-toP),0.), fr=pow(max(1.-nv,0.),5.); vec3 r=reflect(toP,n); float sp=pow(max(dot(r,uSun),0.),24.);
   c+=gloss*(fr*.20*uHor+uSunCol*sp*.045*(.4+1.2*det.r))*(1.-uWet*.5);
-  if(uWet>.01){ vec3 rn=normalize(vec3(r.x+(det.r-.5)*.12*(1.-puddle),abs(r.y)+.02,r.z)); float f2=(.04+.9*fr)*uWet*min(1.,gloss*1.5); c=mix(c,skyRefl(rn)*(.75+.25*puddle),clamp(f2*(.55+.45*puddle),0.,.9)); c+=uSunCol*pow(max(dot(rn,uSun),0.),180.)*.5*uWet*gloss; if(uNight>.5){ float ls=abs(fract(s/29.+toP.x*.0)-.5)*2.; float lamp=smoothstep(.35,1.,ls)*smoothstep(uHW*.1,uHW*1.1,ad+(mac.r-.5)*4.); c+=uSunCol*gloss*uWet*(.02+fr*(.10+.55*lamp))*(.55+.9*det.g); } }
+  if(uWet>.01){ vec3 rn=normalize(vec3(r.x+(det.r-.5)*.12*(1.-puddle),abs(r.y)+.02,r.z)); float f2=(.09+.85*fr)*uWet*min(1.,gloss*1.5); c=mix(c,skyRefl(rn)*(.75+.25*puddle),clamp(f2*(.55+.45*puddle),0.,.9)); c+=uSunCol*pow(max(dot(rn,uSun),0.),180.)*.5*uWet*gloss*(1.-.95*uRain*(1.-uNight)); if(uNight>.5){ float ls=abs(fract(s/29.+toP.x*.0)-.5)*2.; float lamp=smoothstep(.35,1.,ls)*smoothstep(uHW*.1,uHW*1.1,ad+(mac.r-.5)*4.); c+=uSunCol*gloss*uWet*(.02+fr*(.10+.55*lamp))*(.55+.9*det.g); } }
   c=haze(c,toP,dist); gl_FragColor=vec4(c,1.); ${OUT} }`,
   });
 }
