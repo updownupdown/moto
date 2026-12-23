@@ -411,7 +411,10 @@ export class Bike {
     const big = AP * 1.05 * (1 + 2.4 * this.washF);
     const want_aF = clamp((mfInv(need) * (1 + 2.4 * this.washF) - cam) * AP, -big, big),
       low = clamp(v / 6, 0, 1);
-    const dT = clamp(aF0 + want_aF + (rBal - this.r) * clamp(9 / vs, 0.06, 0.5), -0.55, 0.55) * low;
+    // the damping may use the front tyre's spare grip and no more: turning into a slide points the wheel where the bike is going
+    const spare = max(abs(want_aF / AP + cam), A.catch ?? 0.95),
+      aFt = clamp(want_aF + (rBal - this.r) * clamp(9 / vs, 0.06, 0.5), (-spare - cam) * AP, (spare - cam) * AP);
+    const dT = clamp(aF0 + aFt, -0.55, 0.55) * low;
     this.delta += clamp(dT - this.delta, -7 * dt, 7 * dt);
     const dl = this.delta,
       aF = dl - aF0;

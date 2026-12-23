@@ -1,4 +1,4 @@
-// Riding school: four short lessons, each about one skill, scored by the thing it teaches and not by the clock.
+// Riding school: six short lessons, each about one skill, scored by the thing it teaches and not by the clock.
 import { Stretch } from './dares.js';
 export const SCHOOL = [
   {
@@ -60,6 +60,38 @@ export const SCHOOL = [
       [1000, '', 'Smooth from side to side. Being early beats being fast'],
     ],
   },
+  {
+    id: 'school-trail',
+    name: 'Lesson 5: braking into the corner',
+    track: 'mugello',
+    from: 440,
+    to: 800,
+    lesson: 'trail',
+    unit: 'm',
+    more: 1,
+    aids: { brake: 0 },
+    about: 'Keep some brake on while you lean in: the loaded front tyre turns the bike quicker',
+    hints: [
+      [250, 'Braking into the corner', 'Brake hard while upright, as you know it'],
+      [560, '', 'Now lean in and let the brake off slowly, not all at once'],
+    ],
+  },
+  {
+    id: 'school-slide',
+    name: 'Lesson 6: sliding',
+    track: 'mugello',
+    from: 4400,
+    to: 4860,
+    lesson: 'slide',
+    unit: 'm',
+    more: 1,
+    aids: { steer: 0, guard: 0, brake: 0 },
+    about: 'Break the rear loose with a little gas, and hold it there for as many metres as you can',
+    hints: [
+      [4195, 'Sliding', 'Settle into the long left first, at a calm pace'],
+      [4450, '', 'Add gas until the rear steps out, then hold that much'],
+    ],
+  },
 ];
 // bronze, silver and gold for a lesson. The braking distances follow from the speed at the line
 export function marks(d, race, v) {
@@ -69,7 +101,13 @@ export function marks(d, race, v) {
     const D = (v * v - 625) / 27;
     return [1.6 * D + 0.4 * v, 1.3 * D + 0.2 * v, 1.12 * D + 0.1 * v];
   }
-  return { lean: [1.5, 3.5, 6], drive: [0.8, 0.88, 0.94].map(f => Math.round(at * 3.6 * f)), link: [2.5, 1.6, 0.9] }[d.lesson];
+  return {
+    lean: [1.5, 3.5, 6],
+    drive: [0.8, 0.88, 0.94].map(f => Math.round(at * 3.6 * f)),
+    link: [2.5, 1.6, 0.9],
+    trail: [45, 90, 130],
+    slide: race.level === 'elite' ? [6, 13, 22] : [25, 60, 95],
+  }[d.lesson];
 }
 export class Lesson extends Stretch {
   constructor(d, race) {
@@ -80,6 +118,7 @@ export class Lesson extends Stretch {
     this.n = 0;
     race.line = 2; // the line is always drawn at school
     this.marks = marks(d, race);
+    if (d.lesson === 'slide') race.me.b.a.tc = Math.min(race.me.b.a.tc, 0.6); // full traction control would not let it slide
   }
   // the next thing to say, when it is due
   hint() {
@@ -106,7 +145,11 @@ export class Lesson extends Stretch {
       this.now = Math.abs(b.phi) > 0.698 ? (this.now || 0) + dt : 0;
       this.x = Math.max(this.x, this.now);
     } else if (L === 'drive') this.x = b.vx * 3.6;
-    else {
+    else if (L === 'trail') {
+      if (b.brk > 0.1 && Math.abs(b.phi) > 0.4 && b.vx > 14) this.x += b.vx * dt;
+    } else if (L === 'slide') {
+      if (b.usedR > 1.12 && b.thr > 0.15 && Math.abs(b.vy) > 0.05 * b.vx && b.vx > 14) this.x += b.vx * dt;
+    } else {
       this.sum += Math.abs(b.p.d - this.r.track.lerp(this.r.track.off, b.p.s)) * b.vx * dt;
       this.n += b.vx * dt;
       this.x = this.n ? this.sum / this.n : 0;
@@ -119,7 +162,7 @@ export class Lesson extends Stretch {
   }
   // creeping round is no way to win
   get slow() {
-    return this.d.lesson === 'link' && this.t > this.goals[0] * 1.12;
+    return (this.d.lesson === 'link' || this.d.lesson === 'trail') && this.t > this.goals[0] * 1.12;
   }
   gap() {
     return null;

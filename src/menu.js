@@ -102,7 +102,7 @@ export async function menu() {
               ? `${LEVELS[S.level].name} medals: ${got.join(', ')}`
               : store.miles.first || SCHOOL.some(d => store.dares[dareKey(d, S.level)])
                 ? LEVELS[S.level].blurb
-                : 'New here? Four short lessons wait under Challenges';
+                : 'New here? Six short lessons wait under Challenges';
     }
     const tk = TRACKS.find(t => t.id === S.track);
     m.querySelector('.go small').textContent =

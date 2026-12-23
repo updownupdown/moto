@@ -18,7 +18,7 @@ Realistic motorcycle racing in the browser, made for a phone held sideways. **[P
 - **Help:** five separate switches (staying on the road, braking, steering, slides, traction control), all set by level unless you choose. Bars by the thumbs show gas, brake and lean: what you ask for, what the bike gets, and in blue when help steps in.
 - **Sky:** every circuit and hour has its own clouds, worked out once by following light through a volume of cloud on the graphics chip.
 - **Levels:** Rookie, Club, Pro and Elite, plus race, time trial with medal ghosts and a coach, thirty-four short challenges and a new race every day, and a season of four to twenty-four rounds with qualifying. A records page keeps best laps, medals and milestones, and some milestones earn a special paint scheme. Dry, misty morning, sunset, floodlit night, rain, or weather that changes mid-race, when the racing line dries first and you gamble on slicks or wets before the start.
-- **Riding school:** four short lessons on braking, leaning, gas and linking corners, each scored by the skill it teaches.
+- **Riding school:** six short lessons, from braking and leaning to trail braking and holding a slide, each scored by the skill it teaches.
 - **Circuit pages:** tap the chosen circuit for its map, height profile and a little history, and drag along the lap to explore it.
 - **Rivals:** eleven regulars with their own habits. One is at home in the rain, one is a rocket off the line, one always covers the inside. The records page keeps your score against each.
 - **Lap study:** hold any time trial lap against a medal lap or your best. See where the time goes on the map, compare speeds by dragging along the lap, and get the three corners with the most to gain.

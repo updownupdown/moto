@@ -34,7 +34,7 @@ export const MILES = [
   ['lean', 'Lean past 57 degrees', c => c.me.stat.lean > 0.9948],
   ['fast', () => `Reach ${mph() ? '205 mph' : '330 km/h'}`, c => kmh(c.me.stat.v) >= 330],
   ['wheelie', 'Hold a wheelie for two seconds', c => (c.me.stat.wh || 0) >= 2],
-  ['school', 'Win a medal in all four lessons', () => SCHOOL.every(d => RANK.some(l => store.dares[`${d.id}.${l}`]?.m))],
+  ['school', 'Win a medal in every lesson', () => SCHOOL.every(d => RANK.some(l => store.dares[`${d.id}.${l}`]?.m))],
   ['dares', 'Win a medal in every challenge', () => DARES.every(d => RANK.some(l => store.dares[`${d.id}.${l}`]?.m))],
   [
     'tengold',
