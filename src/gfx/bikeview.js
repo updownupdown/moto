@@ -71,6 +71,29 @@ const shadowMat = () =>
       ),
     fragmentShader: `precision highp float; uniform float uSh; varying float vK; varying vec3 vW; void main(){ gl_FragColor=vec4(.01,.012,.02,uSh); }`,
   });
+// The bike seen in a wet road: every point is mirrored in the ground, then drawn where the line of sight meets the tarmac. A trace of the
+// true distance stays in the depth so that near parts cover far ones; a first pass writes only that depth.
+const mirrorMat = first =>
+  new T.ShaderMaterial({
+    transparent: true,
+    colorWrite: !first,
+    depthWrite: first,
+    side: T.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -16,
+    vertexShader:
+      'uniform vec4 uPl; varying float vK;\n' +
+      VERT.replace('HEAD', '') +
+      `vec3 w=(modelMatrix*vec4(q,1.)).xyz; float h=max(dot(w,uPl.xyz)-uPl.w,.0); vec3 m=w-uPl.xyz*(2.*h), r=m-cameraPosition; float t=(uPl.w+.012-dot(cameraPosition,uPl.xyz))/min(-.02,dot(r,uPl.xyz)); t=clamp(t,0.,1.);
+ vC=aC; vM=aM; vU=uv; vN=mat3(modelMatrix)*n; vK=h; vW=cameraPosition+r*t; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); gl_Position.z+=(clamp(length(r)-length(modelMatrix[3].xyz-cameraPosition),-3.,3.)-3.)*.008/max(gl_Position.w,.5); }`,
+    fragmentShader: /* glsl */ `precision highp float; ${LIGHT} uniform sampler2D uLiv,uNoi; uniform vec3 uPal[7]; uniform float uBrakeL; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW; varying float vY,vK;
+void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 n=normalize(vN); if(dot(n,t)>0.) n=-n; vec3 a=vC.a>8.5?texture2D(uLiv,vU,2.).rgb:vC.a>.5?uPal[int(vC.a+.5)]:vC.rgb;
+ vec3 c=a*(uSunCol*max(dot(n,uSun),0.)*.6+ambient(n)); if(vC.a<.5&&vC.r>.88&&vC.g<.06) c+=vec3(2.4,.08,.03)*uBrakeL;
+ float mac=texture2D(uNoi,vW.xz*.011).g*.6+textureLod(uNoi,vW.xz*.0023+.4,1.).r*.5, pud=smoothstep(.62-.25*uWet,.80,mac), rip=texture2D(uNoi,vW.xz*vec2(.31,.23)+uTime*.02).r;
+ float g=1.-max(-t.y,0.), al=uWet*(.12+.30*g*g+.22*pud)*exp(-vK*.75)*(.65+.7*rip)*smoothstep(70.,30.,D);
+ gl_FragColor=vec4(haze(c,t,D),clamp(al,0.,.75)); ${OUT} }`,
+  });
 let GLASS = null;
 let GEO = {};
 export const geometry = (q, wings = true) => {
@@ -383,8 +406,16 @@ export class BikeView {
     this.mesh = new T.Mesh(geometry(hero ? 1 : 0.5, this.wings), mm);
     this.sh = new T.Mesh(geometry(hero ? 0.5 : 0.25, this.wings), sm);
     this.sh.renderOrder = 8;
+    this.mir = [true, false].map(first => {
+      const rm = mirrorMat(first);
+      rm.uniforms = u;
+      const m = new T.Mesh(geometry(hero ? 0.5 : 0.25, this.wings), rm);
+      m.renderOrder = first ? 6 : 7;
+      m.visible = false;
+      return m;
+    });
     this.hero = hero;
-    const L = [this.mesh, this.sh];
+    const L = [this.mesh, this.sh, ...this.mir];
     if (hero) {
       const gm = mainMat();
       gm.defines = { GLASS: 1 };
@@ -485,6 +516,7 @@ export class BikeView {
     }
   }
   lod(d) {
+    for (const m of this.mir) m.visible = U.uWet.value > 0.12 && d < 70;
     if (this.hero) return;
     const q = d < 8 ? 1 : d < 30 ? 0.5 : 0.25,
       g = geometry(q, this.wings);
@@ -599,6 +631,7 @@ export class BikeView {
         e[8] * s0.x + e[9] * s0.y + e[10] * s0.z,
       );
     }
+    if ((b.surf || 0) > 2) for (const m of this.mir) m.visible = false; // grass and gravel don't shine
     this.g.matrix.copy(m);
     this.g.matrixWorldNeedsUpdate = true;
     const bank = b.bank || 0,
@@ -609,6 +642,6 @@ export class BikeView {
     this.u.uPl.value.set(nx / l, 1 / l, nz / l, (nx * b.x + gy + nz * b.z) / l);
     this.u.uSh.value = U.uNight.value ? 0.42 : 0.6 * (1 - U.uCloud.value * 0.45) * (1 - U.uRain.value * 0.7);
     this.u.uHeat.value = k(this.u.uHeat.value, b.brk > 0.3 && b.vx > 20 ? 1 : 0, b.brk > 0.3 ? 0.9 : 0.45);
-    this.u.uBrakeL.value = b.brk > 0.05 ? 1 : 0.0;
+    this.u.uBrakeL.value = b.brk > 0.05 ? 1.4 : U.uWet.value > 0.3 ? 0.8 : 0; // rain light
   }
 }

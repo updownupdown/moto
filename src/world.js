@@ -146,7 +146,7 @@ export class World {
     this.setPodium(null);
     for (const v of this.views) {
       this.scene.remove(v.g);
-      v.mesh.material.dispose();
+      for (const m of [v.mesh, v.sh, ...v.mir]) m.material.dispose();
       v.u.uLiv.value.dispose();
     }
     this.views = race.riders.map(r => {
