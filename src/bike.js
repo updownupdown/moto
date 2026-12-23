@@ -411,9 +411,9 @@ export class Bike {
     const big = AP * 1.05 * (1 + 2.4 * this.washF);
     const want_aF = clamp((mfInv(need) * (1 + 2.4 * this.washF) - cam) * AP, -big, big),
       low = clamp(v / 6, 0, 1);
-    // the damping may use the front tyre's spare grip and no more: turning into a slide points the wheel where the bike is going
-    const spare = max(abs(want_aF / AP + cam), A.catch ?? 0.95),
-      aFt = clamp(want_aF + (rBal - this.r) * clamp(9 / vs, 0.06, 0.5), (-spare - cam) * AP, (spare - cam) * AP);
+    // turning into a slide may push the front past its peak for a moment; that is a catch, not a loss of grip
+    const asks = abs(want_aF / AP + cam),
+      aFt = clamp(want_aF + (rBal - this.r) * clamp(9 / vs, 0.06, 0.5), (-3 - cam) * AP, (3 - cam) * AP);
     const dT = clamp(aF0 + aFt, -0.55, 0.55) * low;
     this.delta += clamp(dT - this.delta, -7 * dt, 7 * dt);
     const dl = this.delta,
@@ -555,7 +555,7 @@ export class Bike {
       ff = (muF * Nf * mf(max(rhoF, 1e-6))) / rhoF;
     let Fyf = ff * syF;
     const Fxf = -min(Ff, muF * Nf * 0.97);
-    this.usedF = rhoF;
+    this.usedF = asks < 0.95 && lock < 0.01 && sxF < 0.95 ? min(rhoF, 0.95) : rhoF;
     this.aF = aF;
     this.fyf = Fyf;
     this.fyr = Fyr;

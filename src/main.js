@@ -66,6 +66,7 @@ function events() {
   G.race.events.length = 0;
 }
 let wasSurf = 0,
+  wasGear = 1,
   pulse = 0,
   faint = 0,
   wasCrash = false,
@@ -77,6 +78,11 @@ function feel(b, dt) {
   if (b.surf !== wasSurf) {
     if (b.surf >= 3) buzz(40);
     wasSurf = b.surf;
+  }
+  // each gear goes in with a small knock
+  if (b.gear !== wasGear) {
+    if (b.vx > 6 && !b.crashed) buzz(7);
+    wasGear = b.gear;
   }
   // through the phone: kerbs rumble, and a sliding tyre pulses harder the further it goes
   if (b.time > pulse || b.time < pulse - 1) {
