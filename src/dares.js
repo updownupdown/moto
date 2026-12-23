@@ -126,6 +126,48 @@ export const DARES = [
     to: 4150,
     about: 'Walking pace, then a corner that never ends',
   },
+  {
+    id: 'tow',
+    name: 'In the tow',
+    track: 'monza',
+    cls: '250',
+    race: 1,
+    laps: 1,
+    slot: 11,
+    rivals: 11,
+    goal: [8, 5, 2],
+    about: 'One lap on the 250, where the slipstream is everything',
+  },
+  {
+    id: 'momentum',
+    name: 'Momentum',
+    track: 'portimao',
+    cls: '250',
+    from: 3250,
+    to: 4350,
+    about: 'Sixty horsepower: every bit of speed you lose stays lost',
+  },
+  {
+    id: 'triple',
+    name: 'Middle of the pack',
+    track: 'silverstone',
+    cls: '765',
+    race: 1,
+    laps: 2,
+    slot: 7,
+    rivals: 11,
+    goal: [6, 3, 1],
+    about: 'Two laps on the 765, from eighth place',
+  },
+  {
+    id: 'hill',
+    name: 'Uphill battle',
+    track: 'spielberg',
+    cls: '765',
+    from: 230,
+    to: 1500,
+    about: 'A short braking zone, then the long climb on the 765',
+  },
 ];
 // one more race that changes every day: circuit, weather and grid place are drawn from the date, the same for everyone
 let day = null;
@@ -146,12 +188,15 @@ export function today(ids, date = new Date()) {
     slot = 5 + ((R() * 7) | 0),
     late = w > 0.74 && track !== 'lusail',
     wet = w < 0.26;
+  const c = R(),
+    cls = c < 0.4 ? '1000' : c < 0.7 ? '765' : '250';
   const nth = `${slot + 1}th`;
   return (day = {
     id,
     name: 'Today’s race',
     daily: 1,
     track,
+    cls,
     race: 1,
     laps: 2,
     slot,
@@ -159,7 +204,7 @@ export function today(ids, date = new Date()) {
     wet: wet ? 1 : 0,
     late: late ? 1 : 0,
     goal: [Math.round(slot * 0.75), Math.round(slot * 0.45), Math.max(1, Math.round(slot * 0.2))],
-    about: `Two ${wet ? 'wet ' : late ? 'evening ' : ''}laps from ${nth} place. A new race every day`,
+    about: `Two ${wet ? 'wet ' : late ? 'evening ' : ''}laps on the ${cls}, from ${nth} place`,
   });
 }
 export const dareKey = (d, level) => `${d.id}.${level}`;
@@ -167,7 +212,7 @@ export const dareKey = (d, level) => `${d.id}.${level}`;
 export function dareGoals(d, race) {
   if (d.race) return d.goal;
   const k = race.refBetween(d.from, d.to) / race.refBetween(0, race.track.len);
-  return targets(race.track, race.level, d.wet).map(t => t * k);
+  return targets(race.track, race.level, d.wet, d.cls).map(t => t * k);
 }
 export const dareMedal = (goals, x) => goals.reduce((n, g) => n + (x <= g + 1e-9 ? 1 : 0), 0);
 // the clock for a stretch: rolls in before the start, stops at the end

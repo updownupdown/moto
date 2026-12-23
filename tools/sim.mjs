@@ -1,7 +1,8 @@
 // Headless test pilot: rides every track with the real physics and reports lap times and trouble.
 import fs from 'fs';
 import { Track } from '../src/track.js';
-import { Bike, LEVELS, STEP, SPEC } from '../src/bike.js';
+import { Bike, LEVELS, STEP } from '../src/bike.js';
+import { CLASSES } from '../src/classes.js';
 import { Pilot } from '../src/pilot.js';
 const only = process.argv[2] && process.argv[2] !== 'all' ? process.argv[2].split(',') : null,
   lvl = process.argv[3] || 'pro',
@@ -11,7 +12,7 @@ for (const f of fs.readdirSync(new URL('../src/data/tracks', import.meta.url))) 
   const id = f.replace('.json', '');
   if (!f.endsWith('.json') || id === 'index' || (only && !only.includes(id))) continue;
   const t = new Track(JSON.parse(fs.readFileSync(new URL('../src/data/tracks/' + f, import.meta.url))));
-  const b = new Bike(t, LEVELS[lvl]),
+  const b = new Bike(t, LEVELS[lvl], CLASSES[process.env.CLS || 1000]),
     p = new Pilot(b, { pace });
   b.reset(0, t.off[0], 60);
   let T = 0,

@@ -2,27 +2,11 @@
 // camber thrust, load transfer, wheelie/stoppie pitch, a rear wheel with its own spin, six-speed gearbox and rider aids.
 // The virtual rider holds the lean the player asks for; when the tyres can't supply the cornering force, the bike falls: lowside or highside.
 import { SURF } from './track.js';
+import { TOP } from './classes.js';
 const G = 9.81,
   { sin, cos, tan, atan, atan2, abs, min, max, sqrt, sign, hypot, PI, exp } = Math;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
-export const SPEC = {
-  m: 246,
-  h: 0.62,
-  lf: 0.735,
-  lr: 0.715,
-  Iz: 30,
-  Ir: 118,
-  Iw: 62,
-  R: 0.325,
-  Iwheel: 0.62,
-  Ieng: 0.021,
-  cda: 0.295,
-  rho: 1.18,
-  gears: [0, 13.55, 10.75, 9.05, 7.85, 6.98, 6.32],
-  redline: 18000,
-  idle: 3600,
-  leanMax: 1.1,
-};
+const LEAN = 1.1; // the furthest a rider will ask for, radians
 const C = 1.45,
   B = 1.885,
   KP = 0.105,
@@ -30,16 +14,6 @@ const C = 1.45,
   CG = 0.062; // tyre shape, peak slip ratio, peak slip angle, camber gain
 const mf = r => sin(C * atan(B * r));
 const mfInv = f => tan(Math.asin(clamp(f, -0.985, 0.985)) / C) / B; // stable side only
-export const torque = rpm => {
-  // Nm at the crank, 1000 cc V4 prototype
-  const x = rpm / 1000;
-  if (x < 3) return 55;
-  return x < 13
-    ? 66 + 68 * Math.pow((x - 3) / 10, 0.85)
-    : x < 16
-      ? 134 - 1.0 * (x - 13) * (x - 13) * 0.35
-      : max(0, 130.8 - 3.2 * (x - 16) - 2.6 * (x - 16) * (x - 16));
-};
 export const LEVELS = {
   rookie: {
     cap: 0.9,
@@ -115,8 +89,10 @@ const SURFP = [
 ];
 
 export class Bike {
-  constructor(track, aids = LEVELS.club) {
+  constructor(track, aids = LEVELS.club, spec = TOP) {
     this.t = track;
+    this.S = spec;
+    this.k = spec.redline / 18000; // engine speeds below are written for the 1000 and scaled
     this.setAids(aids);
     this.p = {};
     this.wet = 1;
@@ -139,7 +115,7 @@ export class Bike {
       rain = 1 - this.wet,
       amb = 45 - 50 * rain,
       lo = 90 - 110 * rain,
-      n = (SPEC.m * G) / 2;
+      n = (this.S.m * G) / 2;
     if (!this.crashed) {
       const heat = (u, N, sl) => min(1.4, u) ** 1.4 * (N / n) * (0.35 + v / 90) * 6.8 + sl,
         cool = T => (T - amb) * (0.01 + v * 0.00042) + max(0, T - 112) ** 2 * 0.006;
@@ -171,16 +147,16 @@ export class Bike {
     this.phiT = 0;
     this.pitch = 0;
     this.dpitch = 0;
-    this.w = v / SPEC.R;
+    this.w = v / this.S.R;
     this.delta = 0;
     this.axf = 0;
     this.ax = 0;
     this.ay = 0;
     this.gear = 1;
-    while (this.gear < 6 && (v / SPEC.R) * SPEC.gears[this.gear] * 9.549 > 15500) this.gear++;
+    while (this.gear < 6 && (v / this.S.R) * this.S.gears[this.gear] * 9.549 > 15500 * this.k) this.gear++;
     this.shiftT = 0;
     this.shiftDir = 0;
-    this.rpm = SPEC.idle;
+    this.rpm = this.S.idle;
     this.thr = 0;
     this.brk = 0;
     this.steer = 0;
@@ -206,7 +182,7 @@ export class Bike {
     this.s0 = this.p.s;
     this.dist = 0;
     this.time = 0;
-    this.nf = this.nr = (SPEC.m * G) / 2;
+    this.nf = this.nr = (this.S.m * G) / 2;
     this.load = 1;
     this.usedF = this.usedR = 0;
     this.manual = false;
@@ -244,11 +220,12 @@ export class Bike {
       ed = v * sin(this.hrel + atan2(this.vy, v)) - (v * (r1 - r0)) / (2 * st),
       kl = lineW * t.lerp(t.kl, sa) + (1 - lineW) * t.lerp(t.k, sa);
     const a = v * v * kl - clamp(w * w * e + 2 * 0.95 * w * ed, -9, 9);
-    return clamp(atan(a / G), -SPEC.leanMax, SPEC.leanMax);
+    return clamp(atan(a / G), -LEAN, LEAN);
   }
   step(dt, inp) {
     if (this.crashed) return this.tumble(dt);
-    const S = SPEC,
+    const S = this.S,
+      K = this.k,
       A = this.a,
       sp = SURFP[this.surf],
       v = max(this.vx, 0.01);
@@ -260,10 +237,7 @@ export class Bike {
     const thr = this.brk > 0.05 ? min(this.thr, max(0, 1 - this.brk * 3)) : this.thr;
     // --- requested lean
     let lm =
-      S.leanMax *
-      clamp((v - 1.5) / 13, 0, 1) *
-      (this.surf >= SURF.GRASS ? 0.42 : 1) *
-      (this.wet < 1 ? 0.55 + 0.45 * this.wet : 1);
+      LEAN * clamp((v - 1.5) / 13, 0, 1) * (this.surf >= SURF.GRASS ? 0.42 : 1) * (this.wet < 1 ? 0.55 + 0.45 * this.wet : 1);
     if (A.cap && inp.lean === undefined)
       lm = min(
         lm,
@@ -276,7 +250,7 @@ export class Bike {
       want = clamp(want * (1 - A.steer * 0.25) + as * A.steer * near, -lm, lm);
     }
     this.steer = lm > 0.01 ? want / lm : 0;
-    const rate = (2.9 - 1.15 * clamp(v / 85, 0, 1)) * (inp.lean !== undefined ? 1 : 1); // rad/s, heavier at speed (gyroscopic)
+    const rate = (2.9 - 1.15 * clamp(v / 85, 0, 1)) * S.flick; // rad/s, heavier at speed (gyroscopic)
     this.phiT = ease(this.phiT, want, rate, rate);
     // --- vertical load, gravity along the road
     const gz = max(1.5, G + v * v * this.kv + this.bumpV * 0),
@@ -361,22 +335,23 @@ export class Bike {
     this.shiftT = max(0, this.shiftT - dt);
     if (!this.manual) {
       if (this.shiftT <= 0) {
-        if (this.gear < 6 && wr > 17650 && thr > 0.2 && abs(this.slipR) < 0.5) this.shift(1);
+        if (this.gear < 6 && wr > 0.9805 * S.redline && thr > 0.2 && abs(this.slipR) < 0.5) this.shift(1);
         else if (this.gear > 1) {
           const lowr = (v / S.R) * S.gears[this.gear - 1] * 9.549;
-          if (lowr < (brk > 0.1 ? 15800 : thr > 0.85 ? 14600 : 11200)) this.shift(-1);
+          if (lowr < K * (brk > 0.1 ? 15800 : thr > 0.85 ? 14600 : 11200)) this.shift(-1);
         }
       }
     } else if (inp.shift && this.shiftT <= 0) this.shift(inp.shift);
-    const launch = wr < 9500 && this.gear === 1 && thr > 0.1 && v < 34;
-    let rpmT = launch ? max(wr, 5000 + 6500 * thr) : max(S.idle, wr);
+    const launch = wr < 9500 * K && this.gear === 1 && thr > 0.1 && v < 34;
+    let rpmT = launch ? max(wr, K * (5000 + 6500 * thr)) : max(S.idle, wr);
     if (this.shiftDir < 0 && this.shiftT > 0) rpmT = max(rpmT, wr);
     this.rpm += (rpmT - this.rpm) * min(1, dt * 45);
     this.limiter = wr > S.redline ? 1 : 0;
     let cut = this.limiter;
     if (this.shiftDir > 0 && this.shiftT > 0) cut = 1;
     let eb =
-      -(9 + 17 * clamp(wr / 17000, 0, 1.15)) *
+      -S.drag *
+      (9 + 17 * clamp(wr / (17000 * K), 0, 1.15)) *
       (1 - thr * 4 < 0 ? 0 : 1 - thr * 4) *
       (v > 4 ? 1 : v / 4) *
       (1 - 0.55 * min(1, A.tc) * clamp(abs(this.phi), 0, 1));
@@ -387,8 +362,8 @@ export class Bike {
     let Te =
       (cut
         ? 0
-        : torque(launch ? this.rpm : wr) * thr * thr * (3 - 2 * thr) * 0.55 +
-          torque(launch ? this.rpm : wr) * thr * 0.45 * (cut ? 0 : 1)) *
+        : S.torque(launch ? this.rpm : wr) * thr * thr * (3 - 2 * thr) * 0.55 +
+          S.torque(launch ? this.rpm : wr) * thr * 0.45 * (cut ? 0 : 1)) *
         this.power +
       eb;
     // rider aids: traction control trims torque on slip, wheelie control on front lift
@@ -478,7 +453,7 @@ export class Bike {
       kp = 95,
       kd = 17;
     let Mc = S.Ir * (kp * (this.phiT - this.phi) - kd * this.dphi) - tip2;
-    const Mm = (A.save + 260) * clamp(v / 14, 0.4, 1) + (v < 9 ? 1500 * (1 - v / 9) : 0);
+    const Mm = (((A.save + 260) * S.Ir) / 118) * clamp(v / 14, 0.4, 1) + (v < 9 ? 1500 * (1 - v / 9) : 0);
     Mc = clamp(Mc, -Mm, Mm);
     this.dphi += ((tip2 + Mc) / S.Ir) * dt;
     this.phi += this.dphi * dt;
@@ -586,7 +561,7 @@ export class Bike {
     this.thr = 0;
     this.brk = 0;
     this.slideRider(dt);
-    this.rpm += (SPEC.idle - this.rpm) * min(1, dt * 2);
+    this.rpm += (this.S.idle - this.rpm) * min(1, dt * 2);
     this.r = 0;
     this.heave *= exp(-dt * 5);
     this.slipR = 0;

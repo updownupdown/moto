@@ -12,6 +12,7 @@ export const season = () => {
     round: 0,
     pts: {},
     level: S.level,
+    cls: S.cls,
     cal: TRACKS.map(t => [Math.random(), t.id])
       .sort((a, b) => a[0] - b[0])
       .slice(0, S.rounds)
@@ -29,6 +30,8 @@ export const season = () => {
   return s;
 };
 export const dare = () => (S.dare === DARES.length ? today(TRACKS.map(t => t.id)) : DARES[S.dare] || DARES[0]); // the place after the last one is today's race
+// the class of motorcycle: a season keeps the one it began with, and challenges use the 1000 unless they say otherwise
+export const machine = () => (S.mode === 'season' ? season().cls || '1000' : S.mode === 'dare' ? dare().cls || '1000' : S.cls);
 // the weather for whatever is selected
 export const wx = () =>
     S.mode === 'dare'

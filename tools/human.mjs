@@ -1,7 +1,8 @@
 // A clumsy human stand-in: 150-200 ms late, noisy thumbs, coarse braking. Tells us how forgiving each level is.
 import fs from 'fs';
 import { Track } from '../src/track.js';
-import { Bike, LEVELS, STEP, SPEC } from '../src/bike.js';
+import { Bike, LEVELS, STEP } from '../src/bike.js';
+import { CLASSES } from '../src/classes.js';
 import { Race } from '../src/race.js';
 import { TEAMS } from '../src/gfx/teams.js';
 globalThis.localStorage = { getItem() {}, setItem() {} };
@@ -18,7 +19,7 @@ const rnd = () => {
 for (const id of ids) {
   const t = new Track(JSON.parse(fs.readFileSync(new URL(`../src/data/tracks/${id}.json`, import.meta.url))));
   for (const l of lv) {
-    const r = new Race(t, { mode: 'trial', level: l, teams: TEAMS, wet }),
+    const r = new Race(t, { mode: 'trial', level: l, teams: TEAMS, wet, cls: process.env.CLS || '1000' }),
       b = r.me.b,
       q = [],
       falls = {};
@@ -35,7 +36,7 @@ for (const id of ids) {
       T += 1 / 60;
       if (Math.random() < 0.08) ns = rnd() * 0.22;
       if (Math.random() < 0.03) nb = rnd() * 0.3;
-      const lm = SPEC.leanMax,
+      const lm = 1.1,
         lean = b.lineLean(0, 0.8, 1.0),
         need = r.needBrake(b, skill * (1 + nb * 0.1));
       q.push([cl((lean / lm) * (1 - LEVELS[l].steer * 0.5) + ns, -1, 1), need]);

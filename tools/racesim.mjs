@@ -10,7 +10,7 @@ const ids = (process.argv[2] || 'mugello').split(','),
   wet = +(process.argv[5] || 0);
 for (const id of ids) {
   const t = new Track(JSON.parse(fs.readFileSync(new URL(`../src/data/tracks/${id}.json`, import.meta.url)))),
-    r = new Race(t, { mode: 'race', level, laps, rivals: 11, teams: TEAMS, wet });
+    r = new Race(t, { mode: 'race', level, laps, rivals: 11, teams: TEAMS, wet, cls: process.env.CLS || '1000' });
   r.auto = new Pilot(r.me.b, { profile: r.refLap });
   let T = 0,
     falls = {},

@@ -396,6 +396,14 @@ input:focus-visible {
   display: flex;
   gap: 5px;
 }
+.paint.bike {
+  bottom: calc(146px + var(--sb));
+}
+.paint.bike span {
+  min-width: 104px;
+  justify-content: center;
+  font-size: 17px;
+}
 .paint i {
   width: 15px;
   height: 15px;
@@ -1145,6 +1153,9 @@ input[type='range'] {
   font-style: normal;
   color: var(--dim);
   font-weight: 500;
+}
+.recs .seg + .seg {
+  margin-top: 6px;
 }
 .recs table {
   width: 100%;

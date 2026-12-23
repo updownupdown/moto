@@ -14,6 +14,7 @@ export class EngineCore {
     this.gearw = 0;
     this.pitch = 1;
     this.tp = 1;
+    this.top = 17000;
     this.fire = [0, 90, 290, 380];
     this.amp = [1, 0.94, 1.03, 0.9];
     this.env = [0, 0, 0, 0];
@@ -37,28 +38,24 @@ export class EngineCore {
     this.jit = 1;
   }
   // 0: 90 degree V4 with twin-pulse firing. 1: crossplane inline four, deep and uneven. 2: evenly firing four, a pure high scream.
+  // 3: a single, one hard bark every other turn. 4: an evenly firing triple, a hollow howl.
   kind(k) {
     if (k === this.k) return;
     this.k = k;
-    this.fire = [
-      [0, 90, 290, 380],
-      [0, 270, 450, 540],
-      [0, 180, 360, 540],
-    ][k];
+    this.fire = [[0, 90, 290, 380], [0, 270, 450, 540], [0, 180, 360, 540], [0], [0, 240, 480]][k];
+    this.top = [17000, 17000, 17000, 13000, 13800][k];
     const d = [
       [0.00235, 0.00305],
       [0.00285, 0.0036],
       [0.00205, 0.00215],
+      [0.0033, 0.0033],
+      [0.0034, 0.0027],
     ][k];
     this.pipe.forEach((p, i) => {
       p.d = this.sr * d[i];
     });
-    this.bal = [
-      [1, 0.93, 1.05, 0.97],
-      [1.04, 0.92, 1.0, 0.96],
-      [0.87, 0.86, 0.88, 0.87],
-    ][k];
-    this.air.d = this.sr * [0.00118, 0.00132, 0.00105][k];
+    this.bal = [[1, 0.93, 1.05, 0.97], [1.04, 0.92, 1.0, 0.96], [0.87, 0.86, 0.88, 0.87], [1.75], [1.08, 1.04, 1.1]][k];
+    this.air.d = this.sr * [0.00118, 0.00132, 0.00105, 0.0017, 0.0014][k];
   }
   peak(f, q, g) {
     const A = Math.pow(10, g / 40),
@@ -107,11 +104,11 @@ export class EngineCore {
         this.jit = 1 + this.rnd() * 0.004;
       }
       const ld = this.load * (1 - this.cut),
-        hi = Math.min(1, rpm / 17000);
+        hi = Math.min(1, rpm / this.top);
       let e0 = 0,
         e1 = 0;
       const nz = this.rnd();
-      for (let c = 0; c < 4; c++) {
+      for (let c = 0; c < this.fire.length; c++) {
         const f = this.fire[c];
         if ((old < f && this.ph >= f) || (this.ph < old && f < this.ph)) {
           this.x[c] = 0;
@@ -122,7 +119,7 @@ export class EngineCore {
             (this.cut > 0.5 ? 0.25 : 1) *
             (this.kick > 0 ? 1.7 : 1);
           if (this.kick > 0) this.kick--;
-          if (ld < 0.12 && this.rpm > 6500 && this.rnd() > 0.94) {
+          if (ld < 0.12 && this.rpm > this.top * 0.38 && this.rnd() > 0.94) {
             this.amp[c] += 1.6 + this.rnd();
             this.pop = 1;
           }

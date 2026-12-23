@@ -160,8 +160,9 @@ export class Hud {
     const m = race.me,
       b = m.b,
       mph = store.set.units === 'mph';
-    this.revI.style.transform = `scaleX(${Math.max(0.02, Math.min(1, (b.rpm - 3000) / 15000)).toFixed(3)})`;
-    const hi = b.rpm > 16900;
+    const rpm = (b.rpm * 18000) / race.spec.redline;
+    this.revI.style.transform = `scaleX(${Math.max(0.02, Math.min(1, (rpm - 3000) / 15000)).toFixed(3)})`;
+    const hi = rpm > 16900;
     if (hi !== this.t.hi) {
       this.t.hi = hi;
       this.rev.classList.toggle('hi', hi);

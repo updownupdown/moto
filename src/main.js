@@ -1,17 +1,18 @@
 import { World, CAMS } from './world.js';
 import { Race, POINTS, paceFor, targets, medalFor } from './race.js';
 import { LEVELS } from './bike.js';
+import { CLASSES } from './classes.js';
 import { Pilot } from './pilot.js';
 import { Input, buzz } from './input.js';
 import { Hud, ICON } from './hud.js';
 import { Sound } from './audio/audio.js';
 import { Tape, Replay } from './replay.js';
-import { store, save, fmt, gap, ghostKey, saveGhost, loadGhost } from './store.js';
+import { store, save, fmt, gap, ghostKey, saveGhost, loadGhost, rank } from './store.js';
 import { DARES, today, dareKey, dareGoals, dareMedal, Stretch } from './dares.js';
 import { medalGhost } from './ghost.js';
 import { Coach } from './coach.js';
 import { check } from './miles.js';
-import { TRACKS, season, dare, wx, SKY } from './calendar.js';
+import { TRACKS, season, dare, wx, machine, SKY } from './calendar.js';
 import { Podium } from './gfx/podium.js';
 import { records } from './records.js';
 import { $, el, seg, step, ord, MEDALS, medal, outline } from './ui.js';
@@ -59,12 +60,24 @@ async function menu() {
   mode = 'orbit';
   ui.innerHTML = '';
   const m = el(
-      `<div class="menu"><div class="top"><div class="mark">Moto</div><div class="icons"><button class="ic" id="rec" aria-label="Records">${ICON.cup}</button><button class="ic" id="fs" aria-label="Full screen">${ICON.full}</button><button class="ic" id="cfg" aria-label="Settings">${ICON.gear}</button></div></div><div class="opts"></div><div class="paint"><button aria-label="Previous colours">‹</button><span></span><button aria-label="Next colours">›</button></div><div class="foot"><div class="tracks"></div><button class="go">Ride<small></small></button></div></div>`,
+      `<div class="menu"><div class="top"><div class="mark">Moto</div><div class="icons"><button class="ic" id="rec" aria-label="Records">${ICON.cup}</button><button class="ic" id="fs" aria-label="Full screen">${ICON.full}</button><button class="ic" id="cfg" aria-label="Settings">${ICON.gear}</button></div></div><div class="opts"></div><div class="paint bike"><button aria-label="Smaller bike">‹</button><span></span><button aria-label="Bigger bike">›</button></div><div class="paint colour"><button aria-label="Previous colours">‹</button><span></span><button aria-label="Next colours">›</button></div><div class="foot"><div class="tracks"></div><button class="go">Ride<small></small></button></div></div>`,
     ),
     o = m.querySelector('.opts'),
     blurb = el('<div class="blurb"></div>'),
     rowA = el('<div class="row"></div>'),
     goals = el('<div class="goals"></div>');
+  const bikes = m.querySelector('.bike'),
+    swap = d => {
+      const L = Object.keys(CLASSES),
+        c = L[(L.indexOf(machine()) + d + L.length) % L.length];
+      if (S.mode === 'season') season().cls = c;
+      else S.cls = c;
+      save();
+      sub();
+      blurb.textContent = CLASSES[c].blurb;
+    };
+  bikes.children[0].onclick = () => swap(-1);
+  bikes.children[2].onclick = () => swap(1);
   const aims = () => {
     if (S.mode === 'dare') {
       if (!race || race.track.id !== dare().track) return;
@@ -90,7 +103,7 @@ async function menu() {
       return;
     }
     if (S.mode !== 'trial' || !race) return;
-    const T = targets(race.track, S.level, wx() === 'wet');
+    const T = targets(race.track, S.level, wx() === 'wet', machine());
     goals.innerHTML = [3, 2, 1].map(n => `<span>${medal(n)}<em class="num">${fmt(T[n - 1], 1)}</em></span>`).join('');
   };
   const sub = () => {
@@ -101,7 +114,7 @@ async function menu() {
     }
     {
       const c = [0, 0, 0, 0];
-      for (const t of TRACKS) c[store.best[`${t.id}.${S.level}`]?.m || 0]++;
+      for (const t of TRACKS) c[store.best[`${t.id}.${rank(S.level, machine())}`]?.m || 0]++;
       const got = [3, 2, 1].filter(n => c[n]).map(n => `${c[n]} ${MEDALS[n].toLowerCase()}`);
       wxs.hidden = S.mode === 'season' || S.mode === 'dare';
       blurb.textContent =
@@ -116,6 +129,9 @@ async function menu() {
     const tk = TRACKS.find(t => t.id === S.track);
     m.querySelector('.go small').textContent =
       S.mode === 'season' ? `Round ${season().round + 1} of ${season().cal.length}` : S.mode === 'dare' ? dare().name : tk.name;
+    if (race?.demo && race.spec.id !== machine()) stage(race.track);
+    bikes.hidden = S.mode === 'dare' || (S.mode === 'season' && (season().round > 0 || !!season().grid));
+    bikes.children[1].textContent = CLASSES[machine()].name;
     rowA.hidden = S.mode === 'trial' || S.mode === 'dare';
     rowA.children[1].hidden = S.mode === 'season';
     rowA.children[2].hidden = S.mode !== 'season' || season().round > 0 || !!season().grid;
@@ -207,7 +223,7 @@ async function menu() {
     );
   o.append(wxs);
   {
-    const p = m.querySelector('.paint'),
+    const p = m.querySelector('.colour'),
       sw = () => {
         const t = TEAMS[store.team || 0];
         p.children[1].innerHTML = `<i style="background:${t.main}"></i><i style="background:${t.second}"></i><i style="background:${t.accent}"></i>`;
@@ -253,7 +269,7 @@ async function menu() {
       }
       const sea = S.mode === 'season' ? season() : null;
       for (const t of sea ? TRACKS.filter(t => sea.cal.includes(t.id)) : TRACKS) {
-        const b = store.best[`${t.id}.${S.level}${{ wet: '.wet', mixed: '.mix' }[wx()] || ''}`],
+        const b = store.best[`${t.id}.${rank(S.level, machine())}${{ wet: '.wet', mixed: '.mix' }[wx()] || ''}`],
           c = el(
             `<button class="tk ${t.id === S.track ? 'on' : ''}">${outline(t)}<span><b>${t.name}</b><small>${t.place.split(',').pop().trim()}, ${(t.len / 1000).toFixed(1)} km</small><small class="num">${b ? (b.m ? medal(b.m) : '') + fmt(b.t, 2) : 'No time yet'}</small></span></button>`,
           );
@@ -331,8 +347,17 @@ async function fade(fn) {
 }
 const boot = $('#boot');
 async function show(id) {
-  const tr = await world.load(id, wx() === 'wet' ? 1 : 0, wx() === 'late');
-  race = new Race(tr, { mode: 'trial', level: 'club', teams: lineup(store.team || 0, store.num), wet: world.wet });
+  stage(await world.load(id, wx() === 'wet' ? 1 : 0, wx() === 'late'));
+}
+// park the chosen bike by the start line for the menu
+function stage(tr) {
+  race = new Race(tr, {
+    mode: 'trial',
+    level: 'club',
+    cls: machine(),
+    teams: lineup(store.team || 0, store.num),
+    wet: world.wet,
+  });
   race.auto = new Pilot(race.me.b, { profile: race.refLap, pace: 0.9 });
   const s = tr.len - 6;
   race.me.b.reset(s, tr.hw * 0.3, 0);
@@ -351,10 +376,10 @@ function chase() {
   if (S.ghost === 'off') return null;
   const k = race.key(),
     b = store.best[k],
-    mine = loadGhost(ghostKey(race.track.id, race.level, race.wet));
+    mine = loadGhost(ghostKey(race.track.id, race.level, race.wet, race.spec.id));
   const have = b?.m || 0;
   if (S.ghost === 'best' || have > 2 || race.quali) return mine;
-  const T = race.goals || (race.goals = targets(race.track, race.level, race.wet));
+  const T = race.goals || (race.goals = targets(race.track, race.level, race.wet, race.spec.id));
   return medalGhost(race, T[have], have + 1) || mine;
 }
 // ---------- session
@@ -399,6 +424,7 @@ async function start(intro = 0) {
       mixed: wx() === 'mixed' && !solo,
       teams: T,
       aids: help(),
+      cls: machine(),
       intro,
     });
     race.quali = quali;
@@ -665,7 +691,7 @@ function lapDone({ t, n, clean, rec: tr }) {
     b = store.best[k],
     ok = race.mode === 'race' || clean,
     rec = ok && (!b || t < b.t);
-  const T = race.goals || (race.goals = targets(race.track, race.level, race.wet)),
+  const T = race.goals || (race.goals = targets(race.track, race.level, race.wet, race.spec.id)),
     md = ok && !race.mixed ? medalFor(T, t) : 0,
     up = md > (b?.m || 0);
   if (rec) {
@@ -673,7 +699,7 @@ function lapDone({ t, n, clean, rec: tr }) {
     save();
     if (race.mode === 'trial' && tr?.a.length > 50) {
       const g = { a: tr.a, t };
-      saveGhost(ghostKey(race.track.id, race.level, race.wet), g);
+      saveGhost(ghostKey(race.track.id, race.level, race.wet, race.spec.id), g);
       world.setGhost(chase());
     }
   }
@@ -1152,7 +1178,7 @@ function sounds(dt) {
               : 0,
           rpm: r.b.rpm,
           thr: r.b.thr,
-          kind: r.id % 3,
+          kind: race.spec.voice ?? r.id % 3,
         });
     }
   near.sort((a, q) => a.d - q.d);
@@ -1163,7 +1189,7 @@ function sounds(dt) {
     cr = Math.max(cr, 1 - q / 160);
   }
   snd.update(b, {
-    kind: S.engine,
+    kind: race.spec.voice ?? S.engine,
     rivals: near,
     crowd: cr,
     onboard: S.cam >= 2,
@@ -1203,7 +1229,7 @@ function repSounds(d) {
         vr: q > 0.5 ? ((r.b.vx * Math.cos(r.b.psi) - cx) * x + (r.b.vx * Math.sin(r.b.psi) - cz) * z) / q : 0,
         rpm: r.b.rpm,
         thr: r.b.thr,
-        kind: r.me && r.hero ? +S.engine : r.id % 3,
+        kind: race.spec.voice ?? (r.me && r.hero ? +S.engine : r.id % 3),
       });
   }
   near.sort((a, q) => a.d - q.d);
@@ -1225,7 +1251,7 @@ function repSounds(d) {
     limiter: 0,
   });
   snd.update(px, {
-    kind: rep.me.hero ? S.engine : rep.me.id % 3,
+    kind: race.spec.voice ?? (rep.me.hero ? S.engine : rep.me.id % 3),
     rivals: near,
     crowd: 0.25,
     onboard: kind === 'nose',

@@ -403,7 +403,7 @@ export function buildGlass() {
   screen(b, k => k);
   return b.geometry();
 }
-export function buildBike(q = 1) {
+export function buildBike(q = 1, wings = true) {
   // q: 1 full detail, .5 rivals, .25 far away
   const b = new Mesher(),
     n = k => Math.max(3, Math.round(k * q)),
@@ -756,6 +756,7 @@ export function buildBike(q = 1) {
         'second',
         { sub: hi ? 2 : 1 },
       );
+    if (!wings) break; // only the prototypes grow wings
     wing(0.74, 0.87, 0.15, 0.335, 0.075, -0.035);
     wing(0.66, 0.72, 0.17, 0.345, 0.07, 0.03);
     b.rings(
@@ -805,7 +806,7 @@ export function buildBike(q = 1) {
     { sub: hi ? 3 : 1, uv: topUV },
   );
   b.box([-0.925, 0.985, 0], [0.012, 0.012, 0.03], 'light');
-  if (mid)
+  if (mid && wings)
     for (const s of [-1, 1])
       b.rings(
         [

@@ -1,5 +1,6 @@
 // Milestones: small long-term goals, checked when a lap or a race ends. Each one is kept once reached.
-import { store, save } from './store.js';
+import { store, save, rank } from './store.js';
+import { CLASSES } from './classes.js';
 import { LEVELS } from './bike.js';
 import { DARES } from './dares.js';
 const RANK = Object.keys(LEVELS),
@@ -19,6 +20,8 @@ export const MILES = [
   ['night', 'Win under the lights at Lusail', c => win(c) && c.race.track.id === 'lusail'],
   ['pro', 'Win on Pro', c => win(c) && c.rank >= 2],
   ['elite', 'Win on Elite', c => win(c) && c.rank >= 3],
+  ['small', 'Win on the 250', c => win(c) && c.race.spec.id === '250'],
+  ['middle', 'Win on the 765', c => win(c) && c.race.spec.id === '765'],
   ['manual', 'Win with manual gears', c => win(c) && store.set.gears === 'manual'],
   ['helmet', 'Win in helmet view', c => win(c) && store.set.cam === 2 && !c.me.swapped],
   ['long', 'Finish a race of ten laps or more', c => c.end && c.race.laps >= 10],
@@ -39,8 +42,9 @@ export const MILES = [
   ['golds', 'Win gold at every circuit', c => c.tracks && c.tracks.every(t => top(t.id) > 2)],
   ['km', () => `Ride ${mph() ? '300 miles' : '500 km'}`, () => (store.km || 0) >= (mph() ? 482.8 : 500)],
 ];
-const timed = id => RANK.some(l => store.best[`${id}.${l}`]),
-  top = id => Math.max(0, ...RANK.map(l => store.best[`${id}.${l}`]?.m || 0));
+const KEYS = RANK.flatMap(l => Object.keys(CLASSES).map(c => rank(l, c))), // any level, any bike
+  timed = id => KEYS.some(k => store.best[`${id}.${k}`]),
+  top = id => Math.max(0, ...KEYS.map(k => store.best[`${id}.${k}`]?.m || 0));
 export const label = m => (typeof m[1] === 'function' ? m[1]() : m[1]);
 // returns the names of the goals just reached
 export function check(c) {

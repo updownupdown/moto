@@ -1,8 +1,9 @@
 // A session on track: riders, traffic, laps, positions, ghosts. Knows nothing about drawing.
 import { Bike, LEVELS, STEP } from './bike.js';
+import { CLASSES, TOP, forProfile } from './classes.js';
 import { Pilot } from './pilot.js';
 import { gridSlot } from './gfx/land.js';
-import { store } from './store.js';
+import { store, rank } from './store.js';
 const { abs, max, min, sin, cos, hypot, sign, round, floor, random, pow } = Math,
   clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 export const POINTS = [25, 20, 16, 13, 11, 10, 9, 8, 7, 6, 5, 4];
@@ -29,9 +30,11 @@ export class Race {
       aids = {},
       slot: grid = null,
       intro = 0,
+      cls = '1000',
     } = {},
   ) {
     Object.assign(this, { track, mode, level, laps, wet });
+    const spec = (this.spec = CLASSES[cls] || TOP);
     const A = LEVELS[level];
     this.t = 0;
     this.phase = mode === 'race' ? 'grid' : 'go';
@@ -51,8 +54,7 @@ export class Race {
     const ref = (this.refLap = track.speedProfile({
       mu: 1.5 * A.grip * (mixed ? 1 : this.grip),
       brake: 1.12,
-      power: 212e3,
-      cda: 0.295,
+      ...forProfile(spec),
     }));
     this.refTime = ref.lap * 1.03;
     if (mixed) {
@@ -72,7 +74,7 @@ export class Race {
     for (let g = 0; g <= nR; g++) {
       const me = g === slot;
       const team = me ? teams[0] : teams[1 + k++];
-      const b = new Bike(track, me ? { ...A, ...aids } : { ...A, tc: 3, abs: 1, save: 2600, steer: 0, brake: 0 });
+      const b = new Bike(track, me ? { ...A, ...aids } : { ...A, tc: 3, abs: 1, save: 2600, steer: 0, brake: 0 }, spec);
       b.wet = this.grip;
       const r = {
         b,
@@ -211,7 +213,7 @@ export class Race {
       b.post(dt);
     } else {
       b.thr += (J.thr - b.thr) * min(1, dt * 9);
-      b.rpm += (3600 + b.thr * 8400 + (b.thr > 0.7 ? sin(this.count * 60) * 500 : 0) - b.rpm) * min(1, dt * 7);
+      b.rpm += (b.k * (3600 + b.thr * 8400 + (b.thr > 0.7 ? sin(this.count * 60) * 500 : 0)) - b.rpm) * min(1, dt * 7);
     }
     // --- rivals
     const n2 = max(1, Math.ceil(dt / STEP / 2)),
@@ -220,7 +222,7 @@ export class Race {
       if (!r.me) {
         const q = r.b;
         if (!go) {
-          q.rpm = 9000 + sin(this.count * 9 + r.id) * 1500;
+          q.rpm = q.k * (9000 + sin(this.count * 9 + r.id) * 1500);
           q.thr = 0.4;
           continue;
         }
@@ -384,7 +386,7 @@ export class Race {
     m.bad = 0;
   }
   key() {
-    return `${this.track.id}.${this.level}${this.mixed ? '.mix' : this.wet ? '.wet' : ''}`;
+    return `${this.track.id}.${rank(this.level, this.spec.id)}${this.mixed ? '.mix' : this.wet ? '.wet' : ''}`;
   }
   recover(r, dt) {
     const q = r.b;
@@ -542,7 +544,7 @@ export class Race {
           if (ds < 0) ds += L;
           if (ds > 1.5 && ds < 38) {
             const lat = abs(a.b.p.d - b.b.p.d);
-            if (lat < 1.5) d = min(d, 1 - 0.34 * (1 - ds / 38) * (1 - lat / 1.5));
+            if (lat < 1.5) d = min(d, 1 - this.spec.tow * (1 - ds / 38) * (1 - lat / 1.5));
           }
         }
       a.b.drag += (d - a.b.drag) * 0.12;
@@ -618,9 +620,10 @@ export class Race {
 export const paceFor = (race, lap) => clamp(pow(race.refTime / lap, 1.25), 0.55, 1.02);
 // medal times for a circuit and level: bronze, silver, gold
 const MEDAL = { rookie: [0.72, 0.81, 0.9], club: [0.79, 0.87, 0.94], pro: [0.86, 0.92, 0.97], elite: [0.88, 0.935, 0.98] };
-export const targets = (track, level, wet) => {
+export const targets = (track, level, wet, cls) => {
   const ref =
-    track.speedProfile({ mu: 1.5 * LEVELS[level].grip * (wet ? 0.72 : 1), brake: 1.12, power: 212e3, cda: 0.295 }).lap * 1.03;
+    track.speedProfile({ mu: 1.5 * LEVELS[level].grip * (wet ? 0.72 : 1), brake: 1.12, ...forProfile(CLASSES[cls] || TOP) }).lap *
+    1.03;
   return MEDAL[level].map(p => ref / pow(p, 1 / 1.25));
 };
 export const medalFor = (T, t) => T.reduce((n, x) => n + (t <= x ? 1 : 0), 0);

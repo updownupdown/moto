@@ -5,6 +5,7 @@ import { buildBike, buildGlass, NB } from './bikemesh.js';
 import { makePose, poseBike, poseLoose } from './pose.js';
 import { BRANDS } from './props.js';
 import { store } from '../store.js';
+import { TOP } from '../classes.js';
 const NO = 10;
 const OCC = /* glsl */ `uniform vec4 uOc[${NO}]; uniform vec3 uSB; varying vec2 vA; varying vec3 vP;
 void occl(vec3 q,vec3 n){ float a=1.,s=1.; for(int i=0;i<${NO};i++){ vec4 o=uOc[i]; vec3 d=o.xyz-q; float l=length(d), f=smoothstep(o.w*.92,o.w*1.35,l); a*=1.-f*min(.75,max(0.,dot(n,d)/l+.25)*o.w*o.w/(l*l)*.95); float t=dot(d,uSB); if(t>0.){ float h=length(d-uSB*t); s*=mix(1.,smoothstep(o.w*.55,o.w*1.12,h),f); } } vA=vec2(a,s); }
@@ -68,7 +69,14 @@ const shadowMat = () =>
   });
 let GLASS = null;
 let GEO = {};
-export const geometry = q => GEO[q] || ((GEO[q] = buildBike(q)), (GEO[q].userData.keep = true), GEO[q]);
+export const geometry = (q, wings = true) => {
+  const k = q + (wings ? '' : 'n');
+  if (!GEO[k]) {
+    GEO[k] = buildBike(q, wings);
+    GEO[k].userData.keep = true;
+  }
+  return GEO[k];
+};
 export function liveryTexture(team, size = 1024) {
   const c = document.createElement('canvas');
   c.width = size;
@@ -326,7 +334,9 @@ export function liveryTexture(team, size = 1024) {
   return t;
 }
 export class BikeView {
-  constructor(team, { hero = false, ghost = false } = {}) {
+  constructor(team, { hero = false, ghost = false, spec = TOP } = {}) {
+    this.spec = spec;
+    this.wings = spec === TOP;
     this.pose = makePose();
     this.g = new T.Group();
     this.g.matrixAutoUpdate = false;
@@ -365,8 +375,8 @@ export class BikeView {
     const sm = shadowMat();
     sm.vertexShader = 'uniform vec4 uPl; uniform vec3 uSun; varying float vK;\n' + sm.vertexShader;
     sm.uniforms = u;
-    this.mesh = new T.Mesh(geometry(hero ? 1 : 0.5), mm);
-    this.sh = new T.Mesh(geometry(hero ? 0.5 : 0.25), sm);
+    this.mesh = new T.Mesh(geometry(hero ? 1 : 0.5, this.wings), mm);
+    this.sh = new T.Mesh(geometry(hero ? 0.5 : 0.25, this.wings), sm);
     this.sh.renderOrder = 8;
     this.hero = hero;
     const L = [this.mesh, this.sh];
@@ -419,8 +429,9 @@ export class BikeView {
     this.u.uCock.value = 1;
     if ((this.dT -= dt) > 0) return;
     this.dT = 0.07;
-    const g = this.dc.getContext('2d'),
-      k = Math.max(0, Math.min(1, (b.rpm - 3000) / 15000)),
+    const rpm = (b.rpm * 18000) / this.spec.redline,
+      g = this.dc.getContext('2d'),
+      k = Math.max(0, Math.min(1, (rpm - 3000) / 15000)),
       F = (w, px) => {
         g.font = `${w} ${px}px 'Barlow Condensed', BC, Arial`;
       },
@@ -431,7 +442,7 @@ export class BikeView {
       },
       ink = '#eef3f4',
       dim = '#8b98a3',
-      hot = b.rpm > 16900;
+      hot = rpm > 16900;
     g.fillStyle = '#15181c';
     g.fillRect(0, 0, 384, 200);
     g.fillStyle = '#06080a';
@@ -471,10 +482,10 @@ export class BikeView {
   lod(d) {
     if (this.hero) return;
     const q = d < 8 ? 1 : d < 30 ? 0.5 : 0.25,
-      g = geometry(q);
+      g = geometry(q, this.wings);
     if (this.mesh.geometry !== g) {
       this.mesh.geometry = g;
-      this.sh.geometry = geometry(d < 16 ? 0.5 : 0.25);
+      this.sh.geometry = geometry(d < 16 ? 0.5 : 0.25, this.wings);
     }
     this.sh.visible = d < 140;
   }
@@ -529,16 +540,17 @@ export class BikeView {
     const m = this.m4;
     m.makeRotationFromEuler(this.e.set(ph, -b.psi, pit + (b.slope || 0) * 1 - (b.crashed ? 0 : b.squat * 0.02), 'YZX'));
     const el = m.elements,
-      off = [0, rt, 0]; // contact-tube centre
+      sz = this.spec.size;
+    if (sz !== 1) for (let i = 0; i < 11; i++) el[i] *= i < 8 ? sz : sz * this.spec.slim; // the smaller classes are shorter and slimmer
     const px = pit > 0 ? -0.715 : pit < 0 ? 0.735 : 0;
     const ox = el[0] * px + el[4] * rt,
       oy = el[1] * px + el[5] * rt,
       oz = el[2] * px + el[6] * rt;
     const c = Math.cos(b.psi),
       sn = Math.sin(b.psi);
-    el[12] = b.x + px * c - ox;
-    el[13] = gy + rt + px * (b.slope || 0) - oy + (b.crashed ? 0.16 * Math.abs(sph) : 0) - Math.abs(b.heave) * 0.0;
-    el[14] = b.z + px * sn - oz;
+    el[12] = b.x + px * sz * c - ox;
+    el[13] = gy + rt * sz + px * sz * (b.slope || 0) - oy + (b.crashed ? 0.16 * Math.abs(sph) : 0) - Math.abs(b.heave) * 0.0;
+    el[14] = b.z + px * sz * sn - oz;
     if (b.crashed && b.rider) {
       const r = b.rider,
         a = this.m5 || (this.m5 = new T.Matrix4()),

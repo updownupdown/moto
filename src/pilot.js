@@ -1,4 +1,5 @@
 // The rider brain used by rivals, demo laps and tests: follows the racing line, brakes from a grip-based speed profile.
+import { forProfile } from './classes.js';
 const { min, max, abs } = Math,
   clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 export class Pilot {
@@ -10,7 +11,7 @@ export class Pilot {
     this.vt = 0;
     this.wob = Math.random() * 100;
     this.out = { steer: 0, thr: 0, brk: 0, lean: 0 };
-    this.prof = profile || bike.t.speedProfile({ mu: 1.5 * bike.a.grip * bike.wet, brake: 1.12, power: 212e3, cda: 0.295 });
+    this.prof = profile || bike.t.speedProfile({ mu: 1.5 * bike.a.grip * bike.wet, brake: 1.12, ...forProfile(bike.S) });
   }
   control(dt) {
     const b = this.b,
@@ -34,10 +35,10 @@ export class Pilot {
     const e = vt - v;
     // feed-forward from the profile slope + error feedback
     const a = this.lost ? 0 : ((t.lerp(this.prof, s + 6) ** 2 - t.lerp(this.prof, s - 3) ** 2) / 18) * this.pace * this.pace,
-      D = (0.5 * 1.18 * 0.295 * v * v) / 246;
+      D = (0.59 * b.S.cda * v * v) / b.S.m;
     const want = a + e * 2.2 + D;
     if (want > 0) {
-      o.thr = clamp(((want * 246 * max(v, 14)) / 205e3) * 1.0 + 0.05 + (e > 2 ? 1 : 0), 0, 1);
+      o.thr = clamp((want * b.S.m * max(v, 14)) / (0.967 * b.S.power) + 0.05 + (e > 2 ? 1 : 0), 0, 1);
       o.brk = 0;
     } else {
       o.thr = 0;

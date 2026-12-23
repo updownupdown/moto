@@ -23,6 +23,7 @@ const KEY = 'moto.v1',
       aSteer: 'auto',
       quali: true,
       engine: 0,
+      cls: '1000',
       ghost: 'medal',
       tilt: 1,
       dare: 0,
@@ -64,7 +65,9 @@ export const save = () => {
   clearTimeout(t);
   t = setTimeout(() => put(KEY, JSON.stringify(d)), 120);
 };
-export const ghostKey = (track, level, wet) => `moto.ghost.${track}.${level}${wet ? '.wet' : ''}`;
+// records are kept apart for each level and class; the 1000 came first and has no mark
+export const rank = (level, cls) => (cls && cls !== '1000' ? `${level}.${cls}` : level);
+export const ghostKey = (track, level, wet, cls) => `moto.ghost.${track}.${rank(level, cls)}${wet ? '.wet' : ''}`;
 // A ghost lap is a row of samples [x, z, y, heading, lean, speed, pitch], ten a second. Each number is kept as the step from
 // the one before, one character each: a two-minute lap takes about 9 KB instead of 55.
 const UNIT = [100, 100, 100, 1000, 100, 10, 100],

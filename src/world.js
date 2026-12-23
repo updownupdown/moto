@@ -150,7 +150,7 @@ export class World {
       v.u.uLiv.value.dispose();
     }
     this.views = race.riders.map(r => {
-      const v = new BikeView(r.team, { hero: r.me });
+      const v = new BikeView(r.team, { hero: r.me, spec: race.spec });
       this.scene.add(v.g);
       r.view = v;
       return v;
@@ -180,7 +180,7 @@ export class World {
       this.ghostC = ca;
       this.ghostV = new BikeView(
         { ...TEAMS[4], main: ca, second: cb, accent: '#ffffff', suit: ca, suit2: cb, helm: cb, num: '' },
-        { ghost: true },
+        { ghost: true, spec: this.race.spec },
       );
       this.scene.add(this.ghostV.g);
     }
@@ -357,7 +357,7 @@ export class World {
       }
       return;
     }
-    if (b.thr < 0.12 && b.rpm > 9500 && v > 18 && Math.random() < dt * (b.shiftT > 0 ? 22 : 3.2)) {
+    if (b.thr < 0.12 && b.rpm > 0.53 * this.race.spec.redline && v > 18 && Math.random() < dt * (b.shiftT > 0 ? 22 : 3.2)) {
       const m = r.view.g.matrix.elements,
         P = (X, Y, Z, z) =>
           F.add(
