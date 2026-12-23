@@ -49,11 +49,43 @@ export function makeAtlas(tex, theme) {
     g.font = `italic 900 ${n.length > 9 ? 54 : 78}px Arial, sans-serif`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(n, x + w / 2, y + h / 2 + 4);
-    g.globalAlpha = 0.9;
-    g.fillRect(x + 18, y + 12, 60, 6);
-    g.fillRect(x + w - 78, y + h - 18, 60, 6);
-    g.globalAlpha = 1;
+    // a plain mark in front of the name, a different one for each
+    const tw = g.measureText(n).width,
+      r = 25,
+      cx = x + w / 2 - tw / 2 - 8,
+      cy = y + h / 2;
+    g.fillText(n, x + w / 2 + r + 8, cy + 4);
+    g.strokeStyle = fg;
+    g.lineWidth = 9;
+    g.beginPath();
+    if (i % 6 === 0) {
+      g.moveTo(cx - r, cy + r);
+      g.lineTo(cx, cy - r);
+      g.lineTo(cx + r, cy + r);
+      g.stroke();
+    } else if (i % 6 === 1) {
+      g.arc(cx, cy, r - 5, 0.9, 5.9);
+      g.stroke();
+    } else if (i % 6 === 2) for (const k of [-1, 0, 1]) g.fillRect(cx - r + 6 - k * 6, cy + k * 17 - 5, 40, 10);
+    else if (i % 6 === 3) {
+      g.moveTo(cx, cy - r);
+      g.lineTo(cx + r * 0.8, cy);
+      g.lineTo(cx, cy + r);
+      g.lineTo(cx - r * 0.8, cy);
+      g.fill();
+    } else if (i % 6 === 4) {
+      g.arc(cx, cy, r - 5, 0, 7);
+      g.stroke();
+      g.beginPath();
+      g.arc(cx, cy, 7, 0, 7);
+      g.fill();
+    } else
+      for (const k of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(cx - 8 + k * 11, cy + r);
+        g.lineTo(cx + 8 + k * 11, cy - r);
+        g.stroke();
+      }
   });
   let [x, y, w, h] = CELL.tyre;
   g.fillStyle = '#0c0c0d';
@@ -1249,7 +1281,10 @@ function buildTrees(t, th, land, tex, taken, R) {
       casts.push([x, z, h, sl, n.i]);
       const qx = ((sun.x / Math.hypot(sun.x, sun.z)) * sl) / 7,
         qz = ((sun.z / Math.hypot(sun.x, sun.z)) * sl) / 7;
-      for (let k = 0; k < 8; k++) ys.push(shadowY(t, land, x - qx * k, z - qz * k));
+      // two edges, eight steps along each
+      const ex = (sun.z / Math.hypot(sun.x, sun.z)) * h * 0.4,
+        ez = (-sun.x / Math.hypot(sun.x, sun.z)) * h * 0.4;
+      for (const e of [-1, 1]) for (let k = 0; k < 8; k++) ys.push(shadowY(t, land, x - qx * k + ex * e, z - qz * k + ez * e));
     }
     buckets.get(key).push([x, y, z, h, cell, 0.78 + R() * 0.42, R() < 0.5 ? -1 : 1, sl, ys]);
     made++;
@@ -1303,24 +1338,27 @@ function buildTrees(t, th, land, tex, taken, R) {
               blending: 5,
               blendSrc: 200,
               blendDst: 202,
+              blendSrcAlpha: 200,
+              blendDstAlpha: 201,
             }
           : {}),
         defines: sh ? { SH: 1 } : {},
         vertexShader: `attribute vec4 iA; attribute vec4 iB;
 #ifdef SH
-attribute vec4 iH0; attribute vec4 iH1;
+attribute vec4 iH0; attribute vec4 iH1; attribute vec4 iH2; attribute vec4 iH3;
 #endif
 varying vec2 vU; varying float vT,vH,vC; varying vec3 vW; uniform vec3 uSun; uniform float uTime;
 void main(){ vec3 p; vec2 q=position.xy; if(iB.x>11.5) q.y*=.52; else if(iB.x>8.5&&iB.x<10.5) q.y*=.5; vH=q.y;
 #ifdef SH
- float sq=floor(position.y*7.+.5); vec2 sd=-normalize(uSun.xz), sr=vec2(-sd.y,sd.x); float L=iA.w/max(.35,uSun.y)*length(uSun.xz); p=vec3(iA.x+sr.x*q.x*iA.w+sd.x*q.y*L,sq<3.5?iH0[int(sq)]:iH1[int(sq)-4],iA.z+sr.y*q.x*iA.w+sd.y*q.y*L);
+ float sq=floor(position.y*7.+.5); vec2 sd=-normalize(uSun.xz), sr=vec2(-sd.y,sd.x); float L=iA.w/max(.35,uSun.y)*length(uSun.xz); p=vec3(iA.x+sr.x*q.x*iA.w+sd.x*q.y*L,mix(sq<3.5?iH0[int(sq)]:iH1[int(sq)-4],sq<3.5?iH2[int(sq)]:iH3[int(sq)-4],q.x*1.25+.5),iA.z+sr.y*q.x*iA.w+sd.y*q.y*L);
 #else
  vec2 v=normalize(cameraPosition.xz-iA.xz); vec2 r=vec2(v.y,-v.x); float sw=iB.x>11.5?0.:sin(uTime*1.3+iA.x*.3)*.012*q.y*q.y; p=vec3(iA.x+r.x*(q.x+sw)*iA.w,iA.y+q.y*iA.w,iA.z+r.y*(q.x+sw)*iA.w);
 #endif
  float c=iB.x; vC=c; vec2 u=vec2((q.x*iB.z+.5)*.984+.008,q.y*.984+.008); vU=vec2((mod(c,4.)+u.x)/4.,1.-(floor(c/4.)+1.-u.y)/4.); vT=iB.y; vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
         fragmentShader: `precision highp float; ${LIGHT} uniform sampler2D uMap; uniform vec3 uLeaf; varying vec2 vU; varying float vT,vH,vC; varying vec3 vW; void main(){ vec4 x=texture2D(uMap,vU); vec3 t=vW-cameraPosition; float D=length(t); t/=D;
 #ifdef SH
- float k=clamp((x.a-.45)/max(fwidth(x.a),.0001)+.5,0.,1.); if(k<.05) discard; gl_FragColor=vec4(vec3(1.-.42*(1.-.85*uRain)*(1.-smoothstep(180.,320.,D))),k);
+ // the higher the branch, the softer its shadow. Coverage counts each sample once, so shadows that overlap don't add up
+ x.a=mix(x.a,texture2D(uMap,vU,1.+vH*3.).a,smoothstep(.1,.5,vH)); float w=.10+.55*vH, k=clamp((x.a-.45)/max(fwidth(x.a),w)+.5,0.,1.); k+=(fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))))-.5)*.22*step(.02,k)*step(k,.98); if(k<.12) discard; gl_FragColor=vec4(vec3(1.-.42*(1.-.85*uRain)*(1.-smoothstep(180.,320.,D))),k);
 #else
  float a=x.a; a=clamp((a-.42)/max(fwidth(a),.0001)+.5,0.,1.); if(a<.02) discard; float back=max(dot(t,uSun),0.); vec3 c=x.rgb*(vC>11.5?vec3(1.):mix(vec3(1.),uLeaf,clamp((vT-.76)*3.2,0.,1.)))*vT*(uSunCol*lamps(vW)*(.52+.30*back)*mix(.72,1.,vH)+uSky*dim(lamps(vW))*.78*mix(.55,1.,vH)); c=haze(c,t,D); gl_FragColor=vec4(c,a); ${OUT}
 #endif
@@ -1368,7 +1406,9 @@ void main(){ vec3 p; vec2 q=position.xy; if(iB.x>11.5) q.y*=.52; else if(iB.x>8.
         ['iA', q => q.slice(0, 4)],
         ['iB', q => q.slice(4, 8)],
         ['iH0', q => q[8].slice(0, 4)],
-        ['iH1', q => q[8].slice(4)],
+        ['iH1', q => q[8].slice(4, 8)],
+        ['iH2', q => q[8].slice(8, 12)],
+        ['iH3', q => q[8].slice(12)],
       ])
         gs.setAttribute(nm, new T.InstancedBufferAttribute(new Float32Array(D.flatMap(f)), 4));
       gs.instanceCount = D.length;
