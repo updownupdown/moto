@@ -1,7 +1,28 @@
 // What to hear: passes the state of the bikes around you, or around the replay camera, to the sound engine.
 import { voice } from './makes.js';
 import { G, S, world, snd } from './game.js';
-const near = [];
+const near = [],
+  gap = [30, 30];
+// how far it is to the barrier on either side
+function sides(p) {
+  const t = G.race.track,
+    i = Math.round(p.s / t.ds) % t.n;
+  gap[0] = Math.max(1, t.hw + t.rl[i] + p.d);
+  gap[1] = Math.max(1, t.hw + t.rr[i] - p.d);
+  return gap;
+}
+// under a bridge or a gantry the sound closes in for a moment
+let roof = 0;
+function over(s, v) {
+  const t = G.race.track;
+  let k = 0;
+  for (const g of t.gates || []) {
+    const d = Math.abs(s - g);
+    if (Math.min(d, t.len - d) < 5 + v * 0.05) k = 1;
+  }
+  roof += (k - roof) * 0.35;
+  return 0.25 * (Math.min(...sides(G.race.me.b.p)) < 14 ? 1 : 0) + 1.2 * roof;
+}
 
 export function sounds(dt) {
   const b = G.race.me.b,
@@ -48,7 +69,8 @@ export function sounds(dt) {
     crowd: cr,
     onboard: S.cam >= 2,
     face: [-0.55, -0.55, 0.15, 0.55][S.cam] ?? -0.55,
-    walls: b.p && Math.abs(G.race.track.runoff(b.p.s, b.p.d)) < 12 ? 0.5 : 0,
+    walls: over(b.p.s, b.vx),
+    sides: sides(b.p),
     rain: world.rainAmt,
     wet: world.wet,
     steel: G.race.spec.id !== '1000',

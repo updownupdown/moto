@@ -2,7 +2,8 @@
 // collector, where part of each pulse turns back; a tailpipe with an open end lets the rest out. The airbox breathes over the
 // rider's knees, gears whine, valves tick, and no two firings are quite alike.
 const TAU = Math.PI * 2;
-// firing order in crank degrees, which cylinders share a collector, pipe lengths in seconds one way, and the note of the airbox
+// firing order in crank degrees, which cylinders share a collector, pipe lengths in seconds one way, the note of the airbox, and what the
+// silencer and bodywork favour: three frequencies, each with its boost in decibels
 const KINDS = [
   // 0: 90 degree V4, twin pulses: a hard, uneven bark
   {
@@ -12,6 +13,7 @@ const KINDS = [
     tail: [0.00135, 0.0016],
     top: 17000,
     box: 310,
+    tone: [700, 4, 2000, 5, 4200, 4],
     gain: 1,
   },
   // 1: crossplane inline four: deep, with a beat to it
@@ -22,6 +24,7 @@ const KINDS = [
     tail: [0.0019, 0.0019],
     top: 17000,
     box: 270,
+    tone: [540, 5.5, 1450, 3.5, 3600, 3],
     gain: 1.3,
   },
   // 2: inline four firing evenly: one clean scream
@@ -32,10 +35,20 @@ const KINDS = [
     tail: [0.00125, 0.00125],
     top: 17000,
     box: 340,
+    tone: [1050, 3, 2700, 7, 5200, 6],
     gain: 1.45,
   },
   // 3: a single: one hard bark every second turn
-  { fire: [0], bank: [0], pipe: [0.0015], tail: [0.0021, 0.0021], top: 13000, box: 220, gain: 1.45 },
+  {
+    fire: [0],
+    bank: [0],
+    pipe: [0.0015],
+    tail: [0.0021, 0.0021],
+    top: 13000,
+    box: 220,
+    tone: [620, 4, 1900, 5, 4200, 5],
+    gain: 1.45,
+  },
   // 4: a triple firing evenly: a hollow howl
   {
     fire: [0, 240, 480],
@@ -44,6 +57,7 @@ const KINDS = [
     tail: [0.0018, 0.0018],
     top: 13800,
     box: 255,
+    tone: [760, 3, 2100, 5, 4200, 5],
     gain: 1.3,
   },
   // 5: a V4 that fires in two close pairs: a loping thud that hardens into a rasp
@@ -54,6 +68,7 @@ const KINDS = [
     tail: [0.0015, 0.00155],
     top: 17000,
     box: 290,
+    tone: [600, 5, 1750, 6.5, 3900, 3],
     gain: 1.1,
   },
   // 6: a V4 with its firings spread wide: smoother, with a growl under it
@@ -64,6 +79,7 @@ const KINDS = [
     tail: [0.00142, 0.0017],
     top: 17000,
     box: 325,
+    tone: [860, 4, 2350, 4, 4600, 5.5],
     gain: 1.2,
   },
 ];
@@ -117,8 +133,6 @@ export class EngineCore {
     this.sway = Math.random() * 6;
     this.lvl = 0;
     // one tone control and one last filter for each ear
-    const eq = () => [this.peak(750, 0.7, 3), this.peak(2100, 0.8, 5), this.peak(4200, 0.9, 5)];
-    this.eq = [eq(), eq()];
     this.hx = [0, 0];
     this.lp = [0, 0];
     this.wide = 0;
@@ -135,6 +149,9 @@ export class EngineCore {
     this.two = K.bank.includes(1);
     this.share = [0, 1].map(b => 2 / (K.bank.filter(q => q === b).length + 1));
     this.bw = (TAU * K.box) / this.sr;
+    const [f1, g1, f2, g2, f3, g3] = K.tone,
+      eq = () => [this.peak(f1, 0.8, g1), this.peak(f2, 0.9, g2), this.peak(f3, 0.9, g3)];
+    this.eq = [eq(), eq()];
   }
   peak(f, q, g) {
     const A = 10 ** (g / 40),

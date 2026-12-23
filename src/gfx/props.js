@@ -838,7 +838,9 @@ export function buildProps(track, theme, land, tex) {
     }
   }
   // --- start gantry and advertising bridges
+  t.gates = []; // where something spans the road, for the sound of riding under it
   const gantry = (s, h, txt, light) => {
+    t.gates.push(t.wrap(s));
     const i = Math.round(t.wrap(s) / t.ds) % t.n,
       b = ch(i),
       w = Math.min(lim(i, -1), lim(i, 1)) + 1.2,

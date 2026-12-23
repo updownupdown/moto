@@ -61,19 +61,28 @@ export class Sound {
     this.eng.connect(this.engLP);
     this.engLP.connect(this.engG);
     this.engG.connect(this.bus);
-    this.echo = c.createDelay(0.5);
-    this.echo.delayTime.value = 0.11;
-    const eg = c.createGain();
-    eg.gain.value = 0.13;
-    const ef = c.createBiquadFilter();
-    ef.type = 'bandpass';
-    ef.frequency.value = 900;
-    ef.Q.value = 0.5;
-    this.engG.connect(this.echo);
-    this.echo.connect(ef);
-    ef.connect(eg);
-    eg.connect(this.bus);
-    this.echoG = eg;
+    // The barriers on either side throw the sound back. The nearer the wall, the sooner and the louder: a pit wall answers at once,
+    // a far one like a second bike.
+    this.side = [-0.8, 0.8].map(pan => {
+      const d = c.createDelay(0.5),
+        f = c.createBiquadFilter(),
+        g = c.createGain(),
+        p = c.createStereoPanner?.();
+      d.delayTime.value = 0.1;
+      f.type = 'bandpass';
+      f.frequency.value = 1500;
+      f.Q.value = 0.35;
+      g.gain.value = 0;
+      this.engG.connect(d);
+      d.connect(f);
+      f.connect(g);
+      if (p) {
+        p.pan.value = pan;
+        g.connect(p);
+      }
+      (p || g).connect(this.bus);
+      return { d, g };
+    });
     // open-air reverb: a few hard slaps off barriers and stands, then a soft dark tail
     {
       const sr = c.sampleRate,
@@ -250,7 +259,11 @@ export class Sound {
     S(this.rideG.gain, 1, 0.05);
     S(this.engG.gain, env.engine === false ? 0 : env.onboard ? 0.8 : 0.7);
     S(this.engLP.frequency, env.onboard ? 7000 : 13000);
-    S(this.echoG.gain, 0.05 + 0.2 * (env.walls || 0), 0.2);
+    (env.sides || [30, 30]).forEach((d, i) => {
+      const q = this.side[i];
+      S(q.d.delayTime, clamp((2 * d) / 340, 0.006, 0.4), 0.12);
+      S(q.g.gain, clamp(1.9 / (3 + d * 0.55), 0.02, 0.42) * (env.engine === false ? 0 : 1), 0.08);
+    });
     S(this.verbIn.gain, (env.onboard ? 0.07 : 0.11) + 0.1 * (env.walls || 0) + 0.12 * Math.min(1, env.crowd || 0), 0.25);
     this.crowdLfo += 0.016;
     this.joy = Math.max(0, (this.joy || 0) - 0.0028);
