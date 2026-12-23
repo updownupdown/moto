@@ -20,6 +20,7 @@ const KEY = 'moto.v1',
       weather: 'dry',
       gears: 'auto',
       fps: false,
+      gauge: true, // bars that show gas, brake and lean
       aBrake: 'auto',
       aSteer: 'auto',
       quali: true,

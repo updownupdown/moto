@@ -20,9 +20,9 @@ export class Hud {
     this.el = el;
     el.innerHTML = `<div class="edge"></div><div class="tl"><div class="pos num"></div><div class="lapbox"><div class="k">Lap</div><div class="v num lapn"></div></div><div class="gapbox"><div class="k gk"></div><div class="v num gv"></div></div><div class="gapbox b2"><div class="k gk2"></div><div class="v num gv2"></div></div></div>
 <div class="tc"><div class="lt num"></div><div class="dl num"></div></div><canvas id="map" width="208" height="168"></canvas>
-<svg class="lean" width="150" height="26" viewBox="0 0 150 26"><path d="M8 5Q75 34 142 5" fill="none" stroke="rgba(243,241,236,.28)" stroke-width="2.5" stroke-linecap="round"/><circle r="5" fill="#f3f1ec"/></svg>
-<div class="bc"><div class="rev"><i></i></div><div class="gr num"></div><div class="sp num"></div><div class="un"></div><div class="tow">Slipstream</div><div class="tyres"><i><b></b></i><i><b></b></i></div></div>
-<div class="pad st"><div class="tr" style="left:-66px;top:-3px;width:132px;height:6px"></div><div class="kn"></div></div><div class="pad gb"><div class="tr" style="top:-58px;left:-3px;height:116px;width:6px"></div><div class="kn"></div></div>
+<svg class="lean" width="150" height="26" viewBox="0 0 150 26"><path d="M8 5Q75 34 142 5" fill="none" stroke="rgba(243,241,236,.28)" stroke-width="2.5" stroke-linecap="round"/><path class="ask" d="M0 -8V8" stroke="#f3f1ec" stroke-width="2.5" stroke-linecap="round"/><circle r="5" fill="#f3f1ec"/></svg>
+<div class="bc"><div class="rev"><i></i></div><div class="gr num"></div><div class="sp num"></div><div class="un"></div><div class="ped"><i class="k"><b></b><s></s></i><i class="g"><b></b><s></s></i></div><div class="tow">Slipstream</div><div class="tyres"><i><b></b></i><i><b></b></i></div></div>
+<div class="pad st"><div class="ga"><i></i><b></b><u></u></div><div class="kn"></div></div><div class="pad gb"><div class="ga"><i></i><b></b><u></u></div><div class="kn"></div></div>
 <div class="fps num"></div><div class="lights off"><i></i><i></i><i></i><i></i><i></i></div><div class="side l"></div><div class="side r"></div><div class="flag"></div><div class="note"></div>
 <div class="coach off"><div><svg viewBox="0 0 92 40" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"><circle cx="46" cy="20" r="11"/><path d="M27 20H7m6-6-6 6 6 6M65 20h20m-6-6 6 6-6 6"/></svg>Slide your left thumb to lean into corners</div><div><svg viewBox="0 0 92 92" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" style="width:70px"><circle cx="46" cy="46" r="11"/><path d="M46 27V7m-6 6 6-6 6 6M46 65v20m-6-6 6 6 6-6"/></svg>Slide your right thumb up for gas, down to brake</div></div><div class="fade"></div>`;
     this.pauseB = $(`<button id="pauseb" class="ic" aria-label="Pause">${ICON.pause}</button>`);
@@ -72,6 +72,9 @@ export class Hud {
       coach: q('.coach'),
       fade: q('.fade'),
       leanD: q('.lean circle'),
+      leanQ: q('.lean .ask'),
+      ped: q('.ped'),
+      pedE: [...el.querySelectorAll('.ped b, .ped s')], // brake: given, asked; gas: given, asked
       st: q('.pad.st'),
       gb: q('.pad.gb'),
       map: q('#map'),
@@ -94,7 +97,7 @@ export class Hud {
   show(v) {
     this.el.hidden = !v;
   }
-  begin(race) {
+  begin(race, input) {
     this.race = race;
     this.tip = null;
     this.t = {};
@@ -103,6 +106,11 @@ export class Hud {
     this.shoe(this.ty, race.dot(race.me));
     this.shoe(this.gk, 0);
     this.shoe(this.gk2, 0);
+    // the gauge beside the right thumb stands on the side nearer the middle, where the hand doesn't cover it
+    this.gb.classList.toggle('flip', !!store.set.swap);
+    this.el.classList.toggle('bare', !store.set.gauge);
+    this.el.style.setProperty('--tx', `${input.travel.x}px`);
+    this.el.style.setProperty('--ty', `${input.travel.y}px`);
     this.shifters.hidden = store.set.gears !== 'manual';
     this.shifters.classList.toggle('l', !store.set.swap);
     this.pos.style.display = race.mode === 'race' ? '' : 'none';
@@ -116,6 +124,64 @@ export class Hud {
     this.offer(0);
     this.setLights(race.mode === 'race' && !race.intro ? 0 : -1);
     this.say('', '');
+  }
+  // What the thumbs ask for, and what the bike makes of it. Green is gas, red is brake, amber is grip running out, and blue is
+  // help: electronics holding gas or brake back, or a hand on the steering.
+  controls(dt, race, input, b) {
+    const o = input.o || {},
+      go = race.phase !== 'grid',
+      down = !!b.crashed,
+      k = Math.min(1, dt * 18),
+      s = this.sm || (this.sm = [0, 0, 0, 0]);
+    const ask = [o.brk || 0, o.thr || 0],
+      give = down
+        ? [0, 0]
+        : [go ? b.brk * (1 - 0.95 * (b.eases || 0)) : ask[0], b.brk > 0.05 ? 0 : b.thr * (1 - (go ? b.tcCut || 0 : 0))];
+    for (let i = 0; i < 2; i++) {
+      s[i] += (give[i] - s[i]) * k;
+      const e = this.pedE[i * 2],
+        m = this.pedE[i * 2 + 1],
+        held = ask[i] - s[i] > 0.14 && !down ? 1 : s[i] - ask[i] > 0.14 && race.helping && !i ? 1 : 0;
+      e.style.transform = `scaleY(${Math.max(0, Math.min(1, s[i])).toFixed(3)})`;
+      m.style.transform = `translateY(${(-ask[i] * 44).toFixed(1)}px)`;
+      m.style.opacity = ask[i] > 0.02 ? 1 : 0;
+      if (this.t['hd' + i] !== held) {
+        this.t['hd' + i] = held;
+        e.parentNode.classList.toggle('held', !!held);
+      }
+    }
+    // beside the thumbs: a bar from the middle to where the thumb is
+    if (input.R) {
+      const [f, m] = this.gb.firstChild.children,
+        g = ask[1] > 0 ? ask[1] : -ask[0],
+        d = ask[1] > 0 ? s[1] : -s[0];
+      f.style.transform = `scaleY(${(-g).toFixed(3)})`;
+      m.style.transform = `scaleY(${(-d).toFixed(3)})`;
+      const c = g < 0 ? 'k' : 'g';
+      if (this.t.gc !== c) {
+        this.t.gc = c;
+        this.gb.dataset.c = c;
+      }
+    }
+    const lm = 1.12,
+      want = Math.max(-1, Math.min(1, b.phiT / lm));
+    if (input.L) {
+      const [f, m] = this.st.firstChild.children;
+      f.style.transform = `scaleX(${(o.steer || 0).toFixed(3)})`;
+      m.style.transform = `translateX(calc(var(--tx) * ${Math.max(-1, Math.min(1, b.phi / Math.max(0.3, b.most || lm))).toFixed(3)}))`;
+    }
+    const u = (75 + want * 67 - 8) / 134,
+      y = 5 * (1 - u) ** 2 + 34 * 2 * u * (1 - u) + 5 * u * u;
+    this.leanQ.setAttribute(
+      'transform',
+      `translate(${(75 + want * 67).toFixed(1)} ${y.toFixed(1)}) rotate(${(-want * 21).toFixed(1)})`,
+    );
+    const nudge = !down && go && (b.nudge || 0) > 0.12;
+    if (nudge !== this.t.ng) {
+      this.t.ng = nudge;
+      this.leanQ.setAttribute('stroke', nudge ? '#6db8ff' : '#f3f1ec');
+      this.st.classList.toggle('held', nudge);
+    }
   }
   mark(tip) {
     this.tip = tip ? this.race.track.at(tip.s, 0, {}) : null;
@@ -194,7 +260,8 @@ export class Hud {
       u = (x - 8) / 134;
     this.leanD.setAttribute('cx', x.toFixed(1));
     this.leanD.setAttribute('cy', (5 * (1 - u) ** 2 + 34 * 2 * u * (1 - u) + 5 * u * u).toFixed(1));
-    const lc = b.usedF > 0.97 || b.usedR > 1.05 ? '#ff5436' : b.usedF > 0.85 || b.usedR > 0.9 ? '#f4b740' : '#f3f1ec';
+    this.controls(dt, race, input, b);
+    const lc = b.usedF > 0.85 || b.usedR > 0.9 ? '#f4b740' : '#f3f1ec';
     if (lc !== this.t.lc) {
       this.t.lc = lc;
       this.leanD.setAttribute('fill', lc);

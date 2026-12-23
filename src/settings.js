@@ -57,6 +57,17 @@ export function settings() {
     ]),
   );
   add(
+    'Gas and brake bars',
+    seg(
+      'gauge',
+      [
+        [true, 'On'],
+        [false, 'Off'],
+      ],
+      () => hud.el.classList.toggle('bare', !S.gauge),
+    ),
+  );
+  add(
     'Braking line',
     seg(
       'line',

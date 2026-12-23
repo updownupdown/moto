@@ -25,6 +25,9 @@
   --hot: #ff5436;
   --good: #43c98b;
   --warn: #f4b740;
+  --gas: #7ed069;
+  --brk: #ff4334;
+  --aid: #6db8ff;
   --sl: env(safe-area-inset-left, 0px);
   --sr: env(safe-area-inset-right, 0px);
   --sb: env(safe-area-inset-bottom, 0px);
@@ -936,7 +939,7 @@ input[type='range'] {
 }
 .tow {
   position: absolute;
-  left: calc(100% + 12px);
+  left: calc(100% + 50px);
   bottom: 2px;
   font-size: 15px;
   color: var(--good);
@@ -1226,11 +1229,6 @@ input[type='range'] {
 .pad.on {
   opacity: 0.85;
 }
-.pad .tr {
-  position: absolute;
-  background: rgba(243, 241, 236, 0.16);
-  border-radius: 99px;
-}
 .pad .kn {
   position: absolute;
   width: 34px;
@@ -1243,17 +1241,139 @@ input[type='range'] {
     box-shadow 0.12s,
     border-color 0.12s;
 }
+/* a gauge next to each thumb, clear of the hand: beside the right one, above the left */
+.pad .ga {
+  position: absolute;
+  background: rgba(8, 9, 11, 0.46);
+  box-shadow: 0 0 0 1px rgba(243, 241, 236, 0.28);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.pad.gb .ga {
+  left: -72px;
+  top: calc(var(--ty) * -1);
+  width: 11px;
+  height: calc(var(--ty) * 2);
+}
+.pad.gb.flip .ga {
+  left: 61px;
+}
+.pad.st .ga {
+  left: calc(var(--tx) * -1);
+  top: -70px;
+  width: calc(var(--tx) * 2);
+  height: 9px;
+}
+.pad .ga i,
+.pad .ga b,
+.pad .ga u {
+  position: absolute;
+}
+.pad.gb .ga i,
+.pad.gb .ga b {
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 50%;
+  transform-origin: 0 0;
+  background: var(--gas);
+}
+.pad.gb[data-c='k'] .ga i,
+.pad.gb[data-c='k'] .ga b {
+  background: var(--brk);
+}
+.pad .ga i {
+  opacity: 0.42;
+}
+.pad.gb .ga u {
+  left: 0;
+  right: 0;
+  top: calc(50% - 1px);
+  height: 2px;
+  background: var(--ink);
+}
+.pad.st .ga i {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 50%;
+  transform-origin: 0 0;
+  background: var(--ink);
+}
+.pad.st.held .ga i {
+  background: var(--aid);
+  opacity: 0.7;
+}
+.pad.st .ga b {
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 2px);
+  width: 4px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+.pad.st .ga u {
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 0.5px);
+  width: 1px;
+  background: rgba(243, 241, 236, 0.5);
+}
+.bare .pad .ga,
+.bare .ped,
+.bare .lean .ask {
+  display: none;
+}
+/* how much grip is left shows as a ring round the thumb: a thin one near the limit, a thick one past it */
 .pad.near .kn {
-  border-color: #f4b740;
+  border-color: var(--warn);
   box-shadow:
-    0 0 0 24px rgba(244, 183, 64, 0.1),
-    0 0 0 26px rgba(244, 183, 64, 0.6);
+    0 0 0 22px rgba(244, 183, 64, 0.08),
+    0 0 0 24px rgba(244, 183, 64, 0.65);
 }
 .pad.over .kn {
-  border-color: #ff5436;
+  border-color: var(--warn);
   box-shadow:
-    0 0 0 26px rgba(255, 84, 54, 0.22),
-    0 0 0 30px rgba(255, 84, 54, 0.9);
+    0 0 0 22px rgba(244, 183, 64, 0.22),
+    0 0 0 29px rgba(244, 183, 64, 0.95);
+}
+/* brake and gas beside the speed. The bar is what the bike gets, the notch what the thumb asks for */
+.ped {
+  position: absolute;
+  left: calc(100% + 14px);
+  bottom: 3px;
+  display: flex;
+  gap: 5px;
+}
+.ped i {
+  position: relative;
+  width: 9px;
+  height: 48px;
+  border-radius: 4px;
+  background: rgba(8, 9, 11, 0.5);
+  box-shadow: 0 0 0 1px rgba(243, 241, 236, 0.3);
+  overflow: hidden;
+}
+.ped b {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 100%;
+  background: var(--gas);
+}
+.ped .k b {
+  background: var(--brk);
+}
+.ped s {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: var(--ink);
+}
+.ped .held {
+  box-shadow: 0 0 0 2px var(--aid);
+  overflow: hidden;
 }
 .coach {
   position: absolute;

@@ -108,7 +108,7 @@ export async function start(intro = 0) {
     G.slow = 1;
     G.falls = 0;
     hud.show(true);
-    hud.begin(G.race);
+    hud.begin(G.race, input);
     if (gh?.medal) hud.say('', `The ${MEDALS[gh.medal].toLowerCase()} ghost laps in ${fmt(gh.t, 2)}`, 4);
     if (D) hud.say(D.name, D.about, G.race.lightAt ? G.race.lightAt - 0.3 : 3.2);
     if (sea && !quali && !G.race.gamble)

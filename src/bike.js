@@ -308,6 +308,8 @@ export class Bike {
       );
     // tyres can't brake hard and corner hard at once: a forgiving bike gives up some lean by itself, and more once the tail is out
     if (A.corner) lm -= A.corner * (0.15 * this.brk + 0.3 * clamp((abs(this.vy) / v - 0.11) * 5, 0, 1));
+    this.most = lm;
+    this.nudge = 0;
     let want = inp.lean !== undefined ? clamp(inp.lean, -lm, lm) : clamp(inp.steer, -1, 1) * lm;
     if (A.steer > 0 && inp.lean === undefined) {
       const near = clamp(1.6 - (abs(this.p.d) / this.t.hw) * 0.6, 0, 1),
@@ -318,6 +320,7 @@ export class Bike {
         const T = 0.85,
           run = v * sin(this.hrel + atan2(this.vy, v)),
           then = this.p.d + run * T + 0.5 * (G * tan(want) - v * v * this.t.lerp(this.t.k, this.p.s + v * T * 0.5)) * T * T;
+        this.nudge = A.guard * clamp((abs(then) - this.t.hw + 0.9) / 1.8, 0, 1) * min(1, abs(as - want) * 6);
         want += (as - want) * A.guard * clamp((abs(then) - this.t.hw + 0.9) / 1.8, 0, 1);
       }
     }
