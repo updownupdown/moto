@@ -3,15 +3,15 @@ import { U, LIGHT, OUT, lin, fbm2 } from './common.js';
 // the last hour of daylight: low warm sun, long shadows, cooler shade
 const dusk = th => ({
   ...th,
-  sun: [th.sun[0], 13],
-  sunCol: '#ffc792',
-  sunI: 2.9,
-  sky: '#a3b6dc',
-  skyI: 0.9,
-  zen: '#3c68ae',
-  hor: '#ead0b4',
-  fogC: '#cbbfb8',
-  fogS: '#ffc98c',
+  sun: [th.sun[0], 12],
+  sunCol: '#ffcb94',
+  sunI: 3.7,
+  sky: '#9db4e0',
+  skyI: 0.92,
+  zen: '#3566aa',
+  hor: '#efcfa8',
+  fogC: '#cfbcac',
+  fogS: '#ffb56e',
   cloud: Math.min(0.5, th.cloud),
   fog: th.fog * 1.25,
   dusk: 1,
@@ -79,7 +79,7 @@ void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); float away=(1.-uTint.z)*
   vec2 uv=d.xz/(d.y+.16); vec4 n1=texture2D(uNoi,uv*.075+uTime*.00035), n2=texture2D(uNoi,uv*.21-uTime*.0005), n3=texture2D(uNoi,uv*.55+.2);
   float den=n1.r*.62+n2.g*.28+n3.g*.10; float cl=smoothstep(1.-uCloud*.92-.12,1.-uCloud*.92+.20,den+.12)*smoothstep(.015,.16,d.y);
   float th=smoothstep(.45,.95,den); vec3 lit=uNight>.5?uHor*1.6:mix(uSunCol*.30+uSky*.45,uSky*.55+uFogCol*.18,th*.8)+uSunCol*pow(sd,5.)*.12;
-  c=mix(c,lit,cl*.86); if(uNight<.5) c+=uSunCol*smoothstep(.99955,.99985,sd)*6.*(1.-cl*.96);
+  c=mix(c,lit,cl*.86); if(uNight<.5) c+=uSunCol*smoothstep(.99955,.99985,sd)*6.*(1.-cl*.96)+uFogSun*(1.-uTint.z)*(pow(sd,900.)*2.2+pow(sd,20.)*.24)*(1.-cl*.6);
   else { vec3 g=d*190.; vec3 id=floor(g); float h3=fract(sin(dot(id,vec3(12.9,78.2,37.7)))*43758.5); float r=length(fract(g)-.5); c+=vec3(.75,.85,1.)*step(.9962,h3)*(1.-smoothstep(.0,.34,r))*.8*smoothstep(.12,.6,d.y)*(1.-cl); c+=vec3(.10,.085,.07)*exp(-h*7.); }
   c=mix(c,vec3(dot(c,vec3(.33)))*.62,uRain*.75);
   gl_FragColor=vec4(c,1.); ${OUT} }`,
@@ -88,6 +88,24 @@ void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); float away=(1.-uTint.z)*
   m.frustumCulled = false;
   m.renderOrder = 50;
   g.add(m);
+  if (!th.night) {
+    // glare: light from the sun spills over whatever stands in front of it
+    const m = new T.Mesh(
+      new T.PlaneGeometry(2, 2),
+      new T.ShaderMaterial({
+        uniforms: U,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+        blending: 2,
+        vertexShader: `uniform vec3 uSun; varying vec2 v; void main(){ v=position.xy; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*uSun*100.,1.); p.xyz/=max(p.w,1e-3); float a=projectionMatrix[1][1]/projectionMatrix[0][0]; gl_Position=p.w>0.?vec4(p.xy+position.xy*vec2(1./a,1.)*.95,0.,1.):vec4(9.,9.,9.,1.); }`,
+        fragmentShader: `precision highp float; ${LIGHT} uniform vec3 uTint; uniform float uCloud; varying vec2 v; void main(){ float r=length(v); if(r>1.) discard; float k=(1.-r)*(1.-r); gl_FragColor=vec4(uFogSun*(k*.10+k*k*k*k*.22)*(.35+2.6*(1.-uTint.z))*(1.-uRain)*(1.-uCloud*.5),1.); ${OUT.replace('#include <tonemapping_fragment>', '')} }`,
+      }),
+    );
+    m.frustumCulled = false;
+    m.renderOrder = 95;
+    g.add(m);
+  }
   if (th.night) {
     // a lit city on the horizon
     const p = [],
