@@ -31,7 +31,17 @@ export class Sound {
     this.master = c.createGain();
     this.master.gain.value = 0;
     this.bus = c.createGain();
-    this.bus.connect(comp);
+    // a phone can't play the lowest notes, and they would only push everything else down
+    const cutLow = c.createBiquadFilter(),
+      shelf = c.createBiquadFilter();
+    cutLow.type = 'highpass';
+    cutLow.frequency.value = 55;
+    shelf.type = 'lowshelf';
+    shelf.frequency.value = 170;
+    shelf.gain.value = -3.5;
+    this.bus.connect(cutLow);
+    cutLow.connect(shelf);
+    shelf.connect(comp);
     const lim = c.createDynamicsCompressor();
     lim.threshold.value = -5;
     lim.knee.value = 2;
@@ -132,6 +142,62 @@ export class Sound {
       } else g.connect(this.bus);
       this.riv.push({ e, g, p, f, id: -1 });
     }
+    // The rest of the field: one engine heard as many, by way of copies that drift in pitch and time
+    {
+      const e = this.engine(true),
+        g = c.createGain(),
+        f = c.createBiquadFilter(),
+        p = c.createStereoPanner?.();
+      g.gain.value = 0;
+      f.type = 'lowpass';
+      f.frequency.value = 3800;
+      [0.011, 0.019, 0.031, 0.047].forEach((d, i) => {
+        const l = c.createDelay(0.12),
+          o = c.createOscillator(),
+          m = c.createGain();
+        l.delayTime.value = d;
+        o.frequency.value = [0.61, 0.43, 0.83, 0.29][i];
+        m.gain.value = [0.0042, 0.0068, 0.0051, 0.0093][i]; // a moving delay bends the pitch
+        o.connect(m);
+        m.connect(l.delayTime);
+        o.start();
+        e.connect(l);
+        l.connect(f);
+      });
+      f.connect(g);
+      if (p) g.connect(p);
+      (p || g).connect(this.bus);
+      (p || g).connect(this.verbIn);
+      this.pack = { e, g, p };
+    }
+    // a fall: fairings, levers and pegs, each ringing for a moment, and more of them as the bike tumbles
+    {
+      const sr = c.sampleRate,
+        n = (sr * 1.5) | 0,
+        d = (this.crunch = c.createBuffer(2, n, sr));
+      for (let ch = 0; ch < 2; ch++) {
+        const o = d.getChannelData(ch);
+        for (const [at, k] of [
+          [0, 1],
+          [0.045, 0.6],
+          [0.13, 0.75],
+          [0.31, 0.5],
+          [0.56, 0.42],
+          [0.78, 0.2],
+          [1.02, 0.24],
+        ])
+          for (let m = 0; m < 9; m++) {
+            const f = 180 * 1.62 ** (m * 0.72 + Math.random()),
+              a = (k * (0.5 + Math.random())) / (1 + m * 0.35),
+              q = 26 + f * 0.022,
+              s0 = ((at + Math.random() * 0.012) * sr) | 0;
+            for (let i = s0; i < Math.min(n, s0 + sr * 0.22); i++) {
+              const t = (i - s0) / sr;
+              o[i] += a * 0.2 * Math.exp(-t * q) * (Math.sin(t * f * 6.283) + (Math.random() * 2 - 1) * Math.exp(-t * 160) * 1.6);
+            }
+          }
+      }
+    }
     this.ok = true;
     this.setVolume(this.vol);
     if (!ctx && c.state !== 'running') c.resume();
@@ -169,7 +235,7 @@ export class Sound {
     p ? this.ctx.suspend() : this.ctx.resume();
   }
   set(par, v, t = 0.03) {
-    par.setTargetAtTime(v, this.ctx.currentTime, t);
+    if (Number.isFinite(v)) par.setTargetAtTime(v, this.ctx.currentTime, t);
   }
   // b: player's bike; env: {rivals:[{dx,dz,vr,rpm,thr,id}], crowd, onboard, rain}
   update(b, env) {
@@ -192,10 +258,14 @@ export class Sound {
     S(this.crowd.g.gain, near * (0.24 + 0.08 * Math.sin(this.crowdLfo * 1.7) + this.joy * 0.5), 0.3);
     S(this.crowd.b.frequency, 640 + this.joy * 420, 0.4);
     if (near > 0.35 && Math.random() < 0.0022 + this.joy * 0.012) this.horn(near);
-    const R = env.rivals || [];
-    for (let i = 0; i < 3; i++) {
-      const q = this.riv[i],
-        r = R[i];
+    // The three nearest get a voice each, and keep it for as long as they stay near, or every pass would swap one engine for another.
+    const R = (env.rivals || []).slice(0, 3),
+      free = this.riv.filter(q => !R.some(r => r.id === q.id)),
+      mine = new Map();
+    for (const r of R) mine.set(this.riv.find(q => q.id === r.id) || free.shift(), r);
+    for (const q of this.riv) {
+      const r = mine.get(q);
+      q.id = r ? r.id : -1;
       if (!r) {
         S(q.g.gain, 0);
         continue;
@@ -210,17 +280,39 @@ export class Sound {
         r.kind || 0,
         r.face || 0,
         r.blip || 0,
+        r.v || 0,
+        r.brk || 0,
       ]);
       // pipes point backwards, so a bike gets louder the moment it has gone by
       const face = r.face || 0;
-      S(q.g.gain, clamp((1.9 / (2.6 + d * 0.42) - 0.035) * (1 - 0.3 * face) * (env.engine === false ? 1.8 : 1), 0, 1), 0.04);
+      const far = clamp(1 - d / (env.engine === false ? 225 : 132), 0, 1) ** 0.7;
+      S(q.g.gain, clamp((1.9 / (2.6 + d * 0.42)) * far * (1 - 0.3 * face) * (env.engine === false ? 1.8 : 1), 0, 1), 0.04);
       S(q.f.frequency, clamp((9000 - d * 55) * (1 - 0.25 * face), 1200, 10000), 0.1);
       if (q.p) S(q.p.pan, clamp(r.dx / (d + 3), -0.85, 0.85), 0.05);
+    }
+    // everyone else is one crowd of engines behind them
+    {
+      const L = (env.rivals || []).slice(3),
+        q = this.pack;
+      let k = 0,
+        x = 0,
+        rpm = 0,
+        thr = 0;
+      for (const r of L) {
+        const g = 1 / (4 + r.d * 0.5);
+        k += g;
+        x += g * clamp(r.dx / (r.d + 3), -1, 1);
+        rpm += g * r.rpm;
+        thr += g * r.thr;
+      }
+      if (k > 0) q.e.port.postMessage([rpm / k, thr / k, 0, 300, 1, L[0].kind || 0, -0.3]);
+      S(q.g.gain, Math.min(0.5, k * 0.75) * (env.engine === false ? 1.5 : 1), 0.12);
+      if (q.p && k > 0) S(q.p.pan, clamp(x / k, -0.7, 0.7), 0.2);
     }
   }
   quiet() {
     if (!this.ok) return;
-    for (const n of [this.engG, this.rideG, this.crowd.g, ...this.riv.map(r => r.g)]) this.set(n.gain, 0, 0.08);
+    for (const n of [this.engG, this.rideG, this.crowd.g, this.pack.g, ...this.riv.map(r => r.g)]) this.set(n.gain, 0, 0.08);
   }
   // the crowd reacts: a win, a podium, a crash in front of the stands
   cheer(k = 1) {
@@ -293,6 +385,19 @@ export class Sound {
     h.connect(this.bus);
     s.start(t, Math.random());
     s.stop(t + 0.25);
+  }
+  crash(k = 1) {
+    if (!this.ok) return;
+    const c = this.ctx,
+      s = c.createBufferSource(),
+      g = c.createGain();
+    s.buffer = this.crunch;
+    s.playbackRate.value = 0.9 + Math.random() * 0.25;
+    g.gain.value = 0.8 * k;
+    s.connect(g);
+    g.connect(this.bus);
+    g.connect(this.verbIn);
+    s.start();
   }
   // a soft rush of air for the picture running backwards
   rush(d = 0.95) {

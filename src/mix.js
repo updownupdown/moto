@@ -16,6 +16,9 @@ export function sounds(dt) {
       if (d < 130)
         near.push({
           d,
+          id: G.race.riders.indexOf(r),
+          v: r.b.vx,
+          brk: r.b.brk,
           dx: -x * s + z * c,
           dz: x * c + z * s,
           vr:
@@ -90,6 +93,9 @@ export function repSounds(d) {
       const g = drop(r);
       near.push({
         d: q,
+        id: G.rep.riders.indexOf(r),
+        v: r.b.vx,
+        brk: r.b.brk,
         dx: -x * s + z * c,
         dz: x * c + z * s,
         vr: q > 0.5 ? ((r.b.vx * Math.cos(r.b.psi) - cx) * x + (r.b.vx * Math.sin(r.b.psi) - cz) * z) / q : 0,

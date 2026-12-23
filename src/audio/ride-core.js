@@ -100,6 +100,7 @@ export class RideCore {
     this.grass = B(900, 0.5);
     this.body = [B(870, 4), B(2140, 7), B(3720, 9)];
     this.spray = B(4200, 0.5);
+    this.tap = [B(1700, 5), B(3400, 6)];
     this.knock = this.clack = 0;
     this.was = 0;
   }
@@ -157,14 +158,15 @@ export class RideCore {
     const g = clamp(1 + (this.gst[0] * 4.5 + this.gst[1] * 2.6 + this.gst[2] * 1.2) * (0.35 + 0.65 * p.up + p.gust), 0.15, 2.4),
       near = 1 + 0.7 * p.onboard;
     this.gLow = w * w * (0.45 + 0.75 * p.up + p.gust) * g * near;
-    this.gMid = w * w * (0.4 + 0.3 * p.up) * (0.55 + 0.45 * g) * near;
-    this.gTop = w * w * w * (0.16 + 0.1 * p.up) * near;
+    this.gMid = w * w * (0.85 + 0.25 * p.up) * (0.55 + 0.45 * g) * near;
+    this.gTop = w * w * w * (0.42 + 0.12 * p.up) * near;
     for (const a of this.air) {
       a.mid.tune(300 + 620 * w * (0.85 + 0.15 * g));
       a.low.tune(70 + 60 * w);
     }
-    this.gRoad = roll * (0.1 * w + 0.03) * (1 + 0.6 * p.wet);
+    this.gRoad = roll * (0.2 * w + 0.04) * (1 + 0.6 * p.wet);
     this.gSpray = roll * p.wet * w * 0.6 + p.rain * 0.05;
+    this.drops = p.rain * (0.35 + 0.65 * p.onboard);
     const s = t.surf | 0;
     this.kerb = s === 1 && v > 3 && !(t.fall > 0.5) ? 1 : 0;
     this.stones = s === 4 ? clamp(v / 22, 0, 1) : 0;
@@ -265,6 +267,11 @@ export class RideCore {
         mid += this.clack * (this.rattle[1].run(nz * 2.4) * 0.35 + nz * 0.05);
         this.clack *= 0.9978;
       }
+      // --- rain on the helmet and the screen: single drops, each with a tap of its own
+      if (this.drops > 0.02) {
+        const x = Math.abs(n2) > 1 - 0.0011 * this.drops ? n2 * 22 * Math.abs(nz) : 0;
+        mid += (this.tap[0].run(x) + this.tap[1].run(x * nz)) * 0.5;
+      }
       // --- air and road, different in each ear
       const A = this.air;
       for (let q = 0; q < 2; q++) {
@@ -276,6 +283,47 @@ export class RideCore {
           z = y + mid + low;
         (q ? R : L)[i] = z * 0.5;
       }
+    }
+  }
+}
+
+// What a bike other than yours drags past besides its engine: torn air, humming tyres, and the howl of its brakes.
+export class PassCore {
+  constructor(sr) {
+    this.sr = sr;
+    this.v = this.tv = this.brk = this.tbrk = this.turn = this.slur = 0;
+    this.s = (Math.random() * 1e9) | 1;
+    this.air = new Band(sr, 900, 0.6);
+    this.tyre = new Band(sr, 1500, 1.1);
+    this.howl = new Band(sr, 700, 5);
+    this.disc = new Band(sr, 2400, 1.4);
+  }
+  render(out, n, pitch = 1) {
+    const e = 1 - Math.exp(-n / (this.sr * 0.03));
+    this.v += (this.tv - this.v) * e;
+    this.brk += (this.tbrk - this.brk) * e;
+    const w = clamp(this.v / 90, 0, 1.1),
+      rot = (this.v / 1.9) * pitch,
+      q = this.brk * Math.sqrt(w);
+    if (w < 0.03) return;
+    this.air.tune(500 + 900 * w * pitch);
+    this.howl.tune(clamp(rot * 24, 80, 2200));
+    for (let i = 0; i < n; i++) {
+      let s = this.s;
+      s ^= s << 13;
+      s ^= s >>> 17;
+      s ^= s << 5;
+      this.s = s;
+      const nz = s / 2147483648;
+      let y = this.air.run(nz) * w * w * 0.34 + this.tyre.run(nz) * w * 0.12;
+      if (q > 0.02) {
+        this.turn += rot / this.sr;
+        this.turn -= this.turn | 0;
+        this.slur += nz * 0.3 - this.slur * 0.0016;
+        const h = Math.sin(this.turn * TAU * 24 + this.slur);
+        y += (this.howl.run(h * 0.6 + nz * 2) * 0.42 + this.disc.run(nz * (0.6 + 0.6 * Math.max(0, h))) * 0.3) * q;
+      }
+      out[i] += y;
     }
   }
 }

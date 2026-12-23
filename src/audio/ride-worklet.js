@@ -8,7 +8,7 @@ registerProcessor(
       this.port.onmessage = m => {
         const d = m.data;
         if (d === 'shift') this.r.shift();
-        else RIDE.forEach((k, i) => (this.r.t[k] = d[i]));
+        else RIDE.forEach((k, i) => (this.r.t[k] = d[i] || 0));
       };
     }
     process(_, outs) {

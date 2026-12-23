@@ -217,6 +217,7 @@ function feel(b, dt) {
   if (cr && !wasCrash) {
     G.falls++;
     snd.hit(1, 60);
+    snd.crash();
     buzz([120, 40, 60]);
     const gas = b.spun > 0.12,
       brake = b.held > 0.2;
