@@ -5,6 +5,7 @@ import { LEVELS } from './bike.js';
 import { store, save } from './store.js';
 import { el, seg, step } from './ui.js';
 import { PAINTS, lineup } from './gfx/teams.js';
+import { askTilt } from './input.js';
 import { chase } from './session.js';
 
 // riding help chosen by hand wins over the level's own
@@ -74,7 +75,22 @@ export function settings() {
     'Holds the gas back when the rear wheel spins',
   );
   g.append(el('<h3>Controls and view</h3>'));
-  add('Thumb sensitivity', range('sens', 0.6, 1.6));
+  add(
+    'Steering',
+    seg(
+      'lean',
+      [
+        [false, 'Thumb'],
+        [true, 'Tilt the phone'],
+      ],
+      () => {
+        input.roll = null;
+        if (S.lean) askTilt();
+      },
+    ),
+    'Hold the phone level to ride straight, and tip it like the bike to lean',
+  );
+  add('Sensitivity', range('sens', 0.6, 1.6));
   add(
     'Gas and brake thumb',
     seg(
@@ -189,7 +205,7 @@ export function settings() {
     ]),
   );
   add(
-    'Steering thumb',
+    'Steering side',
     seg('swap', [
       [false, 'Left'],
       [true, 'Right'],

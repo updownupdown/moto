@@ -38,6 +38,20 @@ export class Input {
     addEventListener('keyup', e => {
       this.key[e.code] = 0;
     });
+    // tilting the phone: how far its right side hangs lower than its left, whichever way round it is held
+    this.roll = null;
+    addEventListener('deviceorientation', e => {
+      if (!store.set.lean || e.beta == null) return;
+      // gravity along the two edges of the phone, turned to the way the screen is held
+      const k = Math.PI / 180,
+        x = Math.cos(e.beta * k) * Math.sin(e.gamma * k),
+        y = -Math.sin(e.beta * k),
+        q = (screen.orientation?.angle ?? 90) * k,
+        right = x * Math.cos(q) - y * Math.sin(q),
+        down = -y * Math.cos(q) - x * Math.sin(q),
+        r = Math.asin(clamp(right / Math.max(0.6, Math.hypot(right, down)), -1, 1));
+      this.roll = this.roll === null ? r : this.roll + (r - this.roll) * 0.5;
+    });
     addEventListener('blur', () => {
       this.key = {};
       this.L = this.R = null;
@@ -45,6 +59,10 @@ export class Input {
   }
   get travel() {
     return { x: 66 / store.set.sens, y: store.set.slider ? 92 : 66 / Math.sqrt(store.set.sens) };
+  }
+  // where the lean gauge sits while the phone itself does the steering
+  get level() {
+    return { x0: innerWidth * (store.set.swap ? 0.83 : 0.17), y0: innerHeight * 0.86 };
   }
   // the fixed slider for gas and brake: always in the same place, so the thumb learns it like a real grip
   get slot() {
@@ -113,6 +131,12 @@ export class Input {
     const kx = (k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0);
     this.ks = (this.ks || 0) + clamp(kx * 0.92 - (this.ks || 0), -4.2 * dt, 4.2 * dt);
     if (Math.abs(this.ks) > 0.001 && !this.L) s = this.ks;
+    else if (store.set.lean && this.roll !== null && !this.L) {
+      // full lean at 28 degrees; a thumb on the steering side still wins
+      const u = clamp((this.roll * store.set.sens) / 0.49, -1, 1),
+        a = Math.abs(u);
+      s = a < 0.035 ? 0 : Math.sign(u) * Math.pow((a - 0.035) / 0.965, 1.15);
+    }
     if (k.ArrowUp || k.KeyW) th = 1;
     if (k.ArrowDown || k.KeyS || k.Space) br = Math.max(br, 0.85);
     const g = navigator.getGamepads ? [...navigator.getGamepads()].find(p => p && p.connected) : null;
@@ -142,6 +166,8 @@ export class Input {
     return o;
   }
 }
+// some phones ask before they share how they are held; the answer has to follow a tap
+export const askTilt = () => window.DeviceOrientationEvent?.requestPermission?.().catch(() => {});
 export const buzz = p => {
   if (store.set.vib && navigator.vibrate)
     try {

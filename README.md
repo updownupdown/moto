@@ -8,7 +8,7 @@ Realistic motorcycle racing in the browser, made for a phone held sideways. **[P
 | --- | --- | --- |
 | ![A rider at full lean on a misty morning](docs/morning.webp) | ![Bikes reflected in a wet road](docs/rain.webp) | ![The pack under floodlights](docs/night.webp) |
 
-- **Controls:** left thumb slides sideways to lean, right thumb slides up for gas and down for brake. Keyboard (arrows) and gamepad work too.
+- **Controls:** left thumb slides sideways to lean, right thumb slides up for gas and down for brake. Settings can steer by tilting the phone instead, and keep gas and brake on a fixed slider. Keyboard (arrows) and gamepad work too.
 - **Riding model:** lean angle, load transfer, combined-slip tyres, wheelspin, slides, highsides, tyre temperature and wear, wheelies and stoppies are simulated 480 times a second. Brake into a corner and the loaded front turns in quicker, open the gas and it goes light. Rivals ride the same model you do.
 - **Circuits:** twenty-four, from public centreline data with hand-written elevation.
 - **Makes:** five invented factories, each with its own shape, engine note, strength and price. Felsina has power, Hamana turns, Mattig brakes, Veneta is slippery, Akatsuki has no weakness.

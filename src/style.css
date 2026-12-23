@@ -1299,6 +1299,9 @@ input[type='range'] {
 .pad.on {
   opacity: 0.85;
 }
+.pad.tilt .kn {
+  display: none;
+}
 .pad.rest.on {
   opacity: 0.5;
 }

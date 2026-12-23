@@ -165,7 +165,7 @@ export class Hud {
     }
     const lm = 1.12,
       want = Math.max(-1, Math.min(1, b.phiT / lm));
-    if (input.L) {
+    if (input.L || store.set.lean) {
       const [f, m] = this.st.firstChild.children;
       f.style.transform = `scaleX(${(o.steer || 0).toFixed(3)})`;
       m.style.transform = `translateX(calc(var(--tx) * ${Math.max(-1, Math.min(1, b.phi / Math.max(0.3, b.most || lm))).toFixed(3)}))`;
@@ -283,7 +283,13 @@ export class Hud {
     };
     const tr = input.travel,
       cl = (v, l) => Math.max(-l, Math.min(l, v));
-    pad(this.st, input.L, input.L ? cl(input.L.x - input.L.x0, tr.x) : 0, 0);
+    // steering by tilt: the gauge stays, without a thumb
+    const tilt = !input.L && store.set.lean && input.roll !== null;
+    if (tilt !== this.t.tilt) {
+      this.t.tilt = tilt;
+      this.st.classList.toggle('tilt', tilt);
+    }
+    pad(this.st, tilt ? input.level : input.L, input.L ? cl(input.L.x - input.L.x0, tr.x) : 0, 0);
     const rest = !input.R && store.set.slider && input.used !== 'mouse';
     pad(this.gb, rest ? input.slot : input.R, 0, input.R ? cl(input.R.y - input.R.y0, tr.y) : 0);
     if (rest !== this.t.rest) {
