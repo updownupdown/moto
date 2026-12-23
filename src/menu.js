@@ -88,9 +88,11 @@ export async function menu() {
     goals.innerHTML = [3, 2, 1].map(n => `<span>${medal(n)}<em class="num">${fmt(T[n - 1], 1)}</em></span>`).join('');
   };
   const sub = () => {
-    if (o.lastChild?.children[3]) {
+    // a time trial needs the same road for everyone, so no changing weather there
+    const mixed = o.lastChild?.querySelector('[data-v=mixed]');
+    if (mixed) {
       const tr = S.mode === 'trial';
-      o.lastChild.children[3].hidden = tr;
+      mixed.hidden = tr;
       if (tr && S.weather === 'mixed') o.lastChild.children[0].click();
     }
     {
