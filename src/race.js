@@ -2,7 +2,7 @@
 import { way } from './field.js';
 import { setup, tuned } from './garage.js';
 import { Bike, LEVELS, STEP, TYRES, WORN } from './bike.js';
-import { CLASSES, TOP, forProfile } from './classes.js';
+import { CLASSES, TOP, forProfile, LAUNCH } from './classes.js';
 import { Pilot } from './pilot.js';
 import { Pacing } from './pacing.js';
 import { gridSlot } from './gfx/land.js';
@@ -285,9 +285,13 @@ export class Race {
     const J = this._j || (this._j = {});
     Object.assign(J, { lean: undefined }, I);
     if (!this.auto) J.brk = (I.brk || 0) * (b.a.deep || 1); // the thumb can ask for more than the bike can use
+    if (I.keyed) {
+      J.brk = min(J.brk, b.best * 0.98);
+      J.thr = min(J.thr, b.gasMax);
+    }
     if (!go) {
       J.brk = 0;
-      J.thr = I.thr;
+      J.thr = I.keyed && I.thr ? (LAUNCH[this.spec.id].from + LAUNCH[this.spec.id].to) / 2 : I.thr;
     }
     if (A.brake && !this.auto && go && !me.done) {
       const need = this.needBrake(b, 0.93 * (1 - 0.06 * abs(b.phi))),

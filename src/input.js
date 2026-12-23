@@ -137,8 +137,11 @@ export class Input {
         a = Math.abs(u);
       s = a < 0.035 ? 0 : Math.sign(u) * Math.pow((a - 0.035) / 0.965, 1.15);
     }
-    if (k.ArrowUp || k.KeyW) th = 1;
-    if (k.ArrowDown || k.KeyS || k.Space) br = Math.max(br, 0.85);
+    // a key is all or nothing, so the race turns it into the most the tyres can use
+    const ku = k.ArrowUp || k.KeyW,
+      kd = k.ArrowDown || k.KeyS || k.Space;
+    if (ku) th = 1;
+    if (kd) br = 1;
     const g = navigator.getGamepads ? [...navigator.getGamepads()].find(p => p && p.connected) : null;
     if (g) {
       const x = g.axes[0] || 0;
@@ -161,6 +164,7 @@ export class Input {
     o.steer = s;
     o.thr = th;
     o.brk = br;
+    o.keyed = !!(ku || kd);
     o.shift = this.shift;
     this.shift = 0;
     return o;

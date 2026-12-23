@@ -31,20 +31,27 @@ function launched({ t, spin, gas }) {
         : gas < z.from
           ? 'Hold a little more gas at the lights'
           : '';
-  if (fix && (store.seen.start || 0) < 4) {
-    store.seen.start = (store.seen.start || 0) + 1;
-    hud.say(spin > 0.2 ? 'Wheelspin' : 'Slow away', fix, 2.2);
-  } else hud.flag(best ? `${text}, your best` : text, best || t < z.par);
+  if (!fix || !teach('start', 4, spin > 0.2 ? 'Wheelspin' : 'Slow away', fix, 2.2))
+    hud.flag(best ? `${text}, your best` : text, best || t < z.par);
 }
 
+// A teaching tip: shown a few times in all, and never on the heels of the last one, so a first race isn't a wall of words.
+let taught = -99;
+function teach(key, times, title, text, secs = 2.4) {
+  const n = store.seen[key] || 0,
+    now = performance.now() / 1000;
+  if (n >= times || now - taught < 15) return false;
+  store.seen[key] = n + 1;
+  taught = now;
+  hud.say(title, text, secs);
+  return true;
+}
 function events() {
   for (const [t, d] of G.race.events) {
     if (t === 'light') {
       hud.setLights(d);
-      if (d === 1 && hud.zone && store.seen.coach && (store.seen.band || 0) < 2) {
-        store.seen.band = (store.seen.band || 0) + 1;
-        hud.say('Hold the gas in the white band', 'Too much and the rear wheel spins', 2.8);
-      }
+      if (d === 1 && hud.zone && store.seen.coach)
+        teach('band', 2, 'Hold the gas in the white band', 'Too much and the rear wheel spins', 2.8);
     } else if (t === 'go') {
       snd.cheer(0.7);
       hud.setLights(0);
@@ -61,14 +68,8 @@ function events() {
       );
     else if (t === 'launch') launched(d);
     else if (t === 'cold') {
-      if ((store.seen.cold || 0) < 3) {
-        store.seen.cold = (store.seen.cold || 0) + 1;
-        hud.say(
-          `Cold ${d > 0 ? 'right' : 'left'} side`,
-          `Few ${d > 0 ? 'right' : 'left'}-handers lately, so lean in gently`,
-          2.4,
-        );
-      }
+      const side = d > 0 ? 'right' : 'left';
+      teach('cold', 3, `Cold ${side} side`, `Few ${side}-handers lately, so lean in gently`);
     } else if (t === 'worn') hud.say('', `Your ${d ? 'rear' : 'front'} tyre is going off`, 2.4);
     else if (t === 'down') {
       const at = cornerAt(G.race.track, d.b.p.s);
@@ -152,19 +153,12 @@ function feel(b, dt) {
   // a grabbed brake: the front chatters because the weight has not arrived yet
   if (b.snatch > 0.4 && !b.crashed && b.vx > 14 && G.race.phase === 'go' && !G.race.stretch) {
     grab += dt;
-    if (grab > 0.45 && (store.seen.squeeze || 0) < 3) {
-      store.seen.squeeze = (store.seen.squeeze || 0) + 1;
-      grab = -20;
-      hud.say('Squeeze the brake', 'Past the white mark the front chatters and you stop later', 2.6);
-    }
+    if (grab > 0.45) teach('squeeze', 3, 'Squeeze the brake', 'Past the white mark the front chatters and you stop later', 2.6);
   } else if (b.greed > 0.5 && !b.crashed && b.vx > 14 && G.race.phase === 'go' && !G.race.stretch) {
     grab += dt;
-    if (grab > 0.8 && (store.seen.greed || 0) < 3) {
-      store.seen.greed = (store.seen.greed || 0) + 1;
-      grab = -20;
-      hud.say('Roll the gas on', 'Follow the white mark up as the bike stands up, and it drives out harder', 2.8);
-    }
-  } else grab = grab < 0 ? grab + dt : 0;
+    if (grab > 0.8)
+      teach('greed', 3, 'Roll the gas on', 'Follow the white mark up as the bike stands up, and it drives out harder', 2.8);
+  } else grab = 0;
   // the first few times, say how to catch it; after that, only credit the big ones
   {
     const f = b.crashed || b.vx < 12 || Math.abs(b.phi) < 0.25 ? 0 : b.usedF - 1.12,
@@ -173,21 +167,19 @@ function feel(b, dt) {
     slip = on ? slip + dt : Math.max(0, slip - dt * 2);
     if (on) wild = Math.max(wild, Math.max(f, r * 0.6) * Math.min(1, slip * 2));
     if (slip > 0.22 && !told && G.race.phase !== 'end' && !G.race.stretch) {
-      const k = f > r * 0.6 ? 'front' : 'rear',
-        n = store.seen[k] || 0;
+      const front = f > r * 0.6;
       told = true;
-      if (n < 3) {
-        store.seen[k] = n + 1;
-        hud.say(
-          k === 'front' ? 'The front is sliding' : 'The rear is sliding',
-          k === 'front'
-            ? 'Steer a little less and it grips again'
-            : b.brk > 0.1
-              ? 'Brake more gently'
-              : 'Ease off the gas, but not all at once',
-          1.9,
-        );
-      }
+      teach(
+        front ? 'front' : 'rear',
+        3,
+        `The ${front ? 'front' : 'rear'} is sliding`,
+        front
+          ? 'Steer a little less and it grips again'
+          : b.brk > 0.1
+            ? 'Brake more gently'
+            : 'Ease off the gas, but not all at once',
+        1.9,
+      );
     }
     // paint in the rain
     if (
@@ -200,10 +192,7 @@ function feel(b, dt) {
     ) {
       told = true;
       slip = 0.3;
-      if ((store.seen.paint || 0) < 2) {
-        store.seen.paint = (store.seen.paint || 0) + 1;
-        hud.say('Slippery paint', 'Kerbs and white lines have less grip in the rain', 2.2);
-      }
+      teach('paint', 2, 'Slippery paint', 'Kerbs and white lines have less grip in the rain', 2.2);
     }
     if (!slip) {
       if (wild > 0.55 && !b.crashed) hud.flag('Caught it', 1);
