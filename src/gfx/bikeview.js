@@ -19,19 +19,19 @@ void main(){
  vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; vec3 a=vC.rgb; float cloth=0.; bool inside=!gl_FrontFacing&&vC.a>8.5&&vM.x<.4; float ro=vM.x,me=vM.y;
   if(inside){ a=vec3(.016); ro=.8; me=0.; } else if(vC.a>8.5){ vec4 L=texture2D(uLiv,vU); a=L.rgb; if(uCock>.5&&ro<.4&&vP.x>.28&&vP.y>.93){ float b=1.-smoothstep(.62,.63,vP.x); a=mix(a,vec3(.014),b); ro=mix(ro,.85,b); } } else if(vC.a>.5) a=uPal[int(vC.a+.5)];
   if((vC.a>3.5&&vC.a<8.5)||(vC.a>8.5&&ro>.4)){ cloth=1.; // leather: soft creases and seams
-    float h=texture2D(uNoi,vec2(vP.x+vP.z*.8,vP.y*.5)*1.5,3.6).g*.8+texture2D(uNoi,vP.zy*vec2(2.6,1.2)+.3,3.2).r*.4; vec3 dx=dFdx(vW),dy=dFdy(vW); vec3 r1=cross(dy,n),r2=cross(n,dx); float dt=dot(dx,r1); vec3 gr=(dFdx(h)*r1+dFdy(h)*r2)*sign(dt); n=normalize(abs(dt)*n-gr*.022*smoothstep(10.,3.,D)); a*=.86+.24*h; }
+    float h=texture2D(uNoi,vec2(vP.x+vP.z*.8,vP.y*.5)*1.5,3.6).g*.8+texture2D(uNoi,vP.zy*vec2(2.6,1.2)+.3,3.2).r*.4; vec3 dx=dFdx(vW),dy=dFdy(vW); vec3 r1=cross(dy,n),r2=cross(n,dx); float dt=dot(dx,r1); vec3 gr=(dFdx(h)*r1+dFdy(h)*r2)*sign(dt); n=normalize((abs(dt)+1e-9)*n-gr*.022*smoothstep(10.,3.,D)); a*=.86+.24*h; }
   float ao=mix(.42,1.,smoothstep(.0,.75,vY))*mix(.62,1.,smoothstep(-1.,.35,n.y))*vA.x; float nl=max(dot(n,uSun),0.)*vA.y, nv=max(dot(n,-t),0.001); vec3 r=reflect(t,n);
-  vec3 F0=mix(vec3(.04),a,me); float gl=1.-ro; vec3 F=F0+(max(vec3(gl),F0)-F0)*pow(1.-nv,5.); vec3 h=normalize(uSun-t); float al=ro*ro+.003, nh=max(dot(n,h),0.), dd=nh*nh*(al*al-1.)+1.; float sp=al*al/(3.14159*dd*dd)*.25/max(.12,nv*.7+.3);
+  vec3 F0=mix(vec3(.04),a,me); float gl=1.-ro; vec3 F=F0+(max(vec3(gl),F0)-F0)*pow(max(1.-nv,0.),5.); vec3 h=normalize(uSun-t); float al=ro*ro+.003, nh=max(dot(n,h),0.), dd=nh*nh*(al*al-1.)+1.; float sp=al*al/(3.14159*dd*dd)*.25/max(.12,nv*.7+.3);
   vec3 env=mix(skyRefl(r),ambient(r)*.8,smoothstep(.15,.75,ro)); vec3 c=a*(1.-me)*(uSunCol*nl*.95+ambient(n)*ao)+env*F*ao+uSunCol*nl*min(sp,14.)*F;
   if(uHeat>.01&&vC.a<.5&&abs(vC.r-.10)<.002) c+=vec3(3.2,.55,.06)*uHeat*uHeat*(.035+.9*uNight); if(vC.a<.5&&vC.r>.88&&vC.g<.06) c+=vec3(1.6,.05,.02)*uBrakeL;
   c=haze(c,t,D);
 #ifdef GLASS
- float f5=pow(1.-nv,3.); c=vec3(.012)+env*(.05+.5*f5)+uSunCol*nl*min(sp,14.)*.06; gl_FragColor=vec4(c,mix(.30,.80,f5)); ${OUT} return;
+ float f5=pow(max(1.-nv,0.),3.); c=vec3(.012)+env*(.05+.5*f5)+uSunCol*nl*min(sp,14.)*.06; gl_FragColor=vec4(c,mix(.30,.80,f5)); ${OUT} return;
 #endif
  gl_FragColor=vec4(c,1.); ${OUT} }` });
 const shadowMat = () => new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -20, stencilWrite: true, stencilFunc: T.EqualStencilFunc, stencilRef: 0, stencilZPass: T.IncrementStencilOp,
   vertexShader: VERT + `vec3 w=(modelMatrix*vec4(q,1.)).xyz; float k=(dot(w,uPl.xyz)-uPl.w)/max(.2,dot(uSun,uPl.xyz)); k=max(k,0.); vW=w-uSun*k; vK=k; gl_Position=projectionMatrix*viewMatrix*vec4(vW+uPl.xyz*.015,1.); }`.replace('vec3 w=', 'vec3 w='),
-  fragmentShader: `precision mediump float; uniform float uSh; varying float vK; varying vec3 vW; void main(){ gl_FragColor=vec4(.01,.012,.02,uSh); }` });
+  fragmentShader: `precision highp float; uniform float uSh; varying float vK; varying vec3 vW; void main(){ gl_FragColor=vec4(.01,.012,.02,uSh); }` });
 let GLASS = null; let GEO = {}; export const geometry = q => GEO[q] || (GEO[q] = buildBike(q), GEO[q].userData.keep = true, GEO[q]);
 export function liveryTexture(team, size = 1024) {
   const c = document.createElement('canvas'); c.width = size; c.height = size / 2; const g = c.getContext('2d'); g.scale(size / 1024, size / 1024); const [m, s, a, ink] = [team.main, team.second, team.accent, team.ink || '#fff'];

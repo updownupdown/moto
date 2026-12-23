@@ -26,10 +26,10 @@ void main(){
   else if(kind>1.5){ a=vec3(.72)*(.72+.45*det.r)*mix(.55,1.,smoothstep(.25,.6,mac.g+det2.r*.4)); gloss=.5; }
   else if(kind>.5){ // kerb
     float fs=abs(dFdx(s))+abs(dFdy(s))+uSpeed*.006; float q=sin(s*3.14159/1.25); float w=smoothstep(-fs*2.6,fs*2.6,q); a=mix(uK1,uK2,mix(w,.5,clamp(fs*.55,0.,1.)));
-    a*=(.72+.4*det.r)*(.8+.3*mac.g); a=mix(a,vec3(.035),.55*smoothstep(.75,.0,vK.y)*vG.w*texture2D(uNoi,vec2(d*.7,s*.01)).b); gloss=.6; }
+    a*=(.72+.4*det.r)*(.8+.3*mac.g); a=mix(a,vec3(.035),.55*(1.-smoothstep(.0,.75,vK.y))*vG.w*texture2D(uNoi,vec2(d*.7,s*.01)).b); gloss=.6; }
   else {
     float str=textureGrad(uNoi,vec2(d*.33,s*.006),gx*vec2(.33,.006),gy*vec2(.33,.006)).b, str2=textureGrad(uNoi,vec2(d*.09+.37,s*.0021),gx*vec2(.09,.0021),gy*vec2(.09,.0021)).b;
-    float line=exp(-pow((d-vG.z)/1.55,2.)), wide=exp(-pow((d-vG.z)/3.4,2.));
+    float dl=d-vG.z, line=exp(-dl*dl/2.4025), wide=exp(-dl*dl/11.56);
     vec3 road=uAsph*(.70+.42*det.r+.20*det2.r)*(.80+.34*mac.g+.12*str2);
     float seam=band(abs(d+uHW*.02),.0,.035,fd)*.35; road*=1.-seam;
     float rub=(line*.62+wide*.22)*(.35+.65*vG.w)*(.55+.75*str); road=mix(road,vec3(.018,.018,.020),clamp(rub,0.,.8)); gloss=1.;
@@ -50,9 +50,9 @@ void main(){
   float puddle=0.; if(uWet>.01&&gloss>.05){ puddle=smoothstep(.62-.25*uWet,.80,mac.g*.6+mac2.r*.5)*uWet; a*=mix(1.,.42,uWet*min(1.,gloss*1.5)); }
   float nl=max(dot(n,uSun),0.); vec3 c=a*(uSunCol*nl+ambient(n));
   // low-angle sheen
-  float nv=max(dot(n,-toP),0.), fr=pow(1.-nv,5.); vec3 r=reflect(toP,n); float sp=pow(max(dot(r,uSun),0.),24.);
+  float nv=max(dot(n,-toP),0.), fr=pow(max(1.-nv,0.),5.); vec3 r=reflect(toP,n); float sp=pow(max(dot(r,uSun),0.),24.);
   c+=gloss*(fr*.20*uHor+uSunCol*sp*.045*(.4+1.2*det.r))*(1.-uWet*.5);
-  if(uWet>.01){ vec3 rn=normalize(vec3(r.x+(det.r-.5)*.12*(1.-puddle),abs(r.y)+.02,r.z)); float f2=(.04+.9*fr)*uWet*min(1.,gloss*1.5); c=mix(c,skyRefl(rn)*(.75+.25*puddle),clamp(f2*(.55+.45*puddle),0.,.9)); c+=uSunCol*pow(max(dot(rn,uSun),0.),180.)*.5*uWet*gloss; }
+  if(uWet>.01){ vec3 rn=normalize(vec3(r.x+(det.r-.5)*.12*(1.-puddle),abs(r.y)+.02,r.z)); float f2=(.04+.9*fr)*uWet*min(1.,gloss*1.5); c=mix(c,skyRefl(rn)*(.75+.25*puddle),clamp(f2*(.55+.45*puddle),0.,.9)); c+=uSunCol*pow(max(dot(rn,uSun),0.),180.)*.5*uWet*gloss; if(uNight>.5){ float ls=abs(fract(s/29.+toP.x*.0)-.5)*2.; float lamp=smoothstep(.35,1.,ls)*smoothstep(uHW*.1,uHW*1.1,ad+(mac.r-.5)*4.); c+=uSunCol*gloss*uWet*(.02+fr*(.10+.55*lamp))*(.55+.9*det.g); } }
   c=haze(c,toP,dist); gl_FragColor=vec4(c,1.); ${OUT} }` });
 }
 
@@ -118,5 +118,5 @@ export function buildLand(track, theme, land) {
   if (theme.water) { const w = new T.Mesh(new T.PlaneGeometry(16000, 16000).rotateX(-Math.PI / 2), waterMaterial()); w.position.set((x0 + x1) / 2, theme.water, (z0 + z1) / 2); w.renderOrder = 40; group.add(w); }
   return group;
 }
-const waterMaterial = () => new T.ShaderMaterial({ uniforms: U, vertexShader: `varying vec3 vW; void main(){ vW=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`, fragmentShader: `precision highp float; ${LIGHT} uniform sampler2D uNoi; varying vec3 vW; void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec2 q=vW.xz; vec2 r=(texture2D(uNoi,q*.021+uTime*.012).rg+texture2D(uNoi,q.yx*.053-uTime*.017).gr-1.)*.16/(1.+D*.004); vec3 n=normalize(vec3(r.x,1.,r.y)); float f=.03+.97*pow(1.-max(dot(n,-t),0.),5.); vec3 R=reflect(t,n); R.y=abs(R.y); vec3 c=mix(vec3(.018,.045,.05)*uSky*2.,skyRefl(R),f)+uSunCol*pow(max(dot(R,uSun),0.),220.)*1.6; c=haze(c,t,D*.6); gl_FragColor=vec4(c,1.); ${OUT} }` });
+const waterMaterial = () => new T.ShaderMaterial({ uniforms: U, vertexShader: `varying vec3 vW; void main(){ vW=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`, fragmentShader: `precision highp float; ${LIGHT} uniform sampler2D uNoi; varying vec3 vW; void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec2 q=vW.xz; vec2 r=(texture2D(uNoi,q*.021+uTime*.012).rg+texture2D(uNoi,q.yx*.053-uTime*.017).gr-1.)*.16/(1.+D*.004); vec3 n=normalize(vec3(r.x,1.,r.y)); float f=.03+.97*pow(clamp(1.-dot(n,-t),0.,1.),5.); vec3 R=reflect(t,n); R.y=abs(R.y); vec3 c=mix(vec3(.018,.045,.05)*uSky*2.,skyRefl(R),f)+uSunCol*pow(max(dot(R,uSun),0.),220.)*1.6; c=haze(c,t,D*.6); gl_FragColor=vec4(c,1.); ${OUT} }` });
 export function gridSlot(i, t) { const row = i / 3 | 0, col = i % 3, pole = t.lerp(t.off, 0) >= 0 ? 1 : -1; return { s: -9 - row * 9 - col * 3, d: pole * (1 - col) * Math.min(3.6, t.hw * .55) }; }

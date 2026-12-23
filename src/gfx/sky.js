@@ -7,7 +7,7 @@ export function applyTheme(th0, late) {
   const s = (k, h, m = 1) => U[k].value.copy(lin(h)).multiplyScalar(m); s('uSunCol', th.sunCol, th.sunI); s('uSky', th.sky, th.skyI); s('uGnd', th.gnd, .42 * th.skyI); s('uZen', th.zen, 1.0); s('uHor', th.hor, 1.0); s('uFogCol', th.fogC, 1); s('uFogSun', th.fogS, 1.12);
   U.uFogD.value = th.fog; U.uCloud.value = th.cloud; U.uNight.value = th.night ? 1 : 0;
 }
-const ridgeMat = () => new T.ShaderMaterial({ uniforms: U, side: T.DoubleSide, depthWrite: false, vertexColors: true, vertexShader: `varying vec3 vC,vD; void main(){ vC=color; vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*(position-vec3(0.,cameraPosition.y*.9,0.)),1.); gl_Position=p.xyww; }`, fragmentShader: `precision mediump float; ${LIGHT} uniform vec3 uTint; varying vec3 vC,vD; void main(){ float s=pow(max(dot(normalize(vD),uSun),0.),4.); vec3 c=mix(vC*uTint,uFogSun,s*.45); c=mix(c,uFogCol*.62,uRain*.7); gl_FragColor=vec4(c,1.); ${OUT} }` });
+const ridgeMat = () => new T.ShaderMaterial({ uniforms: U, side: T.DoubleSide, depthWrite: false, vertexColors: true, vertexShader: `varying vec3 vC,vD; void main(){ vC=color; vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*(position-vec3(0.,cameraPosition.y*.9,0.)),1.); gl_Position=p.xyww; }`, fragmentShader: `precision highp float; ${LIGHT} uniform vec3 uTint; varying vec3 vC,vD; void main(){ float s=pow(max(dot(normalize(vD),uSun),0.),4.); vec3 c=mix(vC*uTint,uFogSun,s*.45); c=mix(c,uFogCol*.62,uRain*.7); gl_FragColor=vec4(c,1.); ${OUT} }` });
 export function buildSky(th) {
   const g = new T.Group(), geo = new T.BufferGeometry(), P = [], I = [], A = 40, B = 16;
   for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) { const y = -.12 + 1.12 * Math.pow(j / B, 1.5), r = Math.sqrt(Math.max(0, 1 - Math.min(1, y * y))), a = i / A * 6.28319; P.push(Math.cos(a) * r, y, Math.sin(a) * r); }
@@ -20,7 +20,7 @@ void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); float away=(1.-uTint.z)*
   float den=n1.r*.62+n2.g*.28+n3.g*.10; float cl=smoothstep(1.-uCloud*.92-.12,1.-uCloud*.92+.20,den+.12)*smoothstep(.015,.16,d.y);
   float th=smoothstep(.45,.95,den); vec3 lit=uNight>.5?uHor*1.6:mix(uSunCol*.30+uSky*.45,uSky*.55+uFogCol*.18,th*.8)+uSunCol*pow(sd,5.)*.12;
   c=mix(c,lit,cl*.86); if(uNight<.5) c+=uSunCol*smoothstep(.99955,.99985,sd)*6.*(1.-cl*.96);
-  else { vec3 g=d*190.; vec3 id=floor(g); float h3=fract(sin(dot(id,vec3(12.9,78.2,37.7)))*43758.5); float r=length(fract(g)-.5); c+=vec3(.75,.85,1.)*step(.9962,h3)*smoothstep(.34,.0,r)*.8*smoothstep(.12,.6,d.y)*(1.-cl); c+=vec3(.10,.085,.07)*exp(-h*7.); }
+  else { vec3 g=d*190.; vec3 id=floor(g); float h3=fract(sin(dot(id,vec3(12.9,78.2,37.7)))*43758.5); float r=length(fract(g)-.5); c+=vec3(.75,.85,1.)*step(.9962,h3)*(1.-smoothstep(.0,.34,r))*.8*smoothstep(.12,.6,d.y)*(1.-cl); c+=vec3(.10,.085,.07)*exp(-h*7.); }
   c=mix(c,vec3(dot(c,vec3(.33)))*.62,uRain*.75);
   gl_FragColor=vec4(c,1.); ${OUT} }` })); m.frustumCulled = false; m.renderOrder = 50; g.add(m);
   if (th.night) { // a lit city on the horizon
