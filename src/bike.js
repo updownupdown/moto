@@ -64,7 +64,7 @@ export const LEVELS = {
     tail: 0.018,
     name: 'Club',
     grip: 1.08,
-    guard: 0.35,
+    guard: 0.6,
     corner: 1,
     steer: 0.28,
     brake: 0,
