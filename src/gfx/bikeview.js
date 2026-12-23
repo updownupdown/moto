@@ -689,6 +689,11 @@ export class BikeView {
     s.stand = k(s.stand || 0, b.vx < 2.6 && !b.crashed ? 1 : 0, b.vx < 2.6 ? 6 : 3.2);
     s.look = k(s.look, b.lookYaw || 0, 5);
     s.cheer = k(s.cheer || 0, b.cheer && Math.abs(ph) < 0.5 && b.brk < 0.1 ? 1 : 0, 3.5);
+    // hard on the gas with the front wheel skimming the road, the bars shake
+    {
+      const light = b.crashed || b.vx < 28 || b.thr < 0.5 || b.nf === undefined ? 0 : Math.max(0, 1 - b.nf / (b.S.m * 1.1));
+      s.shake = k(s.shake || 0, light, light ? 3 : 7);
+    }
     this.spinF -= (b.vx / 0.3) * dt;
     this.spinR -= b.w * dt;
     if (b.vx > 30) {
@@ -708,7 +713,15 @@ export class BikeView {
       leg: s.leg,
       legSide: this.legSide || 1,
       look: s.look,
-      steer: Math.max(-0.5, Math.min(0.5, b.delta * 1.6 - s.out * side * 0.5)),
+      steer: Math.max(
+        -0.5,
+        Math.min(
+          0.5,
+          b.delta * 1.6 -
+            s.out * side * 0.5 +
+            s.shake * 0.045 * Math.sin(U.uTime.value * 58) * (0.7 + 0.3 * Math.sin(U.uTime.value * 7.3)),
+        ),
+      ),
       spinF: this.spinF,
       spinR: this.spinR,
       speed: b.vx,
