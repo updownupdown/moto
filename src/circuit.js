@@ -1,8 +1,9 @@
 // A page about one circuit: a map coloured by speed, the height profile and a line of history. Drag along the lap to explore it.
-import { store, fmt, rank } from './store.js';
+import { store, fmt, rank, ghostKey, loadGhost } from './store.js';
 import { CLASSES, forProfile } from './classes.js';
 import { LEVELS } from './bike.js';
 import { cornerAt } from './corners.js';
+import { compare, parked, rivals } from './laps.js';
 import { $, el, medal } from './ui.js';
 const ABOUT = {
   mugello: 'Home of the Italian motorcycle Grand Prix, folded into a Tuscan valley and owned by Ferrari since 1988.',
@@ -71,8 +72,9 @@ export function circuit(track, cls, ride) {
       .join(''),
     times = Object.entries(LEVELS)
       .map(([l, q]) => {
-        const b = store.best[`${track.id}.${rank(l, spec.id)}`];
-        return `<div class="${l === level ? 'on' : ''}"><small>${q.name}</small><b class="num">${b ? fmt(b.t, 2) : '–'}</b>${b?.m ? medal(b.m) : ''}</div>`;
+        const b = store.best[`${track.id}.${rank(l, spec.id)}`],
+          g = b && loadGhost(ghostKey(track.id, l, 0, spec.id));
+        return `<button class="${l === level ? 'on' : ''}" data-l="${l}"${g ? '' : ' disabled'}><small>${q.name}</small><b class="num">${b ? fmt(b.t, 2) : '–'}</b>${b?.m ? medal(b.m) : ''}${g ? '<u>Study</u>' : ''}</button>`;
       })
       .join(''),
     v = el(
@@ -124,6 +126,11 @@ export function circuit(track, cls, ride) {
     }
     return at * track.ds;
   });
+  for (const b of v.querySelectorAll('.times button'))
+    b.onclick = () => {
+      const r = rivals(parked(track, b.dataset.l, cls));
+      if (r) compare(track, r.mine, r.out);
+    };
   const [done, go] = v.querySelectorAll('.btn');
   done.onclick = () => v.remove();
   go.onclick = () => {

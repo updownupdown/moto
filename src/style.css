@@ -1501,7 +1501,9 @@ input[type='range'] {
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
 }
-.times div {
+.times button {
+  text-align: left;
+  line-height: 1.25;
   position: relative;
   padding: 5px 9px 6px;
   border-radius: 8px;
@@ -1518,6 +1520,13 @@ input[type='range'] {
 }
 .times b {
   font-weight: 600;
+}
+.times u {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  color: var(--dim);
+  font-size: 14px;
 }
 .times .md {
   position: absolute;
@@ -1559,6 +1568,67 @@ input[type='range'] {
 }
 .about .now {
   stroke: var(--hot);
+}
+/* two laps compared */
+.laps h2 {
+  font-size: 25px;
+}
+.laps .hill {
+  height: min(150px, calc(100vh - 283px));
+}
+.laps .diff {
+  fill: var(--warn);
+  opacity: 0.55;
+}
+.laps .zero,
+.laps .them {
+  fill: none;
+  stroke: var(--dim);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.laps .them {
+  stroke: #6fc7ff;
+  stroke-width: 1.5;
+}
+.laps .gain {
+  min-height: 98px;
+}
+.laps small {
+  color: var(--dim);
+  font-size: 15px;
+}
+.laps .gain button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 4px 0 5px;
+  border-bottom: 1px solid var(--faint);
+}
+.laps .pick {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+.laps .pick .seg {
+  flex: 1;
+}
+.tell i {
+  display: inline-block;
+  width: 12px;
+  height: 3px;
+  margin: 0 5px 4px 0;
+  border-radius: 2px;
+  background: var(--ink);
+}
+.tell i.o {
+  margin-left: 9px;
+  background: #6fc7ff;
+}
+.tell em {
+  margin-left: 14px;
+  font-style: normal;
 }
 
 .recs p {

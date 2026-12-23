@@ -1,6 +1,6 @@
 // Rider and bike posing: a handful of targets blended by lean, tuck and braking, then two-bone limb solving.
 import { BONE as B, NB, DIM } from './bikemesh.js';
-const { sin, cos, hypot, sqrt, max, min, abs, atan2 } = Math,
+const { sin, cos, hypot, sqrt, max, abs } = Math,
   mix = (a, b, t) => a + (b - a) * t,
   mx = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)],
   clamp = (x, a, b) => (x < a ? a : x > b ? b : x);

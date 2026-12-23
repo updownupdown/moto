@@ -5,7 +5,7 @@ import { Pilot } from './pilot.js';
 import { Pacing } from './pacing.js';
 import { gridSlot } from './gfx/land.js';
 import { store, rank } from './store.js';
-const { abs, max, min, sin, cos, hypot, sign, round, floor, random, pow } = Math,
+const { abs, max, min, sin, cos, sign, round, floor, random, pow } = Math,
   clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 export const POINTS = [25, 20, 16, 13, 11, 10, 9, 8, 7, 6, 5, 4];
 // is somebody pushing this rider? 1 when a bike sits right behind

@@ -10,6 +10,7 @@ import { Lesson } from './school.js';
 import { Stretch } from './dares.js';
 import { medalGhost } from './ghost.js';
 import { Coach } from './coach.js';
+import { compare, rivals } from './laps.js';
 import { check } from './miles.js';
 import { cornerAt } from './corners.js';
 import { TRACKS, season, dare, wx, hour, machine } from './calendar.js';
@@ -125,7 +126,7 @@ export function pause(p) {
     input.L = input.R = null;
     snd.pause(true);
     const v = el(
-        `<div class="veil"><div class="sheet pause"><h2>Paused</h2><button class="btn hot">Resume</button><button class="btn">${G.race.quali ? 'Skip to the race' : 'Restart'}</button><button class="btn">Rewind${G.back ? ` <small>${G.back.left} left</small>` : ''}</button><button class="btn">Replay</button><button class="btn">Settings</button><button class="btn">Quit to menu</button></div></div>`,
+        `<div class="veil"><div class="sheet pause"><h2>Paused</h2><button class="btn hot">Resume</button><button class="btn">${G.race.quali ? 'Skip to the race' : 'Restart'}</button><button class="btn">Rewind${G.back ? ` <small>${G.back.left} left</small>` : ''}</button><button class="btn">Replay</button><button class="btn">Study the lap</button><button class="btn">Settings</button><button class="btn">Quit to menu</button></div></div>`,
       ),
       b = v.querySelectorAll('button');
     b[0].onclick = () => {
@@ -146,8 +147,11 @@ export function pause(p) {
     };
     b[3].onclick = () => replay();
     b[3].hidden = !(G.tape?.length > 3);
-    b[4].onclick = () => settings();
-    b[5].onclick = () => {
+    const laps = G.race.coach && rivals(G.race, G.race.lastLap);
+    b[4].hidden = !laps;
+    b[4].onclick = () => compare(G.race.track, laps.mine, laps.out);
+    b[5].onclick = () => settings();
+    b[6].onclick = () => {
       snd.pause(false);
       snd.quiet();
       fade(menu);
@@ -194,6 +198,7 @@ export function rewind() {
 
 export function lapDone({ t, n, clean, rec: tr, again }) {
   if (G.race.stretch) return;
+  if (G.race.mode === 'trial' && tr?.a.length > 50) G.race.lastLap = { a: tr.a, t };
   store.km = (store.km || 0) + G.race.track.len / 1000;
   const chased = G.race.mode === 'trial' && clean && store.best[G.race.key()]?.t > t;
   const k = G.race.key(),
