@@ -16,9 +16,9 @@ export const torque = rpm => {  // Nm at the crank, 1000 cc V4 prototype
   return x < 13 ? 66 + 68 * Math.pow((x - 3) / 10, .85) : x < 16 ? 134 - 1.0 * (x - 13) * (x - 13) * .35 : max(0, 130.8 - 3.2 * (x - 16) - 2.6 * (x - 16) * (x - 16));
 };
 export const LEVELS = {
-  rookie: { tyre: .15, lift: 0, tail: 0, name: 'Rookie', grip: 1.16, steer: .55, brake: 1, tc: 3, abs: 1, save: 2600, line: 2, pace: .72, blurb: 'Brakes help you, steering leans in, hard to fall off' },
-  club: { tyre: .5, lift: .05, tail: .018, name: 'Club', grip: 1.08, steer: .28, brake: 0, tc: 2, abs: 1, save: 1500, line: 2, pace: .82, blurb: 'You brake. Light steering help and a forgiving bike' },
-  pro: { tyre: 1, lift: .05, tail: .04, name: 'Pro', grip: 1.04, steer: .08, brake: 0, tc: 1, abs: .8, save: 900, line: 1, pace: .90, blurb: 'Real grip, mild electronics. Crashes are on you' },
+  rookie: { cap: .90, tyre: .15, lift: 0, tail: 0, name: 'Rookie', grip: 1.16, steer: .55, brake: 1, tc: 3, abs: 1, save: 2600, line: 2, pace: .72, blurb: 'Brakes help you, steering leans in, hard to fall off' },
+  club: { cap: .93, tyre: .5, lift: .05, tail: .018, name: 'Club', grip: 1.08, steer: .28, brake: 0, tc: 2, abs: 1, save: 1500, line: 2, pace: .82, blurb: 'You brake. Light steering help and a forgiving bike' },
+  pro: { cap: .98, tyre: 1, lift: .05, tail: .04, name: 'Pro', grip: 1.04, steer: .08, brake: 0, tc: 1, abs: .8, save: 900, line: 1, pace: .90, blurb: 'Real grip, mild electronics. Crashes are on you' },
   elite: { tyre: 1, lift: .06, tail: .06, name: 'Elite', grip: 1.03, steer: 0, brake: 0, tc: .62, abs: .6, save: 720, line: 0, pace: 1.0, blurb: 'Full simulation. The front will tuck, the rear will spin' },
 };
 const SURFP = [ // grip, rolling drag (m/s2), bump amplitude
@@ -70,7 +70,8 @@ export class Bike {
     this.thr = ease(this.thr, inp.thr, 5.5, 14); this.brk = ease(this.brk, inp.brk, 6.5, 12);
     const thr = this.brk > .05 ? min(this.thr, max(0, 1 - this.brk * 3)) : this.thr;
     // --- requested lean
-    const lm = S.leanMax * clamp((v - 1.5) / 13, 0, 1) * (this.surf >= SURF.GRASS ? .42 : 1) * (this.wet < 1 ? .55 + .45 * this.wet : 1);
+    let lm = S.leanMax * clamp((v - 1.5) / 13, 0, 1) * (this.surf >= SURF.GRASS ? .42 : 1) * (this.wet < 1 ? .55 + .45 * this.wet : 1);
+    if (A.cap && inp.lean === undefined) lm = min(lm, atan(1.62 * A.grip * sp.mu * this.wet * (this.ty ? min(this.ty.gf, this.ty.gr) : 1) * A.cap + abs(this.bank) * .8));   // full thumb is as far as the tyres go, except on Elite
     let want = inp.lean !== undefined ? clamp(inp.lean, -lm, lm) : clamp(inp.steer, -1, 1) * lm;
     if (A.steer > 0 && inp.lean === undefined) {
       const near = clamp(1.6 - abs(this.p.d) / this.t.hw * .6, 0, 1), as = this.assist;
@@ -188,7 +189,7 @@ export class Bike {
       const vn = wx * nx + wz * nz; if (vn > 0) {
         this.wallHit = vn; wx -= nx * vn * 1.25; wz -= nz * vn * 1.25; wx *= .93; wz *= .93;
         if (this.crashed) { this.cv = hypot(wx, wz); this.cpsi = atan2(wz, wx); }
-        else { const c = cos(this.psi), s = sin(this.psi); this.vx = max(0, wx * c + wz * s); this.vy = -wx * s + wz * c; const tgt = atan2(o.tz, o.tx) - side * .06; let e = tgt - this.psi; e = atan2(sin(e), cos(e)); this.psi += e * .5; this.phiT *= .2; if (vn > (this.a.save > 2000 ? 13 : 7.5)) this.crash('wall'); }
+        else { const c = cos(this.psi), s = sin(this.psi); this.vx = max(0, wx * c + wz * s); this.vy = -wx * s + wz * c; const tgt = atan2(o.tz, o.tx) - side * .06; let e = tgt - this.psi; e = atan2(sin(e), cos(e)); this.psi += e * .5; this.phiT *= .2; if (vn > (this.a.save > 2000 ? 13 : this.a.save > 1200 ? 10 : 7.5)) this.crash('wall'); }
       }
       this.project();
     }
