@@ -134,7 +134,7 @@ export const LEVELS = {
     abs: 0.6,
     save: 720,
     line: 0,
-    pace: 1.0,
+    pace: 0.95,
     blurb: 'Full simulation. The front will tuck, the rear will spin',
   },
 };

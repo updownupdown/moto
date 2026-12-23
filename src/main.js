@@ -35,12 +35,14 @@ function launched({ t, spin, gas }) {
     hud.flag(best ? `${text}, your best` : text, best || t < z.par);
 }
 
-// A teaching tip: shown a few times in all, and never on the heels of the last one, so a first race isn't a wall of words.
+// A teaching tip: shown a few times in all, once a ride, and never on the heels of the last one.
 let taught = -99;
 function teach(key, times, title, text, secs = 2.4) {
   const n = store.seen[key] || 0,
     now = performance.now() / 1000;
-  if (n >= times || now - taught < 15) return false;
+  const told = (G.race.taught ||= new Set());
+  if (n >= times || now - taught < 15 || told.has(key)) return false;
+  told.add(key);
   store.seen[key] = n + 1;
   taught = now;
   hud.say(title, text, secs);
@@ -156,8 +158,10 @@ function feel(b, dt) {
     if (grab > 0.45) teach('squeeze', 3, 'Squeeze the brake', 'Past the white mark the front chatters and you stop later', 2.6);
   } else if (b.greed > 0.5 && !b.crashed && b.vx > 14 && G.race.phase === 'go' && !G.race.stretch) {
     grab += dt;
-    if (grab > 0.8)
-      teach('greed', 3, 'Roll the gas on', 'Follow the white mark up as the bike stands up, and it drives out harder', 2.8);
+    if (grab > 0.8 && G.race.t > 8)
+      if (Math.abs(b.phi) > 0.3)
+        teach('greed', 3, 'Roll the gas on', 'Follow the white mark up as the bike stands up, and it drives out harder', 2.8);
+      else teach('light', 2, 'A little less gas', 'At the white mark the front wheel stays down, and you pull away faster', 2.8);
   } else grab = 0;
   // the first few times, say how to catch it; after that, only credit the big ones
   {
