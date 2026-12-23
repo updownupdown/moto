@@ -999,6 +999,29 @@ export function buildProps(track, theme, land, tex) {
       const c = t.at(s0, dd + sd * 2.75, {}),
         m = (q0 + q1) / 2;
       LB.box([c.x + lo.tx * m, lo.y - 1, c.z + lo.tz * m], [lo.tx, lo.tz], [-lo.tz, lo.tx], q1 - q0 + 2, hi.y - lo.y, 5.5, wall);
+      // wing walls: they fall away from each end of it and hold the bank back
+      for (const [q, k] of [
+        [q0 - 1, -1],
+        [q1 + 1, 1],
+      ]) {
+        const N = 6,
+          at = (u, y) => {
+            const l = q + k * u * 15,
+              o = sd * (u * u * 4.5 - 0.25);
+            return [w.x + lo.tx * l - lo.tz * o, y, w.z + lo.tz * l + lo.tx * o];
+          },
+          top = u => lo.y + 0.9 + (hi.y - lo.y - 0.9) * (1 - u) ** 1.15;
+        for (let j = 0; j < N; j++) {
+          const a = j / N,
+            b = (j + 1) / N,
+            A = at(a, lo.y - 1.5),
+            B = at(b, lo.y - 1.5),
+            C = at(b, top(b)),
+            D = at(a, top(a));
+          LB.quad(A, B, C, D, wall);
+          LB.quad(B, A, D, C, wall);
+        }
+      }
     }
     // underside
     const U4 = (a, b) => {
