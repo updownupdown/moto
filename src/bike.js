@@ -33,6 +33,7 @@ export const LEVELS = {
     hold: 0,
     kick: 0.15,
     enter: 0,
+    paint: 0.25,
     tyre: 0.15,
     lift: 0,
     tail: 0,
@@ -55,6 +56,7 @@ export const LEVELS = {
     kick: 0.5,
     enter: 0.35,
     burn: 0.25,
+    paint: 0.6,
     tyre: 0.5,
     lift: 0.05,
     tail: 0.018,
@@ -77,6 +79,7 @@ export const LEVELS = {
     kick: 0.85,
     enter: 0.6,
     burn: 0.7,
+    paint: 1,
     tyre: 1,
     lift: 0.05,
     tail: 0.04,
@@ -99,6 +102,7 @@ export const LEVELS = {
     kick: 1.1,
     enter: 0.55,
     burn: 1,
+    paint: 1,
     tyre: 1,
     lift: 0.06,
     tail: 0.06,
@@ -270,6 +274,11 @@ export class Bike {
       sp = SURFP[this.surf],
       v = max(this.vx, 0.01);
     this.time += dt;
+    // in the rain, kerbs and painted lines are far slicker than the tarmac between them
+    const soak = this.wet < 0.99 ? clamp((1 - this.wet) / 0.25, 0, 1) * (A.paint || 0) : 0,
+      side = this.t.hw - abs(this.p.d || 0);
+    this.slick = soak && (this.surf === SURF.KERB || (this.surf === SURF.ROAD && side > 0.14 && side < 0.4)) ? soak : 0;
+    const paint = 1 - (this.surf === SURF.KERB ? 0.2 : 0.17) * this.slick;
     // --- controls are eased the way a wrist and fingers move
     const ease = (c, t, up, dn) => c + clamp(t - c, -dn * dt, up * dt);
     this.thr = ease(this.thr, inp.thr, 5.5, 14);
@@ -285,6 +294,7 @@ export class Bike {
           1.62 *
             A.grip *
             sp.mu *
+            paint *
             this.wet *
             (this.ty ? min(this.ty.gf, this.ty.gr) : 1) *
             (A.cap > 1 ? 1 + (A.cap - 1) * this.wet ** 3 : A.cap) +
@@ -330,7 +340,7 @@ export class Bike {
     }
     this.nf = Nf;
     this.nr = Nr;
-    const mu = 1.62 * A.grip * sp.mu * this.wet,
+    const mu = 1.62 * A.grip * sp.mu * paint * this.wet,
       ty = this.ty,
       muF = mu * 0.95 * (ty ? ty.gf : 1),
       // the clutch let go with the gas wide open lands the engine's own spin on the tyre: half gas until it rolls keeps the grip

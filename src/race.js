@@ -156,6 +156,7 @@ export class Race {
         r.talent = 1.022 - 0.044 * clamp(u + (random() - 0.5) * 0.5, 0, 1) + r.way.talent;
         r.pilot = new Pilot(b, { profile: ref, pacing: this.pacing });
         r.pilot.loose = r.way.loose;
+        b.a.paint *= 0.4; // they know where the paint is
         if (r.way.loose) b.a.tc = 1.3;
         if (random() > 0.18) b.a.burn = 0; // now and then a rival lights up the rear at the start too
         r.base = (random() - 0.5) * 0.8;

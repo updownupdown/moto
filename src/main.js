@@ -108,6 +108,15 @@ function feel(b, dt) {
         );
       }
     }
+    // paint in the rain
+    if (!told && b.slick > 0.2 && b.vx > 15 && Math.abs(b.phi) > 0.45 && Math.max(b.usedF, b.usedR) > 1.02 && G.race.phase === 'go') {
+      told = true;
+      slip = 0.3;
+      if ((store.seen.paint || 0) < 2) {
+        store.seen.paint = (store.seen.paint || 0) + 1;
+        hud.say('Slippery paint', 'Kerbs and white lines have less grip in the rain', 2.2);
+      }
+    }
     // a wheel left spinning on the grid
     if (
       !told &&
