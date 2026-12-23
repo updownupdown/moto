@@ -29,6 +29,7 @@ export const LEVELS = {
   rookie: {
     back: 5, // rewinds in a race
     cap: 0.94,
+    corner: 1,
     slip: 0.5,
     hold: 0,
     kick: 0.15,
@@ -64,6 +65,7 @@ export const LEVELS = {
     name: 'Club',
     grip: 1.08,
     guard: 0.35,
+    corner: 1,
     steer: 0.28,
     brake: 0,
     tc: 1,
@@ -76,6 +78,7 @@ export const LEVELS = {
   pro: {
     back: 1,
     cap: 1.03,
+    corner: 0.4,
     slip: 1.35,
     hold: 1.15,
     kick: 0.85,
@@ -303,6 +306,8 @@ export class Bike {
             abs(this.bank) * 0.8,
         ),
       );
+    // tyres can't brake hard and corner hard at once: a forgiving bike gives up some lean by itself, and more once the tail is out
+    if (A.corner) lm -= A.corner * (0.15 * this.brk + 0.3 * clamp((abs(this.vy) / v - 0.11) * 5, 0, 1));
     let want = inp.lean !== undefined ? clamp(inp.lean, -lm, lm) : clamp(inp.steer, -1, 1) * lm;
     if (A.steer > 0 && inp.lean === undefined) {
       const near = clamp(1.6 - (abs(this.p.d) / this.t.hw) * 0.6, 0, 1),
@@ -380,7 +385,9 @@ export class Bike {
     const dl = this.delta,
       aF = dl - aF0;
     // --- brakes. Front first, rear trimmed to its load; aids keep the front from locking and the tail on the ground
-    const brk = this.brk,
+    // cornering brakes: when the tail swings wide in a lean, the electronics let the pressure out before it comes round
+    this.eases = (A.corner || 0) * clamp((abs(this.vy) / v - 0.09) * 7, 0, 1) * clamp(abs(this.phi) * 2 - 0.7, 0, 1);
+    const brk = this.brk * (1 - 0.95 * this.eases),
       stop = v < 0.6 ? v / 0.6 : 1;
     let Ff = brk * S.m * G * 1.28 * stop,
       Fr = brk * S.m * G * 0.22 * stop * clamp(Nr / (N * 0.5), 0, 1);
