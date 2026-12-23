@@ -36,7 +36,7 @@ export const LEVELS = {
     abs: 1,
     save: 2600,
     line: 2,
-    pace: 0.72,
+    pace: 0.68,
     blurb: 'Brakes help you, steering leans in, hard to fall off',
   },
   club: {
@@ -53,7 +53,7 @@ export const LEVELS = {
     abs: 1,
     save: 1500,
     line: 2,
-    pace: 0.82,
+    pace: 0.8,
     blurb: 'You brake. Light steering help and a forgiving bike',
   },
   pro: {

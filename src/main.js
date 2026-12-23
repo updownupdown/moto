@@ -1,5 +1,5 @@
 import { World, CAMS } from './world.js';
-import { Race, POINTS, paceFor, targets, medalFor } from './race.js';
+import { Race, POINTS, paceFor, paceOf, lapAt, targets, medalFor } from './race.js';
 import { LEVELS, TYRES } from './bike.js';
 import { CLASSES } from './classes.js';
 import { Pilot } from './pilot.js';
@@ -797,7 +797,7 @@ function lapDone({ t, n, clean, rec: tr, again }) {
   }
   if (race.quali) {
     const R = race,
-      c = store.skill[race.level] ?? LEVELS[race.level].pace;
+      c = paceOf(race.level);
     if (clean) store.skill[race.level] = c + (paceFor(race, t) - c) * 0.4;
     save();
     setTimeout(() => race === R && gridSheet(t), 1900);
@@ -805,7 +805,7 @@ function lapDone({ t, n, clean, rec: tr, again }) {
   if (race.mode === 'race' && n === race.laps - 1) setTimeout(() => mode === 'ride' && hud.say('Last lap', '', 2.2), 2600);
   if (race.mode === 'race' && !race.mixed) {
     const p = paceFor(race, t),
-      s = store.skill[race.level] ?? LEVELS[race.level].pace;
+      s = paceOf(race.level);
     store.skill[race.level] = s + (p - s) * 0.35;
     race.skill += (p - race.skill) * 0.22;
     save();
@@ -823,7 +823,7 @@ function gridSheet(t) {
   race.auto = new Pilot(race.me.b, { profile: race.refLap });
   snd.quiet();
   const n = S.rivals,
-    sk = store.skill[race.level] ?? LEVELS[race.level].pace;
+    sk = paceOf(race.level);
   s.qt =
     s.qt ||
     lineup(store.team || 0, store.num)
@@ -833,8 +833,7 @@ function gridSheet(t) {
       .slice(0, n)
       .map(([, x], i) => [
         x.name,
-        race.refTime /
-          Math.pow(Math.max(0.45, sk * (1.022 - (0.044 * i) / Math.max(1, n - 1)) * (1 + (Math.random() - 0.5) * 0.012)), 0.8),
+        lapAt(race, Math.max(0.45, sk * (1.022 - (0.044 * i) / Math.max(1, n - 1)) * (1 + (Math.random() - 0.5) * 0.012))),
       ]);
   const L = [...s.qt.map(([name, q]) => ({ name, t: q })), { name: 'You', t, me: 1 }].sort((a, b) => a.t - b.t),
     P = L.findIndex(x => x.me),

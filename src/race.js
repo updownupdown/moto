@@ -74,7 +74,8 @@ export class Race {
       this.turnAt = this.refTime * laps * (0.16 + 0.34 * random());
       this.fast = Math.sqrt(this.grip);
     }
-    const skill = store.skill[level] ?? A.pace;
+    const skill = paceOf(level);
+    this.guess = store.skill[level] == null; // nothing known about the player here, so settle quicker
     this.skill = skill;
     {
       const n = track.n,
@@ -425,8 +426,8 @@ export class Race {
     const T = this.t - m.t,
       R = (this.refBetween(m.p, me.prog) * 1.03) / this.fast;
     if (!m.bad && this.t > 14) {
-      const p = clamp(pow(R / T, 1.25), 0.5, 1.0),
-        k = { rookie: 0.2, club: 0.13, pro: 0.06, elite: 0.0 }[this.level];
+      const p = min(1, match(this.level, R / T)),
+        k = { rookie: 0.2, club: 0.13, pro: 0.06, elite: 0.0 }[this.level] * (this.guess ? 1.8 : 1);
       this.skill += (p - this.skill) * k;
     }
     m.p = me.prog;
@@ -664,8 +665,20 @@ export class Race {
       ]);
   }
 }
-// rival pace that would match a given lap time
-export const paceFor = (race, lap) => clamp(pow(race.refTime / lap, 1.25), 0.55, 1.02);
+// Rival pace that would match a lap ridden at this share of the reference speed. Measured: lap time follows pace almost exactly, and
+// falls a little behind near the limit. Rivals then ease off a touch on the lower levels, so that a rider having a normal day can win.
+const EASE = { rookie: 0.95, club: 0.962, pro: 0.978, elite: 1 };
+const match = (level, x) => clamp((x - max(0, x - 0.7) * 0.055) * EASE[level], 0.45, 1.02);
+export const paceFor = (race, lap) => match(race.level, race.refTime / lap);
+// the pace to expect of the player: what the last laps showed, or, on a level not raced yet, a little above the level below
+export const paceOf = level => {
+  const L = Object.keys(LEVELS);
+  for (let i = L.indexOf(level), up = 0; i >= 0; i--, up += 0.04)
+    if (store.skill[L[i]] != null) return up ? min(LEVELS[level].pace, store.skill[L[i]] + up) : store.skill[level];
+  return LEVELS[level].pace;
+};
+// and the other way round: the lap a rival rides at a given pace
+export const lapAt = (race, pace) => race.refTime / (pace > 0.7 ? (pace - 0.0385) / 0.945 : pace);
 // medal times for a circuit and level: bronze, silver, gold
 const MEDAL = { rookie: [0.72, 0.81, 0.9], club: [0.79, 0.87, 0.94], pro: [0.86, 0.92, 0.97], elite: [0.88, 0.935, 0.98] };
 export const targets = (track, level, wet, cls) => {
