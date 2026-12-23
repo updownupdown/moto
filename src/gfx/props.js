@@ -1020,6 +1020,31 @@ export function buildProps(track, theme, land, tex) {
     ])
       LB.box([c[0] + x, c[1] + 120, c[2] + z], [1, 0], [0, 1], w, h, 1.4, rock);
   }
+  // two buildings shaped like wings, carried over the main straight on towers
+  if (t.id === 'shanghai')
+    for (const s of [-150, 150]) {
+      const i = Math.round(t.wrap(s) / t.ds) % t.n,
+        W = Math.max(lim(i, 1), lim(i, -1)) + 34,
+        m = at(s, 0),
+        tt = [o.tx, o.tz],
+        rr = [-o.tz, o.tx],
+        y = m[1] + 25;
+      for (const sd of [-1, 1])
+        for (const f of [-7, 7]) {
+          const q = at(s + f, sd * W);
+          LB.box([q[0], q[1] - 3, q[2]], tt, rr, 5, y - q[1] + 4, 7, [0.6, 0.62, 0.65]);
+        }
+      // stacked slabs, longest and deepest in the middle
+      for (const [h, d, w, k] of [
+        [0, 15, 0.94, 0.6],
+        [1.1, 22, 1.1, 0.74],
+        [2.6, 26, 1.2, 0.86],
+        [4.2, 21, 1.12, 0.8],
+        [5.4, 12, 0.98, 0.7],
+      ])
+        LB.box([m[0], y + h, m[2]], tt, rr, d, 1.7, W * 2 * w, [k, k, k * 1.02]);
+      LB.box([m[0], y + 2.9, m[2]], tt, rr, 26.3, 1.0, W * 2.2, [0.1, 0.14, 0.2]);
+    }
   // blocks of flats along the sea front, beyond the dunes
   if (t.id === 'zandvoort')
     for (let k = 0; k < 9; k++) {

@@ -27,6 +27,11 @@ const ABOUT = {
   sepang: 'Opened in 1999 next to Kuala Lumpur’s airport. Two long straights lie back to back, with a hairpin between them.',
   suzuka:
     'Drawn as a test track in 1962 and still the only great circuit shaped like a figure of eight. Home of an eight hour motorcycle race every summer.',
+  ricard:
+    'Opened in 1970 on a plateau above Toulon by the pastis maker it is named after. The blue and red stripes mark run-offs that take the place of gravel.',
+  shanghai:
+    'Its outline follows the first character of the city’s name. Built on marshland, it held the Chinese motorcycle Grand Prix from 2005 to 2008.',
+  rio: 'Rio’s motorcycle Grand Prix ran here from 1995 to 2004. The circuit was pulled down in 2012 for the Olympic Park, and this is its older, longer lap.',
   magnycours: 'Its corners are named after famous ones elsewhere: Adelaide, Estoril, Nürburgring, Imola.',
   interlagos: 'The name means between the lakes. It runs anticlockwise round a natural bowl in the south of São Paulo.',
   imola: 'Named after Enzo Ferrari and his son Dino, and run anticlockwise over the hills beside the Santerno river.',

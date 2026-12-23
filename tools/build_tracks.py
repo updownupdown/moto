@@ -67,7 +67,7 @@ def clearance(p,ds,maxd=90):
     return L,R
 
 def build(key,T,src,plot=None):
-    raw,Lo=load(os.path.join(src,T['file']+'.geojson')); Lt=T.get('length',Lo)
+    raw,Lo=load(os.path.join(src,T['file']+'.geojson')); raw=np.roll(raw[::-1],1,0) if T.get('rev') else raw; Lt=T.get('length',Lo)
     n=round(Lt/3.0); p=catmull(raw); p,l=resample(p,n); p=p*Lt/l
     q=smooth_closed(p,T.get('smooth',2500.)); q,_=resample(q,n); q=tight_limit(q,T['w']/2+9.5,n)
     q=smooth_closed(q,60.); q,l=resample(q,n); ds=l/n

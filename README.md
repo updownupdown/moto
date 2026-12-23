@@ -10,7 +10,7 @@ Realistic motorcycle racing in the browser, made for a phone held sideways. **[P
 
 - **Controls:** left thumb slides sideways to lean, right thumb slides up for gas and down for brake. Keyboard (arrows) and gamepad work too.
 - **Riding model:** lean angle, load transfer, combined-slip tyres, wheelspin, tyre temperature and wear, wheelies and stoppies are simulated 480 times a second. Rivals ride the same model you do.
-- **Circuits:** twenty-one, from public centreline data with hand-written elevation.
+- **Circuits:** twenty-four, from public centreline data with hand-written elevation.
 - **Bikes:** three classes with their own weight, power, gearing, sound and records: a 250 single (60 hp), a 765 triple (140 hp) and the 1000 prototype (290 hp).
 - **Tyres:** soft, medium or hard for dry races. Soft is quickest early and fades, hard comes good late, and rivals make their own choice.
 - **Levels:** Rookie, Club, Pro and Elite, plus race, time trial with medal ghosts and a coach, twenty-nine short challenges and a new race every day, and a season of four to twenty rounds with qualifying. A records page keeps best laps, medals and milestones, and some milestones earn a special paint scheme. Dry, misty morning, sunset, rain, or weather that changes mid-race, when the racing line dries first and you gamble on slicks or wets before the start.

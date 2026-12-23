@@ -24,6 +24,9 @@ const NAMES = {
   kyalami: 'Crowthorne,,,Barbeque,Sunset,Clubhouse,the Esses,the Esses,,Leeukop,Mineshaft,the Crocodiles,,Cheetah,Ingwe',
   suzuka:
     'the first corner,the second corner,the S curves,the S curves,the S curves,the S curves,Dunlop,Dunlop,Dunlop,,Degner,Degner,,the hairpin,,Spoon,Spoon,130R,the last chicane,the last chicane,the last corner,',
+  ricard:
+    'la Verrerie,la Verrerie,,,,,,,the north chicane,the north chicane,the north chicane,Signes,Beausset,Bendor,Village,Village,la Tour,le Pont',
+  shanghai: 'the snail,the snail,,,,,,,,,the hairpin,the last corner',
   watkinsglen: 'the 90,the Esses,the Esses,the Outer Loop,the Chute,the Toe,the Heel,,,the last corner',
 };
 const lists = {};

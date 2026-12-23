@@ -49,7 +49,7 @@ export class Track {
       for (let j = -4; j <= 4; j++) s += (this.slope[(i + j + 1 + n) % n] - this.slope[(i + j - 1 + n) % n]) / (2 * this.ds);
       this.kv[i] = s / 9;
     }
-    this.gravel = !['texas', 'desertnight', 'laurentian'].includes(d.theme);
+    this.gravel = !['texas', 'desertnight', 'laurentian', 'castellet'].includes(d.theme);
     this._o = {};
   }
   wrap(s) {

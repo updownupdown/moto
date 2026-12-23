@@ -75,6 +75,9 @@ const V = 'moto-__BUILD__',
       'kyalami',
       'watkinsglen',
       'suzuka',
+      'ricard',
+      'shanghai',
+      'rio',
     ].map(t => `src/data/tracks/${t}.json`),
   ];
 self.addEventListener('install', e =>
