@@ -75,14 +75,20 @@ void main(){
     // The racing line: rubber laid lap after lap. A broad grey band everywhere, black and glossy where bikes brake, lean and drive out,
     // drawn out into the narrow streaks that single tyres leave.
     float fs1=1.-smoothstep(.05,.22,fd), tyre=.5; if(fs1>.01&&ad<uHW){ vec2 tv=vec2(d*1.9+.11,s*.0034), tx=gx*vec2(1.9,.0034), ty=gy*vec2(1.9,.0034); tyre=mix(.5,textureGrad(uNoi,tv,tx,ty).b,fs1); }
-    float hard=smoothstep(.30,.85,vG.w), rub=(line*mix(.62,.90,hard)+wide*mix(.24,.27,hard))*(.62+.55*str+(tyre-.5)*1.5*(.5+hard));
+    float hard=smoothstep(.30,.85,vG.w), rub=(line*mix(.62,.90,hard)+wide*mix(.24,.27,hard))*(.62+.55*str+(tyre-.5)*1.15*(.5+hard));
     road=mix(road,vec3(.012,.012,.014),clamp(rub,0.,.80)); gloss=1.; polish=clamp(rub*1.15,0.,1.);
+    // nobody sweeps the rest: crumbs of rubber lie off the line in corners, and the wind leaves a film of earth along the edges
+    float crumb=smoothstep(2.0,4.2,abs(dl))*hard*smoothstep(.50,.72,det2.b*.55+tf.r*.45)*step(-6.,dl*sign(vG.z+.001)); road*=1.-.42*crumb;
+    float dust=smoothstep(-1.9,-.15,e)*smoothstep(.34,.66,mac.g*.55+det2.r*.45)*(1.-min(rub*1.4,1.))*(1.-uWet); road=mix(road,mix(uGrav*.40,vec3(.13,.115,.09),.5)*(.55+.8*tf.g),dust*.38);
     float wl=band(ad,uHW-.34,uHW-.18,fd*.7); road=mix(road,vec3(.66)*(.75+.35*det.r)*(.78+.3*str),wl*(1.-.35*line));
     a=road;
     if(e>-.6){
       float side=step(0.,d), ro=mix(vH.x,vH.y,side), tr=smoothstep(.35,.65,mix(vH.z,vH.w,side)+(mac.g-.5)*.3); float wob=(mac.r-.5)*1.6+(det2.g-.5)*.5;
       // mown verge
       float mow=smoothstep(-.25,.25,sin(d*1.35+.6)); vec3 g=grass*mix(.90,1.10,mow);
+      // where bikes run wide, wheels have cut brown lines through the turf
+      float hs=smoothstep(.45,.9,vG.w)*(1.-smoothstep(3.5,10.,e)); if(hs>.02&&dist<150.){ vec2 cv=vec2(d*.85+s*.021,s*.0052); vec2 cx=gx*vec2(.85,.0052)+gx.yx*vec2(.021,0.), cy=gy*vec2(.85,.0052)+gy.yx*vec2(.021,0.); float cut=textureGrad(uNoi,cv,cx,cy).b;
+        g=mix(g,vec3(.115,.082,.05)*(.45+tf.g),smoothstep(.60,.76,cut)*hs*.8); }
       float w1=smoothstep(-fd,fd,e-.32); vec3 o=mix(a,g,smoothstep(-.12-fd,.12+fd,e-.75+wob*.25));
       vec3 run=uRun*(.62+.4*tf.g+.2*det.r+.18*det2.r)*(.82+.3*mac.g);
       if(uTrap>.5){ float ru=1.-smoothstep(-fd,fd,e-3.2); o=mix(o,mix(run,o,1.-ru),tr); float gv=smoothstep(-.35-fd,.35+fd,e-6.+wob)*(1.-smoothstep(-.4-fd,.4+fd,e-(ro-2.2)+wob)); vec3 gr=uGrav*(.30+.78*tf.g+.42*det2.b)*(.85+.3*mac.g); gr*=.9+.16*sin(e*5.+mac.g*3.); o=mix(o,gr,gv*tr); }

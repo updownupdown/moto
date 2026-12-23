@@ -57,7 +57,7 @@ export class Sound {
     this.engG.gain.value = 0;
     this.engLP = c.createBiquadFilter();
     this.engLP.type = 'lowpass';
-    this.engLP.frequency.value = 12000;
+    this.engLP.frequency.value = 8200; // heard from the saddle, the very top is lost in the helmet
     this.eng.connect(this.engLP);
     this.engLP.connect(this.engG);
     this.engG.connect(this.bus);
@@ -258,7 +258,7 @@ export class Sound {
     this.gear = gear;
     S(this.rideG.gain, 1, 0.05);
     S(this.engG.gain, env.engine === false ? 0 : env.onboard ? 0.8 : 0.7);
-    S(this.engLP.frequency, env.onboard ? 7000 : 13000);
+    S(this.engLP.frequency, env.onboard ? 7000 : 9500);
     (env.sides || [30, 30]).forEach((d, i) => {
       const q = this.side[i];
       S(q.d.delayTime, clamp((2 * d) / 340, 0.006, 0.4), 0.12);
