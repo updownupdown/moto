@@ -7,7 +7,14 @@ export class Pacing {
   constructor(track, { mu, brake, power, m, cda, pull }) {
     this.t = track;
     this.prof = CORNER.map(c =>
-      track.speedProfile({ mu: mu * c * c, brake: brake * (0.4 + 0.6 * c), power: power * (0.7 + 0.3 * min(1, c)), m, cda, pull }),
+      track.speedProfile({
+        mu: mu * c * c,
+        brake: brake * (0.4 + 0.6 * c),
+        power: power * (0.7 + 0.3 * min(1, c)),
+        m,
+        cda,
+        pull,
+      }),
     );
     const ref = this.prof[CORNER.indexOf(1)].lap;
     this.share = this.prof.map(p => ref / p.lap); // lap speed as a share of the reference lap

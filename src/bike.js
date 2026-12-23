@@ -709,7 +709,8 @@ export class Bike {
     this.x += (this.vx * c - this.vy * sn) * dt;
     this.z += (this.vx * sn + this.vy * c) * dt;
     // the ride height device sinks once the bike is upright and driving, and the brakes let it up again
-    const sunk = this.brk < 0.03 && this.thr > 0.3 && abs(this.phi) < 0.6 ? 1 : this.brk > 0.03 || abs(this.phi) > 0.75 ? 0 : this.low;
+    const sunk =
+      this.brk < 0.03 && this.thr > 0.3 && abs(this.phi) < 0.6 ? 1 : this.brk > 0.03 || abs(this.phi) > 0.75 ? 0 : this.low;
     this.low += (sunk - this.low) * min(1, dt * (sunk ? 5 : 14));
     // --- suspension for the eyes: squat/dive and bumps
     const sq = clamp(-this.axf / 14, -1, 1.2);

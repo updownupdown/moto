@@ -847,7 +847,7 @@ export class BikeView {
       spinR: this.spinR,
       speed: b.vx,
       dive: b.crashed ? 0 : b.squat,
-      low: b.crashed || !b.S.drop ? 0 : b.low,
+      low: b.crashed || !b.S?.drop ? 0 : b.low || 0,
       sink: b.crashed ? 0 : 0.026 * Math.min(1, 1 / Math.max(0.4, Math.cos(ph)) - 1), // a corner presses the bike into its springs
       bump: b.crashed ? 0 : (b.bumpV || 0) * 0.014 * Math.min(1, b.vx / 30),
     });
