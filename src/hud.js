@@ -1,6 +1,4 @@
 import { store, fmt, gap } from './store.js';
-import { SPEC } from './bike.js';
-import { CAMS } from './world.js';
 const $ = h => {
   const t = document.createElement('template');
   t.innerHTML = h.trim();

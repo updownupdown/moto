@@ -1,6 +1,6 @@
 // Trackside: barriers, tyre walls, fences, boards, stands, pit building, gantries, trees and their shadows.
 import * as T from '../../vendor/three.min.js';
-import { U, LIGHT, OUT, lin, rng, smooth, fbm2 } from './common.js';
+import { U, LIGHT, OUT, lin, rng, fbm2 } from './common.js';
 // Invented sponsors only.
 export const BRANDS = [
   ['NORVANE', '#0e2a5c', '#ffffff'],

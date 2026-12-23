@@ -1,7 +1,7 @@
 // Draws a bike and rider: team colours, painted panels, sky reflections and a projected shadow.
 import * as T from '../../vendor/three.min.js';
 import { U, LIGHT, OUT, lin } from './common.js';
-import { buildBike, buildGlass, NB, REG } from './bikemesh.js';
+import { buildBike, buildGlass, NB } from './bikemesh.js';
 import { makePose, poseBike, poseLoose } from './pose.js';
 import { BRANDS } from './props.js';
 import { store } from '../store.js';

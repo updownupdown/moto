@@ -22,6 +22,7 @@ No build step. `src/` holds plain ES modules, `vendor/` a trimmed copy of three.
 | `src/bike.js` | Motorcycle dynamics and rider aids |
 | `src/race.js`, `src/pilot.js` | Sessions, traffic, rival riders |
 | `src/replay.js` | Records and plays back a session |
+| `src/main.js`, `src/calendar.js`, `src/ui.js` | Menus, seasons, challenges, results |
 | `src/audio/` | Engine synthesis and the rest of the sound |
 | `src/gfx/` | Land, props, sky, bike and rider meshes, posing, effects |
 | `tools/` | Track and texture builders, lap and race simulators |

@@ -1,5 +1,5 @@
 // A ghost for each medal: the rival rider brain laps the circuit once, and its lap is stretched to the medal time.
-import { Bike, LEVELS, STEP } from './bike.js';
+import { Bike, LEVELS } from './bike.js';
 import { Pilot } from './pilot.js';
 const cache = new Map();
 export function medalGhost(race, target, medal) {

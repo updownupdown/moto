@@ -10,17 +10,13 @@ import { store, save, fmt, gap, ghostKey, saveGhost, loadGhost } from './store.j
 import { DARES, today, dareKey, dareGoals, dareMedal, Stretch } from './dares.js';
 import { medalGhost } from './ghost.js';
 import { Coach } from './coach.js';
-import { MILES, label, check } from './miles.js';
+import { check } from './miles.js';
+import { TRACKS, season, dare, wx, SKY } from './calendar.js';
+import { records } from './records.js';
+import { $, el, seg, step, ord, MEDALS, medal, outline } from './ui.js';
 import { TEAMS, lineup } from './gfx/teams.js';
-const $ = s => document.querySelector(s),
-  ui = $('#ui'),
-  S = store.set,
-  el = h => {
-    const t = document.createElement('template');
-    t.innerHTML = h.trim();
-    return t.content.firstChild;
-  };
-const TRACKS = await (await fetch(new URL('./data/tracks/index.json', import.meta.url))).json();
+const ui = $('#ui'),
+  S = store.set;
 const world = new World($('#gl')),
   input = new Input($('#touch')),
   snd = new Sound();
@@ -50,86 +46,7 @@ const hud = new Hud($('#hud'), {
 });
 snd.vol = S.vol;
 hud.q = world;
-const seg = (k, opts, on, cur = S[k]) => {
-  const d = el(
-    `<div class="seg" role="group">${opts.map(([v, t]) => `<button data-v="${v}" aria-pressed="${String(v) === String(cur)}" class="${String(v) === String(cur) ? 'on' : ''}">${t}</button>`).join('')}</div>`,
-  );
-  d.onclick = e => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    const v = opts.find(o => String(o[0]) === b.dataset.v)[0];
-    for (const x of d.children) {
-      x.classList.toggle('on', x === b);
-      x.setAttribute('aria-pressed', x === b);
-    }
-    S[k] = v;
-    save();
-    on && on(v);
-  };
-  return d;
-};
-const step = (get, up, txt) => {
-  const d = el(
-      '<div class="step"><button aria-label="Less">−</button><span class="num"></span><button aria-label="More">+</button></div>',
-    ),
-    r = () => {
-      d.children[1].textContent = txt(get());
-    };
-  d.children[0].onclick = () => {
-    up(-1);
-    save();
-    r();
-  };
-  d.children[2].onclick = () => {
-    up(1);
-    save();
-    r();
-  };
-  r();
-  return d;
-};
-const ord = n => n + (((n % 100) - (n % 10) !== 10 && ['th', 'st', 'nd', 'rd'][n % 10]) || 'th');
-const MEDALS = ['', 'Bronze', 'Silver', 'Gold'],
-  medal = n => `<i class="md m${n}"></i>`;
-const outline = t => `<svg viewBox="-4 -4 108 108" aria-hidden="true"><path d="${t.path}"/></svg>`;
 
-// a season brings its own weather: a forecast for each round, drawn once
-const FIRST = 'mugello,catalunya,spa,portimao,cota,spielberg,istanbul,silverstone,montreal,sepang,interlagos,lusail'.split(','); // the calendar of seasons begun before there was a choice
-const season = () => {
-  if (store.season && !store.season.cal) store.season.cal = FIRST;
-  if (store.season?.round >= store.season?.cal.length) store.season = null;
-  const s = (store.season = store.season || {
-    round: 0,
-    pts: {},
-    level: S.level,
-    cal: TRACKS.map(t => [Math.random(), t.id])
-      .sort((a, b) => a[0] - b[0])
-      .slice(0, S.rounds)
-      .map(x => x[1]),
-  });
-  if (!s.wx) {
-    s.cal = TRACKS.filter(t => s.cal.includes(t.id)).map(t => t.id);
-    s.wx = s.cal.map(id => {
-      const r = Math.random();
-      return r < 0.56 ? 'dry' : r < 0.7 ? (id === 'lusail' ? 'dry' : 'late') : r < 0.84 ? 'wet' : 'mixed';
-    });
-    if (!s.wx.some(w => w === 'wet' || w === 'mixed')) s.wx[2] = 'mixed';
-    save();
-  }
-  return s;
-};
-const dare = () => (S.dare === DARES.length ? today(TRACKS.map(t => t.id)) : DARES[S.dare] || DARES[0]); // the place after the last one is today's race
-const wx = () =>
-    S.mode === 'dare'
-      ? dare().wet
-        ? 'wet'
-        : dare().late
-          ? 'late'
-          : 'dry'
-      : S.mode === 'season'
-        ? season().wx[season().round] || 'dry'
-        : S.weather,
-  SKY = { dry: 'dry', late: 'dry, evening start', wet: 'rain', mixed: 'changing weather' };
 // ---------- menu
 async function menu() {
   champ = false;
@@ -542,38 +459,6 @@ function pause(p) {
     snd.pause(false);
     last = 0;
   }
-}
-// best laps, medals and milestones in one place
-function records() {
-  const done = MILES.filter(m => store.miles[m[0]]).length,
-    v = el(
-      `<div class="veil"><div class="sheet recs"><h2>Records</h2><div class="cols"><div class="laps"></div><div class="goalsL"><h3>Milestones<em class="num">${done} of ${MILES.length}</em></h3>${MILES.map(m => `<div class="${store.miles[m[0]] ? 'ok' : ''}"><i>${store.miles[m[0]] ? '<svg viewBox="0 0 12 12"><path d="M2.500 6.300 5 8.800l4.500-5.600"/></svg>' : ''}</i>${label(m)}</div>`).join('')}</div></div><div class="acts"><button class="btn hot">Done</button></div></div></div>`,
-    ),
-    L = v.querySelector('.laps');
-  const fill = lv => {
-    const h = L.querySelector('table');
-    h?.remove();
-    L.append(
-      el(
-        `<table>${TRACKS.map(t => {
-          const b = store.best[`${t.id}.${lv}`],
-            w = store.best[`${t.id}.${lv}.wet`];
-          return `<tr><td>${outline(t)}</td><td>${t.name}</td><td class="num">${b ? fmt(b.t, 2) : '<s>No time</s>'}</td><td>${b?.m ? medal(b.m) : ''}</td></tr>`;
-        }).join('')}</table>`,
-      ),
-    );
-  };
-  L.append(
-    seg(
-      '_lv',
-      Object.entries(LEVELS).map(([k, l]) => [k, l.name]),
-      fill,
-      S.level,
-    ),
-  );
-  fill(S.level);
-  v.querySelector('.btn').onclick = () => v.remove();
-  ui.append(v);
 }
 let numT = 0;
 function settings() {

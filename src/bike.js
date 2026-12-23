@@ -1,7 +1,7 @@
 // Motorcycle dynamics. Single-track planar model (vx, vy, yaw rate) with a real lean degree of freedom, combined-slip tyres with
 // camber thrust, load transfer, wheelie/stoppie pitch, a rear wheel with its own spin, six-speed gearbox and rider aids.
 // The virtual rider holds the lean the player asks for; when the tyres can't supply the cornering force, the bike falls: lowside or highside.
-import { SURF, Track } from './track.js';
+import { SURF } from './track.js';
 const G = 9.81,
   { sin, cos, tan, atan, atan2, abs, min, max, sqrt, sign, hypot, PI, exp } = Math;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
