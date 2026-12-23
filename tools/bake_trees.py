@@ -1,0 +1,85 @@
+"""Grows the tree sprites: a branching skeleton, leaves around the twigs, light filtered down through the crown."""
+import numpy as np, os, sys
+from PIL import Image, ImageDraw
+from scipy.ndimage import gaussian_filter
+OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','assets'); W=512; SS=3; LIGHT=np.array([-.30,.86,.42]); LIGHT/=np.linalg.norm(LIGHT)
+class Tree:
+    def __init__(s,seed): s.r=np.random.default_rng(seed); s.seg=[]; s.leaf=[]; s.nor=[]; s.size=[]; s.tone=[]; s.dir=[]
+    def limb(s,a,b,w0,w1): s.seg.append((np.array(a,float),np.array(b,float),w0,w1))
+    def tuft(s,c,rad,n,size,tone=0,flat=1.,down=0.):   # leaves in a loose clump
+        r=s.r; q=r.normal(size=(n,3)); q/=np.linalg.norm(q,axis=1)[:,None]; m=q*(r.uniform(0,1,(n,1))**.45)*rad*np.array([1,flat,1]); p=m+c; s.leaf.append(p); nn=q+r.normal(0,.55,(n,3)); nn[:,1]+=.25; s.nor.append(nn/np.linalg.norm(nn,axis=1)[:,None]); s.size.append(size*r.uniform(.55,1.35,n)); s.tone.append(np.full(n,tone)+r.normal(0,.09,n)); d=r.normal(size=(n,2)); d[:,1]-=down; s.dir.append(d/np.linalg.norm(d,axis=1)[:,None])
+    def grow(s,p,d,L,w,depth,spread,tuftf,shrink=.74,up=.12,kids=(2,4)):
+        r=s.r; q=p
+        for k in range(3): d=d+r.normal(0,.10,3); d[1]+=up*.4; d/=np.linalg.norm(d); e=q+d*L/3; s.limb(q,e,w*(1-k*.1),w*(1-(k+1)*.1)); q=e
+        if depth==0: tuftf(q,d); return
+        for _ in range(r.integers(*kids)): t=r.normal(size=3); t-=d*t.dot(d); t/=np.linalg.norm(t)+1e-6; n=d+t*spread*r.uniform(.6,1.3); n[1]+=up; n/=np.linalg.norm(n); s.grow(q,n,L*shrink*r.uniform(.8,1.15),w*.62,depth-1,spread,tuftf,shrink,up,kids)
+        if depth<=2: tuftf(q,d)
+    def draw(s,dark,light,bark=(92,78,64),dens=4.2,wide=.55,ambient=.20,contrast=1.):
+        P=np.vstack(s.leaf); N=np.vstack(s.nor); S=np.hstack(s.size); T=np.hstack(s.tone); D=np.vstack(s.dir); r=s.r
+        # fit everything into the cell: x centred, ground at the bottom
+        X=np.vstack([P]+[np.array([a,b]) for a,b,_,_ in s.seg]); lo,hi=X.min(0),X.max(0); g0=0.; H=hi[1]-g0; half=max(-lo[0],hi[0]); k=min((W-10)/H,(W/2-5)/half); pix=lambda p:np.c_[(W/2+p[:,0]*k)*SS,(W-3-(p[:,1]-g0)*k)*SS]
+        # light: density grid, summed along the light direction
+        c=X.mean(0); e1=np.cross(LIGHT,[0,0,1.]); e1/=np.linalg.norm(e1); e2=np.cross(LIGHT,e1); G=44; u=(P-c)@e1; v=(P-c)@e2; w=(P-c)@LIGHT; R=max(np.abs(u).max(),np.abs(v).max(),np.abs(w).max())*1.02; ix=lambda a:np.clip(((a/R+1)/2*G).astype(int),0,G-1); vol=np.zeros((G,G,G)); np.add.at(vol,(ix(u),ix(v),ix(w)),1.); vol=gaussian_filter(vol,.8); cum=np.cumsum(vol[:,:,::-1],2)[:,:,::-1]-vol*.5; sh=np.exp(-cum[ix(u),ix(v),ix(w)]/ (len(P)/G**2)*dens*.16)
+        zz=(P[:,2]-P[:,2].min())/np.ptp(P[:,2]); lit=ambient+sh*(.30+.70*np.clip(N@LIGHT*.6+.4,0,1))*.95; lit=np.clip((lit-.42)*contrast*1.25+.42,0,1.15)*(.72+.28*zz)+T
+        im=Image.new('RGBA',(W*SS,W*SS),(0,0,0,0)); dr=ImageDraw.Draw(im)
+        def limbs(front):
+            for a,b,w0,w1 in s.seg:
+                z=(a[2]+b[2])/2
+                if (z>0)!=front: continue
+                A,B=pix(np.array([a,b])); n=np.array([B[1]-A[1],A[0]-B[0]]); n=n/(np.linalg.norm(n)+1e-6); m=5
+                for q in range(m): f0,f1=q/m*2-1,(q+1)/m*2-1; sd=(1-q/(m-1)) if n[0]<0 else q/(m-1); l=.42+.62*(1-sd); hw0,hw1=w0*k*SS/2,w1*k*SS/2; dr.polygon([tuple(A+n*f0*hw0),tuple(A+n*f1*hw0),tuple(B+n*f1*hw1),tuple(B+n*f0*hw1)],fill=(int(bark[0]*l),int(bark[1]*l),int(bark[2]*l),255))
+        limbs(False); order=np.argsort(P[:,2]); XY=pix(P); done=False; dk=np.array(dark,float); lt=np.array(light,float); hot=lt*np.array([1.12,1.08,.85])
+        for i in order:
+            if not done and P[i,2]>0: limbs(True); done=True
+            l=lit[i]; cc=dk+(lt-dk)*min(l,1.) if l<1 else lt+(hot-lt)*(l-1)*6; cc=np.clip(cc,0,255); a=S[i]*k*SS; d=D[i]*a; n=np.array([-d[1],d[0]])*wide; p=XY[i]; dr.polygon([tuple(p-d),tuple(p-n*.8-d*.1),tuple(p+d),tuple(p+n*.8+d*.1)],fill=(int(cc[0]),int(cc[1]),int(cc[2]),255))
+        s.k=k; return im.resize((W,W),Image.LANCZOS)
+def broad(seed,dark,light,h=1.,wide=1.,n=120,leaf=.0072,low=.24,**k):
+    t=Tree(seed); r=t.r; H=.62*h; t.limb([0,-.02,0],[.01*r.normal(),H*.34,0],.046,.036); base=np.array([0,H*.32,0]); f=lambda q,d:t.tuft(q*np.array([wide,1,wide]),.058,n,leaf,r.normal(0,.06),.8)
+    for i in range(6): a=i*1.047+r.uniform(-.3,.3); d=np.array([np.cos(a)*.8,.75+r.uniform(-.25,.35),np.sin(a)*.8]); t.grow(base+np.array([0,r.uniform(-.06,.10),0]),d/np.linalg.norm(d),.165*h,.026,3,.72,f,.76,.07)
+    t.grow(base,np.array([0,1.,0]),.19*h,.032,3,.60,f,.76,.10); return t.draw(dark,light,**k)
+def column(seed,dark,light,w=.12,n=105,leaf=.010,rows=60,**k):
+    t=Tree(seed); r=t.r; t.limb([0,-.02,0],[0,.8,0],.030,.006)
+    for i in range(rows*5): y=.06+.92*r.uniform()**.92; a=r.uniform(0,6.283); rad=w*np.sin(min(1,(1.02-y)*1.9+.10)*1.571)*r.uniform(.35,1.05)*(.55+.45*min(1,y*6)); t.tuft(np.array([np.cos(a)*rad,y,np.sin(a)*rad]),.034,n//5,leaf,r.normal(0,.05),1.7,-1.2)
+    return t.draw(dark,light,**k)
+def pine(seed,dark,light,n=150,**k):   # umbrella pine: bare trunk, flat plates of needles
+    t=Tree(seed); r=t.r; lean=r.normal(0,.05); top=np.array([lean,.60,0]); t.limb([0,-.02,0],[lean*.5,.32,0],.040,.032); t.limb([lean*.5,.32,0],top,.032,.026)
+    for i in range(15): a=i*2.4+r.uniform(-.3,.3); R=r.uniform(.10,.42)*(1 if i>3 else .5); e=top+np.array([np.cos(a)*R,.20-.22*(R/.42)**2+r.uniform(-.02,.03),np.sin(a)*R]); m=top+(e-top)*.5+np.array([0,-.03,0]); t.limb(top-[0,r.uniform(0,.1),0],m,.015,.010); t.limb(m,e,.010,.005); [t.tuft(e+r.normal(0,1,3)*np.array([.055,.012,.055]),.062,n,.0062,r.normal(0,.05),.42) for _ in range(7)]
+    return t.draw(dark,light,(120,86,64),**k)
+def conifer(seed,dark,light,w=.24,**k):
+    t=Tree(seed); r=t.r; t.limb([0,-.02,0],[0,.98,0],.030,.003); y=.07
+    while y<.985:
+        R=w*((1-y)**.82)*r.uniform(.78,1.12)+.008; m=int(5+R*34)
+        for i in range(m):
+            a=r.uniform(0,6.283); L=R*r.uniform(.7,1.08); d=np.array([np.cos(a),0,np.sin(a)]); q=max(3,int(L*95))
+            u=np.linspace(.12,1,q)[:,None]; c=np.array([0,y,0])+d*u*L+np.array([0,1,0])*(-.30*L*u**1.5+.10*L*u**4); nn=7; p=np.repeat(c,nn,0)+r.normal(0,1,(q*nn,3))*np.array([.006,.0045,.006])*(1.1+.7*(1-np.repeat(u,nn,0))); t.leaf.append(p); nv=np.repeat(d[None]*.35+np.array([[0,.9,0]]),len(p),0)+r.normal(0,.45,(len(p),3)); t.nor.append(nv/np.linalg.norm(nv,axis=1)[:,None]); t.size.append(.0095*r.uniform(.6,1.3,len(p))); t.tone.append(np.full(len(p),r.normal(0,.07))+r.normal(0,.07,len(p))+.10*np.repeat(u[:,0],nn)); dd=np.c_[np.full(len(p),d[0]*.8),np.full(len(p),.55)]+r.normal(0,.35,(len(p),2)); t.dir.append(dd/np.linalg.norm(dd,axis=1)[:,None])
+        y+=.021+.012*(1-y)
+    return t.draw(dark,light,(78,62,50),wide=.30,**k)
+def palm(seed,dark,light,**k):
+    t=Tree(seed); r=t.r; lean=r.uniform(-.09,.09); pts=[np.array([lean*u*u,u*.70,0]) for u in np.linspace(-.02,1,16)]
+    for i in range(15): t.limb(pts[i],pts[i+1],.034-.010*i/15+(.003 if i%2 else 0),.033-.010*(i+1)/15)
+    top=pts[-1]
+    for i in range(22):
+        a=i*2.39996; el=1.30-1.95*(i/22)**1.0+r.uniform(-.1,.1); d=np.array([np.cos(a)*np.cos(el),np.sin(el),np.sin(a)*np.cos(el)]); L=r.uniform(.30,.37); q=top.copy(); side=np.cross(d,[0,1.,0]); side/=np.linalg.norm(side)+1e-6; m=30; prev=q.copy()
+        for j in range(m):
+            u=(j+1)/m; d=d+np.array([0,-.040-.03*u,0]); d/=np.linalg.norm(d); q=q+d*L/m; ln=.085*np.sin(min(1,u*1.05+.10)*3.0)+.006
+            if j%4==3: t.limb(prev,q,.0045*(1-u*.6),.0045*(1-u*.6)); prev=q.copy()
+            for sg in (-1,1):
+                n=4; w=np.linspace(.15,1,n)[:,None]; b=side*sg*.80+d*.62+np.array([0,-.30,0]); p=q+b*ln*w+np.array([0,-.5,0])*ln*w**2*.5; t.leaf.append(p); nv=np.tile(np.array([[side[0]*sg*.8-.2,.75,.35+side[2]*sg*.4]]),(n,1))+r.normal(0,.2,(n,3)); t.nor.append(nv/np.linalg.norm(nv,axis=1)[:,None]); t.size.append(np.full(n,ln*.20+.002)); t.tone.append(np.full(n,r.normal(0,.05)-(.22 if i>17 else 0))); dd=np.array([b[0],-(b[1]-.35*w[-1,0])]); t.dir.append(np.tile(dd/(np.linalg.norm(dd)+1e-6),(n,1)))
+    return t.draw(dark,light,(150,128,102),dens=3.0,wide=.13,ambient=.12,**k)
+def bush(seed,dark,light,n=170,**k):
+    t=Tree(seed); r=t.r
+    for i in range(190): x=r.uniform(-.47,.47); z=r.uniform(-.2,.2); h=(.30-.5*abs(x)**1.6)*r.uniform(.25,1.)*(1-abs(z)*1.2); t.tuft(np.array([x,max(.02,h),z]),.050,n,.0072,r.normal(0,.06),.8)
+    return t.draw(dark,light,**k)
+def bleed(c):
+    a=np.asarray(c).astype(float); al=a[...,3]/255; rgb=a[...,:3].copy(); out=np.zeros_like(rgb); done=np.zeros(al.shape,bool)
+    for s in (2,8,30,110):
+        w=gaussian_filter(al,s); col=np.dstack([gaussian_filter(rgb[...,k]*al,s) for k in range(3)])/np.maximum(w,1e-6)[...,None]; m=(~done)&(w>2e-3); out[m]=col[m]; done|=m
+    f=al[...,None]; a[...,:3]=np.where(f>.95,rgb,out); return Image.fromarray(a.clip(0,255).astype(np.uint8),'RGBA')
+CELLS=[lambda:broad(1,(20,31,12),(110,128,66)),lambda:broad(22,(26,34,14),(126,132,76),.92,1.12),lambda:column(3,(24,38,16),(128,146,76),.15,n=280,leaf=.0074),lambda:column(4,(12,22,13),(78,96,54),.085,n=260,leaf=.0056),
+  lambda:pine(5,(15,26,14),(106,122,62)),lambda:conifer(6,(9,20,14),(74,98,60)),lambda:conifer(16,(10,22,14),(82,104,62),.20),lambda:palm(8,(22,34,14),(124,142,70)),
+  lambda:palm(9,(22,34,14),(116,138,66)),lambda:bush(10,(38,40,22),(146,142,88)),lambda:bush(11,(24,34,15),(112,130,66)),lambda:broad(12,(32,34,16),(134,126,76),.8,1.15)]
+if __name__=='__main__':
+    only=[int(x) for x in sys.argv[1].split(',')] if len(sys.argv)>1 else range(12); os.makedirs('/tmp/trees',exist_ok=True)
+    for i in only: bleed(CELLS[i]()).save(f'/tmp/trees/{i}.png')
+    if all(os.path.exists(f'/tmp/trees/{i}.png') for i in range(12)):
+        A=Image.new('RGBA',(W*4,W*3)); [A.paste(Image.open(f'/tmp/trees/{i}.png'),((i%4)*W,(i//4)*W)) for i in range(12)]; A.save(f'{OUT}/trees.webp',quality=80,method=6,exact=True); print(os.path.getsize(f'{OUT}/trees.webp'))
