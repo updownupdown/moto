@@ -1233,7 +1233,7 @@ input[type='range'] {
 }
 .lights {
   position: absolute;
-  top: 22%;
+  top: 14px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -1255,6 +1255,13 @@ input[type='range'] {
   box-shadow: 0 0 22px rgba(255, 42, 23, 0.75);
 }
 .lights.off {
+  opacity: 0;
+}
+/* the clock makes room for the lights, and messages show below them */
+.tc {
+  transition: opacity 0.3s;
+}
+:has(> .lights:not(.off)) > .tc {
   opacity: 0;
 }
 #backb {
