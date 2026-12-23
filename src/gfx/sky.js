@@ -178,7 +178,7 @@ void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); float away=(1.-uTint.z)*
   }
   // distant ridges
   th.hills.forEach(([col, H, fr, R, snow], k) => {
-    const N = 300,
+    const N = 960,
       p = [],
       c = [],
       ix = [],
@@ -191,16 +191,17 @@ void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); float away=(1.-uTint.z)*
         y = Math.sin(a) * fr * 2 + k * 5;
       return Math.max(0.03, (fbm2(x + 30, y + 30, 5) - 0.28) * 1.5) * H;
     };
+    const H1 = Float32Array.from({ length: N }, (_, i) => hh(i));
     for (let i = 0; i <= N; i++) {
       const a = (i / N) * 6.28319,
-        h = hh(i % N),
-        dh = hh((i + 1) % N) - hh((i + N - 1) % N),
+        h = H1[i % N],
+        dh = H1[(i + 3) % N] - H1[(i + N - 3) % N],
         sl = Math.max(-1, Math.min(1, (dh / H) * 9));
       for (let j = 0; j <= S; j++) {
         const v = j / S;
         p.push(Math.cos(a) * R, h * Math.pow(v, 0.8) - (j ? 0 : 160), Math.sin(a) * R);
         const l = 0.86 + 0.2 * sl * v,
-          f = (1 - v) * 0.45 + 0.12 + k * 0.16;
+          f = (1 - v) * 0.36 + 0.24 + k * 0.14;
         let r = base.clone().multiplyScalar(l);
         if (snow && v > 0.6 && h > H * 0.5)
           r.lerp(new T.Vector3(0.8, 0.84, 0.9), (v - 0.6) * 1.6 * Math.min(1, (h / H - 0.5) * 3));
