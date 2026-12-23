@@ -235,6 +235,7 @@ export class Bike {
     this.moved = 0; // the share of that force that has reached the tyres as weight
     this.snatch = 0; // how badly the brake was grabbed
     this.gasMax = 1;
+    this.leanMax = this.muF = this.muR = 1.5;
     this.greed = 0; // the same for the gas
     this.best = 1; // the most brake the front can use right now
     this.ax = 0;

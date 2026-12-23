@@ -1026,6 +1026,20 @@ export function buildBike(q = 1, wings = true, make = 'felsina') {
           n(8),
           'second',
         ); // and fins
+  // the cowl's painted lower edge, which is what shows from behind, and a mudguard-like diffuser below the light
+  if (mid)
+    for (const s of [-1, 1])
+      b.rings(
+        [
+          { c: [-0.42, 0.79, s * 0.122], a: [0, 0, 0.02], b: [0, 0.03, 0], e: 2.6 },
+          { c: [-0.56, 0.862, s * 0.116], a: [0, 0, 0.024], b: [0, 0.036, 0], e: 2.6 },
+          { c: [-0.72, 0.955, s * 0.088], a: [0, 0, 0.022], b: [0, 0.03, 0], e: 2.6 },
+          { c: [-0.885, 1.035, s * 0.05], a: [0, 0, 0.014], b: [0, 0.016, 0], e: 2.6 },
+        ],
+        n(10),
+        'main',
+        { sub: 2 },
+      );
   // subframe under the seat, exhausts
   b.rings(
     [
