@@ -171,10 +171,18 @@ export function rider(b, n, hi, mid) {
     {
       sub,
       weights: wT,
-      uv: (x, y, z) => at(REG.back, x < 0 ? 0.5 + (z / 0.42) * 0.9 : 0.02, (y + 0.12) / 0.66),
+      uv: (x, y, z) => at(REG.back, x < 0 ? 0.5 + (z / 0.42) * 0.9 : z > 0 ? 0.985 : 0.015, (y + 0.12) / 0.66),
     },
   );
   b.bone = BONE.chest;
+  if (mid) {
+    // the sponsor's patch across the chest
+    const row = y =>
+      [-0.11, -0.07, 0, 0.07, 0.11].map(z => [0.127 - 0.0085 * (z / 0.07) ** 2 - Math.max(0, y - 0.41) * 0.2, y, z]);
+    b.patch([0.455, 0.42, 0.385, 0.35].map(row), n(6), n(10), LEATHER, {
+      uv: (x, y, z) => at(REG.chest, 0.5 - z / 0.22, (y - 0.35) / 0.105),
+    });
+  }
   // the hump that carries the air on from the helmet, tapering down the spine
   b.rings(
     [

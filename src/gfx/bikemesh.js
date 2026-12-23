@@ -393,6 +393,7 @@ export const REG = {
   top: [0, 0, 0.375, 0.5],
   back: [0.375, 0, 0.25, 0.5],
   helm: [0.625, 0, 0.375, 0.5],
+  chest: [0, 0.502, 0.1172, 0.11], // the corner of the right side that lies behind the rear wheel's hub, where no panel is
 };
 export const at = (r, u, v) => [r[0] + r[2] * (0.01 + 0.98 * clamp01(u)), r[1] + r[3] * (0.01 + 0.98 * clamp01(v))];
 // fairing sides are painted by looking at the bike side-on: x from -1.0 to 1.0, y from .1 to 1.2

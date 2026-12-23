@@ -63,7 +63,7 @@ void main(){
     float sm=max(max(BND(abs(v-.42),.004),BND(abs(v-.08),.004)),max(BND(abs(o-(leg?.035+.05*smoothstep(.10,.44,f):.05-.03*smoothstep(.3,.9,f))),.003)*st,0.));
     a=mix(a,uPal[3],st); a=mix(a,mix(uPal[5]*.45,vec3(.02),.6),s2); a*=1.-.45*sm*(1.-s2)*smoothstep(7.,3.,D); a*=1.+.35*rib; ro=mix(ro,.7,s2); }
   if((vC.a>3.5&&vC.a<8.5)||(vC.a>8.5&&ro>.4&&uCock<.5)){ cloth=1.; // leather: soft creases and seams
-    float h=texture2D(uNoi,vec2(vP.x+vP.z*.8,vP.y*.5)*1.5,3.6).g*.8+texture2D(uNoi,vP.zy*vec2(2.6,1.2)+.3,3.2).r*.4; vec3 dx=dFdx(vW),dy=dFdy(vW); vec3 r1=cross(dy,n),r2=cross(n,dx); float dt=dot(dx,r1); vec3 gr=(dFdx(h)*r1+dFdy(h)*r2)*sign(dt); n=normalize((abs(dt)+1e-9)*n-gr*.022*smoothstep(10.,3.,D)); a*=.86+.24*h; }
+    float h=texture2D(uNoi,vec2(vP.x+vP.z*.8,vP.y*.5)*1.5,3.6).g*.8+texture2D(uNoi,vP.zy*vec2(2.6,1.2)+.3,3.2).r*.4; vec3 dx=dFdx(vW),dy=dFdy(vW); vec3 r1=cross(dy,n),r2=cross(n,dx); float dt=dot(dx,r1); vec3 gr=(dFdx(h)*r1+dFdy(h)*r2)*sign(dt); n=normalize((abs(dt)+1e-9)*n-gr*.022*smoothstep(10.,3.,D)); a*=.93+.12*h; }
   if(uCock>.5&&vC.a>3.5&&vC.a<8.5) ro=max(ro,.82);
   float ao=mix(.42,1.,smoothstep(.0,.75,vY))*mix(.62,1.,smoothstep(-1.,.35,n.y))*vA.x; float L=lamps(vW), nl=(uNight>.5?.3+.7*max(dot(n,uSun),0.):max(dot(n,uSun),0.))*L*vA.y*(1.-.82*uShade)*drift(vW.xz), nv=max(dot(n,-t),0.001); vec3 r=reflect(t,n);
   vec3 F0=mix(vec3(vC.a>8.5&&ro<.4?.17:.04),a,me); float gl=1.-ro; vec3 F=F0+(max(vec3(gl),F0)-F0)*pow(max(1.-nv,0.),5.); vec3 h=normalize(uSun-t); float al=ro*ro+.003, nh=max(dot(n,h),0.), dd=nh*nh*(al*al-1.)+1.; float sp=al*al/(3.14159*dd*dd)*.25/max(.12,nv*.7+.3);
@@ -530,6 +530,16 @@ export function liveryTexture(team, size = 1024) {
     while (g.measureText(nm).width > 128 && px > 9);
     g.fillText(nm, B[0] + 128, B[1] + 212);
   }
+  // the sponsor's patch on the chest
+  g.fillStyle = team.suit2;
+  g.fillRect(0, 196, 122, 60);
+  g.fillStyle = dark(team.suit2) ? '#fff' : '#101116';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = 'italic 900 24px Arial, sans-serif';
+  g.fillText(team.sponsor, 60, 220, 104);
+  g.font = 'italic 900 11px Arial, sans-serif';
+  g.fillText(team.sponsor2, 60, 240, 90);
   paintHelmet(g, team, s, a, ink);
   const t = new T.CanvasTexture(c);
   t.colorSpace = T.SRGBColorSpace;
