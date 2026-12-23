@@ -478,11 +478,12 @@ export class World {
       slideF = clamp((b.usedF - 1.05) * 0.8, 0, 1) * clamp(v / 8, 0, 1);
     this.skids.mark(r.id * 2, rx, y + 0.008, rz, -s, c, 0.075, road && this.wet < 0.4 ? slideR * 0.55 : 0);
     this.skids.mark(r.id * 2 + 1, fx, y + 0.008, fz, -s, c, 0.045, road && this.wet < 0.4 ? slideF * 0.45 : 0);
-    if (road && this.wet < 0.4 && (slideR > 0.12 || slideF > 0.25)) {
+    if (road && this.wet < 0.4 && (slideR > 0.2 || slideF > 0.3)) {
       // rubber smoke: many thin wisps strung out between this frame and the last, so that they join up into a trail
       const f = slideF > slideR,
-        q = max(slideR, slideF);
-      for (let i = 0; i < 2; i++)
+        q = max(slideR, slideF),
+        n = 2 + Math.round(v / 16); // the faster, the more of them and the fainter, so no gaps open up
+      for (let i = 0; i < n; i++)
         if (Math.random() < 0.35 + q) {
           const u = Math.random() * v * dt,
             j = () => (Math.random() - 0.5) * 0.22;
@@ -499,7 +500,7 @@ export class World {
             0.86,
             0.86,
             0.88,
-            0.05 + 0.13 * q,
+            (0.05 + 0.13 * q) * min(1, 2.6 / n),
           );
         }
     }

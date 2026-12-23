@@ -105,8 +105,8 @@ const ridgeMat = (relief = false) =>
       relief
         ? `{ // vM: metres along the ridge, height, height of the crest here, how much shows through the haze
         float dn=(vM.z-vM.y)/vM.w; vec2 q=vec2(vM.x+dn*.0,vM.y/vM.w*.55); float bend=texture2D(uNoi,q*vec2(.55,.5)).r-.5;
-        vec2 g=vec2(q.x*1.7+bend*.35,q.y*.42), e=vec2(.012,0.); float a=texture2D(uNoi,g).r, b=texture2D(uNoi,g+e).r, a2=texture2D(uNoi,g*2.7).r, b2=texture2D(uNoi,g*2.7+e).r;
-        vec3 o=normalize(vec3(vD.x,0.,vD.z)); float side=dot(uSun,vec3(-o.z,0.,o.x)); float rel=((a-b)*7.+(a2-b2)*3.)*(side*1.3+.35);
+        vec2 g=vec2(q.x*1.5+bend*.30,q.y*.85+bend*.25), e=vec2(.012,0.); float a=texture2D(uNoi,g).r, b=texture2D(uNoi,g+e).r, a2=texture2D(uNoi,g*2.7).r, b2=texture2D(uNoi,g*2.7+e).r;
+        vec3 o=normalize(vec3(vD.x,0.,vD.z)); float side=dot(uSun,vec3(-o.z,0.,o.x)); float rel=((a-b)*5.5+(a2-b2)*2.2)*(side*1.3+.35);
         float wood=smoothstep(.42,.6,texture2D(uNoi,vec2(q.x*2.3,q.y*3.1)).g+.35*(.5-vM.y/max(vM.z,1.)));
         k*=1.+clamp(rel*clamp(vM.w/420.,.3,1.),-.38,.36*clamp(vM.w/420.,.3,1.))*VIS-.13*wood*VIS; }`.replaceAll(
             'VIS',
