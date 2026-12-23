@@ -25,7 +25,7 @@ const mainMat = () =>
         'if(uNoHead>.5){ if(abs(aB.x-5.)<1.5) b0*=0.; if(abs(aB.y-5.)<1.5) b1*=0.; }',
       ) +
       `occl(q,normalize(n)); vP=position; vC=aC; vM=aM; vU=uv; vN=mat3(modelMatrix)*n; vW=(modelMatrix*vec4(q,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
-    fragmentShader: /* glsl */ `precision highp float; ${LIGHT} uniform sampler2D uLiv; uniform vec3 uPal[7]; uniform float uTread,uHeat,uBrakeL,uCock,uShade,uMet,uFoot; uniform vec3 uBand; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW,vP; varying vec2 vA; varying float vY; uniform sampler2D uNoi; uniform float uCloud,uLean; uniform vec4 uMast[6]; ${DRIFT} ${PICTURE}
+    fragmentShader: /* glsl */ `precision highp float; ${LIGHT} uniform sampler2D uLiv; uniform vec3 uPal[7]; uniform float uTread,uHeat,uBrakeL,uCock,uShade,uMet,uFoot; uniform vec3 uBand; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW,vP; varying vec2 vA; varying float vY; uniform sampler2D uNoi,uTurf; uniform float uCloud,uLean; uniform vec4 uMast[6]; ${DRIFT} ${PICTURE}
 // what polished paint reflects: clouds above, a ragged line of trees and stands around, and the road running by underneath
 vec3 world(vec3 r,float ro,float D){ vec3 c=skyRefl(r);
 #ifdef PLAIN
@@ -39,6 +39,8 @@ vec3 world(vec3 r,float ro,float D){ vec3 c=skyRefl(r);
   return mix(w,c,smoothstep(12.,24.,D));
 #endif
 }
+// creases of leather, by formula: any stored picture shows its pixels once light runs across the slopes
+float creases(vec3 p){ float a=sin(p.x*41.+p.z*19.+2.3*sin(p.y*27.+p.z*21.)), b=sin(p.y*67.-p.x*23.+2.0*sin(p.z*47.+p.x*33.)), c=sin(p.z*88.+p.y*52.+1.8*sin(p.x*71.+p.y*39.)); a=.5+.5*a; b=.5+.5*b; c=.5+.5*c; return .46*a*a+.34*b*b+.20*c; }
 void main(){
 #ifdef GHOST
  vec2 gq=floor(gl_FragCoord.xy); if(mod(gq.x+gq.y,2.)<.5||mod(gq.x+floor(gq.y*.5),2.)<.5) discard;
@@ -53,7 +55,7 @@ void main(){
       if(u>0.&&u<1.&&v>0.&&v<1.) tx=textureLod(uLiv,vec2((54.-v*46.)/1024.,(8.+u*240.)/512.),clamp(log2(D*.55),0.,4.)).r;
       a=mix(a,uBand*.9,mix(tx,.10,fast)); }
     else { rub=1.; float sh=smoothstep(.30,.62,z)*(1.-smoothstep(.93,1.,z)), g1=texture2D(uNoi,vec2(z*1.7,abs(th)*mix(3.,.02,fast))).b, g2=texture2D(uNoi,vec2(z*5.,abs(th)*mix(21.,.05,fast))).r;
-      a=mix(a,vec3(.052,.052,.056),sh*(.35+.8*g1)*(.55+.6*g2)); ro=mix(.44,.86,sh); a*=vec3(.86,1.,1.16); rub=1.+1.6*(1.-smoothstep(.1,.42,z));
+      float g3=texture2D(uTurf,vec2(z*1.3,abs(th)*mix(9.,.03,fast))).g, tear=smoothstep(.52,.62,z+(g2-.5)*.16)*(1.-smoothstep(.70,.82,z+(g1-.5)*.12)); a=mix(vec3(.021,.0208,.0212)*(.75+.5*g3),vec3(.064,.062,.061),sh*(.35+.8*g1)*(.45+.4*g2+.45*g3)); a+=vec3(.026,.025,.024)*tear*(.4+g3); ro=mix(.50,.88,sh); rub=1.+1.6*(1.-smoothstep(.1,.42,z));
       if(uTread>.5){ float zz=z*1.05, q=abs(fract(th*24.-zz*1.6)-.5)*2., fq=fwidth(th*24.-zz*1.6)*2., bar=smoothstep(.76-min(fq,.4),.8+min(fq,.4),q)*step(.08,z), ring=max(1.-smoothstep(.035,.06+fwidth(z),abs(z-.26)),1.-smoothstep(.035,.06+fwidth(z),abs(z-.62)));
         float cut=max(mix(bar,.22,fast),ring*.8)*(1.-smoothstep(.93,1.,z)); a*=1.-.8*cut; ro=mix(ro,.95,cut); rub*=1.-.7*cut; } } }
   if(uCock>.5&&vC.a<.5&&vP.x>.16&&vP.x<.72&&vP.y<.915&&abs(vP.z)<.17){ a*=.22; me*=.3; ro=max(ro,.7); }
@@ -70,7 +72,7 @@ void main(){
     float sm=max(max(BND(abs(v-.42),.004),BND(abs(v-.08),.004)),max(BND(abs(o-(leg?.035+.05*smoothstep(.10,.44,f):.05-.03*smoothstep(.3,.9,f))),.003)*st,0.));
     a=mix(a,uPal[3],st); a=mix(a,mix(uPal[5]*.45,vec3(.02),.6),s2); a*=1.-.45*sm*(1.-s2)*smoothstep(7.,3.,D); a*=1.+.35*rib; ro=mix(ro,.7,s2); }
   if((vC.a>3.5&&vC.a<8.5)||(vC.a>8.5&&ro>.4&&uCock<.5)){ cloth=1.; // leather: soft creases and seams
-    float h=texture2D(uNoi,vec2(vP.x+vP.z*.8,vP.y*.5)*1.5,3.6).g*.8+texture2D(uNoi,vP.zy*vec2(2.6,1.2)+.3,3.2).r*.4; vec3 dx=dFdx(vW),dy=dFdy(vW); vec3 r1=cross(dy,n),r2=cross(n,dx); float dt=dot(dx,r1); vec3 gr=(dFdx(h)*r1+dFdy(h)*r2)*sign(dt); n=normalize((abs(dt)+1e-9)*n-gr*.022*smoothstep(10.,3.,D)); a*=.93+.12*h; }
+    float h=creases(vP); vec3 dx=dFdx(vW),dy=dFdy(vW); vec3 r1=cross(dy,n),r2=cross(n,dx); float dt=dot(dx,r1); vec3 gr=(dFdx(h)*r1+dFdy(h)*r2)*sign(dt); n=normalize((abs(dt)+1e-9)*n-gr*.016*smoothstep(13.,4.,D)); float gn=texture2D(uTurf,vec2(vP.x+vP.z,vP.y+vP.z*.6)*7.).g; a*=(.78+.30*smoothstep(.05,.7,h))*(.90+.20*gn); ro=clamp(ro+(gn-.5)*.22-.10*smoothstep(.55,.9,h),.12,1.); }
   if(uCock>.5&&vC.a>3.5&&vC.a<8.5) ro=max(ro,.82);
   // rain soaks the leather darker and leaves a wet shine on whatever faces the sky
   if(uWet>.01){ float up=uWet*(.35+.65*smoothstep(-.2,.7,n.y)); if(cloth>.5){ a*=1.-.22*uWet; ro=mix(ro,ro*.42+.03,up); } else if(ro>.3&&rub<.5&&!inside) ro=mix(ro,ro*.6,up); }

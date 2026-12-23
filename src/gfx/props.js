@@ -522,7 +522,7 @@ export function buildProps(track, theme, land, tex) {
     for (let k = 0; k < seg; k++) {
       const a0 = -len / 2 + (k * len) / seg + 0.6,
         a1 = -len / 2 + ((k + 1) * len) / seg - 0.6;
-      const full = R() < 0.82;
+      const full = R() < 0.95;
       F1(P(a0, H0, 0), P(a1, H0, 0), P(a1, H1, D), P(a0, H1, D), full ? [1, 1, 1] : [1, 1, 1], full ? CELL.crowd : CELL.seats);
       if (full)
         for (let q = 0; q < rows; q++) {
