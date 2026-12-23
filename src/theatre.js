@@ -2,7 +2,7 @@
 import { G, ui, world, snd, hud } from './game.js';
 import { ICON } from './hud.js';
 import { Replay, moments } from './replay.js';
-import { fmt } from './store.js';
+import { store, fmt } from './store.js';
 import { cornerAt } from './corners.js';
 import { el, ord } from './ui.js';
 
@@ -35,7 +35,7 @@ export function replay() {
     ];
   let cam = 0;
   const v = el(
-      `<div class="rep"><div class="drag"></div><div class="who"><button aria-label="Previous rider">‹</button><span></span><button aria-label="Next rider">›</button></div><button class="pill best">Highlights</button><div class="at"></div><div class="cap"></div><div class="ctl"><button class="ic" aria-label="Pause">${ICON.pause}</button><button class="pill num">1×</button><div class="tl2"><svg preserveAspectRatio="none" viewBox="0 0 1000 10"></svg><input type="range" min="0" max="${L}" step=".1" value="0" aria-label="Position in the race"></div><span class="num tm"></span><button class="pill cam">Auto</button><button class="pill shot">Photo</button><button class="pill hot">Done</button></div></div>`,
+      `<div class="rep"><div class="drag"></div><div class="who"><button aria-label="Previous rider">‹</button><span></span><button aria-label="Next rider">›</button></div><button class="pill best">Highlights</button><div class="at"></div><div class="cap"></div><div class="tel"><div class="ped"><i class="k"><b></b></i><i class="g"><b></b></i></div><div><b class="num"></b><small></small><span class="num"></span></div></div><div class="ctl"><button class="ic" aria-label="Pause">${ICON.pause}</button><button class="pill num">1×</button><div class="tl2"><svg preserveAspectRatio="none" viewBox="0 0 1000 10"></svg><input type="range" min="0" max="${L}" step=".1" value="0" aria-label="Position in the race"></div><span class="num tm"></span><button class="pill cam">Auto</button><button class="pill shot">Photo</button><button class="pill hot">Done</button></div></div>`,
     ),
     q = x => v.querySelector(x),
     w = q('.who'),
@@ -236,6 +236,19 @@ export function replay() {
     });
     q('.tl2 svg').innerHTML = h;
   }
+  // what the rider on screen is doing: brake, gas, speed, gear and lean
+  const tel = q('.tel'),
+    bars = tel.querySelectorAll('.ped b'),
+    mph = store.set.units === 'mph',
+    [kmh, , facts] = tel.children[1].children;
+  tel.querySelector('small').textContent = mph ? 'mph' : 'km/h';
+  const read = () => {
+    const b = G.rep.me.b;
+    bars[0].style.transform = `scaleY(${(b.crashed ? 0 : b.brk).toFixed(2)})`;
+    bars[1].style.transform = `scaleY(${(b.crashed || b.brk > 0.05 ? 0 : b.thr).toFixed(2)})`;
+    kmh.textContent = Math.round(b.vx * (mph ? 2.23694 : 3.6));
+    facts.innerHTML = `<i>Gear</i>${Math.round(b.gear) || 1}<i>Lean</i>${Math.abs(Math.round(b.phi * 57.3))}°`;
+  };
   G.rep.tick = dt => {
     const on = play && !drag;
     if (on && !G.rep.update(dt)) {
@@ -251,6 +264,7 @@ export function replay() {
       if (n) at.textContent = n[0].toUpperCase() + n.slice(1);
     }
     who();
+    read();
     return on ? dt * G.rep.rate : 0;
   };
   w.hidden = G.rep.riders.length < 2;

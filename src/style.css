@@ -849,6 +849,48 @@ input[type='range'] {
     transform 0.3s;
   pointer-events: none;
 }
+.rep .tel {
+  position: absolute;
+  left: calc(22px + var(--sl));
+  bottom: calc(66px + var(--sb));
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+.rep .tel .ped {
+  position: static;
+}
+.rep .tel b.num {
+  display: inline-block;
+  min-width: 62px;
+  font-weight: 700;
+  font-style: italic;
+  font-size: 38px;
+  line-height: 0.9;
+}
+.rep .tel small {
+  color: var(--dim);
+}
+.rep .tel span {
+  display: block;
+  margin-top: 3px;
+  font-weight: 600;
+  font-size: 17px;
+}
+.rep .tel i {
+  font-style: normal;
+}
+.rep .tel span i {
+  margin-right: 5px;
+  font-weight: 500;
+  color: var(--dim);
+}
+.rep .tel span i + i,
+.rep .tel span i:last-of-type {
+  margin-left: 12px;
+}
 .rep .cap.on {
   opacity: 1;
   transform: none;
