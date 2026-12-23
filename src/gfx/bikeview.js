@@ -11,7 +11,7 @@ const VERT = /* glsl */`uniform mat4 uB[${NB}]; attribute vec4 aC; attribute vec
 void main(){ mat4 b0=uB[int(aB.x+.5)], b1=uB[int(aB.y+.5)]; vec4 p=vec4(position,1.); vec3 q=mix((b0*p).xyz,(b1*p).xyz,aB.z); vec3 n=mix(mat3(b0)*normal,mat3(b1)*normal,aB.z); vY=q.y;
 `;
 const mainMat = () => new T.ShaderMaterial({ side: T.DoubleSide, vertexShader: OCC + VERT + `occl(q,normalize(n)); vP=position; vC=aC; vM=aM; vU=uv; vN=mat3(modelMatrix)*n; vW=(modelMatrix*vec4(q,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
-  fragmentShader: /* glsl */`precision highp float; ${LIGHT} uniform sampler2D uLiv; uniform vec3 uPal[7]; uniform float uHeat,uBrakeL,uCock; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW,vP; varying vec2 vA; varying float vY; uniform sampler2D uNoi;
+  fragmentShader: /* glsl */`precision highp float; ${LIGHT} uniform sampler2D uLiv; uniform vec3 uPal[7]; uniform float uHeat,uBrakeL,uCock,uShade; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW,vP; varying vec2 vA; varying float vY; uniform sampler2D uNoi;
 void main(){
 #ifdef GHOST
  vec2 gq=floor(gl_FragCoord.xy); if(mod(gq.x+gq.y,2.)<.5||mod(gq.x+floor(gq.y*.5),2.)<.5) discard;
@@ -28,7 +28,7 @@ void main(){
     a=mix(a,uPal[3],st); a=mix(a,mix(uPal[5]*.45,vec3(.02),.6),s2); a*=1.-.45*sm*(1.-s2)*smoothstep(7.,3.,D); a*=1.+.35*rib; ro=mix(ro,.7,s2); }
   if((vC.a>3.5&&vC.a<8.5)||(vC.a>8.5&&ro>.4)){ cloth=1.; // leather: soft creases and seams
     float h=texture2D(uNoi,vec2(vP.x+vP.z*.8,vP.y*.5)*1.5,3.6).g*.8+texture2D(uNoi,vP.zy*vec2(2.6,1.2)+.3,3.2).r*.4; vec3 dx=dFdx(vW),dy=dFdy(vW); vec3 r1=cross(dy,n),r2=cross(n,dx); float dt=dot(dx,r1); vec3 gr=(dFdx(h)*r1+dFdy(h)*r2)*sign(dt); n=normalize((abs(dt)+1e-9)*n-gr*.022*smoothstep(10.,3.,D)); a*=.86+.24*h; }
-  float ao=mix(.42,1.,smoothstep(.0,.75,vY))*mix(.62,1.,smoothstep(-1.,.35,n.y))*vA.x; float nl=max(dot(n,uSun),0.)*vA.y, nv=max(dot(n,-t),0.001); vec3 r=reflect(t,n);
+  float ao=mix(.42,1.,smoothstep(.0,.75,vY))*mix(.62,1.,smoothstep(-1.,.35,n.y))*vA.x; float nl=max(dot(n,uSun),0.)*vA.y*(1.-.82*uShade), nv=max(dot(n,-t),0.001); vec3 r=reflect(t,n);
   vec3 F0=mix(vec3(.04),a,me); float gl=1.-ro; vec3 F=F0+(max(vec3(gl),F0)-F0)*pow(max(1.-nv,0.),5.); vec3 h=normalize(uSun-t); float al=ro*ro+.003, nh=max(dot(n,h),0.), dd=nh*nh*(al*al-1.)+1.; float sp=al*al/(3.14159*dd*dd)*.25/max(.12,nv*.7+.3);
   vec3 env=mix(skyRefl(r),ambient(r)*.8,smoothstep(.15,.75,ro)); vec3 c=a*(1.-me)*(uSunCol*nl*.95+ambient(n)*ao)+env*F*ao+uSunCol*nl*min(sp,14.)*F;
   if(uHeat>.01&&vC.a<.5&&abs(vC.r-.10)<.002) c+=vec3(3.2,.55,.06)*uHeat*uHeat*(.035+.9*uNight); if(vC.a<.5&&vC.r>.88&&vC.g<.06) c+=vec3(1.6,.05,.02)*uBrakeL;
@@ -69,7 +69,7 @@ export function liveryTexture(team, size = 1024) {
 export class BikeView {
   constructor(team, { hero = false, ghost = false } = {}) {
     this.pose = makePose(); this.g = new T.Group(); this.g.matrixAutoUpdate = false; const cv = v => { const c = lin(v); return c; };
-    const u = { ...U, uB: { value: this.pose.m }, uLiv: { value: liveryTexture(team, hero ? 1024 : 512) }, uPal: { value: [new T.Vector3(1, 1, 1), cv(team.main), cv(team.second), cv(team.accent), cv(team.suit), cv(team.suit2), cv(team.boot || '#1a1b1f')] }, uHeat: { value: 0 }, uBrakeL: { value: 0 }, uCock: { value: 0 }, uPl: { value: new T.Vector4(0, 1, 0, 0) }, uSh: { value: .5 }, uOc: { value: Array.from({ length: NO }, () => new T.Vector4(0, -9, 0, .01)) }, uSB: { value: new T.Vector3(0, 1, 0) } }; this.u = u;
+    const u = { ...U, uB: { value: this.pose.m }, uLiv: { value: liveryTexture(team, hero ? 1024 : 512) }, uPal: { value: [new T.Vector3(1, 1, 1), cv(team.main), cv(team.second), cv(team.accent), cv(team.suit), cv(team.suit2), cv(team.boot || '#1a1b1f')] }, uHeat: { value: 0 }, uBrakeL: { value: 0 }, uCock: { value: 0 }, uShade: { value: 0 }, uPl: { value: new T.Vector4(0, 1, 0, 0) }, uSh: { value: .5 }, uOc: { value: Array.from({ length: NO }, () => new T.Vector4(0, -9, 0, .01)) }, uSB: { value: new T.Vector3(0, 1, 0) } }; this.u = u;
     const mm = mainMat(); if (ghost) mm.defines = { GHOST: 1 }; mm.uniforms = u; const sm = shadowMat(); sm.vertexShader = 'uniform vec4 uPl; uniform vec3 uSun; varying float vK;\n' + sm.vertexShader; sm.uniforms = u;
     this.mesh = new T.Mesh(geometry(hero ? 1 : .5), mm); this.sh = new T.Mesh(geometry(hero ? .5 : .25), sm); this.sh.renderOrder = 8; this.hero = hero; const L = [this.mesh, this.sh];
     if (hero) { const gm = mainMat(); gm.defines = { GLASS: 1 }; gm.uniforms = u; gm.transparent = true; gm.depthWrite = false; GLASS = GLASS || buildGlass(); GLASS.userData.keep = true; const gl = new T.Mesh(GLASS, gm); gl.renderOrder = 90; L.push(gl);
