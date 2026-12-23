@@ -325,7 +325,13 @@ export class Stretch {
       at = s => Math.round(L.wrap(s) / L.ds) % L.n;
     // roll in from a straight piece of road, not half-way round a corner
     let s = d.from - 210;
-    for (let k = 0; k < 60 && [0, 20, 40, 60, 80].some(e => Math.abs(L.kl[at(s + e)]) > 0.003); k++) s -= 6;
+    for (let k = 0, q = s, least = 1; k < 60 && least > 0.003; k++, q -= 6) {
+      const bend = Math.max(...[0, 20, 40, 60, 80].map(e => Math.abs(L.kl[at(q + e)])));
+      if (bend < least) {
+        least = bend;
+        s = q;
+      }
+    }
     const i = at(s);
     b.reset(s, L.lerp(L.off, s), Math.min(62, race.refLap[i] * 0.8));
     b.psi += Math.atan((L.lerp(L.off, s + 6) - L.lerp(L.off, s - 6)) / 12); // pointing along the racing line

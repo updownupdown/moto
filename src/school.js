@@ -99,7 +99,7 @@ export function marks(d, race, v) {
   if (d.lesson === 'brake') {
     v ||= at * 0.9; // before riding: a fair guess
     const D = ((v * v - 625) / 31) * (race.level === 'rookie' ? 1.08 : 1);
-    return [1.45 * D + 0.35 * v, 1.18 * D + 0.18 * v, 1.04 * D + 0.08 * v];
+    return [1.45 * D + 0.35 * v, 1.18 * D + 0.18 * v, 1.1 * D + 0.08 * v];
   }
   return {
     lean: [1.5, 3.5, 6],

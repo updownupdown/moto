@@ -111,6 +111,7 @@ let wasSurf = 0,
   wasGear = 1,
   pulse = 0,
   grab = 0,
+  wasPast = 0,
   faint = 0,
   wasCrash = false,
   slip = 0, // how long a tyre has been sliding
@@ -141,6 +142,12 @@ function feel(b, dt) {
       buzz(8); // a light, slow tick: nearly at the limit
     else if (b.surf === 1 && b.vx > 6) buzz(9);
     pulse = b.time + 0.1;
+  }
+  // the mark on each gauge can be felt: one firm tick as the thumb goes past it, so the eyes can stay on the road
+  const past = b.crashed || b.vx < 10 ? 0 : b.snatch > 0.12 ? 1 : b.greed > 0.15 ? 2 : 0;
+  if (past !== wasPast) {
+    if (past) buzz(16);
+    wasPast = past;
   }
   // a grabbed brake: the front chatters because the weight has not arrived yet
   if (b.snatch > 0.4 && !b.crashed && b.vx > 14 && G.race.phase === 'go' && !G.race.stretch) {

@@ -227,7 +227,8 @@ export class Sound {
       front =
         (clamp((b.usedF - 0.97) * 0.8, 0, 1) +
           clamp((b.usedF - 0.84) * 1.2, 0, 0.14) * lean +
-          clamp((b.snatch || 0) - 0.15, 0, 1) * 0.5) *
+          clamp((b.snatch || 0) - 0.15, 0, 1) * 0.5 +
+          (b.brk > 0.3 ? clamp((b.brk / (b.best || 1) - 0.8) * 0.7, 0, 0.14) : 0)) *
         roll,
       slide = clamp(Math.max(b.usedR - 0.85, b.usedF - 0.88) * 1.6, 0, 1) * roll,
       road = b.surf <= 2;

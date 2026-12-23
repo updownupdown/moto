@@ -9,7 +9,7 @@ export class Show {
     const d = (this.d = race.dare);
     this.pilot = new Pilot(this.b, {
       profile: race.refLap,
-      pace: { lean: 0.86, drive: 0.96, link: 0.86, trail: 0.88, slide: 0.75 }[d.lesson] || 0.95,
+      pace: { lean: 0.86, drive: 0.96, link: 0.86, trail: 0.88, slide: 0.75 }[d.lesson] || (d.id === 'maze' ? 0.92 : 0.95),
     });
     this.steer = this.gas = 0;
     this.out = { steer: 0, thr: 0, brk: 0 };
@@ -40,7 +40,7 @@ export class Show {
     // everything but the slide is ridden like a rival rides: by the lean itself
     out.lean = L === 'slide' || L === 'trail' ? undefined : c.lean;
     out.thr = thr;
-    out.brk = brk / (b.a.deep || 1);
+    out.brk = min(brk, b.best) / (b.a.deep || 1);
     return out;
   }
 }
