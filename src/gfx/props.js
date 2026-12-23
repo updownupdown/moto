@@ -503,8 +503,8 @@ export function buildProps(track, theme, land, tex) {
         y = p[1];
       if (land.near(p[0], p[2]).edge < 8) continue;
       const base = [p[0], y - 0.6, p[2]];
-      b.box([base[0], base[1] - 1, base[2]], tt, rr, L, 5.6, 14, W, { front: CELL.garage, back: CELL.garage, top: CELL.roof });
-      b.box(up(base, 4.6), tt, rr, L, 3.6, 13, W, { front: CELL.glass, back: CELL.glass, top: CELL.roof });
+      b.box([base[0], base[1] - 1, base[2]], tt, rr, L, 5.6, 14, W, { front: CELL.garage, back: CELL.garage, top: CELL.roof, side: CELL.roof });
+      b.box(up(base, 4.6), tt, rr, L, 3.6, 13, W, { front: CELL.glass, back: CELL.glass, top: CELL.roof, side: CELL.glass });
       b.box(up(base, 8.2), tt, rr, L + 0.1, 0.5, 16, [0.85, 0.86, 0.88]);
       if (k % 3 === 1) {
         const q = up([base[0] - rr[0] * 8.05, 0, base[2] - rr[1] * 8.05], base[1] + 8.1);
