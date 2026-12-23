@@ -6,8 +6,8 @@ Realistic motorcycle racing in the browser, made for a phone held sideways. **[P
 
 - **Controls:** left thumb slides sideways to lean, right thumb slides up for gas and down for brake. Keyboard (arrows) and gamepad work too.
 - **Riding model:** lean angle, load transfer, combined-slip tyres, wheelspin, tyre temperature and wear, wheelies and stoppies are simulated 480 times a second. Rivals ride the same model you do.
-- **Circuits:** twelve, from public centreline data with hand-written elevation.
-- **Levels:** Rookie, Club, Pro and Elite, plus race, time trial with medal ghosts and a coach, sixteen short challenges, and a season with qualifying. A records page keeps best laps, medals and milestones. Dry, sunset, rain, or weather that changes mid-race.
+- **Circuits:** sixteen, from public centreline data with hand-written elevation.
+- **Levels:** Rookie, Club, Pro and Elite, plus race, time trial with medal ghosts and a coach, twenty short challenges, and a season of four to sixteen rounds with qualifying. A records page keeps best laps, medals and milestones. Dry, sunset, rain, or weather that changes mid-race.
 - **Replay:** any race or lap, from trackside, onboard, front and aerial cameras, plus a free camera that saves photos.
 - **Sound:** the engine is synthesised live from its firing order and exhaust pipes. Nothing is sampled.
 

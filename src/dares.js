@@ -17,6 +17,10 @@ export const DARES = [
   { id: 'stadium', name: 'Last sector', track: 'catalunya', from: 3230, to: 4480, about: 'Two tight ones, then two on the throttle' },
   { id: 'lights', name: 'Under the lights', track: 'lusail', from: 3370, to: 4420, about: 'Three fast rights and a sting on the end' },
   { id: 'night', name: 'Night sprint', track: 'lusail', race: 1, laps: 2, slot: 6, rivals: 11, goal: [5, 3, 1], about: 'Two laps from the middle of the pack' },
+  { id: 'parabolica', name: 'Parabolica', track: 'monza', from: 4500, to: 5480, about: 'From top speed into one long right' },
+  { id: 'minerali', name: 'Acque Minerali', track: 'imola', from: 2230, to: 3190, about: 'Over the crest, down the valley, back up' },
+  { id: 'adelaide', name: 'Adelaide', track: 'magnycours', from: 1150, to: 1800, about: 'Flat out, then the slowest hairpin in the game' },
+  { id: 'chicane', name: 'Chicane and out', track: 'estoril', from: 3080, to: 4150, about: 'Walking pace, then a corner that never ends' },
 ];
 export const dareKey = (d, level) => `${d.id}.${level}`;
 // medal goals: times for a stretch (its share of the lap goals), places for a race

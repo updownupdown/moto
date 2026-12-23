@@ -1,5 +1,5 @@
 // Settings, records and season progress, kept on the device.
-const KEY = 'moto.v1', def = { set: { level: 'rookie', mode: 'race', track: 'mugello', laps: 3, rivals: 11, sens: 1, vol: .9, vib: true, swap: false, cam: 0, line: 'auto', gfx: 'auto', units: 'kmh', weather: 'dry', gears: 'auto', fps: false, aBrake: 'auto', aSteer: 'auto', quali: true, engine: 0, ghost: 'medal', tilt: 1, dare: 0 }, best: {}, skill: {}, season: null, seen: {}, team: 0, miles: {}, km: 0, dares: {} };
+const KEY = 'moto.v1', def = { set: { level: 'rookie', mode: 'race', track: 'mugello', laps: 3, rounds: 8, rivals: 11, sens: 1, vol: .9, vib: true, swap: false, cam: 0, line: 'auto', gfx: 'auto', units: 'kmh', weather: 'dry', gears: 'auto', fps: false, aBrake: 'auto', aSteer: 'auto', quali: true, engine: 0, ghost: 'medal', tilt: 1, dare: 0 }, best: {}, skill: {}, season: null, seen: {}, team: 0, miles: {}, km: 0, dares: {} };
 let d; try { const r = JSON.parse(localStorage.getItem(KEY) || '{}'); d = { ...structuredClone(def), ...r, set: { ...def.set, ...(r.set || {}) } }; } catch { d = structuredClone(def); }
 export const store = d; let t = 0;
 export const save = () => { clearTimeout(t); t = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { } }, 120); };

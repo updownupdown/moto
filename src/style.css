@@ -65,7 +65,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--hot);outline-of
 .paint span{display:flex;gap:5px}
 .paint i{width:15px;height:15px;border-radius:50%;box-shadow:0 0 0 1px rgba(243,241,236,.35)}
 .goals{display:flex;gap:9px;height:38px}
-.goals[hidden],.row[hidden]{display:none}
+.goals[hidden],.row[hidden],.step[hidden]{display:none}
 .goals span{flex:1;display:flex;align-items:center;justify-content:center;gap:2px;background:rgba(243,241,236,.09);border-radius:9px;font-weight:600}
 .goals em{font-style:normal}
 .md{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;background:#b9733f;box-shadow:inset 0 0 0 2px rgba(0,0,0,.18)}
