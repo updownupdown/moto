@@ -307,6 +307,8 @@ export class World {
     if (this.pod) this.pod.g.visible = mode === 'podium';
     if (mode === 'podium') for (const v of this.views) v.g.visible = false;
     this.riding = mode === 'ride';
+    // a long lens brings a far bike close, so it needs the detail of a near one
+    const near = mode === 'ride' ? 1 : min(1, Math.tan((this.cam.fov * PI) / 360) * 1.75);
     this.contacts.begin();
     for (const r of race.riders) {
       const q = r.b,
@@ -314,14 +316,14 @@ export class World {
       const d = hypot(q.x - this.cam.position.x, q.z - this.cam.position.z);
       v.g.visible = r.me || (d < 900 && (mode !== 'ride' || d > 2.3) && (mode !== 'replay' || d > 1.2));
       if (!v.g.visible) continue;
-      v.lod(d);
+      v.lod(d * near);
       v.update(q, dt, q.y);
       {
         const s = v.u.uShade,
           k = d < 160 ? shadeAt(this.track, q) * (1 - this.rainAmt * 0.8) : 0;
         s.value += (k - s.value) * Math.min(1, dt * 34);
       }
-      if (d < 60 && !q.crashed) this.contacts.bike(q);
+      if (d * near < 60 && !q.crashed) this.contacts.bike(q);
       if (d < 90) this.effects(r, dt);
     }
     this.contacts.end();
@@ -839,7 +841,7 @@ export class World {
     if (D.kind === 'heli') {
       C.position.set(b.x - c * 17 + sin(t * 0.4) * 0.5, m.y + 10.5, b.z - s * 17);
       C.lookAt(b.x + c * 5, m.y + 0.5, b.z + s * 5);
-      m.fov = 36;
+      m.fov = 29;
     } else {
       const a = 0.28 * sin(t * 0.35) + 0.1;
       C.position.set(b.x + cos(m.yaw + a) * 4.3, m.y + 0.85 + sin(t * 37) * 0.006, b.z + sin(m.yaw + a) * 4.3);
@@ -871,6 +873,7 @@ export class World {
       h = innerHeight;
   }
   tv(dt, b) {
+    let cut = this.snap; // a new camera starts with its lens already set
     const C = this.cam,
       tr = this.track;
     if (
@@ -882,21 +885,20 @@ export class World {
         k = tr.lerp(tr.k, s),
         sd = k > 0 ? -1 : 1,
         o = tr.at(s, sd * (tr.hw + min(8, tr.runoff(s, sd) - 1.5)), {});
-      this.tvs = { s: tr.wrap(s), x: o.x, y: o.y + 1.3 + Math.random() * 2.2, z: o.z };
+      // on a tower, to see over the boards and barriers
+      this.tvs = { s: tr.wrap(s), x: o.x, y: o.y + 3.4 + Math.random() * 1.6, z: o.z };
       this.tvid = this.id;
+      cut = true;
     }
     const t = this.tvs;
     C.position.set(t.x, t.y, t.z);
     C.up.set(0, 1, 0);
     C.lookAt(b.x + cos(b.psi) * b.vx * 0.06, b.y + 0.7, b.z + sin(b.psi) * b.vx * 0.06);
     const d = hypot(b.x - t.x, b.z - t.z),
-      f = clamp(560 / max(d, 9), 9, 46);
-    C.fov = lerp(C.fov, f, 0.12);
+      f = clamp(344 / max(d, 7), 3.4, 46); // about six metres of height in the frame, as a cameraman would
+    C.fov = cut ? f : lerp(C.fov, f, 0.12);
     C.updateProjectionMatrix();
   }
-  // keep the frame rate: measure, then trade resolution for smoothness
-  // Keeps the picture smooth: sharpness steps down when frames are missed, creeps back up when there is room, and remembers what
-  // this phone can hold. Works from missed frames, not averages, so a 90 Hz screen gets even pacing too.
   // one sharp still of the current view
   photo() {
     const w = innerWidth,
@@ -914,6 +916,8 @@ export class World {
   lean() {
     return store.set.gfx === 'low' || (store.set.gfx === 'auto' && !!store.lite);
   }
+  // Keeps the picture smooth: sharpness steps down when frames are missed, creeps back up when there is room, and remembers what
+  // this phone can hold. Works from missed frames, not averages, so a 90 Hz screen gets even pacing too.
   pace(ms) {
     const q = this.q;
     if (store.set.gfx !== 'auto' || ms > 90) return;
