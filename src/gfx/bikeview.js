@@ -641,8 +641,23 @@ export class BikeView {
     const s = this.sm,
       k = (c, t, r) => c + (t - c) * Math.min(1, dt * r),
       ph = b.phi,
-      hangT = b.crashed ? 0 : Math.max(-1, Math.min(1, ph / 0.95 + (b.phiT - ph) * 0.35));
-    s.hang = k(s.hang, hangT, 6);
+      one = v => Math.max(-1, Math.min(1, v)),
+      // smooth in both position and speed, as a body with weight is
+      spring = (q, to, w) => {
+        const d = (s['v' + q] = ((s['v' + q] || 0) + (to - (s[q] || 0)) * w * w * dt) / (1 + 2 * w * dt + w * w * dt * dt));
+        s[q] = (s[q] || 0) + d * dt;
+      };
+    {
+      const h = b.crashed ? 0 : ph / 0.95 + (b.phiT - ph) * 0.35,
+        // out of a corner the rider stands the bike up and stays hung off beside it
+        lift =
+          !b.crashed && b.thr > 0.4 && Math.abs(ph) > 0.12 && Math.abs(b.phiT) < Math.abs(ph) ? Math.sign(ph) * 0.22 * b.thr : 0,
+        // hard on the brakes and still upright: off the seat already, on the side of the corner to come
+        set = b.brk > 0.3 && b.vx > 18 && b.legHint && Math.abs(ph) < 0.5 ? b.legHint * 0.48 : 0;
+      spring('hang', one(h + lift), 11);
+      spring('hip', one(set && Math.abs(h) < 0.62 ? set : h * 1.06 + lift), 7.5);
+      s.rise = k(s.rise || 0, Math.min(0.05, Math.abs(s.vhip) * 0.016), 12); // changing sides, the weight goes through the pegs
+    }
     const str =
       b.vx > 42 && Math.abs(ph) < 0.35 && b.brk < 0.05 ? 1 : b.vx > 25 && b.thr > 0.6 && Math.abs(ph) < 0.3 ? 0.6 : 0.12;
     s.tuck = k(s.tuck, str, 3.2);
@@ -667,6 +682,8 @@ export class BikeView {
     poseBike(this.pose, {
       lean: ph,
       hang: s.hang,
+      hip: s.hip,
+      rise: s.rise,
       tuck: s.tuck,
       brake: s.brake,
       cheer: s.cheer,

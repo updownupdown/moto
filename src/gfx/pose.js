@@ -128,6 +128,7 @@ export function poseBike(P, st) {
     J = V(0, 1, 0),
     K = V(0, 0, 1),
     h = clamp(st.hang, -1, 1),
+    hh = clamp(st.hip ?? st.hang, -1, 1), // the hips move first, the chest follows
     a = abs(h),
     s = h < 0 ? -1 : 1,
     tk = st.tuck * (1 - a * 0.85),
@@ -185,17 +186,21 @@ export function poseBike(P, st) {
   else put(o, B.blurR, V(0, 0, 0), V(0, 0, 0), V(0, 0, 0), V(DIM.rw[0], DIM.rw[1], 0));
   // rider: hips slide off the seat, chest follows down and in, head stays level with the road
   const bob = st.bob || 0;
-  let hip = V(mix(mix(-0.31, -0.4, tk), -0.35, br), 0.925 - 0.015 * a + bob * 0.3, h * 0.205 - (st.stand || 0) * 0.055),
+  let hip = V(
+      mix(mix(-0.31, -0.4, tk), -0.35, br),
+      0.925 - 0.015 * abs(hh) + bob * 0.3 + (st.rise || 0),
+      hh * 0.205 - (st.stand || 0) * 0.055,
+    ),
     neck = mx(mx(V(0.055, 1.245, 0), V(0.135, 1.085, 0), tk), V(-0.005, 1.285, 0), br * (1 - 0.55 * a));
   neck = mx(neck, V(0.115, 1.075, h * 0.385), a * 0.97);
   {
     const c = st.cheer || 0;
     if (c > 0.01) neck = mx(neck, V(-0.06, 1.33, 0), c * (1 - a) * 0.9);
   }
-  neck[1] += bob;
+  neck[1] += bob + (st.rise || 0) * 0.6;
   const pe = basis(sub(mx(hip, neck, 0.5), mx(V(hip[0] - 0.1, hip[1] - 0.06, hip[2] * 0.8), hip, 0.25)), V(1, -0.2, h * 0.1)),
     up = norm(sub(neck, hip));
-  const pv = basis(V(up[0] * 0.8 + 0.0, up[1] + 0.12, up[2] * 0.7), V(1, -0.6, h * 0.25));
+  const pv = basis(V(up[0] * 0.8 + 0.0, up[1] + 0.12, up[2] * 0.7), V(1, -0.6, hh * 0.25));
   put(o, B.pelvis, pv.x, pv.y, pv.z, hip);
   const ch = basis(up, V(0.55, -0.9, h * 0.55));
   const cb = V(neck[0] - ch.y[0] * 0.5, neck[1] - ch.y[1] * 0.5, neck[2] - ch.y[2] * 0.5);
@@ -218,7 +223,7 @@ export function poseBike(P, st) {
     );
   for (const r of [-1, 1]) {
     const R = r > 0,
-      ins = r * h,
+      ins = r * hh,
       inn = max(0, ins),
       out = max(0, -ins);
     const sh = loc(ch, V(0.005, 0.425, r * 0.165)),
