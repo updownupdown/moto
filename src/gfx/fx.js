@@ -21,7 +21,7 @@ export class Particles {
         uniforms: { ...U, uPx: { value: 400 } },
         transparent: true,
         depthWrite: false,
-        vertexShader: `attribute vec4 aP,aC; varying vec4 vC; uniform float uPx; void main(){ vC=aC; vec4 p=viewMatrix*vec4(aP.xyz,1.); gl_Position=projectionMatrix*p; gl_PointSize=min(uPx*aP.w/max(.4,-p.z),220.); if(aC.a<=0.) gl_Position=vec4(2.,2.,2.,1.); }`,
+        vertexShader: `attribute vec4 aP,aC; varying vec4 vC; uniform float uPx; void main(){ vC=aC; vec4 p=viewMatrix*vec4(aP.xyz,1.); gl_Position=projectionMatrix*p; gl_PointSize=min(uPx*aP.w/max(.4,-p.z),220.); if(aC.a<.99) vC.a*=smoothstep(1.,5.,-p.z); if(aC.a<=0.) gl_Position=vec4(2.,2.,2.,1.); }`,
         fragmentShader: `precision highp float; ${LIGHT} varying vec4 vC; void main(){ vec2 q=gl_PointCoord-.5; float r=length(q)*2.; if(vC.a>2.5){ float s=pow(max(0.,1.-r),1.6); gl_FragColor=vec4(mix(vec3(3.2,.95,.18),vec3(2.4,2.5,3.2),smoothstep(.40,.95,s)),min(1.,s*1.3)); } else if(vC.a>1.5){ float s=smoothstep(1.,.0,r); gl_FragColor=vec4(vec3(1.,.62,.22)*2.5,s); } else { float s=smoothstep(1.,.15,r); vec3 c=vC.rgb*(uSunCol*.34+uSky*.75); gl_FragColor=vec4(c,vC.a*s); } ${OUT} }`,
       }),
     );

@@ -517,7 +517,13 @@ export class World {
       this.dust(rx, y, rz, b, clamp(v / 30, 0.2, 1));
       this.clod(rx, y, rz, b.psi, v * 0.5, b.surf === 4);
     }
-    if (this.wet > 0.15 && road && v > 14 && Math.random() < dt * (r.me ? 45 : 70) * this.wet * (1 - U.uDry.value)) {
+    if (
+      this.wet > 0.15 &&
+      road &&
+      v > 14 &&
+      Math.random() <
+        dt * (r.me ? 45 : store.set.gfx === 'high' ? 70 : store.set.gfx === 'low' ? 22 : 44) * this.wet * (1 - U.uDry.value)
+    ) {
       // a plume off the back wheel: it climbs, spreads and hangs in the air for whoever is behind
       const k = clamp((v - 14) / 50, 0, 1),
         own = r.me && this.riding, // your own must not hide the road from you
