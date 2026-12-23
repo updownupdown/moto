@@ -248,7 +248,7 @@ export function poseBike(P, st) {
       DIM.L2a,
       norm(V(-0.25 - 0.3 * tk, -0.75 - inn * 0.5 + out * 0.5, r * (0.75 + 0.3 * inn - 0.3 * tk))),
     );
-    const hf = basis(V(0.15, 1, r * 0.1), V(1, -0.12, -r * 0.12));
+    const hf = basis(mx(V(0.15, 1, r * 0.1), V(-1, 0.2, 0), ch2), mx(V(1, -0.12, -r * 0.12), V(0.2, 1, 0.1), ch2)); // a raised fist points up
     put(o, R ? B.haR : B.haL, hf.x, hf.y, hf.z, V(g[0], g[1] + 0.01, g[2]));
     const hj = loc(pv, V(0.01, -0.045, r * 0.095)),
       H = V(hip[0] + hj[0], hip[1] + hj[1], hip[2] + hj[2]);
