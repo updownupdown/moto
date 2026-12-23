@@ -1,4 +1,5 @@
 // Everything shown when it is over: the grid after qualifying, race results, challenge results and the final standings.
+import { cornerAt } from './corners.js';
 import { G, ui, S, world, input, snd, hud, fade } from './game.js';
 import { POINTS, paceOf, lapAt } from './race.js';
 import { LEVELS } from './bike.js';
@@ -61,7 +62,7 @@ export function gridSheet(t) {
   save();
   ui.innerHTML = '';
   ui.append(v);
-  v.querySelector('tr.me')?.scrollIntoView({ block: 'center' });
+  centre(v);
 }
 
 export function results() {
@@ -146,6 +147,11 @@ export function results() {
       d = L[L.indexOf(G.race.level) - 1];
     stats += `<br>${G.falls} falls. ${d ? `${LEVELS[d].name} is more forgiving, and Settings has riding help you can switch on` : 'The lessons under Challenges can help'}`;
   }
+  const top = G.race.study?.top;
+  if (top && P > 1 && G.falls < 3) {
+    const at = cornerAt(G.race.track, top.s, 10, 10);
+    stats += `<br>Most to gain: ${top.text.replace(' here', '').toLowerCase()} ${at ? `at ${at}` : `in turn ${G.race.track.data.corners.findIndex(c => c.s === top.s) + 1}`}`;
+  }
   if (got.paint.length) stats += `<br><em>New paint: ${got.paint.join(' and ')}</em>`;
   let next = 'Race again';
   if (G.champ) {
@@ -172,7 +178,7 @@ export function results() {
     if (!G.race || G.race.me !== me || v.isConnected || (G.mode !== 'tv' && G.mode !== 'podium')) return;
     ui.innerHTML = '';
     ui.append(v);
-    v.querySelector('tr.me')?.scrollIntoView({ block: 'center' });
+    centre(v);
   };
   if (P > 3 || o.length < 4) return sheet();
   // top three: a moment on the podium first, a tap moves on
@@ -186,6 +192,13 @@ export function results() {
   ui.append(pod);
   snd.cheer(P === 1 ? 1 : 0.7);
   setTimeout(sheet, 9000);
+}
+
+// your own row in the middle of the table, without moving the sheet around it
+function centre(v) {
+  const box = v.querySelector('.scroll'),
+    row = v.querySelector('tr.me');
+  if (row) box.scrollTop = row.offsetTop - (box.clientHeight - row.offsetHeight) / 2;
 }
 
 // a stretch is over: time, medal and an instant retry

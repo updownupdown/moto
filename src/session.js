@@ -100,6 +100,7 @@ export async function start(intro = 0, show = false) {
     input.L = input.R = null;
     input.tap = G.show ? () => start() : null;
     G.race.coach = trial && !D ? new Coach(G.race) : null;
+    G.race.study = !solo && !D ? new Coach(G.race) : null; // says nothing during a race, only afterwards
     G.race.me.b.manual = S.gears === 'manual' && !G.show;
     G.tape = new Tape(G.race);
     G.back = G.race.mode === 'race' && !D ? new Rewind(G.race, LEVELS[S.level].back) : null;
@@ -260,6 +261,11 @@ export function lapDone({ t, n, clean, rec: tr, again }) {
     const got = check({ race: G.race, me: G.race.me, ghost: chased, tracks: TRACKS });
     save();
     if (got.length) setTimeout(() => G.mode === 'ride' && hud.flag(got[0], 1), 700);
+  }
+  if (G.race.study) {
+    const tip = G.race.study.lap(t),
+      top = G.race.study.top;
+    if (tip && (n > 1 || G.race.laps < 2) && !(top?.loss > tip.loss)) G.race.study.top = tip;
   }
   if (G.race.coach) {
     const tip = G.race.coach.lap(t);

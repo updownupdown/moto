@@ -106,7 +106,11 @@ export async function menu() {
     }
     const tk = TRACKS.find(t => t.id === S.track);
     m.querySelector('.go small').textContent =
-      S.mode === 'season' ? `Round ${season().round + 1} of ${season().cal.length}` : S.mode === 'dare' ? dare().name.split(':')[0] : tk.name;
+      S.mode === 'season'
+        ? `Round ${season().round + 1} of ${season().cal.length}`
+        : S.mode === 'dare'
+          ? dare().name.split(':')[0]
+          : tk.name;
     if (G.race?.demo && G.race.spec.id !== machine()) stage(G.race.track);
     bikes.hidden = S.mode === 'dare';
     // a season is ridden on one class of bike

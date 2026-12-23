@@ -243,6 +243,7 @@ function tick(now) {
     if (G.mode === 'ride') {
       if (!G.show) feel(G.race.me.b, dt * G.slow);
       {
+        G.race.study?.tick();
         const w = G.race.coach?.tick(),
           turn = G.race.coach?.turn();
         if (turn) hud.delta(turn[1], turn[0]);
