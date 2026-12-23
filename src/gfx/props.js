@@ -1414,7 +1414,7 @@ function buildTrees(t, th, land, tex, taken, R) {
           ? {
               ...DARKEN,
             }
-          : {}),
+          : { blending: 5, blendSrc: 201, blendDst: 200, blendSrcAlpha: 200, blendDstAlpha: 201 }), // soft edges must not make the picture itself see-through
         defines: sh ? { SH: 1 } : {},
         vertexShader: `attribute vec4 iA; attribute vec4 iB;
 #ifdef SH

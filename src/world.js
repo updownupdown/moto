@@ -535,13 +535,13 @@ export class World {
         c * v * (own ? 0.55 : 0.32) + (Math.random() - 0.5) * 3,
         1.3 + 2.2 * k * Math.random(),
         s * v * (own ? 0.55 : 0.32) + (Math.random() - 0.5) * 3,
-        0.35,
-        own ? 2.6 : 2.6 + 3 * k,
+        0.2 + 0.4 * Math.random(),
+        own ? 2.6 : (2.6 + 3 * k) * (0.5 + Math.random()),
         own ? 0.5 : 0.6 + 0.6 * k,
-        0.85,
-        0.88,
-        0.92,
-        own ? 0.12 * clamp(v / 40, 0.3, 1) : 0.12 + 0.22 * k,
+        0.72,
+        0.75,
+        0.79,
+        own ? 0.12 * clamp(v / 40, 0.3, 1) : (0.12 + 0.22 * k) * (0.4 + 0.9 * Math.random()),
       );
     }
     if (r.me && abs(b.phi) > 1.06 && v > 18 && Math.random() < dt * 14) {
