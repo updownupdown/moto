@@ -89,6 +89,7 @@ export class EngineCore {
     this.load = this.tload = 0;
     this.cut = this.tcut = 0;
     this.pitch = this.tp = 1;
+    this.face = this.tface = 0; // which end of the bike you hear: 1 the intakes at the front, -1 the pipes at the back
     this.gearw = 0;
     this.s = (Math.random() * 1e9) | 1;
     this.fwd = [0, 1, 2, 3].map(line);
@@ -187,6 +188,7 @@ export class EngineCore {
       this.cutting = this.tcut > 0.95;
       this.cut += (this.tcut - this.cut) * kc;
       this.pitch += (this.tp - this.pitch) * k;
+      this.face += (this.tface - this.face) * k * 0.3;
       const nz = this.rnd();
       // the crank never turns quite steadily
       this.wv += (nz * 0.02 - this.wv * 0.012 - this.wob * 0.00012) * 1;
@@ -261,7 +263,8 @@ export class EngineCore {
       const gulp = (flow * 0.34 + this.n1 * (0.5 + flow) * 0.55) * ld * (0.35 + 0.65 * hi);
       this.bx += this.bw * this.by;
       this.by += this.bw * (gulp - this.bx - this.by * 0.55);
-      let y = ex * (0.62 + 0.2 * ld) + this.bx * 0.34 + this.n1 * ld * hi * 0.05;
+      const fc = this.face;
+      let y = ex * (0.62 + 0.2 * ld) * (1 - 0.34 * fc) + (this.bx * 0.34 + this.n1 * ld * hi * 0.05) * (1 + 0.9 * fc);
       if (!lite) {
         // --- gears, cams, chain
         this.w1 += (rpm / 60) * (31 / sr);
@@ -287,7 +290,7 @@ export class EngineCore {
       }
       this.hx += (y - this.hx) * 0.007;
       y -= this.hx;
-      this.lp += (y - this.lp) * (0.2 + 0.3 * (0.5 * ld + 0.5 * hi)); // duller when it coasts
+      this.lp += (y - this.lp) * (0.2 + 0.3 * (0.5 * ld + 0.5 * hi)) * (1 - 0.22 * fc); // duller when it coasts
       out[i] = Math.tanh(this.lp * (1.1 + 0.3 * ld + 0.35 * hi) * K.gain) * 0.8;
     }
   }

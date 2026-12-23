@@ -19,6 +19,7 @@ registerProcessor(
         e.gearw = d[3];
         e.tp = d[4];
         e.kind(d[5] | 0);
+        e.tface = d[6] || 0;
       };
     }
     process(_, outs) {

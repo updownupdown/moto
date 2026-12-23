@@ -27,6 +27,8 @@ export function sounds(dt) {
           rpm: r.b.rpm,
           thr: r.b.thr,
           kind: voice(r, G.race.spec),
+          cut: r.b.shiftT > 0 && r.b.shiftDir > 0 ? 1 : 0,
+          face: d > 0.5 ? -(Math.cos(r.b.psi) * x + Math.sin(r.b.psi) * z) / d : 0,
         });
     }
   near.sort((a, q) => a.d - q.d);
@@ -41,6 +43,7 @@ export function sounds(dt) {
     rivals: near,
     crowd: cr,
     onboard: S.cam >= 2,
+    face: [-0.55, -0.55, 0.15, 0.55][S.cam] ?? -0.55,
     walls: b.p && Math.abs(G.race.track.runoff(b.p.s, b.p.d)) < 12 ? 0.5 : 0,
     rain: world.rainAmt,
     wet: world.wet,
@@ -48,7 +51,13 @@ export function sounds(dt) {
 }
 
 // replay sound: heard from where the camera stands
-const px = {};
+const px = {},
+  revs = new Map(); // a tape holds no gear changes, but the revs fall in one go
+const drop = r => {
+  const was = revs.get(r) || r.b.rpm;
+  revs.set(r, r.b.rpm);
+  return r.b.thr > 0.4 && was - r.b.rpm > 350 ? 1 : 0;
+};
 
 export function repSounds(d) {
   if (!d) {
@@ -81,6 +90,8 @@ export function repSounds(d) {
         rpm: r.b.rpm,
         thr: r.b.thr,
         kind: voice(r, G.race.spec),
+        cut: drop(r),
+        face: q > 0.5 ? -(Math.cos(r.b.psi) * x + Math.sin(r.b.psi) * z) / q : 0,
       });
   }
   near.sort((a, q) => a.d - q.d);
@@ -95,8 +106,8 @@ export function repSounds(d) {
     crashed: b.crashed,
     cv: b.cv || 0,
     slipR: 0,
-    shiftT: 0,
-    shiftDir: 0,
+    shiftT: drop(G.rep.me),
+    shiftDir: 1,
     tcCut: 0,
     time: 0,
     limiter: 0,
@@ -107,6 +118,7 @@ export function repSounds(d) {
     crowd: 0.25,
     onboard: kind === 'nose',
     engine: on,
+    face: kind === 'chase' ? -0.55 : kind === 'nose' ? 0.55 : 0.8,
     walls: 0.1,
     rain: world.rainAmt,
   });

@@ -1,5 +1,7 @@
 // All sound: engines, wind, tyres, surface, crashes and crowd. Nothing is sampled; no music.
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+// a gear change cuts every spark, the limiter most of them
+const cutOf = b => (b.shiftT > 0 && b.shiftDir > 0 ? 1 : b.limiter ? 0.8 : 0);
 export class Sound {
   constructor() {
     this.ok = false;
@@ -224,9 +226,19 @@ export class Sound {
       slide = clamp(Math.max(b.usedR - 0.85, b.usedF - 0.88) * 1.6, 0, 1) * roll,
       road = b.surf <= 2;
     // a gear change cuts every spark; the limiter and traction control drop some of them, which stutters
-    const cut = b.shiftT > 0 && b.shiftDir > 0 ? 1 : b.limiter ? 0.8 : b.tcCut > 0.12 ? Math.min(0.85, b.tcCut * 1.4) : 0;
+    // so does launch control, holding the revs on the grid with the gas wide open
+    const held = v < 4 && b.thr > 0.7 && !b.crashed ? 0.62 : 0,
+      cut = cutOf(b) || held || (b.tcCut > 0.12 ? Math.min(0.85, b.tcCut * 1.4) : 0);
     const blip = b.shiftT > 0 && b.shiftDir < 0 ? 0.75 : 0;
-    this.eng.port.postMessage([b.rpm, b.crashed ? 0.02 : Math.max(b.thr, blip), cut, 380 + v * 21, 1, env.kind || 0]);
+    this.eng.port.postMessage([
+      b.rpm * (1 + 0.045 * blip),
+      b.crashed ? 0.02 : Math.max(b.thr, blip),
+      cut,
+      380 + v * 21,
+      1,
+      env.kind || 0,
+      env.face ?? -0.5,
+    ]);
     S(this.engG.gain, env.engine === false ? 0 : env.onboard ? 0.8 : 0.7);
     S(this.engLP.frequency, env.onboard ? 7000 : 13000);
     S(this.echoG.gain, 0.05 + 0.2 * (env.walls || 0), 0.2);
@@ -276,9 +288,11 @@ export class Sound {
         continue;
       }
       const d = Math.hypot(r.dx, r.dz);
-      q.e.port.postMessage([r.rpm, r.thr, 0, 300, clamp(340 / (340 + r.vr), 0.6, 1.6), r.kind || 0]);
-      S(q.g.gain, clamp(1.9 / (2.6 + d * 0.42) - 0.035, 0, 0.6), 0.04);
-      S(q.f.frequency, clamp(9000 - d * 55, 1200, 9000), 0.1);
+      q.e.port.postMessage([r.rpm, r.thr, r.cut || 0, 300, clamp(340 / (340 + r.vr), 0.6, 1.6), r.kind || 0, r.face || 0]);
+      // pipes point backwards, so a bike gets louder the moment it has gone by
+      const face = r.face || 0;
+      S(q.g.gain, clamp((1.9 / (2.6 + d * 0.42) - 0.035) * (1 - 0.3 * face) * (env.engine === false ? 1.8 : 1), 0, 1), 0.04);
+      S(q.f.frequency, clamp((9000 - d * 55) * (1 - 0.25 * face), 1200, 10000), 0.1);
       if (q.p) S(q.p.pan, clamp(r.dx / (d + 3), -0.85, 0.85), 0.05);
     }
   }
