@@ -704,7 +704,7 @@ export class BikeView {
   lod(d) {
     for (const m of this.mir) m.visible = U.uWet.value > 0.12 && d < 70;
     if (this.hero) return;
-    const q = d < 8 ? 1 : d < 30 ? 0.5 : 0.25,
+    const q = d < (store.set.gfx === 'high' ? 6 : 3.6) ? 1 : d < 26 ? 0.5 : 0.25,
       g = this.shape(q);
     if (this.mesh.geometry !== g) {
       this.mesh.geometry = g;
