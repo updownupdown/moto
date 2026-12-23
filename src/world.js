@@ -83,7 +83,7 @@ export class World {
     this.cam.updateProjectionMatrix();
     this.px = h * this.dpr;
     if (this.tex) {
-      const a = store.set.gfx === 'high' ? 8 : store.set.gfx === 'low' ? 2 : 4;
+      const a = store.set.gfx === 'high' ? 8 : this.lean() ? 2 : 4;
       if (this.tex.detail.anisotropy !== a) {
         this.tex.detail.anisotropy = a;
         this.tex.detail.needsUpdate = true;
@@ -883,6 +883,7 @@ export class World {
           store.lite = true;
           s = q.scale;
           save();
+          this.resize();
         }
         q.good = q.slow = 0;
       }

@@ -332,7 +332,7 @@ export class Rain {
         transparent: true,
         depthWrite: false,
         side: T.DoubleSide,
-        vertexShader: `attribute vec2 aQ; uniform vec3 uV,uO; varying float vA; void main(){ vec3 B=vec3(22.,12.,22.); float zoom=max(1.,projectionMatrix[1][1]/1.7); vec3 rel=(mod(position*B-uO,B)-B*.5)*zoom, p=rel+cameraPosition; // seen through a long lens, the drops are further off vec3 d=normalize(uV); vec3 e=p-d*aQ.y*(.30+length(uV)*.014); vec3 s=normalize(cross(d,p-cameraPosition)); float D=length(rel)/zoom; e+=s*aQ.x*(.004+D*.0009); vA=(1.-aQ.y*.8)*smoothstep(.8,2.5,D)*(1.-smoothstep(8.,12.,D)); gl_Position=projectionMatrix*viewMatrix*vec4(e,1.); }`,
+        vertexShader: `attribute vec2 aQ; uniform vec3 uV,uO; varying float vA; void main(){ vec3 B=vec3(22.,12.,22.); float zoom=max(1.,projectionMatrix[1][1]/1.7); vec3 rel=(mod(position*B-uO,B)-B*.5)*zoom, p=rel+cameraPosition; /* seen through a long lens, the drops are further off */ vec3 d=normalize(uV); vec3 e=p-d*aQ.y*(.30+length(uV)*.014); vec3 s=normalize(cross(d,p-cameraPosition)); float D=length(rel)/zoom; e+=s*aQ.x*(.004+D*.0009); vA=(1.-aQ.y*.8)*smoothstep(.8,2.5,D)*(1.-smoothstep(8.,12.,D)); gl_Position=projectionMatrix*viewMatrix*vec4(e,1.); }`,
         fragmentShader: `precision highp float; ${LIGHT} varying float vA; void main(){ gl_FragColor=vec4(uHor*1.15+.08,vA*.34*uRain); ${OUT} }`,
       }),
     );

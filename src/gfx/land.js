@@ -23,21 +23,22 @@ export function groundMaterial(theme, track) {
   };
   return new T.ShaderMaterial({
     uniforms: u,
-    vertexShader: /* glsl */ `
-attribute vec4 aG; attribute vec4 aH; attribute vec2 aK; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN;
-void main(){ vG=aG; vH=aH; vK=aK; vW=position; vN=normal; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
+    vertexShader: /* glsl */ `precision highp float;
+attribute vec4 aG; attribute vec4 aH; attribute vec2 aK; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN,vS; uniform sampler2D uNoi; uniform float uTime,uCloud,uNight,uRain; ${DRIFT}
+void main(){ vS=vec3(textureLod(uNoi,position.xz*.0023+.4,1.).rg,drift(position.xz)); vG=aG; vH=aH; vK=aK; vW=position; vN=normal; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
     fragmentShader: /* glsl */ `precision highp float; ${LIGHT}
-uniform sampler2D uDet,uNoi; uniform vec4 uMast[6]; uniform float uHW,uStr,uTrap,uLandM,uCloud; uniform vec3 uAsph,uG1,uG2,uGrav,uRun,uK1,uK2,uS1,uS2,uLand; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN;
+uniform sampler2D uDet,uNoi; uniform vec4 uMast[6]; uniform float uHW,uStr,uTrap,uLandM,uCloud; uniform vec3 uAsph,uG1,uG2,uGrav,uRun,uK1,uK2,uS1,uS2,uLand; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN,vS;
 float band(float x,float a,float b,float w){ return smoothstep(a-w,a+w,x)*(1.-smoothstep(b-w,b+w,x)); }
-${DRIFT}
+// vS: slow variation of the ground, and the shadows of clouds
 float glint(float x){ return x/(1.+.34*x); }
 void main(){
   vec3 toP=vW-cameraPosition; float dist=length(toP); toP/=dist; vec3 n=normalize(vN);
   float d=vG.x,s=vG.y,kind=vK.x; bool land=kind>2.5;
   // speed smears the surface along the direction of travel
   vec2 uv=land?vW.xz:vec2(d,s); vec2 gx=dFdx(uv),gy=dFdy(uv); if(!land){ float sm=uMove*.011/(1.+dist*.02); gy.y+=(gy.y<0.?-1.:1.)*sm; }
-  vec3 det=textureGrad(uDet,uv*.25,gx*.25,gy*.25).rgb, det2=textureGrad(uDet,uv*.071+.3,gx*.071,gy*.071).rgb;
-  vec4 mac=texture2D(uNoi,vW.xz*.011), mac2=textureLod(uNoi,vW.xz*.0023+.4,1.);
+  // far off, the grain has averaged out anyway
+  vec3 det=vec3(.5),det2=vec3(.5); if(dist<170.){ float q=smoothstep(170.,110.,dist); det2=mix(det2,textureGrad(uDet,uv*.071+.3,gx*.071,gy*.071).rgb,q); if(dist<110.) det=mix(det,textureGrad(uDet,uv*.25,gx*.25,gy*.25).rgb,smoothstep(110.,70.,dist)); }
+  vec4 mac=texture2D(uNoi,vW.xz*.011); vec2 mac2=vS.xy;
   float fd=abs(dFdx(d))+abs(dFdy(d))+1e-4, ad=abs(d), e=ad-uHW, gloss=0., polish=0.; vec3 a;
   float gm=clamp(mac.r*.75+mac2.g*.85-.3,0.,1.);
   vec3 grass=mix(uG1,uG2,gm)*(.42+.72*det.g+.42*det2.g);
@@ -51,7 +52,7 @@ void main(){
       if(tl>1e-9&&k>.01){ tg/=tl; float up=smoothstep(.0,.72,rd)*(1.-smoothstep(.80,1.,rd)); float sl=rd<.76?-.22:.9; n=normalize(n+tg*sl*k*sign(dot(cross(p1,p2),n))); a*=mix(1.,.66+.42*up,k); }
       a=mix(a,a*vec3(.72,.68,.62),(1.-smoothstep(.25,.6,mac2.r+det2.g*.3))*.5); } }
   else {
-    float str=textureGrad(uNoi,vec2(d*.33,s*.006),gx*vec2(.33,.006),gy*vec2(.33,.006)).b, str2=textureGrad(uNoi,vec2(d*.09+.37,s*.0021),gx*vec2(.09,.0021),gy*vec2(.09,.0021)).b;
+    float str=.5,str2=.5; if(e<.6){ str=textureGrad(uNoi,vec2(d*.33,s*.006),gx*vec2(.33,.006),gy*vec2(.33,.006)).b; if(e<.1) str2=textureGrad(uNoi,vec2(d*.09+.37,s*.0021),gx*vec2(.09,.0021),gy*vec2(.09,.0021)).b; }
     float dl=d-vG.z, line=exp(-dl*dl/2.4025), wide=exp(-dl*dl/11.56);
     vec3 road=uAsph*(.70+.42*det.r+.20*det2.r)*(.80+.34*mac.g+.12*str2);
     // resurfaced in sections: each has its own shade of grey, and only some show the paver's joint
@@ -76,7 +77,7 @@ void main(){
   // after rain the racing line dries first, with ragged edges
   float wet=uWet; if(uDry>.01&&kind<.5){ float q=(d-vG.z)/1.9, l=exp(-q*q)*smoothstep(-.35,.45,mac.r+.6*det2.r)*(1.-smoothstep(-.3,.1,e)), k=min(1.,uDry*1.5)*smoothstep(0.,.35,uWet); wet*=1.-uDry*l; a=mix(a*(1.-.6*k*gloss),uAsph*(1.12+.45*det.r),k*l*.9); }
   float puddle=0.; if(wet>.01&&gloss>.05){ puddle=smoothstep(.62-.25*wet,.80,mac.g*.6+mac2.r*.5)*wet; a*=mix(1.,.55,wet*min(1.,gloss*1.5)); }
-  float L=lamps(vW), cs=drift(vW.xz), nl=lit(n,L)*cs; vec3 c=a*(uSunCol*nl+ambient(n)*dim(L));
+  float L=lamps(vW), cs=vS.z, nl=lit(n,L)*cs; vec3 c=a*(uSunCol*nl+ambient(n)*dim(L));
   if(gloss<.4) c+=a*uSunCol*nl*pow(max(dot(toP,uSun),0.),3.)*(.7+.6*det.g); // blades of grass glow with the sun behind them
   // Sun on tarmac: stone chips polished by tyres throw it back at a low angle, so the road ahead lights up when you ride towards it.
   // The racing line, coated in rubber, is smoother than the rest. Single chips twinkle close by.

@@ -1,7 +1,7 @@
 // Shared look: light, haze and colour for every surface in the game. One set of uniforms drives all shaders.
 import * as T from '../../vendor/three.min.js';
 // Every phone compiles shaders in its own way. If one refuses, the game starts again with the plainer versions of them.
-const FLAG = 'moto.plain';
+const FLAG = 'moto.plain.2';
 export const PLAIN = (() => {
   try {
     return localStorage.getItem(FLAG) === '1';
