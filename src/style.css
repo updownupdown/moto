@@ -554,12 +554,23 @@ input[type='range'] {
   color: #160704;
 }
 .pause {
-  width: min(300px, 100%);
-  display: grid;
-  gap: 9px;
+  width: min(430px, 100%);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 .pause h2 {
   margin-bottom: 4px;
+}
+.pause .btn {
+  flex: 1 1 42%;
+}
+.pause h2,
+.pause .btn.hot {
+  flex: 1 0 100%;
+}
+.pause .btn[hidden] {
+  display: none;
 }
 .res {
   width: min(640px, 100%);
@@ -997,6 +1008,37 @@ input[type='range'] {
 }
 .lights.off {
   opacity: 0;
+}
+#backb {
+  position: absolute;
+  top: 63%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 20px 11px 15px;
+  border-radius: 14px;
+  background: rgba(14, 16, 20, 0.72);
+  font-weight: 700;
+  font-size: 20px;
+  pointer-events: auto;
+  touch-action: none;
+}
+#backb[hidden] {
+  display: none;
+}
+#backb svg {
+  width: 22px;
+  height: 22px;
+}
+#backb small {
+  font-size: 15px;
+  font-weight: 600;
+  opacity: 0.65;
+}
+#backb:active {
+  background: rgba(243, 241, 236, 0.3);
 }
 .note {
   position: absolute;

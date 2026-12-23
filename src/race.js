@@ -47,6 +47,9 @@ export class Race {
     this.mixed = mixed;
     this.rain = wet;
     this.fast = 1;
+    this.lost = this.wide = this.rest = this.turned = 0;
+    this.worn = this.helping = false;
+    this.cool = 1;
     if (mixed) {
       this.toRain = random() < 0.6;
       this.rain = this.wet = this.toRain ? 0 : 1;
@@ -122,6 +125,7 @@ export class Race {
         plan: 0,
         off: 0,
         pen: 0,
+        again: false, // went back in time during this lap
       };
       if (mode === 'race') {
         const s = gridSlot(g, track);
@@ -323,7 +327,7 @@ export class Race {
         r.laps.push(T);
         const clean = !r.dirty;
         if (T < r.best) r.best = T;
-        if (r.me) this.emit('lap', { t: T, n: r.lap, clean, rec: this.rec });
+        if (r.me) this.emit('lap', { t: T, n: r.lap, clean, rec: this.rec, again: r.again });
         if (this.mode === 'race' && r.laps.length >= this.laps) {
           r.done = true;
           r.time = now + (r.pen || 0);
@@ -341,7 +345,7 @@ export class Race {
       r.lapStart = now;
       r.sec = 0;
       r.sect = [];
-      r.dirty = false;
+      r.dirty = r.again = false;
       if (r.me && this.mode === 'trial') this.rec = { t: 0, a: [], s0: now };
     }
     if (r.me && abs(q.p.d) > this.track.hw + 1.6 && !q.crashed) {
@@ -355,8 +359,8 @@ export class Race {
       q = m.b;
     if (q.a.save > 1400 || q.crashed || m.done || this.auto) return;
     const wide = q.surf === 2 && abs(q.p.d) > this.track.hw + 1.1 && q.vx > 14 && !m.safe;
-    this.wide = wide ? (this.wide || 0) + dt : 0;
-    this.rest = max(0, (this.rest || 0) - dt);
+    this.wide = wide ? this.wide + dt : 0;
+    this.rest = max(0, this.rest - dt);
     if (this.wide > 0.3 && !this.rest) {
       this.rest = 6;
       m.off = m.off + 1;
@@ -380,7 +384,6 @@ export class Race {
       };
     return f(b) - f(a);
   }
-  // rivals settle around the pace the player is really riding, checked every few hundred metres
   // stuck against a barrier or turned the wrong way: put the bike back on the road
   unstick(dt) {
     const m = this.me,
@@ -392,7 +395,7 @@ export class Race {
     const p = q.p,
       wrong = cos(q.psi) * p.tx + sin(q.psi) * p.tz < -0.25,
       slow = (q.vx < 4 && abs(p.d) > this.track.hw + 0.5) || (q.vx < 1.5 && q.thr > 0.3);
-    this.lost = wrong || slow ? (this.lost || 0) + dt : 0;
+    this.lost = wrong || slow ? this.lost + dt : 0;
     if (this.lost > (wrong ? 1.8 : 3)) {
       this.lost = 0;
       const s = p.s,
@@ -413,6 +416,7 @@ export class Race {
       k = (this.wet || this.mixed ? 0.25 : 0.5) * (LEVELS[this.level].tyre ?? 1);
     return 1 + k * (c.grip - WORN * w ** 1.25);
   }
+  // rivals settle around the pace the player is really riding, checked every few hundred metres
   matchPace(dt) {
     const me = this.me,
       m = this.mp || (this.mp = { p: me.prog, t: this.t, bad: 1 });

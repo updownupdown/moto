@@ -12,6 +12,7 @@ Realistic motorcycle racing in the browser, made for a phone held sideways. **[P
 - **Levels:** Rookie, Club, Pro and Elite, plus race, time trial with medal ghosts and a coach, twenty-nine short challenges and a new race every day, and a season of four to twenty rounds with qualifying. A records page keeps best laps, medals and milestones, and some milestones earn a special paint scheme. Dry, sunset, rain, or weather that changes mid-race, when the racing line dries first.
 - **Riding school:** four short lessons on braking, leaning, gas and linking corners, each scored by the skill it teaches.
 - **Circuit pages:** tap the chosen circuit for its map, height profile and a little history, and drag along the lap to explore it.
+- **Rewind:** undo a fall in a race. The last seconds run backwards and the race goes on from there, five times on Rookie, three on Club, once on Pro.
 - **Replay:** any race or lap, from trackside, onboard, front and aerial cameras, plus a free camera that saves photos.
 - **Sound:** the engine is synthesised live from its firing order and exhaust pipes. Nothing is sampled.
 
@@ -25,6 +26,7 @@ No build step. `src/` holds plain ES modules, `vendor/` a trimmed copy of three.
 | --- | --- |
 | `src/bike.js`, `src/classes.js` | Motorcycle dynamics, rider aids and the three machines |
 | `src/race.js`, `src/pilot.js` | Sessions, traffic, rival riders |
+| `src/rewind.js` | Keeps the last seconds of a race so a fall can be undone |
 | `src/replay.js` | Records and plays back a session |
 | `src/main.js`, `src/calendar.js`, `src/ui.js` | Menus, seasons, challenges, results |
 | `src/audio/` | Engine synthesis and the rest of the sound |

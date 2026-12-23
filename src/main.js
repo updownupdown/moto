@@ -7,6 +7,7 @@ import { Input, buzz } from './input.js';
 import { Hud, ICON } from './hud.js';
 import { Sound } from './audio/audio.js';
 import { Tape, Replay } from './replay.js';
+import { Rewind } from './rewind.js';
 import { store, save, fmt, gap, ghostKey, saveGhost, loadGhost, rank } from './store.js';
 import { SCHOOL, Lesson, score, marks } from './school.js';
 import { DARES, today, dareKey, dareGoals, dareMedal, Stretch } from './dares.js';
@@ -33,7 +34,8 @@ let tape = null,
   champ = false,
   busy = false,
   last = 0,
-  slow = 1,
+  slow = 1, // the race eases back to full speed after a rewind
+  back = null,
   slowT = 0;
 const hud = new Hud($('#hud'), {
   shift: d => {
@@ -41,6 +43,7 @@ const hud = new Hud($('#hud'), {
     buzz(10);
   },
   pause: () => pause(true),
+  back: () => rewind(),
   cam: () => {
     S.cam = (S.cam + 1) % CAMS.length;
     if (race?.me) race.me.swapped = race.t > 1;
@@ -473,6 +476,7 @@ async function start(intro = 0) {
     race.coach = trial && !D ? new Coach(race) : null;
     race.me.b.manual = S.gears === 'manual';
     tape = new Tape(race);
+    back = race.mode === 'race' && !D ? new Rewind(race, LEVELS[S.level].back) : null;
     world.setRace(race);
     const gh = solo && !D ? chase() : null;
     if (solo) world.setGhost(gh);
@@ -497,7 +501,7 @@ function pause(p) {
     input.L = input.R = null;
     snd.pause(true);
     const v = el(
-        `<div class="veil"><div class="sheet pause"><h2>Paused</h2><button class="btn hot">Resume</button><button class="btn">${race.quali ? 'Skip to the race' : 'Restart'}</button><button class="btn">Replay</button><button class="btn">Settings</button><button class="btn">Quit to menu</button></div></div>`,
+        `<div class="veil"><div class="sheet pause"><h2>Paused</h2><button class="btn hot">Resume</button><button class="btn">${race.quali ? 'Skip to the race' : 'Restart'}</button><button class="btn">Rewind${back ? ` <small>${back.left} left</small>` : ''}</button><button class="btn">Replay</button><button class="btn">Settings</button><button class="btn">Quit to menu</button></div></div>`,
       ),
       b = v.querySelectorAll('button');
     b[0].onclick = () => {
@@ -511,10 +515,15 @@ function pause(p) {
       if (race.quali) store.season.grid = { slot: null };
       start();
     };
-    b[2].onclick = () => replay();
-    b[2].hidden = !(tape?.length > 3);
-    b[3].onclick = () => settings();
-    b[4].onclick = () => {
+    b[2].hidden = !back?.ready;
+    b[2].onclick = () => {
+      pause(false);
+      rewind();
+    };
+    b[3].onclick = () => replay();
+    b[3].hidden = !(tape?.length > 3);
+    b[4].onclick = () => settings();
+    b[5].onclick = () => {
       snd.pause(false);
       snd.quiet();
       fade(menu);
@@ -526,6 +535,15 @@ function pause(p) {
     snd.pause(false);
     last = 0;
   }
+}
+// undo a fall: the last seconds run backwards, then the race goes on from there
+function rewind() {
+  if (mode !== 'ride' || paused || !back?.start()) return;
+  snd.quiet();
+  buzz(20);
+  hud.offer(0);
+  hud.say('', '');
+  hud.fade.classList.remove('on');
 }
 let numT = 0;
 function settings() {
@@ -723,16 +741,16 @@ function settings() {
   v.querySelector('.btn').onclick = () => v.remove();
   ui.append(v);
 }
-function lapDone({ t, n, clean, rec: tr }) {
+function lapDone({ t, n, clean, rec: tr, again }) {
   if (race.stretch) return;
   store.km = (store.km || 0) + race.track.len / 1000;
   const chased = race.mode === 'trial' && clean && store.best[race.key()]?.t > t;
   const k = race.key(),
     b = store.best[k],
     ok = race.mode === 'race' || clean,
-    rec = ok && (!b || t < b.t);
+    rec = ok && !again && (!b || t < b.t);
   const T = race.goals || (race.goals = targets(race.track, race.level, race.wet, race.spec.id)),
-    md = ok && !race.mixed ? medalFor(T, t) : 0,
+    md = ok && !again && !race.mixed ? medalFor(T, t) : 0,
     up = md > (b?.m || 0);
   if (rec) {
     store.best[k] = { t, sect: [...race.me.sect], m: Math.max(md, b?.m || 0) };
@@ -752,7 +770,9 @@ function lapDone({ t, n, clean, rec: tr }) {
           ? `New best by ${(b.t - t).toFixed(2)}`
           : 'First time set'
         : ok
-          ? `${gap(t - b.t)} to your best`
+          ? b && (!again || t > b.t)
+            ? `${gap(t - b.t)} to your best`
+            : 'A lap with a rewind sets no record'
           : 'Ran wide, not counted',
     3.4,
   );
@@ -853,6 +873,7 @@ function results() {
   let stats = st
     ? `<br>${Math.round(st.v * (S.units === 'mph' ? 2.23694 : 3.6))} ${S.units === 'mph' ? 'mph' : 'km/h'} top speed, ${Math.round(st.lean * 57.3)}° of lean${st.up ? `, ${st.up} place${st.up > 1 ? 's' : ''} gained on track` : ''}`
     : '';
+  if (back?.used) stats += `, ${back.used} rewind${back.used > 1 ? 's' : ''} used`;
   if (me.pen) stats += `<br>${me.pen} second penalty for track limits`;
   let html = '',
     pts = null;
@@ -1460,8 +1481,24 @@ function tick(now) {
       world.frame(dt, q, mode);
       return;
     }
-    race.update(dt, inp);
-    if (mode === 'ride') tape?.push();
+    if (back?.run) {
+      if (back.tick(dt)) {
+        tape?.cut(race.t);
+        slow = 0.3;
+        const n = back.left;
+        hud.say('', n ? `${n} rewind${n > 1 ? 's' : ''} left` : 'That was the last rewind', 1.6);
+      }
+      world.frame(dt, race, mode);
+      hud.update(dt, race, input);
+      return;
+    }
+    if (slow < 1) slow = Math.min(1, slow + dt * 0.45);
+    race.update(dt * slow, inp);
+    if (mode === 'ride') {
+      tape?.push();
+      back?.push();
+      hud.offer(back?.offered ? back.left : 0);
+    }
     if (race.events.length) events();
     if (mode === 'ride') {
       feel(race.me.b);
@@ -1514,6 +1551,7 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('keydown', e => {
   if (e.code === 'Escape' || e.code === 'KeyP') paused ? pause(false) : pause(true);
   if (e.code === 'KeyC' && mode === 'ride') hud.camB.click();
+  if (e.code === 'KeyR' && back?.offered) rewind();
   if (e.code === 'Enter' && mode === 'orbit') $('.go')?.click();
 });
 addEventListener('popstate', () => {
@@ -1553,11 +1591,18 @@ window.moto = {
   get tape() {
     return tape;
   },
+  get back() {
+    return back;
+  },
+  rewind,
   run: (n, dt, f, stop) => {
     let i = 0;
     for (; i < n && !(stop && stop(race)); i++) {
       race.update(dt, f(race));
-      if (mode === 'ride') tape?.push();
+      if (mode === 'ride') {
+        tape?.push();
+        back?.push();
+      }
       if (race.events.length) events();
     }
     return i;

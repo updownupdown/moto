@@ -67,6 +67,12 @@ export class Tape {
     });
     this.f.push(a);
   }
+  // forget everything after this race time
+  cut(t) {
+    if (this.t0 === null) return;
+    this.f.length = min(this.f.length, max(0, floor((t - this.t0) * HZ) + 1));
+    this.next = this.f.length / HZ;
+  }
   get length() {
     return max(0, (this.f.length - 1) / HZ);
   }

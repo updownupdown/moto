@@ -23,6 +23,7 @@ export const TYRES = {
 };
 export const LEVELS = {
   rookie: {
+    back: 5, // rewinds in a race
     cap: 0.9,
     tyre: 0.15,
     lift: 0,
@@ -39,6 +40,7 @@ export const LEVELS = {
     blurb: 'Brakes help you, steering leans in, hard to fall off',
   },
   club: {
+    back: 3,
     cap: 0.93,
     tyre: 0.5,
     lift: 0.05,
@@ -55,6 +57,7 @@ export const LEVELS = {
     blurb: 'You brake. Light steering help and a forgiving bike',
   },
   pro: {
+    back: 1,
     cap: 0.98,
     tyre: 1,
     lift: 0.05,
@@ -71,6 +74,7 @@ export const LEVELS = {
     blurb: 'Real grip, mild electronics. Crashes are on you',
   },
   elite: {
+    back: 0,
     tyre: 1,
     lift: 0.06,
     tail: 0.06,

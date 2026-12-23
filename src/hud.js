@@ -11,6 +11,7 @@ export const ICON = {
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>',
   pause:
     '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="3.6" height="14" rx="1"/><rect x="13.9" y="5" width="3.6" height="14" rx="1"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.500 12a7.500 7.500 0 1 0 2.400-5.500L4 9.200M4 4.500v4.700h4.700"/></svg>',
   cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="7" width="12.5" height="10" rx="2"/><path d="m15.500 10.500 5-2.700v8.400l-5-2.700"/></svg>',
   full: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
 };
@@ -29,7 +30,12 @@ export class Hud {
     this.shifters = $(
       '<div class="shifters"><button aria-label="Shift up">+</button><button aria-label="Shift down">−</button></div>',
     );
-    el.append(this.pauseB, this.camB, this.shifters);
+    this.backB = $(`<button id="backb" aria-label="Rewind" hidden>${ICON.back}<span>Rewind</span><small></small></button>`);
+    this.backB.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      on.back();
+    });
+    el.append(this.pauseB, this.camB, this.shifters, this.backB);
     [1, -1].forEach((d, i) =>
       this.shifters.children[i].addEventListener('pointerdown', e => {
         e.preventDefault();
@@ -107,6 +113,7 @@ export class Hud {
     const first = !store.seen.coach;
     this.coach.classList.toggle('off', !first);
     this.coachT = first ? 9 : 0;
+    this.offer(0);
     this.setLights(race.mode === 'race' && !race.intro ? 0 : -1);
     this.say('', '');
   }
@@ -128,6 +135,13 @@ export class Hud {
     this.note.innerHTML = a + (b ? `<small>${b}</small>` : '');
     this.note.classList.toggle('on', !!(a || b));
     this.noteT = t;
+  }
+  // show the rewind button with the number left, or hide it with 0
+  offer(n) {
+    if (this.offered === n) return;
+    this.offered = n;
+    this.backB.hidden = !n;
+    if (n) this.backB.lastChild.textContent = `${n} left`;
   }
   delta(d, pre = '') {
     this.dl.innerHTML = `<span class="soft">${pre}</span> ${d == null ? '' : `<span class="${d <= 0 ? 'good' : 'bad'}">${gap(d)}</span>`}`;
