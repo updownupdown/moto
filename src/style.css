@@ -88,6 +88,7 @@ input[type=range]{width:100%;accent-color:var(--hot);height:32px;touch-action:no
 .scroll{max-height:46vh;overflow:auto;scrollbar-width:none;touch-action:pan-y}
 
 /* riding */
+.fps{position:absolute;right:calc(14px + var(--sr));top:112px;font-size:14px;color:var(--dim)}
 .tow{position:absolute;left:calc(100% + 12px);bottom:2px;font-size:15px;color:var(--good);opacity:0;transition:opacity .3s;white-space:nowrap}
 .tow.on{opacity:1}
 .pos.up{animation:pu .9s}.pos.down{animation:pd .9s}

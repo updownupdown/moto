@@ -15,19 +15,20 @@ export class EngineCore {
       const rpm = this.rpm * this.pitch, dph = rpm * 6 / sr * this.jit, old = this.ph; this.ph += dph; if (this.ph >= 720) { this.ph -= 720; this.jit = 1 + this.rnd() * .004; }
       const ld = this.load * (1 - this.cut), hi = Math.min(1, rpm / 17000); let e0 = 0, e1 = 0; const nz = this.rnd();
       for (let c = 0; c < 4; c++) {
-        const f = this.fire[c]; if ((old < f && this.ph >= f) || (this.ph < old && f < this.ph)) { this.x[c] = 0; this.amp[c] = this.bal[c] * (1 + this.rnd() * (.05 + .16 * (1 - ld))) * (.42 + .58 * ld) * (this.cut > .5 ? .25 : 1) * (this.kick > 0 ? 1.7 : 1); if (this.kick > 0) this.kick--; if (ld < .12 && this.rpm > 6500 && this.rnd() > .955) { this.amp[c] += 1.1; this.pop = 1; } }
+        const f = this.fire[c]; if ((old < f && this.ph >= f) || (this.ph < old && f < this.ph)) { this.x[c] = 0; this.amp[c] = this.bal[c] * (1 + this.rnd() * (.05 + .16 * (1 - ld))) * (.66 + .34 * ld) * (this.cut > .5 ? .25 : 1) * (this.kick > 0 ? 1.7 : 1); if (this.kick > 0) this.kick--; if (ld < .12 && this.rpm > 6500 && this.rnd() > .94) { this.amp[c] += 1.6 + this.rnd(); this.pop = 1; } }
         const x = this.x[c]; if (x < 1.6) { // blow-down spike, then a long low push with turbulence
-          const a = x < .12 ? x / .12 : Math.exp(-(x - .12) * 5.2), b = x < 1 ? Math.sin(x * 3.14159) * .42 : -.18 * Math.sin((x - 1) * 5.23); const v = this.amp[c] * (a * 1.15 + b + a * nz * (.22 + .25 * ld)); if (c === 0 || c === 3) e0 += v; else e1 += v; this.x[c] = x + dph / 120; }
+          const a = x < .12 ? x / .12 : Math.exp(-(x - .12) * 5.2), b = x < 1 ? Math.sin(x * 3.14159) * .42 : -.18 * Math.sin((x - 1) * 5.23); const v = this.amp[c] * (a * 1.15 + b + a * nz * (.22 + .25 * ld + (this.pop > 0 ? .5 : 0))); if (c === 0 || c === 3) e0 += v; else e1 += v; this.x[c] = x + dph / 120; }
       }
+      this.pop *= .9995; if (this.pop < .3) this.pop = 0;
       // exhaust pipes
       let ex = 0; for (let q = 0; q < 2; q++) { const p = P[q], r = tap(p, p.d); p.lp += (r - p.lp) * .55; const inn = (q ? e1 : e0) + p.lp * p.r; p.b[p.w & 1023] = inn; p.w = (p.w + 1) & 1023; ex += inn - r * .45; }
       // intake: breathing noise shaped by the airbox
       this.n1 += (nz - this.n1) * .35; const br = (e0 + e1) * .35 + .4; const A = this.air, ar = tap(A, A.d); A.lp += (ar - A.lp) * .5; const ai = this.n1 * br * ld * (.25 + .75 * hi) + A.lp * .72; A.b[A.w & 1023] = ai; A.w = (A.w + 1) & 1023;
-      let y = ex * (.62 + .5 * ld) + ai * .75; y = Math.tanh(y * (.85 + 1.5 * ld)) * (.62 + .10 * hi);
+      let y = ex * (.62 + .5 * ld) + ai * .75; y = Math.tanh(y * (1.0 + 1.35 * ld)) * (.62 + .10 * hi);
       if (!this.lite) { // gear train whine and valve gear
-        this.wh += rpm / 60 * 27 / sr; this.wh -= this.wh | 0; this.wh2 += this.gearw / sr; this.wh2 -= this.wh2 | 0; y += (Math.sin(this.wh * 6.2832) * .005 + Math.sin(this.wh2 * 6.2832) * .02) * (.35 + .65 * hi) + this.n1 * .03 * hi; }
+        this.wh += rpm / 60 * 27 / sr; this.wh -= this.wh | 0; this.wh2 += this.gearw / sr; this.wh2 -= this.wh2 | 0; y += (Math.sin(this.wh * 6.2832) * .002 + Math.sin(this.wh2 * 6.2832) * .012) * (.35 + .65 * hi) + this.n1 * .03 * hi; }
       for (const b of this.bq) { const o = b.b0 * y + b.z1; b.z1 = b.b1 * y - b.a1 * o + b.z2; b.z2 = b.b2 * y - b.a2 * o; y = o; if (this.lite && b === this.bq[1]) break; }
-      this.dc += (y - this.dc) * .006; y -= this.dc; this.y1 += (y - this.y1) * (.55 + .43 * (.4 * ld + .6 * hi)); const lev = .34 + .26 * ld + .22 * hi; out[i] = Math.tanh(this.y1 * lev * .95) * .8;
+      this.dc += (y - this.dc) * .006; y -= this.dc; this.y1 += (y - this.y1) * (.55 + .43 * (.4 * ld + .6 * hi)); const lev = .47 + .13 * ld + .22 * hi; out[i] = Math.tanh(this.y1 * lev * .95) * .8;
     }
   }
 }
