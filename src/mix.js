@@ -42,6 +42,7 @@ export function sounds(dt) {
     onboard: S.cam >= 2,
     walls: b.p && Math.abs(G.race.track.runoff(b.p.s, b.p.d)) < 12 ? 0.5 : 0,
     rain: world.rainAmt,
+    wet: world.wet,
   });
 }
 

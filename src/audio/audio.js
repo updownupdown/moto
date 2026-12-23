@@ -104,7 +104,37 @@ export class Sound {
     this.wind = this.noise('bandpass', 420, 0.5);
     this.wind2 = this.noise('highpass', 2600, 0.3);
     this.tyre = this.noise('bandpass', 850, 2.4);
-    this.squeal = this.noise('bandpass', 1450, 14);
+    this.squeal = this.noise('bandpass', 1450, 5);
+    // rubber letting go and grabbing again hundreds of times a second: a rough moan, lower for the rear tyre than for the front
+    const rough = c.createBufferSource(),
+      rl = c.createBiquadFilter();
+    rough.buffer = nb;
+    rough.loop = true;
+    rl.type = 'lowpass';
+    rl.frequency.value = 45;
+    rough.connect(rl);
+    rough.start();
+    this.moan = [230, 390].map(f => {
+      const o = c.createOscillator(),
+        m = c.createGain(),
+        b = c.createBiquadFilter(),
+        g = c.createGain();
+      o.type = 'sawtooth';
+      o.frequency.value = f;
+      m.gain.value = f * 2.2; // how far the pitch wanders
+      rl.connect(m);
+      m.connect(o.frequency);
+      b.type = 'bandpass';
+      b.frequency.value = f * 3;
+      b.Q.value = 0.7;
+      g.gain.value = 0;
+      o.connect(b);
+      b.connect(g);
+      g.connect(this.bus);
+      g.connect(this.verbIn);
+      o.start();
+      return { o, g, b };
+    });
     this.dirt = this.noise('lowpass', 520, 0.4);
     this.brake = this.noise('bandpass', 3400, 3);
     this.scrape = this.noise('bandpass', 1900, 0.8);
@@ -188,9 +218,13 @@ export class Sound {
     if (!this.ok) return;
     const v = b.vx,
       S = this.set.bind(this),
-      slide = b.crashed ? 0 : clamp(Math.max(b.usedR - 0.82, b.usedF - 0.84) * 2.2, 0, 1) * clamp(v / 9, 0, 1),
+      roll = b.crashed ? 0 : clamp(v / 9, 0, 1),
+      rear = clamp((b.usedR - 0.95) * 0.9, 0, 1) * roll,
+      front = clamp((b.usedF - 0.97) * 0.8, 0, 1) * roll,
+      slide = clamp(Math.max(b.usedR - 0.85, b.usedF - 0.88) * 1.6, 0, 1) * roll,
       road = b.surf <= 2;
-    const cut = b.shiftT > 0 && b.shiftDir > 0 ? 1 : b.limiter ? 1 : b.tcCut > 0.25 && Math.sin(b.time * 190) > 0.2 ? 0.8 : 0;
+    // a gear change cuts every spark; the limiter and traction control drop some of them, which stutters
+    const cut = b.shiftT > 0 && b.shiftDir > 0 ? 1 : b.limiter ? 0.8 : b.tcCut > 0.12 ? Math.min(0.85, b.tcCut * 1.4) : 0;
     const blip = b.shiftT > 0 && b.shiftDir < 0 ? 0.75 : 0;
     this.eng.port.postMessage([b.rpm, b.crashed ? 0.02 : Math.max(b.thr, blip), cut, 380 + v * 21, 1, env.kind || 0]);
     S(this.engG.gain, env.engine === false ? 0 : env.onboard ? 0.8 : 0.7);
@@ -209,7 +243,15 @@ export class Sound {
     S(this.wind2.g.gain, w * w * w * (env.onboard ? 0.1 : 0.05));
     S(this.tyre.g.gain, road ? 0.05 * w + slide * 1.1 : 0);
     S(this.tyre.b.frequency, 620 + 5 * v + 350 * slide);
-    S(this.squeal.g.gain, road && slide > 0.25 ? (slide - 0.25) * 3.0 : 0);
+    S(this.squeal.g.gain, road && slide > 0.25 ? (slide - 0.25) * 1.1 : 0);
+    const dry = road ? 1 - 0.8 * (env.wet || 0) : 0;
+    [rear, front].forEach((q, i) => {
+      const m = this.moan[i],
+        f = (i ? 360 : 205) * (1 + 0.55 * q + v * 0.004);
+      S(m.g.gain, q > 0.02 ? dry * (0.05 + 0.32 * q) : 0, 0.025);
+      S(m.o.frequency, f, 0.05);
+      S(m.b.frequency, f * 3.1, 0.05);
+    });
     S(this.squeal.b.frequency, 1050 + 260 * clamp(b.slipR * 3, 0, 1) + 3 * v);
     const dirt = b.surf >= 3 ? clamp(v / 25, 0, 1) : 0;
     S(this.dirt.g.gain, dirt * (b.surf === 4 ? 1.5 : 1.1));
@@ -248,6 +290,7 @@ export class Sound {
       this.wind2.g,
       this.tyre.g,
       this.squeal.g,
+      ...this.moan.map(m => m.g),
       this.dirt.g,
       this.brake.g,
       this.kerbG,

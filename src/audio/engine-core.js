@@ -1,65 +1,114 @@
-// Physical-style V4 engine voice. Each cylinder fires pressure pulses into two exhaust pipes modelled as delay lines with an
-// open-end reflection; throttle opens the intake roar and drives the pipes into saturation; closed throttle burbles and pops.
+// The engine voice, built the way the sound is made. Every cylinder sends a pressure pulse down its own pipe; the pipes meet in a
+// collector, where part of each pulse turns back; a tailpipe with an open end lets the rest out. The airbox breathes over the
+// rider's knees, gears whine, valves tick, and no two firings are quite alike.
+const TAU = Math.PI * 2;
+// firing order in crank degrees, which cylinders share a collector, pipe lengths in seconds one way, and the note of the airbox
+const KINDS = [
+  // 0: 90 degree V4, twin pulses: a hard, uneven bark
+  {
+    fire: [0, 90, 290, 380],
+    bank: [0, 1, 1, 0],
+    pipe: [0.00098, 0.00106, 0.00101, 0.00109],
+    tail: [0.00135, 0.0016],
+    top: 17000,
+    box: 310,
+    gain: 1,
+  },
+  // 1: crossplane inline four: deep, with a beat to it
+  {
+    fire: [0, 270, 450, 540],
+    bank: [0, 0, 0, 0],
+    pipe: [0.00118, 0.00124, 0.00121, 0.00127],
+    tail: [0.0019, 0.0019],
+    top: 17000,
+    box: 270,
+    gain: 1.3,
+  },
+  // 2: inline four firing evenly: one clean scream
+  {
+    fire: [0, 180, 360, 540],
+    bank: [0, 0, 0, 0],
+    pipe: [0.00092, 0.00094, 0.00095, 0.00093],
+    tail: [0.00125, 0.00125],
+    top: 17000,
+    box: 340,
+    gain: 1.45,
+  },
+  // 3: a single: one hard bark every second turn
+  { fire: [0], bank: [0], pipe: [0.0015], tail: [0.0021, 0.0021], top: 13000, box: 220, gain: 0.95 },
+  // 4: a triple firing evenly: a hollow howl
+  {
+    fire: [0, 240, 480],
+    bank: [0, 0, 0],
+    pipe: [0.00126, 0.0013, 0.00134],
+    tail: [0.0018, 0.0018],
+    top: 13800,
+    box: 255,
+    gain: 1.3,
+  },
+];
+const N = 512,
+  M = N - 1;
+const line = () => ({ b: new Float32Array(N), w: 0 });
+const tap = (q, d) => {
+  const p = q.w - d + N,
+    i = p | 0,
+    f = p - i;
+  return q.b[i & M] * (1 - f) + q.b[(i + 1) & M] * f;
+};
+const put = (q, x) => {
+  q.b[q.w] = x;
+  q.w = (q.w + 1) & M;
+};
 export class EngineCore {
   constructor(sr, lite = false) {
     this.sr = sr;
     this.lite = lite;
     this.ph = Math.random() * 720;
-    this.rpm = 4000;
-    this.load = 0;
-    this.cut = 0;
-    this.trpm = 4000;
-    this.tload = 0;
-    this.tcut = 0;
+    this.rpm = this.trpm = 4000;
+    this.load = this.tload = 0;
+    this.cut = this.tcut = 0;
+    this.pitch = this.tp = 1;
     this.gearw = 0;
-    this.pitch = 1;
-    this.tp = 1;
-    this.top = 17000;
-    this.fire = [0, 90, 290, 380];
-    this.amp = [1, 0.94, 1.03, 0.9];
-    this.env = [0, 0, 0, 0];
-    this.x = [9, 9, 9, 9];
-    this.bal = [1, 0.93, 1.05, 0.97];
-    this.pipe = [0, 1].map(i => ({ b: new Float32Array(1024), w: 0, d: sr * [0.00235, 0.00305][i], lp: 0, r: -0.58 }));
-    this.air = { b: new Float32Array(1024), w: 0, d: sr * 0.00118, lp: 0 };
-    this.n1 = 0;
-    this.n2 = 0;
-    this.hp = 0;
-    this.hx = 0;
-    this.pop = 0;
-    this.popT = 0;
-    this.wh = 0;
-    this.wh2 = 0;
-    this.bq = [this.peak(210, 0.8, -5), this.peak(1050, 0.9, 6.5), this.peak(2500, 1.0, 9), this.peak(5000, 1.0, 5)];
-    this.s = 22222;
-    this.lim = 0;
-    this.dc = 0;
-    this.y1 = 0;
-    this.jit = 1;
+    this.s = (Math.random() * 1e9) | 1;
+    this.fwd = [0, 1, 2, 3].map(line);
+    this.back = [0, 1, 2, 3].map(line);
+    this.tf = [line(), line()];
+    this.tb = [line(), line()];
+    this.end = [0, 0];
+    this.was = [0, 0];
+    this.gnd = line();
+    this.x = [9e3, 9e3, 9e3, 9e3]; // crank degrees since each exhaust valve opened
+    this.amp = [0, 0, 0, 0];
+    this.mood = [0, 0, 0, 0]; // slow drift of each cylinder
+    this.n1 = this.n2 = this.n3 = 0;
+    this.bx = this.by = this.bz = 0;
+    this.kick = 0;
+    this.pops = [];
+    this.popA = this.popL = 0;
+    this.wob = this.wv = 0;
+    this.w1 = this.w2 = this.w3 = 0;
+    this.sway = Math.random() * 6;
+    this.hx = this.hy = this.lp = 0;
+    this.ex2 = this.lvl = 0;
+    this.eq = [this.peak(750, 0.7, 3), this.peak(2100, 0.8, 5), this.peak(4200, 0.9, 5)];
+    this.kind(0);
   }
-  // 0: 90 degree V4 with twin-pulse firing. 1: crossplane inline four, deep and uneven. 2: evenly firing four, a pure high scream.
-  // 3: a single, one hard bark every other turn. 4: an evenly firing triple, a hollow howl.
   kind(k) {
     if (k === this.k) return;
     this.k = k;
-    this.fire = [[0, 90, 290, 380], [0, 270, 450, 540], [0, 180, 360, 540], [0], [0, 240, 480]][k];
-    this.top = [17000, 17000, 17000, 13000, 13800][k];
-    const d = [
-      [0.00235, 0.00305],
-      [0.00285, 0.0036],
-      [0.00205, 0.00215],
-      [0.0033, 0.0033],
-      [0.0034, 0.0027],
-    ][k];
-    this.pipe.forEach((p, i) => {
-      p.d = this.sr * d[i];
-    });
-    this.bal = [[1, 0.93, 1.05, 0.97], [1.04, 0.92, 1.0, 0.96], [0.87, 0.86, 0.88, 0.87], [1.75], [1.08, 1.04, 1.1]][k];
-    this.air.d = this.sr * [0.00118, 0.00132, 0.00105, 0.0017, 0.0014][k];
+    const K = (this.K = KINDS[k] || KINDS[0]);
+    this.n = K.fire.length;
+    this.top = K.top;
+    this.dp = K.pipe.map(t => t * this.sr);
+    this.dt = K.tail.map(t => t * this.sr);
+    this.two = K.bank.includes(1);
+    this.share = [0, 1].map(b => 2 / (K.bank.filter(q => q === b).length + 1));
+    this.bw = (TAU * K.box) / this.sr;
   }
   peak(f, q, g) {
-    const A = Math.pow(10, g / 40),
-      w = (2 * Math.PI * f) / this.sr,
+    const A = 10 ** (g / 40),
+      w = (TAU * f) / this.sr,
       a = Math.sin(w) / (2 * q),
       c = Math.cos(w),
       a0 = 1 + a / A;
@@ -74,112 +123,152 @@ export class EngineCore {
     };
   }
   rnd() {
-    this.s = (this.s * 1664525 + 1013904223) | 0;
-    return this.s / 2147483648;
+    let s = this.s;
+    s ^= s << 13;
+    s ^= s >>> 17;
+    s ^= s << 5;
+    this.s = s;
+    return s / 2147483648;
+  }
+  // a cylinder's exhaust valve opens, `deg` degrees ago
+  spark(c, deg, ld) {
+    const wild = 0.035 + 0.1 * (1 - ld);
+    this.mood[c] = this.mood[c] * 0.93 + this.rnd() * 0.37 * wild;
+    let a = (0.58 + 0.42 * ld) * (1 + this.mood[c] + this.rnd() * wild);
+    // ignition cut: all of it for a gear change, some of the firings when traction control steps in
+    if (this.cut > 0.03 && this.rnd() * 0.5 + 0.5 < this.cut * 1.02) a *= 0.12;
+    else if (this.kick > 0) {
+      this.kick--;
+      a *= 1.5;
+    }
+    this.x[c] = deg + this.rnd() * (0.4 + 2.4 * (1 - ld));
+    this.amp[c] = a;
+    // unburnt fuel lights up in the hot pipe when the gas is shut
+    if (ld < 0.14 && this.rpm > this.top * 0.36) {
+      const u = this.rnd() * 0.5 + 0.5;
+      if (u > 0.988 - 0.05 * this.fresh) this.popA = 0.5 + 1.7 * (this.rnd() * 0.5 + 0.5) ** 3;
+    }
   }
   render(out, n) {
     const sr = this.sr,
-      k = 1 - Math.exp(-1 / (sr * 0.008)),
-      kc = 1 - Math.exp(-1 / (sr * 0.0025)),
-      P = this.pipe,
-      tap = (q, d) => {
-        const p = q.w - d + 1024,
-          i = p | 0,
-          f = p - i;
-        return q.b[i & 1023] * (1 - f) + q.b[(i + 1) & 1023] * f;
-      };
+      K = this.K,
+      N1 = this.n,
+      lite = this.lite,
+      k = 1 - Math.exp(-1 / (sr * 0.007)),
+      kc = 1 - Math.exp(-1 / (sr * 0.002)),
+      { fire, bank } = K,
+      { x, amp, fwd, back, tf, tb, end, was, dp, dt, share } = this;
     for (let i = 0; i < n; i++) {
       this.rpm += (this.trpm - this.rpm) * k;
       this.load += (this.tload - this.load) * k;
-      if (this.wasCut && this.tcut < 0.5) this.kick = 3;
-      this.wasCut = this.tcut > 0.5;
+      if (this.tload < 0.1 && this.load > 0.3) this.fresh = 1; // just closed: the pipe is still full
+      this.fresh = (this.fresh || 0) * 0.99994;
+      if (this.cutting && this.tcut < 0.5) this.kick = 4;
+      this.cutting = this.tcut > 0.95;
       this.cut += (this.tcut - this.cut) * kc;
       this.pitch += (this.tp - this.pitch) * k;
-      const rpm = this.rpm * this.pitch,
-        dph = ((rpm * 6) / sr) * this.jit,
-        old = this.ph;
-      this.ph += dph;
-      if (this.ph >= 720) {
-        this.ph -= 720;
-        this.jit = 1 + this.rnd() * 0.004;
-      }
-      const ld = this.load * (1 - this.cut),
-        hi = Math.min(1, rpm / this.top);
-      let e0 = 0,
-        e1 = 0;
       const nz = this.rnd();
-      for (let c = 0; c < this.fire.length; c++) {
-        const f = this.fire[c];
-        if ((old < f && this.ph >= f) || (this.ph < old && f < this.ph)) {
-          this.x[c] = (this.ph >= f ? this.ph - f : this.ph + 720 - f) / 120; // where in this sample it fired: rounding to whole samples sounds rough
-          this.amp[c] =
-            this.bal[c] *
-            (1 + this.rnd() * (0.05 + 0.16 * (1 - ld))) *
-            (0.66 + 0.34 * ld) *
-            (this.cut > 0.5 ? 0.25 : 1) *
-            (this.kick > 0 ? 1.7 : 1);
-          if (this.kick > 0) this.kick--;
-          if (ld < 0.12 && this.rpm > this.top * 0.38 && this.rnd() > 0.94) {
-            this.amp[c] += 1.6 + this.rnd();
-            this.pop = 1;
-          }
+      // the crank never turns quite steadily
+      this.wv += (nz * 0.02 - this.wv * 0.012 - this.wob * 0.00012) * 1;
+      this.wob += this.wv * 0.01;
+      const rpm = this.rpm * this.pitch,
+        hi = Math.min(1, rpm / this.top),
+        step = ((rpm * 6) / sr) * (1 + Math.max(-0.006, Math.min(0.006, this.wob * 0.004))),
+        ld = this.load,
+        old = this.ph;
+      this.ph += step;
+      if (this.ph >= 720) this.ph -= 720;
+      // --- valves and pulses
+      let s0 = 0,
+        s1 = 0,
+        flow = 0;
+      for (let c = 0; c < N1; c++) {
+        const f = fire[c];
+        if ((old < f && this.ph >= f) || (this.ph < old && (f <= this.ph || f > old)))
+          this.spark(c, this.ph >= f ? this.ph - f : this.ph + 720 - f, ld);
+        const d = x[c];
+        let p = 0;
+        if (d < 230) {
+          // blow-down: a steep front, sharper with load, then what the piston pushes out
+          const r = 42 - 20 * ld;
+          p = d < r ? 0.5 - 0.5 * Math.cos((d / r) * Math.PI) : Math.exp((r - d) * 0.021);
+          if (d < 200) p += 0.26 * Math.sin((d / 200) * Math.PI);
+          p *= amp[c];
+          flow += p;
+          p *= 1 + this.n1 * (0.35 + 0.42 * ld); // turbulence rides on the pulse
+          x[c] = d + step;
         }
-        const x = this.x[c];
-        if (x < 1.6) {
-          // blow-down spike, then a long low push with turbulence
-          const a = x < 0.12 ? x / 0.12 : Math.exp(-(x - 0.12) * 5.2),
-            b = x < 1 ? Math.sin(x * 3.14159) * 0.42 : -0.18 * Math.sin((x - 1) * 5.23);
-          const v = this.amp[c] * (a * 1.15 + b + a * nz * (0.22 + 0.25 * ld + (this.pop > 0 ? 0.5 : 0)));
-          if (c === 0 || c === 3) e0 += v;
-          else e1 += v;
-          this.x[c] = x + dph / 120;
-        }
+        // down the pipe, and back up from the collector
+        const up = tap(back[c], dp[c]);
+        put(fwd[c], p + up * 0.7);
+        const at = tap(fwd[c], dp[c]);
+        this.at ||= [0, 0, 0, 0];
+        this.at[c] = at;
+        if (bank[c]) s1 += at;
+        else s0 += at;
       }
-      this.pop *= 0.9995;
-      if (this.pop < 0.3) this.pop = 0;
-      // exhaust pipes
+      // --- a pop somewhere along the tailpipe
+      if (this.popA > 0) {
+        this.pops.push(this.popA, 0);
+        this.popA = 0;
+      }
+      let pop = 0;
+      if (this.pops.length) {
+        const q = this.pops,
+          t = (q[1] += 1 / sr);
+        pop = q[0] * (Math.exp(-t * 420) * (0.7 + 2.2 * this.n1) + 0.5 * Math.exp(-t * 170) * Math.sin(t * 1150));
+        if (t > 0.03) q.splice(0, 2);
+        if (q.length > 8) q.length = 8;
+      }
+      // --- collectors and tailpipes
       let ex = 0;
-      for (let q = 0; q < 2; q++) {
-        const p = P[q],
-          r = tap(p, p.d);
-        p.lp += (r - p.lp) * 0.55;
-        const inn = (q ? e1 : e0) + p.lp * p.r;
-        p.b[p.w & 1023] = inn;
-        p.w = (p.w + 1) & 1023;
-        ex += inn - r * 0.45;
+      for (let b = 0; b < (this.two ? 2 : 1); b++) {
+        const home = tap(tb[b], dt[b]),
+          J = share[b] * ((b ? s1 : s0) + home);
+        for (let c = 0; c < N1; c++) if (bank[c] === b) put(back[c], (J - this.at[c]) * 0.86);
+        put(tf[b], J - home + pop * (b ? 0.7 : 1));
+        const o = tap(tf[b], dt[b]);
+        // the open end sends low notes back upside down and lets high ones go
+        end[b] += (o - end[b]) * 0.42;
+        put(tb[b], end[b] * -0.62);
+        ex += (o - was[b]) * 1.5 + o * 0.62;
+        was[b] = o;
       }
-      // intake: breathing noise shaped by the airbox
-      this.n1 += (nz - this.n1) * 0.35;
-      const br = (e0 + e1) * 0.35 + 0.4;
-      const A = this.air,
-        ar = tap(A, A.d);
-      A.lp += (ar - A.lp) * 0.5;
-      const ai = this.n1 * br * ld * (0.25 + 0.75 * hi) + A.lp * 0.72;
-      A.b[A.w & 1023] = ai;
-      A.w = (A.w + 1) & 1023;
-      let y = ex * (0.62 + 0.5 * ld) + ai * 0.75;
-      y = Math.tanh(y * (1.0 + 1.35 * ld)) * (0.62 + 0.1 * hi);
-      if (!this.lite) {
-        // gear train whine and valve gear
-        this.wh += ((rpm / 60) * 27) / sr;
-        this.wh -= this.wh | 0;
-        this.wh2 += this.gearw / sr;
-        this.wh2 -= this.wh2 | 0;
+      // strong pulses pile up into something close to a shock wave
+      ex = Math.tanh(ex * (0.75 + 0.75 * ld) + 0.1 * ex * ex);
+      // --- airbox: gulps of air through a big resonator
+      this.n1 += (nz - this.n1) * 0.3;
+      const gulp = (flow * 0.34 + this.n1 * (0.5 + flow) * 0.55) * ld * (0.35 + 0.65 * hi);
+      this.bx += this.bw * this.by;
+      this.by += this.bw * (gulp - this.bx - this.by * 0.55);
+      let y = ex * (0.62 + 0.2 * ld) + this.bx * 0.34 + this.n1 * ld * hi * 0.05;
+      if (!lite) {
+        // --- gears, cams, chain
+        this.w1 += (rpm / 60) * (31 / sr);
+        this.w1 -= this.w1 | 0;
+        this.w2 += (this.gearw * (1 + this.wob * 0.0007)) / sr;
+        this.w2 -= this.w2 | 0;
+        this.n2 += (nz - this.n2) * 0.75;
+        const tick = Math.max(0, Math.sin((this.ph / 720) * TAU * N1 * 2)) ** 12;
         y +=
-          (Math.sin(this.wh * 6.2832) * 0.002 + Math.sin(this.wh2 * 6.2832) * 0.012) * (0.35 + 0.65 * hi) + this.n1 * 0.03 * hi;
+          (Math.sin(this.w1 * TAU) * 0.006 + Math.sin(this.w2 * TAU) * 0.011 * (0.4 + 0.6 * ld)) * (0.3 + 0.7 * hi) +
+          (nz - this.n2) * (0.006 + 0.04 * tick) * (0.4 + 0.6 * hi);
       }
-      for (const b of this.bq) {
+      // the road under the bike sends a copy back a moment later, and that moment keeps changing
+      this.sway += 0.9 / sr;
+      put(this.gnd, y);
+      y += tap(this.gnd, sr * (0.0021 + 0.00035 * Math.sin(this.sway) + 0.0002 * Math.sin(this.sway * 2.7))) * 0.42;
+      for (const b of this.eq) {
         const o = b.b0 * y + b.z1;
         b.z1 = b.b1 * y - b.a1 * o + b.z2;
         b.z2 = b.b2 * y - b.a2 * o;
         y = o;
-        if (this.lite && b === this.bq[1]) break;
+        if (lite && b === this.eq[1]) break;
       }
-      this.dc += (y - this.dc) * 0.006;
-      y -= this.dc;
-      this.y1 += (y - this.y1) * (0.55 + 0.43 * (0.4 * ld + 0.6 * hi));
-      const lev = 0.47 + 0.13 * ld + 0.22 * hi;
-      out[i] = Math.tanh(this.y1 * lev * 0.95) * 0.8;
+      this.hx += (y - this.hx) * 0.007;
+      y -= this.hx;
+      this.lp += (y - this.lp) * (0.2 + 0.3 * (0.5 * ld + 0.5 * hi)); // duller when it coasts
+      out[i] = Math.tanh(this.lp * (1.1 + 0.3 * ld + 0.35 * hi) * K.gain) * 0.8;
     }
   }
 }
