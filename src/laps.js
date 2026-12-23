@@ -55,7 +55,8 @@ export function losses(track, A, B) {
 }
 
 // mine: { t, a, name }, others: the same, the first one shown first
-export function compare(track, mine, others) {
+// practise: called with a place on the lap to ride that corner again and again
+export function compare(track, mine, others, practise) {
   const { n, len } = track,
     mph = store.set.units === 'mph',
     [x0, x1, z0, z1] = [track.x, track.z].flatMap(a => [Math.min(...a), Math.max(...a)]),
@@ -73,7 +74,7 @@ export function compare(track, mine, others) {
       )
       .join(''),
     v = el(
-      `<div class="veil"><div class="sheet about laps"><div class="cols"><svg class="lap" viewBox="-4 -4 ${((x1 - x0) * k + 8).toFixed(1)} ${((z1 - z0) * k + 8).toFixed(1)}"></svg><div><h2 class="num"></h2><div class="gain"></div><div class="pick"><div class="seg" role="group"${others.length < 2 ? ' hidden' : ''}>${others.map((o, i) => `<button data-i="${i}">${o.name}</button>`).join('')}</div><button class="btn hot">Done</button></div></div></div><div class="tell"><b></b><span class="num"></span></div><svg class="hill" viewBox="0 0 300 100" preserveAspectRatio="none"></svg></div></div>`,
+      `<div class="veil"><div class="sheet about laps"><div class="cols"><svg class="lap" viewBox="-4 -4 ${((x1 - x0) * k + 8).toFixed(1)} ${((z1 - z0) * k + 8).toFixed(1)}"></svg><div><h2 class="num"></h2><div class="gain"></div><div class="pick"><div class="seg" role="group"${others.length < 2 ? ' hidden' : ''}>${others.map((o, i) => `<button data-i="${i}">${o.name}</button>`).join('')}</div><button class="btn go1" hidden>Practise</button><button class="btn hot">Done</button></div></div></div><div class="tell"><b></b><span class="num"></span></div><svg class="hill" viewBox="0 0 300 100" preserveAspectRatio="none"></svg></div></div>`,
     ),
     q = s => v.querySelector(s);
   let B, at;
@@ -134,6 +135,7 @@ export function compare(track, mine, others) {
     q('.dot').setAttribute('cy', b);
     q('.now').setAttribute('transform', `translate(${X(i)} 0)`);
     v.firstChild.classList.add('live');
+    q('.go1').hidden = c < 0 || !practise;
     q('.tell b').textContent = c < 0 ? 'Straight' : place(s, c);
     q('.tell span').innerHTML =
       `<i></i>${u(A.v[i])} <i class="o"></i>${u(B.v[i])} ${mph ? 'mph' : 'km/h'}<em>${Math.round(A.lean[i] * 57.3)}° of lean</em><em>${gap(A.t[i] - B.t[i])} s</em>`;
@@ -169,7 +171,8 @@ export function compare(track, mine, others) {
   v.onclick = e => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.i) show(+b.dataset.i);
+    if (b.classList.contains('go1')) practise(at);
+    else if (b.dataset.i) show(+b.dataset.i);
     else if (b.dataset.s) look(+b.dataset.s);
     else v.remove();
   };

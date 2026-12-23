@@ -15,7 +15,7 @@ import { Podium } from './gfx/podium.js';
 import { el, ord, MEDALS, medal } from './ui.js';
 import { lineup } from './gfx/teams.js';
 import { menu } from './menu.js';
-import { start } from './session.js';
+import { start, drill } from './session.js';
 import { replay } from './theatre.js';
 
 // one flying lap done: work out what the others managed and show the grid
@@ -150,7 +150,7 @@ export function results() {
   const top = G.race.study?.top;
   if (top && P > 1 && G.falls < 3) {
     const at = cornerAt(G.race.track, top.s, 10, 10);
-    stats += `<br>Most to gain: ${top.text.replace(' here', '').toLowerCase()} ${at ? `at ${at}` : `in turn ${G.race.track.data.corners.findIndex(c => c.s === top.s) + 1}`}`;
+    stats += `<br>Most to gain: ${top.text.replace(' here', '').toLowerCase()} ${at ? `at ${at}` : `in turn ${G.race.track.data.corners.findIndex(c => c.s === top.s) + 1}`} <button class="lnk">Practise it</button>`;
   }
   if (got.paint.length) stats += `<br><em>New paint: ${got.paint.join(' and ')}</em>`;
   let next = 'Race again';
@@ -170,6 +170,9 @@ export function results() {
     b = v.querySelectorAll('.btn');
   b[0].onclick = () => (G.champ && store.season.round >= store.season.cal.length ? standings() : fade(menu));
   b[1].onclick = () => replay();
+  const lnk = v.querySelector('.lnk'),
+    ridden = G.race;
+  if (lnk) lnk.onclick = () => drill(ridden.track, top.s, ridden.wet > 0.5, ridden.spec.id);
   b[2].onclick = () => {
     if (!G.champ) return start();
     G.champ && store.season.round >= store.season.cal.length ? standings() : start(1.6);
@@ -241,13 +244,18 @@ export function dareDone(k) {
         L = les ? SCHOOL : DARES,
         i = L.indexOf(d);
       const v = el(
-          `<div class="veil" style="background:linear-gradient(90deg,rgba(8,9,11,.78),rgba(8,9,11,.25))"><div class="sheet res" style="background:rgba(18,21,26,.90)"><div class="big"><b>${ok ? say(x) : k === 'wide' ? 'Off track' : 'Down'}</b><span>${d.name}${ok ? `, ${m ? `${medal(m)}${MEDALS[m].toLowerCase()}` : 'no medal yet'}` : ''}<br>${ok ? (nx ? (les ? `${MEDALS[m + 1]} is ${say(nx)}${st.slow ? ', at a better pace' : ''}` : `${MEDALS[m + 1]} is ${nx.toFixed(2)}, ${(st.t - nx).toFixed(2)} to find`) : les ? 'You have this one' : `${(st.goals[2] - st.t).toFixed(2)} under gold`) : `Stay between the lines to ${les ? 'finish the lesson' : 'set a time'}`}${rec && b ? `<br><em>New best${les ? '' : ` by ${(b.x - st.t).toFixed(2)}`}</em>` : ''}</span></div><div class="acts"><button class="btn">Menu</button><button class="btn">Show me how</button><button class="btn">Next ${les ? 'lesson' : 'challenge'}</button><button class="btn hot">Try again</button></div></div></div>`,
+          `<div class="veil" style="background:linear-gradient(90deg,rgba(8,9,11,.78),rgba(8,9,11,.25))"><div class="sheet res" style="background:rgba(18,21,26,.90)"><div class="big"><b>${ok ? say(x) : k === 'wide' ? 'Off track' : 'Down'}</b><span>${d.name}${ok ? `, ${m ? `${medal(m)}${MEDALS[m].toLowerCase()}` : 'no medal yet'}` : ''}<br>${ok ? (nx ? (les ? `${MEDALS[m + 1]} is ${say(nx)}${st.slow ? ', at a better pace' : ''}` : `${MEDALS[m + 1]} is ${nx.toFixed(2)}, ${Math.max(0.01, st.t - nx).toFixed(2)} to find`) : les ? 'You have this one' : `${(st.goals[2] - st.t).toFixed(2)} under gold`) : `Stay between the lines to ${les ? 'finish the lesson' : 'set a time'}`}${rec && b ? `<br><em>New best${les ? '' : ` by ${(b.x - st.t).toFixed(2)}`}</em>` : ''}</span></div><div class="acts"><button class="btn">Menu</button><button class="btn">Show me how</button><button class="btn">${G.drill ? (S.mode === 'trial' ? 'Full lap' : 'Race') : `Next ${les ? 'lesson' : 'challenge'}`}</button><button class="btn hot">Try again</button></div></div></div>`,
         ),
         q = v.querySelectorAll('.btn');
       q[0].onclick = () => fade(menu);
       q[1].hidden = m > 2;
       q[1].onclick = () => start(0, true);
+      q[2].hidden = G.drill && (S.mode === 'season' || S.mode === 'dare');
       q[2].onclick = () => {
+        if (G.drill) {
+          G.drill = null;
+          return start(1.6);
+        }
         S.dare = les ? (i + 1 < L.length ? 101 + i : 0) : (i + 1) % L.length;
         save();
         start();

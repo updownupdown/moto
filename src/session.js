@@ -13,7 +13,7 @@ import { Coach } from './coach.js';
 import { Show } from './show.js';
 import { compare, rivals } from './laps.js';
 import { check } from './miles.js';
-import { cornerAt } from './corners.js';
+import { cornerAt, turns } from './corners.js';
 import { TRACKS, season, dare, wx, hour, machine } from './calendar.js';
 import { el, ord, MEDALS, medal } from './ui.js';
 import { lineup } from './gfx/teams.js';
@@ -49,20 +49,21 @@ function stakes(pts) {
 export async function start(intro = 0, show = false) {
   if (G.busy) return;
   await fade(async () => {
-    G.champ = S.mode === 'season';
-    if (S.mode === 'dare') {
+    const X = G.drill;
+    G.champ = S.mode === 'season' && !X;
+    if (S.mode === 'dare' && !X) {
       S.track = dare().track;
       save();
     }
-    if (S.mode === 'season') {
+    if (S.mode === 'season' && !X) {
       G.champ = true;
       season();
       S.track = store.season.cal[store.season.round];
       save();
     }
     world.both = wx() === 'mixed'; // it will rain at some point: have that sky ready as well
-    const tr = await world.load(S.track, wx() === 'wet' ? 1 : 0, hour()),
-      D = S.mode === 'dare' ? dare() : null,
+    const tr = await world.load(X ? X.track : S.track, X ? X.wet : wx() === 'wet' ? 1 : 0, hour()),
+      D = X || (S.mode === 'dare' ? dare() : null),
       trial = S.mode === 'trial' || (!!D && !D.race),
       sea = G.champ ? store.season : null,
       quali = !!(sea && S.quali && !sea.grid),
@@ -84,13 +85,13 @@ export async function start(intro = 0, show = false) {
       level: show ? 'club' : S.level,
       laps: D?.laps || S.laps,
       rivals: D?.rivals || (G.champ ? 11 : S.rivals),
-      wet: wx() === 'wet' ? 1 : 0,
+      wet: X ? X.wet : wx() === 'wet' ? 1 : 0,
       mixed: wx() === 'mixed' && !solo,
       teams: T,
       aids: { ...(show ? {} : help()), ...D?.aids },
-      cls: machine(),
+      cls: X ? X.cls : machine(),
       tyre: D ? null : S.tyre,
-      stock: !!D, // challenges are the same for everyone
+      stock: !!D && !X, // challenges are the same for everyone
       intro: !solo && (sea || D) ? Math.max(intro, 1.2) : intro, // time to read what is at stake before the lights
     });
     G.race.quali = quali;
@@ -136,6 +137,26 @@ export async function start(intro = 0, show = false) {
   });
 }
 
+// one corner, over and over, from a run-up to just past the exit
+export function drill(track, s, wet, cls) {
+  const at = c => track.wrap(s - c.from) < c.len,
+    c = turns(track).find(at);
+  if (!c) return;
+  G.drill = {
+    id: `drill-${track.id}-${c.a}-${cls}${wet ? '-wet' : ''}`,
+    name: c.name,
+    about: 'The same corner until you have it. The clock runs from the braking zone to the exit',
+    track: track.id,
+    from: c.from - c.run, // room for the braking
+    to: c.from + c.len,
+    wet: wet ? 1 : 0,
+    cls,
+  };
+  snd.pause(false);
+  ui.innerHTML = '';
+  start();
+}
+
 export function pause(p) {
   if (G.mode !== 'ride' || (p && (G.paused || ui.firstChild))) return;
   G.paused = p;
@@ -167,7 +188,8 @@ export function pause(p) {
     b[3].hidden = !(G.tape?.length > 3);
     const laps = G.race.coach && rivals(G.race, G.race.lastLap);
     b[4].hidden = !laps;
-    b[4].onclick = () => compare(G.race.track, laps.mine, laps.out);
+    b[4].onclick = () =>
+      compare(G.race.track, laps.mine, laps.out, s => drill(G.race.track, s, G.race.wet > 0.5, G.race.spec.id));
     b[5].hidden = !G.race.stretch || !!G.show;
     b[5].onclick = () => {
       snd.pause(false);

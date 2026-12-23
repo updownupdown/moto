@@ -22,7 +22,7 @@ Realistic motorcycle racing in the browser, made for a phone held sideways. **[P
 - **Riding school:** six short lessons, from braking and leaning to trail braking and holding a slide, each scored by the skill it teaches. Show me how rides any lesson or challenge for you with the thumbs on screen.
 - **Circuit pages:** tap the chosen circuit for its map, height profile and a little history, and drag along the lap to explore it.
 - **Rivals:** eleven regulars with their own habits. One is at home in the rain, one is a rocket off the line, one always covers the inside. The records page keeps your score against each.
-- **Lap study:** hold any time trial lap against a medal lap or your best. See where the time goes on the map, compare speeds by dragging along the lap, and get the three corners with the most to gain.
+- **Lap study:** hold any time trial lap against a medal lap or your best. See where the time goes on the map, compare speeds by dragging along the lap, and get the three corners with the most to gain. Practise rides any of them again and again, from the braking zone to the exit.
 - **Pit board:** your crew shows your place, the gap and the laps to go every time you pass.
 - **Rewind:** undo a fall in a race. The last seconds run backwards and the race goes on from there, five times on Rookie, three on Club, once on Pro.
 - **Replay:** highlights of a race in under a minute, or all of it, from trackside, onboard, front and aerial cameras, plus a free camera that saves photos.

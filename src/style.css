@@ -1941,6 +1941,19 @@ input[type='range'] {
   justify-content: space-between;
   margin-top: 8px;
 }
+.lnk {
+  position: relative;
+  margin-left: 6px;
+  padding: 1px 10px 2px;
+  border-radius: 99px;
+  background: rgba(243, 241, 236, 0.14);
+  color: var(--ink);
+}
+.lnk::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+}
 .laps .pick .seg {
   flex: 1;
 }

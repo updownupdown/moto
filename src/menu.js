@@ -21,6 +21,7 @@ import { settings } from './settings.js';
 
 export async function menu() {
   G.champ = false;
+  G.drill = null;
   G.paused = false;
   input.on = false;
   hud.show(false);

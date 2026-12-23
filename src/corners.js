@@ -52,3 +52,31 @@ export function cornerAt(track, s, before = 60, after = 30) {
   });
   return name;
 }
+
+// the stretch of road that belongs to each corner, in metres from the line; neighbours that share a name count as one
+export function turns(track) {
+  const C = track.data.corners,
+    out = [];
+  let i = 0;
+  while (i < C.length) {
+    let j = i;
+    const name = cornerAt(track, C[i].s, 10, 10);
+    while (name && j < C.length - 1 && cornerAt(track, C[j + 1].s, 10, 10) === name) j++;
+    const p = C[(i - 1 + C.length) % C.length],
+      x = C[(j + 1) % C.length],
+      gap = track.wrap(C[i].a - p.b), // the straight before it
+      from = track.wrap(C[i].a - Math.min(110, gap * 0.7)),
+      len = track.wrap(C[j].b + Math.min(70, track.wrap(x.a - C[j].b) * 0.3) - from);
+    if (len > 90)
+      out.push({
+        name: name ? name[0].toUpperCase() + name.slice(1) : `Turn ${i + 1}`,
+        from,
+        len,
+        s: C[i].s,
+        a: i,
+        run: Math.min(130, gap * 0.15),
+      });
+    i = j + 1;
+  }
+  return out;
+}

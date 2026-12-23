@@ -1,5 +1,5 @@
 // Time trial coach: compares each lap with the reference, corner by corner, and points at the one place with the most to gain.
-import { cornerAt } from './corners.js';
+import { turns } from './corners.js';
 import { loadGhost, ghostKey } from './store.js';
 import { spread } from './laps.js';
 export class Coach {
@@ -46,35 +46,15 @@ export class Coach {
     }
     return null;
   }
-  // the stretch of road that belongs to each corner; neighbours that share a name count as one
   windows() {
     const t = this.r.track,
-      C = t.data.corners,
-      at = s => Math.round(t.wrap(s) / t.ds) % t.n,
       lap = loadGhost(ghostKey(t.id, this.r.level, this.r.wet, this.r.spec.id)),
-      old = lap && spread(t, lap).v,
-      out = [];
-    let i = 0;
-    while (i < C.length) {
-      let j = i;
-      const name = cornerAt(t, C[i].s, 10, 10);
-      while (name && j < C.length - 1 && cornerAt(t, C[j + 1].s, 10, 10) === name) j++;
-      const p = C[(i - 1 + C.length) % C.length],
-        x = C[(j + 1) % C.length],
-        a = at(C[i].a - Math.min(110, t.wrap(C[i].a - p.b) * 0.7)),
-        b = at(C[j].b + Math.min(70, t.wrap(x.a - C[j].b) * 0.3)),
-        m = (b - a + t.n) % t.n;
-      if (m * t.ds > 90)
-        out.push({
-          name: name ? name[0].toUpperCase() + name.slice(1) : `Turn ${i + 1}`,
-          a,
-          b,
-          m,
-          best: old ? this.through(old, a, m) : null,
-        });
-      i = j + 1;
-    }
-    return out;
+      old = lap && spread(t, lap).v;
+    return turns(t).map(({ name, from, len }) => {
+      const a = Math.round(from / t.ds) % t.n,
+        m = Math.round(len / t.ds);
+      return { name, a, b: (a + m) % t.n, m, best: old ? this.through(old, a, m) : null };
+    });
   }
   through(v, a, m) {
     let T = 0;

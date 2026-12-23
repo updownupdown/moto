@@ -4,6 +4,7 @@ import { store, fmt, rank, ghostKey, loadGhost } from './store.js';
 import { CLASSES, forProfile } from './classes.js';
 import { LEVELS } from './bike.js';
 import { cornerAt } from './corners.js';
+import { drill } from './session.js';
 import { compare, parked, rivals } from './laps.js';
 import { $, el, medal } from './ui.js';
 const ABOUT = {
@@ -128,7 +129,7 @@ export function circuit(track, cls, ride) {
   for (const b of v.querySelectorAll('.times button'))
     b.onclick = () => {
       const r = rivals(parked(track, b.dataset.l, cls));
-      if (r) compare(track, r.mine, r.out);
+      if (r) compare(track, r.mine, r.out, s => drill(track, s, false, cls));
     };
   const [done, go] = v.querySelectorAll('.btn');
   done.onclick = () => v.remove();
