@@ -6,9 +6,11 @@
 html,body{height:100%;background:#0d0f12;color:var(--ink);font:500 17px/1.25 BC,"Arial Narrow",sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #gl,#touch,#hud,#ui{position:fixed;inset:0;width:100%;height:100%}
 #touch{touch-action:none}
+#gl{background:#0d0f12}
 #ui{pointer-events:none}
 #ui>*{pointer-events:auto}
 #hud{pointer-events:none}
+#hud::before{content:"";position:absolute;inset:0 0 auto;height:92px;background:linear-gradient(180deg,rgba(8,9,11,.36),rgba(8,9,11,0))}
 #hud[hidden]{display:none}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:2px solid var(--hot);outline-offset:2px;border-radius:6px}
@@ -112,6 +114,8 @@ input[type=range]{width:100%;accent-color:var(--hot);height:32px;touch-action:no
 .tl2 svg{position:absolute;left:8px;right:8px;width:calc(100% - 16px);top:3px;height:10px}
 .rep .tm{min-width:44px;font-weight:600}
 /* riding */
+.side{position:absolute;top:50%;height:21%;width:5px;border-radius:4px;background:linear-gradient(180deg,rgba(255,196,60,0),#ffc43c 45%,rgba(255,196,60,0));opacity:0;transition:opacity .12s}
+.side.l{left:calc(50% - 118px)}.side.r{left:calc(50% + 113px)}
 .flag{position:absolute;left:calc(18px + var(--sl));top:66px;padding:4px 11px 5px;border-radius:6px;background:#f4c330;color:#17130a;font-weight:600;font-size:17px;opacity:0;transition:opacity .25s;text-shadow:none!important}
 .flag.on{opacity:1}
 .fps{position:absolute;right:calc(14px + var(--sr));top:112px;font-size:14px;color:var(--dim)}
