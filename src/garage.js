@@ -1,4 +1,4 @@
-// The garage: who built your bike, and four adjustments to it. Each is a trade.
+// The garage: who built your bike, and five adjustments to it. Each is a trade.
 import { Bike, LEVELS, STEP } from './bike.js';
 import { CLASSES } from './classes.js';
 import { store, save } from './store.js';
@@ -34,6 +34,15 @@ export const PARTS = [
     less: 'Brakes and drives harder before a wheel lifts, slower to turn.',
     more: 'Quick from side to side, lifts a wheel sooner.',
     fit: (s, k) => ({ h: s.h * (1 + 0.022 * k), flick: s.flick * (1 + 0.05 * k) }),
+  },
+  {
+    id: 'bias',
+    name: 'Balance',
+    what: 'Which wheel carries more of the weight.',
+    say: ['Far back', 'Back', 'Standard', 'Forward', 'Far forward'],
+    less: 'The rear holds better on the gas in corners. Slower to turn, and the front lifts sooner.',
+    more: 'Turns in quickly and holds its line, and the rear lets go sooner on the gas.',
+    fit: (s, k) => ({ lf: s.lf - 0.016 * k, lr: s.lr + 0.016 * k, flick: s.flick * (1 + 0.02 * k) }),
   },
   {
     id: 'ebrake',
@@ -94,7 +103,14 @@ export function figures(spec) {
   const stop = b.dist;
   at(hi);
   const roll = run({ steer: 0, thr: 0, brk: 0 }, v => v <= lo);
-  return { top: top / 3.6, lo, hi, pull, stop, roll };
+  // from 45 degrees of lean on one side to 45 on the other
+  const mid = (lo + hi) / 2;
+  at(mid);
+  const keep = { steer: 0.8, thr: 0.25, brk: 0 };
+  run(keep, (v, t) => t > 1.2);
+  keep.steer = -0.8;
+  const flip = run(keep, () => b.phi < -0.75);
+  return { top: top / 3.6, lo, hi, pull, stop, roll, flip };
 }
 export function garage(cls, done) {
   const base = CLASSES[cls],
@@ -124,7 +140,8 @@ export function garage(cls, done) {
         0,
         mph ? 'ft' : 'm',
         false,
-      );
+      ) +
+      cell('Side to side', f.flip, std.flip, 2, 's', false);
     v.querySelector('.btn').disabled = !PARTS.some(p => set[p.id]);
   };
   const draw = () => {
