@@ -356,6 +356,9 @@ export class Bike {
         clamp(v / 55, 0, 1) *
         (0.62 * sin(s * 0.71 + 1.9 * sin(s * 0.093)) + 0.38 * sin(s * 1.83 + 0.7));
     }
+    // the ridges of a kerb shake the tyres, the more the further it leans on them
+    if (this.surf === SURF.KERB)
+      this.bumpV += (A.bumps || 0) * clamp(v / 40, 0, 1) * (0.5 + abs(this.phi)) * 0.8 * sin((this.p.s || 0) * 10.05);
     const gz = max(1.5, (G + v * v * this.kv) * (1 + 0.085 * this.bumpV)),
       hB = S.h * cos(this.phi),
       N = S.m * gz;
