@@ -30,9 +30,9 @@ const ABOUT = {
   imola: 'Named after Enzo Ferrari and his son Dino, and run anticlockwise over the hills beside the Santerno river.',
   lusail: 'In the desert north of Doha. In 2008 it held the first motorcycle Grand Prix under floodlights.',
 };
-export function circuit(track, ride) {
+export function circuit(track, cls, ride) {
   const { n, len } = track,
-    spec = CLASSES[store.set.cls],
+    spec = CLASSES[cls],
     level = store.set.level,
     speed = track.speedProfile({ mu: 1.5 * LEVELS[level].grip, brake: 1.12, ...forProfile(spec) }),
     mph = store.set.units === 'mph',

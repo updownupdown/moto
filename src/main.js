@@ -304,7 +304,8 @@ async function menu() {
           );
         // the chosen circuit opens its own page
         c.onclick = () => {
-          if (t.id === S.track && !busy && race?.track.id === t.id) circuit(race.track, () => m.querySelector('.go').click());
+          if (t.id === S.track && !busy && race?.track.id === t.id)
+            circuit(race.track, machine(), () => m.querySelector('.go').click());
           else if (S.mode !== 'season') pick(t.id);
         };
         strip.append(c);
