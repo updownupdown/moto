@@ -677,11 +677,11 @@ export class World {
       m.lat = lerp(m.lat || 0, b.crashed ? 0 : sin(b.phi) * 0.38, k(6));
       const x = b.x - c * D - s * m.lat,
         z = b.z - s * D + c * m.lat;
-      let y = m.y - m.sl * D * 0.85 + H;
+      let y = m.y - m.sl * D * 0.85 + H + abs(m.lk || 0) * 0.55; // a little higher in tight corners, to see over the rider
       const p = tr.project(x, z, b.i, this._p || (this._p = {}));
       y = max(y, tr.heightAt(p.s, p.d) + 0.6);
       C.position.set(x - s * heave * 0.6, y + jy + heave * 0.35, z + c * heave * 0.6);
-      m.lk = lerp(m.lk || 0, lk * 0.35, k(3));
+      m.lk = lerp(m.lk || 0, lk * 0.68, k(3));
       const ya = m.yaw + m.lk,
         L = 9;
       C.up.set(0, 1, 0);
