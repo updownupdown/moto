@@ -278,7 +278,15 @@ export class Bike {
     if (A.cap && inp.lean === undefined)
       lm = min(
         lm,
-        atan(1.62 * A.grip * sp.mu * this.wet * (this.ty ? min(this.ty.gf, this.ty.gr) : 1) * A.cap + abs(this.bank) * 0.8),
+        atan(
+          1.62 *
+            A.grip *
+            sp.mu *
+            this.wet *
+            (this.ty ? min(this.ty.gf, this.ty.gr) : 1) *
+            (A.cap > 1 ? 1 + (A.cap - 1) * this.wet ** 3 : A.cap) +
+            abs(this.bank) * 0.8,
+        ),
       );
     let want = inp.lean !== undefined ? clamp(inp.lean, -lm, lm) : clamp(inp.steer, -1, 1) * lm;
     if (A.steer > 0 && inp.lean === undefined) {
@@ -333,13 +341,10 @@ export class Bike {
       Mz = this.fx * S.h * sin(this.phi),
       need = Nf > 1 ? (S.m * gz * tan(this.phi) * S.lr - Mz) / L / (muF * Nf) : 0;
     // asked for more than it has, the front tyre lets go bit by bit: it runs wide and folds under. Easing off brings it back.
-    const ask = hypot(need, this.askB),
+    const loose = (A.slip || 0) * this.wet ** 2.5, // in the rain a tyre lets go sooner, but more slowly
+      ask = hypot(need, this.askB),
       ease1 = (this.phi - this.phiT) * sign(this.phi) > 0.02;
-    this.washF = clamp(
-      this.washF + (ask > 1 && !ease1 ? (ask - 1) * 9 * (A.slip || 0) + 0.25 * (A.slip || 0) : ease1 ? -5 : -2.2) * dt,
-      0,
-      1,
-    );
+    this.washF = clamp(this.washF + (ask > 1 && !ease1 ? (ask - 1) * 9 * loose + 0.25 * loose : ease1 ? -5 : -2.2) * dt, 0, 1);
     const big = AP * 1.05 * (1 + 2.4 * this.washF);
     const want_aF = clamp((mfInv(need) * (1 + 2.4 * this.washF) - cam) * AP, -big, big),
       low = clamp(v / 6, 0, 1);
@@ -538,7 +543,7 @@ export class Bike {
     this.snap = max(0, this.snap - dt * 1.7);
     // a slide can be held up on a knee and an elbow, but not for long
     const gone = max(this.usedF - 1.05, this.eased > 0 ? 0 : (this.usedR - 1.25) * 0.55, 0);
-    this.tired = clamp(this.tired + (gone > 0 && this.tilt() ? min(gone, 1.1) * (A.hold || 0) : -1.4) * dt, 0, 1);
+    this.tired = clamp(this.tired + (gone > 0 && this.tilt() ? min(gone, 1.1) * (A.hold || 0) * this.wet ** 2 : -1.4) * dt, 0, 1);
     const Mh = Mm * (1 - this.tired * this.tired);
     Mc = clamp(Mc, -Mh, Mh);
     this.dphi += ((tip2 + Mc) / S.Ir) * dt;
