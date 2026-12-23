@@ -6,5 +6,5 @@ export const save = () => { clearTimeout(t); t = setTimeout(() => { try { localS
 export const ghostKey = (track, level, wet) => `moto.ghost.${track}.${level}${wet ? '.wet' : ''}`;
 export const saveGhost = (k, g) => { try { localStorage.setItem(k, JSON.stringify(g)); } catch { } };
 export const loadGhost = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
-export const fmt = (s, dec = 3) => { if (s == null || !isFinite(s)) return '–:––.–––'; const m = Math.floor(s / 60), r = s - m * 60; return `${m}:${r.toFixed(dec).padStart(dec + 3, '0')}`; };
+export const fmt = (s, dec = 3) => { if (s == null || !isFinite(s)) return '–:––.–––'; if (!dec) s = Math.floor(s); const m = Math.floor(s / 60), r = s - m * 60; return `${m}:${r.toFixed(dec).padStart(dec ? dec + 3 : 2, '0')}`; };
 export const gap = s => (s >= 0 ? '+' : '−') + Math.abs(s).toFixed(2);

@@ -86,6 +86,7 @@ input[type=range]{width:100%;accent-color:var(--hot);height:32px;touch-action:no
 .res tr.me td{color:var(--hot);font-weight:600}
 .res td:nth-child(n+3){text-align:right}
 .res td:first-child{width:34px;color:var(--dim)}
+.res td i,.rep .who i{box-shadow:0 0 0 1px rgba(243,241,236,.28)}
 .res td i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:8px}
 .res .big{display:flex;align-items:baseline;gap:16px;margin-bottom:8px}
 .res .big b{font-weight:700;font-style:italic;font-size:44px;line-height:1}
@@ -93,6 +94,22 @@ input[type=range]{width:100%;accent-color:var(--hot);height:32px;touch-action:no
 .res .big em{font-style:normal;color:var(--good);font-weight:600}
 .scroll{max-height:46vh;overflow:auto;scrollbar-width:none;touch-action:pan-y}
 
+/* replay */
+#ui>.rep{position:absolute;inset:0;pointer-events:none;animation:in .3s}
+.rep>*{pointer-events:auto}
+.rep .who{position:absolute;left:calc(18px + var(--sl));top:12px;display:flex;align-items:center;background:rgba(14,16,20,.55);border-radius:99px;height:42px}
+.rep .who[hidden]{display:none}
+.rep .who button{width:44px;height:42px;font-size:26px;line-height:1;padding-bottom:4px}
+.rep .who span{min-width:150px;font-weight:600;font-size:20px;display:flex;align-items:center;gap:8px}
+.rep .who i{width:10px;height:10px;border-radius:2px}
+.rep .who em{margin-left:auto;font-style:normal;color:var(--dim)}
+.rep .ctl{position:absolute;left:calc(18px + var(--sl));right:calc(18px + var(--sr));bottom:calc(12px + var(--sb));display:flex;align-items:center;gap:10px}
+.pill{height:40px;min-width:62px;padding:0 14px;border-radius:99px;background:rgba(14,16,20,.6);font-weight:600;font-size:18px}
+.pill.cam{min-width:98px}
+.pill.hot{background:var(--hot);color:#160704}
+.tl2{flex:1;position:relative;height:40px;display:grid;align-items:center}
+.tl2 svg{position:absolute;left:8px;right:8px;width:calc(100% - 16px);top:3px;height:10px}
+.rep .tm{min-width:44px;font-weight:600}
 /* riding */
 .fps{position:absolute;right:calc(14px + var(--sr));top:112px;font-size:14px;color:var(--dim)}
 .tow{position:absolute;left:calc(100% + 12px);bottom:2px;font-size:15px;color:var(--good);opacity:0;transition:opacity .3s;white-space:nowrap}
