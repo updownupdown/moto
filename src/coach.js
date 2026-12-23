@@ -1,9 +1,14 @@
 // Time trial coach: compares each lap with the reference, corner by corner, and points at the one place with the most to gain.
+import { cornerAt } from './corners.js';
+import { loadGhost, ghostKey } from './store.js';
+import { spread } from './laps.js';
 export class Coach {
   constructor(race) {
     const n = race.track.n;
     this.r = race;
     this.v = new Float32Array(n);
+    this.turns = this.windows();
+    this.gone = 0; // samples ridden without a fall or a trip off the road
     this.last = -1;
     this.tip = null;
     this.said = true;
@@ -16,6 +21,7 @@ export class Coach {
       i = b.i;
     if (b.crashed) {
       this.bad = true;
+      this.gone = 0;
       return null;
     }
     if (this.last < 0) {
@@ -27,7 +33,9 @@ export class Coach {
     while (k !== i && c++ < 40) {
       k = (k + 1) % n;
       this.v[k] = Math.max(3, b.vx);
+      this.gone++;
     }
+    if (Math.abs(b.p.d) > r.track.hw + 1) this.gone = 0;
     this.last = i;
     if (this.tip && !this.said) {
       const d = r.track.wrap(this.tip.from - b.p.s);
@@ -35,6 +43,57 @@ export class Coach {
         this.said = true;
         return this.tip.text;
       }
+    }
+    return null;
+  }
+  // the stretch of road that belongs to each corner; neighbours that share a name count as one
+  windows() {
+    const t = this.r.track,
+      C = t.data.corners,
+      at = s => Math.round(t.wrap(s) / t.ds) % t.n,
+      lap = loadGhost(ghostKey(t.id, this.r.level, this.r.wet, this.r.spec.id)),
+      old = lap && spread(t, lap).v,
+      out = [];
+    let i = 0;
+    while (i < C.length) {
+      let j = i;
+      const name = cornerAt(t, C[i].s, 10, 10);
+      while (name && j < C.length - 1 && cornerAt(t, C[j + 1].s, 10, 10) === name) j++;
+      const p = C[(i - 1 + C.length) % C.length],
+        x = C[(j + 1) % C.length],
+        a = at(C[i].a - Math.min(110, t.wrap(C[i].a - p.b) * 0.7)),
+        b = at(C[j].b + Math.min(70, t.wrap(x.a - C[j].b) * 0.3)),
+        m = (b - a + t.n) % t.n;
+      if (m * t.ds > 90)
+        out.push({
+          name: name ? name[0].toUpperCase() + name.slice(1) : `Turn ${i + 1}`,
+          a,
+          b,
+          m,
+          best: old ? this.through(old, a, m) : null,
+        });
+      i = j + 1;
+    }
+    return out;
+  }
+  through(v, a, m) {
+    let T = 0;
+    for (let j = 0; j < m; j++) T += this.r.track.ds / Math.max(3, v[(a + j) % this.r.track.n]);
+    return T;
+  }
+  // just left a corner: how it compares with the best time through it
+  turn() {
+    const n = this.r.track.n;
+    for (const w of this.turns) {
+      const past = (this.last - w.b + n) % n;
+      if (past < 6 && !w.told && this.gone > w.m + 6) {
+        w.told = true;
+        const T = this.through(this.v, w.a, w.m),
+          d = w.best && T - w.best;
+        if (!w.best || T < w.best) w.best = T;
+        return d ? [w.name, d] : null;
+      }
+      if (past > 20) w.told = false;
     }
     return null;
   }

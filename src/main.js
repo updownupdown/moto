@@ -20,7 +20,7 @@ function events() {
       buzz(60);
     } else if (t === 'lap') lapDone(d);
     else if (t === 'sector') {
-      if (d.d != null && !G.race.stretch) hud.delta(d.d, `Sector ${d.i}`);
+      if (d.d != null && !G.race.stretch && !G.race.coach) hud.delta(d.d, `Sector ${d.i}`);
     } else if (t === 'sky')
       hud.say(
         d ? 'Rain is starting' : 'The rain is stopping',
@@ -243,7 +243,9 @@ function tick(now) {
     if (G.mode === 'ride') {
       if (!G.show) feel(G.race.me.b, dt * G.slow);
       {
-        const w = G.race.coach?.tick();
+        const w = G.race.coach?.tick(),
+          turn = G.race.coach?.turn();
+        if (turn) hud.delta(turn[1], turn[0]);
         if (w) {
           const at = cornerAt(G.race.track, G.race.coach.tip.s);
           hud.say(

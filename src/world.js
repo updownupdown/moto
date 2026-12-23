@@ -726,7 +726,7 @@ export class World {
       }
       V.applyMatrix4(M);
       C.position.set(V.x + jx * 0.3, V.y + jy * 0.3 + heave * 0.25, V.z);
-      m.lk = lerp(m.lk || 0, lk * (h ? 0.55 : 0.3), k(4));
+      m.lk = lerp(m.lk || 0, lk * (h ? 0.55 : 0.5), k(4));
       const ya = b.psi + m.lk;
       m.pt = lerp(m.pt || 0, b.pitch, k(12));
       C.up.set(0, 1, 0);
@@ -735,7 +735,7 @@ export class World {
         C.position.y + b.slope * 10 - (h ? 1.75 : 0.7) + (m.ax + m.nudge * 0.6) * 0.35 + heave * 3 + sin(m.pt) * 7,
         C.position.z + sin(ya) * 10,
       );
-      m.roll = lerp(m.roll, b.phi * (h ? [0.18, 0.6, 0.85] : [0.45, 0.92, 1])[store.set.tilt] + heave * 0.35, k(16));
+      m.roll = lerp(m.roll, b.phi * (h ? [0.18, 0.6, 0.85] : [0.4, 0.78, 1])[store.set.tilt] + heave * 0.35, k(16));
       C.rotateZ(-m.roll);
       m.fov = lerp(m.fov, (h ? 70 : 62) + 12 * w, k(3));
     }

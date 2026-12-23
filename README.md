@@ -15,6 +15,7 @@ Realistic motorcycle racing in the browser, made for a phone held sideways. **[P
 - **Bikes:** three classes with their own weight, power, gearing, sound and records: a 250 single (60 hp), a 765 triple (140 hp) and the 1000 prototype (290 hp).
 - **Garage:** gearing, wings, ride height and engine braking for each bike, with top speed, acceleration and braking measured on the spot by the same riding model.
 - **Tyres:** soft, medium or hard for dry races. Soft is quickest early and fades, hard comes good late, and rivals make their own choice.
+- **Time trial:** ghosts to chase, a coach, and after every corner your time through it against your best.
 - **Help:** five separate switches (staying on the road, braking, steering, slides, traction control), all set by level unless you choose. Bars by the thumbs show gas, brake and lean: what you ask for, what the bike gets, and in blue when help steps in.
 - **Sky:** every circuit and hour has its own clouds, worked out once by following light through a volume of cloud on the graphics chip.
 - **Levels:** Rookie, Club, Pro and Elite, plus race, time trial with medal ghosts and a coach, thirty-four short challenges and a new race every day, and a season of four to twenty-four rounds with qualifying. A records page keeps best laps, medals and milestones, and some milestones earn a special paint scheme. Dry, misty morning, sunset, floodlit night, rain, or weather that changes mid-race, when the racing line dries first and you gamble on slicks or wets before the start.
