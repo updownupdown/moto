@@ -18,6 +18,7 @@ const rnd = () => {
   seed = (seed * 16807) % 2147483647;
   return seed / 2147483647 - 0.5;
 };
+Math.random = () => rnd() + 0.5; // the same rider every time
 for (const id of ids) {
   const t = new Track(JSON.parse(fs.readFileSync(new URL(`../src/data/tracks/${id}.json`, import.meta.url))));
   for (const l of lv) {

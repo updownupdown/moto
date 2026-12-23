@@ -1,5 +1,6 @@
 // Quick checks before the site is published: every file is there, every bike can lap every circuit, no bank spills onto a road, saved laps survive packing.
 import fs from 'fs';
+import { execFileSync } from 'child_process';
 import path from 'path';
 const store = new Map();
 globalThis.localStorage = {
@@ -139,6 +140,23 @@ for (const { id } of JSON.parse(read('src/data/tracks/index.json'))) {
     g = unpackGhost(packGhost({ t: 80, a }));
   const off = Math.max(...g.a.flatMap((q, i) => q.map((v, k) => Math.abs(v - a[i][k]))));
   ok('ghost laps survive packing', g.t === 80 && g.a.length === a.length && off < 1e-6);
+}
+// A clumsy rider, late and noisy on the controls, has to be able to finish: calm levels without a fall, Pro in the rain with few.
+for (const [id, level, skill, wet, most] of [
+  ['mugello', 'club', 0.92, 0, 0],
+  ['mugello', 'pro', 0.88, 0, 1],
+  ['lusail', 'pro', 0.88, 1, 2],
+  ['spa', 'rookie', 0.92, 1, 0],
+]) {
+  const out = execFileSync(process.execPath, [new URL('human.mjs', import.meta.url).pathname, id, level, skill, wet], {
+      encoding: 'utf8',
+    }),
+    falls = [...out.matchAll(/":(\d+)/g)].reduce((n, m) => n + +m[1], 0);
+  ok(
+    `${level} on ${id}${wet ? ' in the rain' : ''}, ridden clumsily`,
+    falls <= most && /\d+\.\d.*ref/.test(out),
+    `${falls} falls`,
+  );
 }
 if (bad) {
   console.error(`${bad} failed`);
