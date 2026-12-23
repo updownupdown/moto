@@ -257,6 +257,54 @@ export class Builder {
     this.quad(P(1, 1, -1), P(-1, 1, -1), P(-1, 1, 1), P(1, 1, 1), col, cells.top);
     this.quad(P(1, 0, 1), P(-1, 0, 1), P(-1, 0, -1), P(1, 0, -1), col);
   }
+  // a smooth tube through rings [centre, radius, radius across]; `side` is the direction across, and the ends are closed
+  tube(rings, side, col, sides = 7) {
+    const k0 = this.p.length / 3,
+      [x, y, w, h] = CELL.white,
+      uu = (x + w / 2) / AW,
+      vv = 1 - (y + h / 2) / AH,
+      N = rings.length;
+    rings.forEach(([c, r, q = r], i) => {
+      const a = rings[Math.max(0, i - 1)][0],
+        b = rings[Math.min(N - 1, i + 1)][0],
+        d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+        l = Math.hypot(...d) || 1,
+        f = d.map(v => v / l);
+      // across, and the direction square to both
+      const dot = side[0] * f[0] + side[1] * f[1] + side[2] * f[2],
+        e = side.map((v, j) => v - f[j] * dot),
+        el = Math.hypot(...e) || 1,
+        X = e.map(v => v / el),
+        Y = [f[1] * X[2] - f[2] * X[1], f[2] * X[0] - f[0] * X[2], f[0] * X[1] - f[1] * X[0]],
+        cap = i === 0 ? -0.6 : i === N - 1 ? 0.6 : 0;
+      for (let j = 0; j < sides; j++) {
+        const t = (j / sides) * 6.28319,
+          cs = Math.cos(t),
+          sn = Math.sin(t),
+          n = [0, 1, 2].map(m => X[m] * cs + Y[m] * sn + f[m] * cap),
+          nl = Math.hypot(...n);
+        this.p.push(
+          c[0] + X[0] * cs * q + Y[0] * sn * r,
+          c[1] + X[1] * cs * q + Y[1] * sn * r,
+          c[2] + X[2] * cs * q + Y[2] * sn * r,
+        );
+        this.n.push(n[0] / nl, n[1] / nl, n[2] / nl);
+        this.c.push(col[0], col[1], col[2], 0);
+        this.u.push(uu, vv);
+      }
+    });
+    for (let i = 0; i + 1 < N; i++)
+      for (let j = 0; j < sides; j++) {
+        const a = k0 + i * sides + j,
+          b = k0 + i * sides + ((j + 1) % sides);
+        this.i.push(a, b, b + sides, a, b + sides, a + sides);
+      }
+    for (const e of [0, N - 1])
+      for (let j = 1; j + 1 < sides; j++) {
+        const a = k0 + e * sides;
+        e ? this.i.push(a, a + j, a + j + 1) : this.i.push(a, a + j + 1, a + j);
+      }
+  }
   mesh(mat) {
     if (!this.i.length) return null;
     const g = new T.BufferGeometry();
@@ -552,16 +600,138 @@ export function buildProps(track, theme, land, tex) {
     st(c.s - 60, -c.d, 60, 12 + (q % 3) * 3, 8);
     if (q < 4) st(c.s + 25, -c.d, 52, 12, 10);
   });
-  // somebody standing: legs, body, arms, head and cap
+  // somebody standing: shoes, legs, body, arms in one of a few poses, neck, head and cap. rr points to where they look.
+  let folk = 0;
   const person = (b, u, tt, rr, col, cap = [0.85, 0.85, 0.82], legs = [0.1, 0.1, 0.13]) => {
-    const y = u[1];
-    b.box([u[0] - tt[0] * 0.1, y, u[2] - tt[1] * 0.1], tt, rr, 0.15, 0.84, 0.17, legs);
-    b.box([u[0] + tt[0] * 0.1, y, u[2] + tt[1] * 0.1], tt, rr, 0.15, 0.84, 0.17, legs);
-    b.box([u[0], y + 0.82, u[2]], tt, rr, 0.44, 0.6, 0.24, col);
-    b.box([u[0] - tt[0] * 0.29, y + 0.86, u[2] - tt[1] * 0.29], tt, rr, 0.11, 0.54, 0.14, col);
-    b.box([u[0] + tt[0] * 0.29, y + 0.86, u[2] + tt[1] * 0.29], tt, rr, 0.11, 0.54, 0.14, col);
-    b.box([u[0], y + 1.45, u[2]], tt, rr, 0.2, 0.25, 0.21, [0.7, 0.52, 0.4]);
-    b.box([u[0], y + 1.64, u[2]], tt, rr, 0.23, 0.09, 0.25, cap);
+    const n = folk++,
+      rnd = k => {
+        const v = Math.sin(n * 12.9898 + k * 78.233) * 43758.5453;
+        return v - Math.floor(v);
+      },
+      H = 0.95 + rnd(1) * 0.1,
+      wide = 0.92 + rnd(2) * 0.2,
+      turn = (rnd(3) - 0.5) * 0.9,
+      c = Math.cos(turn),
+      sn = Math.sin(turn),
+      A = [tt[0] * c + rr[0] * sn, tt[1] * c + rr[1] * sn],
+      F = [rr[0] * c - tt[0] * sn, rr[1] * c - tt[1] * sn],
+      P = (a, y, f) => [u[0] + A[0] * a + F[0] * f, u[1] + y * H, u[2] + A[1] * a + F[1] * f],
+      S = [A[0], 0, A[1]],
+      dark = col.map(v => v * 0.72),
+      skin = [
+        [0.72, 0.52, 0.4],
+        [0.5, 0.33, 0.23],
+        [0.8, 0.62, 0.5],
+        [0.34, 0.22, 0.16],
+      ][(rnd(4) * 4) | 0],
+      pose = (rnd(5) * 4) | 0;
+    for (const e of [-1, 1]) {
+      const a = e * (0.1 + rnd(6) * 0.03);
+      b.tube(
+        [
+          [P(a, 0, -0.08), 0.045, 0.05],
+          [P(a, 0.02, 0.17), 0.04, 0.05],
+        ],
+        S,
+        [0.06, 0.06, 0.07],
+        5,
+      );
+      b.tube(
+        [
+          [P(a, 0.06, 0), 0.055],
+          [P(a * 0.98, 0.46, 0.015), 0.068],
+          [P(a * 0.85, 0.86, 0), 0.088],
+        ],
+        S,
+        legs,
+        6,
+      );
+      const sh = P(e * 0.2 * wide, 1.38, -0.01),
+        el =
+          pose === 1
+            ? P(e * 0.26 * wide, 1.12, 0.07)
+            : pose === 2 && e > 0
+              ? P(0.34, 1.24, 0.12)
+              : P(e * 0.27 * wide, 1.12, -0.02),
+        ha =
+          pose === 1
+            ? P(-e * 0.1, 1.13, 0.19)
+            : pose === 2 && e > 0
+              ? P(0.13, 1.55, 0.05)
+              : pose === 3
+                ? P(e * 0.2, 0.98, 0.24)
+                : P(e * 0.28, 0.86, 0.05);
+      b.tube(
+        [
+          [sh, 0.058],
+          [el, 0.048],
+          [ha, 0.036],
+        ],
+        S,
+        dark,
+        6,
+      );
+      b.tube(
+        [
+          [ha, 0.036],
+          [ha.map((v, q) => v + (v - el[q]) * 0.3), 0.03],
+        ],
+        S,
+        skin,
+        5,
+      );
+    }
+    b.tube(
+      [
+        [P(0, 0.82, 0), 0.105, 0.155 * wide],
+        [P(0, 1.05, 0.01), 0.112, 0.165 * wide],
+        [P(0, 1.28, 0.005), 0.12, 0.2 * wide],
+        [P(0, 1.42, -0.005), 0.085, 0.17 * wide],
+        [P(0, 1.47, 0), 0.05, 0.07],
+      ],
+      S,
+      col,
+      8,
+    );
+    b.tube(
+      [
+        [P(0, 1.46, 0), 0.05],
+        [P(0, 1.53, 0.01), 0.055],
+      ],
+      S,
+      skin,
+      6,
+    );
+    b.tube(
+      [
+        [P(0, 1.51, 0.02), 0.05, 0.045],
+        [P(0, 1.58, 0.01), 0.098, 0.078],
+        [P(0, 1.66, 0), 0.102, 0.082],
+        [P(0, 1.72, 0), 0.08, 0.066],
+      ],
+      S,
+      skin,
+      7,
+    );
+    b.tube(
+      [
+        [P(0, 1.665, 0), 0.109, 0.089],
+        [P(0, 1.72, -0.005), 0.098, 0.08],
+        [P(0, 1.765, -0.01), 0.05, 0.042],
+      ],
+      S,
+      cap,
+      7,
+    );
+    b.tube(
+      [
+        [P(0, 1.685, 0.07), 0.012, 0.075],
+        [P(0, 1.67, 0.185), 0.008, 0.055],
+      ],
+      S,
+      cap.map(v => v * 0.8),
+      5,
+    );
   };
   // --- pit building and wall details
   if (straight0.length > 30) {
