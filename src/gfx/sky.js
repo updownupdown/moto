@@ -79,6 +79,7 @@ void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); float away=(1.-uTint.z)*
   vec2 uv=d.xz/(d.y+.16); vec4 n1=texture2D(uNoi,uv*.075+uTime*.00035), n2=texture2D(uNoi,uv*.21-uTime*.0005), n3=texture2D(uNoi,uv*.55+.2);
   float den=n1.r*.62+n2.g*.28+n3.g*.10; float cl=smoothstep(1.-uCloud*.92-.12,1.-uCloud*.92+.20,den+.12)*smoothstep(.015,.16,d.y);
   float th=smoothstep(.45,.95,den); vec3 lit=uNight>.5?uHor*1.6:mix(uSunCol*.30+uSky*.45,uSky*.55+uFogCol*.18,th*.8)+uSunCol*pow(sd,5.)*.12;
+  lit*=mix(1.,.70+.52*smoothstep(.25,.75,n1.g*.55+n2.r*.45)-.10*n3.r,smoothstep(.35,.8,uCloud)); // heavy cloud has bellies and bright gaps
   c=mix(c,lit,cl*.86); if(uNight<.5) c+=uSunCol*smoothstep(.99955,.99985,sd)*6.*(1.-cl*.96)+uFogSun*(1.-uTint.z)*(pow(sd,900.)*2.2+pow(sd,20.)*.24)*(1.-cl*.6);
   else { vec3 g=d*190.; vec3 id=floor(g); float h3=fract(sin(dot(id,vec3(12.9,78.2,37.7)))*43758.5); float r=length(fract(g)-.5); c+=vec3(.75,.85,1.)*step(.9962,h3)*(1.-smoothstep(.0,.34,r))*.8*smoothstep(.12,.6,d.y)*(1.-cl); c+=vec3(.10,.085,.07)*exp(-h*7.); }
   c=mix(c,vec3(dot(c,vec3(.33)))*.62,uRain*.75);
