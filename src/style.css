@@ -427,12 +427,11 @@ input:focus-visible {
 .garage h2 small {
   margin-left: 10px;
   color: var(--dim);
-  font:
-    500 16px 'Barlow Condensed',
-    sans-serif;
+  font-size: 17px;
+  font-weight: 500;
 }
 .garage .what {
-  margin: 0;
+  margin: 6px 0;
   color: var(--dim);
   font-size: 16px;
 }
