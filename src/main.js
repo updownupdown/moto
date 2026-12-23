@@ -12,6 +12,7 @@ import { DARES, today, dareKey, dareGoals, dareMedal, Stretch } from './dares.js
 import { medalGhost } from './ghost.js';
 import { Coach } from './coach.js';
 import { check } from './miles.js';
+import { cornerAt } from './corners.js';
 import { TRACKS, season, dare, wx, machine, SKY } from './calendar.js';
 import { Podium } from './gfx/podium.js';
 import { records } from './records.js';
@@ -727,7 +728,10 @@ function lapDone({ t, n, clean, rec: tr }) {
     hud.mark(tip);
     if (tip)
       setTimeout(
-        () => mode === 'ride' && race.coach?.tip === tip && hud.say('', 'Most time to gain: the marked corner', 2.6),
+        () =>
+          mode === 'ride' &&
+          race.coach?.tip === tip &&
+          hud.say('', `Most time to gain: ${cornerAt(race.track, tip.s) || 'the marked corner'}`, 2.6),
         3700,
       );
   }
@@ -974,10 +978,11 @@ function replay() {
     ];
   let cam = 0;
   const v = el(
-      `<div class="rep"><div class="drag"></div><div class="who"><button aria-label="Previous rider">‹</button><span></span><button aria-label="Next rider">›</button></div><div class="ctl"><button class="ic" aria-label="Pause">${ICON.pause}</button><button class="pill num">1×</button><div class="tl2"><svg preserveAspectRatio="none" viewBox="0 0 1000 10"></svg><input type="range" min="0" max="${L}" step=".1" value="0" aria-label="Position in the race"></div><span class="num tm"></span><button class="pill cam">Auto</button><button class="pill shot">Photo</button><button class="pill hot">Done</button></div></div>`,
+      `<div class="rep"><div class="drag"></div><div class="who"><button aria-label="Previous rider">‹</button><span></span><button aria-label="Next rider">›</button></div><div class="at"></div><div class="ctl"><button class="ic" aria-label="Pause">${ICON.pause}</button><button class="pill num">1×</button><div class="tl2"><svg preserveAspectRatio="none" viewBox="0 0 1000 10"></svg><input type="range" min="0" max="${L}" step=".1" value="0" aria-label="Position in the race"></div><span class="num tm"></span><button class="pill cam">Auto</button><button class="pill shot">Photo</button><button class="pill hot">Done</button></div></div>`,
     ),
     q = x => v.querySelector(x),
     w = q('.who'),
+    at = q('.at'),
     c = q('.ctl'),
     sl = q('input'),
     tm = q('.tm');
@@ -1131,6 +1136,11 @@ function replay() {
     }
     if (!drag) sl.value = rep.t;
     tm.textContent = fmt(rep.t, 0);
+    {
+      const n = cornerAt(rep.track, rep.me.b.p.s);
+      at.classList.toggle('on', !!n);
+      if (n) at.textContent = n[0].toUpperCase() + n.slice(1);
+    }
     who();
     return on ? dt * rep.rate : 0;
   };
@@ -1288,8 +1298,10 @@ function events() {
         d ? 'Brake earlier as the track gets wet' : 'Grip comes back as it dries',
         3.2,
       );
-    else if (t === 'down') hud.flag(`${d.team.name} is down${d.prog > race.me.prog ? ' ahead' : ''}`);
-    else if (t === 'limits') {
+    else if (t === 'down') {
+      const at = cornerAt(race.track, d.b.p.s);
+      hud.flag(`${d.team.name} is down${at ? ` at ${at}` : d.prog > race.me.prog ? ' ahead' : ''}`);
+    } else if (t === 'limits') {
       if (d.n) hud.say('', `Track limits, warning ${d.n} of 3`, 2);
       else {
         hud.say('3 second penalty', 'Too many times over the track limits', 3.2);
@@ -1392,7 +1404,14 @@ function tick(now) {
       feel(race.me.b);
       {
         const w = race.coach?.tick();
-        if (w) hud.say('', w, 2.4);
+        if (w) {
+          const at = cornerAt(race.track, race.coach.tip.s);
+          hud.say(
+            '',
+            at ? `${at[0].toUpperCase()}${at.slice(1)}: ${w[0].toLowerCase()}${w.slice(1).replace(' here', '')}` : w,
+            2.4,
+          );
+        }
       }
       if (race.stretch) {
         const k = race.stretch.tick();
