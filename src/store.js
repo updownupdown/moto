@@ -47,27 +47,67 @@ try {
 }
 export const store = d;
 let t = 0;
+// Storage is shared with every other app on this address, so stay small, and give up the oldest ghosts before losing progress.
+const put = (k, v) => {
+  for (let n = 0; n < 40; n++)
+    try {
+      localStorage.setItem(k, v);
+      return true;
+    } catch {
+      const old = Object.keys(localStorage).find(x => x.startsWith('moto.ghost.') && x !== k);
+      if (!old) return false;
+      localStorage.removeItem(old);
+    }
+  return false;
+};
 export const save = () => {
   clearTimeout(t);
-  t = setTimeout(() => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(d));
-    } catch {}
-  }, 120);
+  t = setTimeout(() => put(KEY, JSON.stringify(d)), 120);
 };
 export const ghostKey = (track, level, wet) => `moto.ghost.${track}.${level}${wet ? '.wet' : ''}`;
-export const saveGhost = (k, g) => {
-  try {
-    localStorage.setItem(k, JSON.stringify(g));
-  } catch {}
+// A ghost lap is a row of samples [x, z, y, heading, lean, speed, pitch], ten a second. Each number is kept as the step from
+// the one before, one character each: a two-minute lap takes about 9 KB instead of 55.
+const UNIT = [100, 100, 100, 1000, 100, 10, 100],
+  MID = 0x7800;
+export const packGhost = g => {
+  const at = UNIT.map((u, k) => Math.round(g.a[0][k] * u)),
+    head = JSON.stringify({ t: g.t, at });
+  let out = '';
+  const was = [...at];
+  for (const q of g.a)
+    for (let k = 0; k < 7; k++) {
+      const v = Math.round(q[k] * UNIT[k]);
+      const step = Math.max(-20000, Math.min(20000, v - was[k]));
+      was[k] += step;
+      out += String.fromCharCode(MID + step);
+    }
+  return `${head}\n${out}`;
 };
+export const unpackGhost = s => {
+  if (s[0] === '{' && !s.includes('\n')) return JSON.parse(s); // saved before ghosts were packed
+  const n = s.indexOf('\n'),
+    { t, at } = JSON.parse(s.slice(0, n)),
+    a = [];
+  for (let i = n + 1; i + 6 < s.length; i += 7) a.push(at.map((v, k) => (at[k] += s.charCodeAt(i + k) - MID) / UNIT[k]));
+  return { t, a };
+};
+export const saveGhost = (k, g) => put(k, packGhost(g));
 export const loadGhost = k => {
   try {
-    return JSON.parse(localStorage.getItem(k));
+    const s = localStorage.getItem(k),
+      g = s && unpackGhost(s);
+    if (g && !s.includes('\n')) saveGhost(k, g);
+    return g || null;
   } catch {
     return null;
   }
 };
+// shrink ghosts from earlier versions once, a moment after starting
+setTimeout(() => {
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith('moto.ghost.')) loadGhost(k);
+  } catch {}
+}, 4000).unref?.();
 export const fmt = (s, dec = 3) => {
   if (s == null || !isFinite(s)) return '–:––.–––';
   if (!dec) s = Math.floor(s);
