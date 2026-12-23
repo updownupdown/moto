@@ -72,6 +72,8 @@ void main(){
   if((vC.a>3.5&&vC.a<8.5)||(vC.a>8.5&&ro>.4&&uCock<.5)){ cloth=1.; // leather: soft creases and seams
     float h=texture2D(uNoi,vec2(vP.x+vP.z*.8,vP.y*.5)*1.5,3.6).g*.8+texture2D(uNoi,vP.zy*vec2(2.6,1.2)+.3,3.2).r*.4; vec3 dx=dFdx(vW),dy=dFdy(vW); vec3 r1=cross(dy,n),r2=cross(n,dx); float dt=dot(dx,r1); vec3 gr=(dFdx(h)*r1+dFdy(h)*r2)*sign(dt); n=normalize((abs(dt)+1e-9)*n-gr*.022*smoothstep(10.,3.,D)); a*=.93+.12*h; }
   if(uCock>.5&&vC.a>3.5&&vC.a<8.5) ro=max(ro,.82);
+  // rain soaks the leather darker and leaves a wet shine on whatever faces the sky
+  if(uWet>.01){ float up=uWet*(.35+.65*smoothstep(-.2,.7,n.y)); if(cloth>.5){ a*=1.-.22*uWet; ro=mix(ro,ro*.42+.03,up); } else if(ro>.3&&rub<.5&&!inside) ro=mix(ro,ro*.6,up); }
   float ao=mix(.42,1.,smoothstep(.0,.75,vY))*mix(.62,1.,smoothstep(-1.,.35,n.y))*vA.x; float L=lamps(vW), nl=(uNight>.5?.3+.7*max(dot(n,uSun),0.):max(dot(n,uSun),0.))*L*vA.y*(1.-.82*uShade)*drift(vW.xz), nv=max(dot(n,-t),0.001); vec3 r=reflect(t,n);
   vec3 F0=mix(vec3(vC.a>8.5&&ro<.4?.17:.04+.03*rub),a,me); float gl=1.-ro; vec3 F=F0+(max(vec3(gl),F0)-F0)*pow(max(1.-nv,0.),5.); vec3 h=normalize(uSun-t); float al=ro*ro+.003, nh=max(dot(n,h),0.), dd=nh*nh*(al*al-1.)+1.; float sp=al*al/(3.14159*dd*dd)*.25/max(.12,nv*.7+.3);
   vec3 env=mix(world(r,ro,D),ambient(r)*.8,smoothstep(.15,.75,ro)); env=mix(env,vec3(dot(env,vec3(.25,.6,.15)))*vec3(.96,1.,1.05),min(rub,1.)*.85); vec3 c=a*(1.-me)*(uSunCol*nl*.95+ambient(n)*ao*dim(L))+env*F*ao+uSunCol*nl*min(sp,14.)*F;
