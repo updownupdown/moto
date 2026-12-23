@@ -526,7 +526,9 @@ export class Bike {
         if (this.gear < 6 && wr > 0.9805 * S.redline && thr > 0.2 && abs(this.slipR) < 0.5) this.shift(1);
         else if (this.gear > 1) {
           const lowr = (v / S.R) * S.gears[this.gear - 1] * 9.549;
-          if (lowr < K * (brk > 0.1 ? 15800 : thr > 0.85 ? 14600 : 11200)) this.shift(-1);
+          // no kick down in mid-corner: a jump in torque there would throw the bike sideways
+          const kick = thr > 0.85 && abs(this.phi) < 0.35 && this.usedR < 0.9;
+          if (lowr < K * (brk > 0.1 ? 15800 : kick ? 14600 : 11200)) this.shift(-1);
         }
       }
     } else if (inp.shift && this.shiftT <= 0) this.shift(inp.shift);

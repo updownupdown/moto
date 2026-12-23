@@ -289,6 +289,8 @@ export class Race {
       J.brk = min(J.brk, b.best * 0.98);
       J.thr = min(J.thr, b.gasMax);
     }
+    // back on the bike after a fall, often in mid-corner: for a moment the gas is held to what the rear tyre can take
+    if (go && me.safe > 0 && b.a.deep) J.thr = min(J.thr, b.gasMax);
     if (!go) {
       J.brk = 0;
       J.thr = I.keyed && I.thr ? (LAUNCH[this.spec.id].from + LAUNCH[this.spec.id].to) / 2 : I.thr;
