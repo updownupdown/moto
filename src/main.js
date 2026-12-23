@@ -1211,6 +1211,14 @@ function standings() {
   const all = Object.keys(CLASSES),
     now = store.season.cls || '1000',
     next = P <= 3 ? all[all.indexOf(now) + 1] : null;
+  if (!store.season.kept) {
+    store.season.kept = 1;
+    store.seasons = [
+      ...store.seasons,
+      { P, pts: store.season.pts.You || 0, cls: now, level: store.season.level || S.level, n: store.season.cal.length },
+    ].slice(-40);
+    save();
+  }
   const v = el(
     `<div class="veil"><div class="sheet res"><div class="big"><b>${P === 1 ? 'Champion' : 'P' + P}</b><span>after ${store.season.cal.length} rounds on the ${now}${next ? `<br>A ${next} team wants you for next season` : ''}</span></div><div class="scroll"><table>${L.map(([n, p], i) => `<tr class="${n === 'You' ? 'me' : ''}"><td>${i + 1}</td><td><i style="background:${lineup(store.team || 0, store.num).find(t => t.name === n)?.main}"></i>${n}</td><td class="num">${p}</td></tr>`).join('')}</table></div><div class="acts"><button class="btn${next ? '' : ' hot'}">Done</button>${next ? `<button class="btn hot">Move up to the ${next}</button>` : ''}</div></div></div>`,
   );

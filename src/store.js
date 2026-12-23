@@ -32,6 +32,7 @@ const KEY = 'moto.v1',
     best: {},
     skill: {},
     season: null,
+    seasons: [], // finished ones, newest last
     days: null,
     seen: {},
     team: 0,

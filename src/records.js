@@ -4,11 +4,21 @@ import { CLASSES } from './classes.js';
 import { LEVELS } from './bike.js';
 import { MILES, label } from './miles.js';
 import { TRACKS } from './calendar.js';
-import { $, el, seg, medal, outline } from './ui.js';
+import { $, el, seg, medal, ord, outline } from './ui.js';
+// seasons ridden to the end, newest first
+const past = () =>
+  store.seasons
+    .map(
+      (s, i) =>
+        `<p><b>Season ${i + 1}</b><span>${s.P === 1 ? 'Champion' : ord(s.P)}, ${s.pts} points</span><small>${s.cls}, ${LEVELS[s.level]?.name}, ${s.n} rounds</small></p>`,
+    )
+    .reverse()
+    .slice(0, 6)
+    .join('');
 export function records() {
   const done = MILES.filter(m => store.miles[m[0]]).length,
     v = el(
-      `<div class="veil"><div class="sheet recs"><h2>Records</h2><div class="cols"><div class="laps"></div><div class="goalsL"><h3>Milestones<em class="num">${done} of ${MILES.length}</em></h3>${MILES.map(m => `<div class="${store.miles[m[0]] ? 'ok' : ''}"><i>${store.miles[m[0]] ? '<svg viewBox="0 0 12 12"><path d="M2.500 6.300 5 8.800l4.500-5.600"/></svg>' : ''}</i>${label(m)}</div>`).join('')}</div></div><div class="acts"><button class="btn hot">Done</button></div></div></div>`,
+      `<div class="veil"><div class="sheet recs"><h2>Records</h2><div class="cols"><div class="laps"></div><div class="goalsL">${store.seasons.length ? `<h3>Seasons</h3>${past()}` : ''}<h3>Milestones<em class="num">${done} of ${MILES.length}</em></h3>${MILES.map(m => `<div class="${store.miles[m[0]] ? 'ok' : ''}"><i>${store.miles[m[0]] ? '<svg viewBox="0 0 12 12"><path d="M2.500 6.300 5 8.800l4.500-5.600"/></svg>' : ''}</i>${label(m)}</div>`).join('')}</div></div><div class="acts"><button class="btn hot">Done</button></div></div></div>`,
     ),
     L = v.querySelector('.laps');
   let lv = store.set.level,

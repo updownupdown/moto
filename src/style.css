@@ -1478,3 +1478,21 @@ input[type='range'] {
 .about .now {
   stroke: var(--hot);
 }
+
+.recs p {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--faint);
+  line-height: 1.25;
+}
+.recs p b {
+  font-weight: 600;
+}
+.recs p small {
+  color: var(--dim);
+  font-size: 15px;
+}
+.recs p + h3 {
+  margin-top: 12px;
+}
