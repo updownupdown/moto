@@ -14,4 +14,4 @@ export const TEAMS = [
   { name: 'Reyes', num: 23, main: '#8c1230', second: '#e8c66a', accent: '#140a0d', suit: '#8c1230', suit2: '#140a0d', sponsor: 'QUILLON', sponsor2: 'ZEPHRA', pattern: 0, helm: '#e8c66a', ink2: '#8c1230' },
 ];
 // the player's look first, everyone else after
-export const lineup = i => [{ ...TEAMS[i], name: 'You' }, ...TEAMS.map((t, k) => k === 0 ? { ...t, name: 'Castellan' } : t).filter((_, k) => k !== i)];
+export const lineup = (i, num = TEAMS[i].num) => [{ ...TEAMS[i], name: 'You', num }, ...TEAMS.map((t, k) => { const o = k === 0 ? { ...t, name: 'Castellan' } : { ...t }; if (o.num === num) o.num = TEAMS[i].num; return o; }).filter((_, k) => k !== i)];
