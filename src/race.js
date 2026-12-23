@@ -514,8 +514,8 @@ export class Race {
         if (ds < -t.len / 2) ds += t.len;
         if (ds > t.len / 2) ds -= t.len;
         const la = q.p.d - o.b.p.d;
-        if (abs(ds) < 2.9 && abs(la) < 1.35 && this.t > 4) {
-          p.offset += (sign(la) || 1) * dt * (o.me ? 3.2 : 2.2);
+        if (abs(ds) < 2.9 && abs(la) < (o.me ? 1.75 : 1.35) && this.t > (o.me ? 2 : 4)) {
+          p.offset += (sign(la) || 1) * dt * (o.me ? 5 : 2.2);
           r.hold = max(r.hold, 0.4);
         }
         if (ds > 0.2 && ds < 6 + q.vx * 0.55 && ds < nd && abs(o.b.p.d - q.p.d) < 3) {
@@ -542,7 +542,7 @@ export class Race {
         r.hold = 1.5 + random();
       }
       const room = near.me ? 4.6 : 3.4;
-      if (lat < (near.me ? 1.2 : 0.95) && nd < room + 1.6 + max(0, cl) * 1.1) p.limit = o.vx + (nd - room) * 1.1;
+      if (lat < (near.me ? 1.3 : 0.95) && nd < room + 1.6 + max(0, cl) * (near.me ? 1.35 : 1.1)) p.limit = o.vx + (nd - room) * 1.1;
     } else if (r.hold <= 0 && this.t > 7) {
       p.offset += (r.base - p.offset) * min(1, dt * 0.7);
     }
