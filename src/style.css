@@ -10,7 +10,7 @@ html,body{height:100%;background:#0d0f12;color:var(--ink);font:500 17px/1.25 BC,
 #ui{pointer-events:none}
 #ui>*{pointer-events:auto}
 #hud{pointer-events:none}
-#hud::before{content:"";position:absolute;inset:0 0 auto;height:92px;background:linear-gradient(180deg,rgba(8,9,11,.36),rgba(8,9,11,0))}
+#hud::before{content:"";position:absolute;inset:0 0 auto;height:92px;background:linear-gradient(180deg,rgba(8,9,11,.24),rgba(8,9,11,0))}
 #hud[hidden]{display:none}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:2px solid var(--hot);outline-offset:2px;border-radius:6px}
