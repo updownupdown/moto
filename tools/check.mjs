@@ -9,6 +9,11 @@ globalThis.localStorage = {
 };
 const root = path.resolve(import.meta.dirname, '..'),
   read = f => fs.readFileSync(path.join(root, f), 'utf8');
+const walkJs = d =>
+  fs
+    .readdirSync(path.join(root, d))
+    .filter(f => f.endsWith('.js'))
+    .map(f => `${d}/${f}`);
 let bad = 0;
 const ok = (what, pass, more = '') => {
   if (!pass) bad++;
@@ -35,6 +40,18 @@ const ok = (what, pass, more = '') => {
   ok('offline files exist', !gone.length, gone.join(' '));
   ok('every module works offline', !left.length, left.join(' '));
   ok('every circuit works offline', !noTrack.length, noTrack.join(' '));
+}
+
+// shaders are written many statements to a line, where a stray // silently drops the rest
+{
+  const lost = walkJs('src/gfx').flatMap(f =>
+    read(f)
+      .split('\n')
+      .map((l, i) => [l.match(/(?<!:)\/\/(.*)/)?.[1] || '', `${f}:${i + 1}`])
+      .filter(([c]) => /gl_|[;)]\s*(vec[234]|float|mat3|if)\b|=.*;.*=.*;/.test(c))
+      .map(([, w]) => w),
+  );
+  ok('no shader code lost behind a comment', !lost.length, lost.join(' '));
 }
 
 const { Track } = await import('../src/track.js'),
