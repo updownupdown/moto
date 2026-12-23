@@ -563,7 +563,29 @@ export function buildBike(q = 1, wings = true, make = 'felsina') {
       fx,
       fy,
     );
-    b.box([fx - 0.135, fy + 0.075, s * 0.078], [0.028, 0.055, 0.024], 'gold', -0.5);
+    // the caliper follows the curve of the disc, with its pistons showing
+    {
+      const arc = (t, r) => [fx + Math.cos(t) * r, fy + Math.sin(t) * r];
+      b.rings(
+        [2.2, 2.34, 2.62, 2.9, 3.04].map((t, i) => {
+          const f = i % 4 ? 1 : 0.68;
+          return {
+            c: [...arc(t, 0.148), s * 0.08],
+            a: [Math.cos(t) * 0.028 * f, Math.sin(t) * 0.028 * f, 0],
+            b: [0, 0, 0.027 * f],
+            e: 3.4,
+          };
+        }),
+        n(12),
+        'gold',
+        { sub: mid ? 2 : 1 },
+      );
+      if (mid)
+        for (const t of [2.46, 2.78]) {
+          const [x, y] = arc(t, 0.148);
+          b.tube([x, y, s * 0.1], [x, y, s * 0.111], 0.014, 0.012, n(10), 'dark');
+        }
+    }
     b.bone = BONE.steer;
     if (mid) {
       b.tube([hx - 0.03, hy - 0.01, s * 0.1], [hx - 0.1, hy - 0.035, s * 0.335], 0.013, 0.013, n(8), 'dark');

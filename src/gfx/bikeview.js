@@ -57,6 +57,10 @@ void main(){
       if(uTread>.5){ float zz=z*1.05, q=abs(fract(th*24.-zz*1.6)-.5)*2., fq=fwidth(th*24.-zz*1.6)*2., bar=smoothstep(.76-min(fq,.4),.8+min(fq,.4),q)*step(.08,z), ring=max(1.-smoothstep(.035,.06+fwidth(z),abs(z-.26)),1.-smoothstep(.035,.06+fwidth(z),abs(z-.62)));
         float cut=max(mix(bar,.22,fast),ring*.8)*(1.-smoothstep(.93,1.,z)); a*=1.-.8*cut; ro=mix(ro,.95,cut); rub*=1.-.7*cut; } } }
   if(uCock>.5&&vC.a<.5&&vP.x>.16&&vP.x<.72&&vP.y<.915&&abs(vP.z)<.17){ a*=.22; me*=.3; ro=max(ro,.7); }
+  if(vC.a<.5&&abs(vC.r-.10)<.002){ // carbon brake discs: dark, polished in rings by the pads, with a row of holes that blurs as they spin
+    bool fr=vP.x>0.; vec2 q=vP.xy-(fr?vec2(.735,.3):vec2(-.715,.325)); float r=length(q), R=fr?.165:.112, f=(r-(fr?.105:.07))/(R-(fr?.105:.07)), fast=clamp(uSpeed*.05,0.,1.);
+    float ring=textureLod(uNoi,vec2(r*9.,.37),0.).r, h=abs(fract(atan(q.y,q.x)/6.28318*(fr?22.:16.))-.5)*2.; a=vec3(.047,.047,.05)*(.65+.8*ring);
+    float hole=(1.-smoothstep(.2,.3,length(vec2((1.-h)*(fr?.6:.55),(f-.17)*1.6)))); a*=1.-mix(hole,.3*step(f,.36),fast)*.85; ro=mix(.34,.5,ring); me=.25; }
   float rib=0.; if(vU.x>1.5&&vC.a>3.5&&vC.a<8.5){ // sleeves and legs: side stripe, ribbed stretch panels, stitched seams. vU = along the limb, around it (outer side .25)
     bool leg=vU.x>3.5; float f=vU.x-(leg?4.:2.), v=vU.y, wf=fwidth(f)*1.2+.002, wv=fwidth(v)*1.2+.004, o=abs(v-.25), in1=abs(v-.75), bk=leg?abs(v-.5):min(v,1.-v);
     #define BND(x,a) (1.-smoothstep((a)-wv,(a)+wv,x))
