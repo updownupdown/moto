@@ -43,7 +43,7 @@ void main(){
 #ifdef GHOST
  vec2 gq=floor(gl_FragCoord.xy); if(mod(gq.x+gq.y,2.)<.5||mod(gq.x+floor(gq.y*.5),2.)<.5) discard;
 #endif
- vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; vec3 a=vC.rgb; float cloth=0.; bool inside=!gl_FrontFacing&&vC.a>8.5&&vM.x<.4; float ro=vM.x,me=vM.y;
+ vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; vec3 a=vC.rgb; float cloth=0.; float rub=0.; bool inside=!gl_FrontFacing&&vC.a>8.5&&vM.x<.4; float ro=vM.x,me=vM.y;
   if(inside){ a=vec3(.016); ro=.8; me=0.; } else if(vC.a>8.5){ vec4 L=texture2D(uLiv,vU); a=L.rgb; if(ro<.4&&vP.x>.66){ vec2 q=vec2(-vP.z/.1,(vP.y-.85)/.062); float e=dot(q,q); if(e<1.1) a=mix(a,textureLod(uLiv,vec2((192.+q.x*40.)/1024.,1.-(294.-q.y*36.)/512.),0.).rgb,1.-smoothstep(.94,1.02,e)); } if(ro<.4&&vP.x>.56){ float k=(1.-smoothstep(-.005,.005,vP.y-.70-max(0.,vP.x-.7)*.42))*smoothstep(.56,.60,vP.x-max(0.,.74-vP.y)); a=mix(a,vec3(.022),k); me*=1.-k; ro=mix(ro,.32,k); } if(uCock>.5&&ro<.4&&vP.x>.28&&vP.y>.93){ float b=1.-smoothstep(.62,.63,vP.x); a=mix(a,vec3(.014),b); ro=mix(ro,.85,b); } if(ro<.4){ me=max(me,uMet*.85); ro=mix(ro,.24,uMet); } } else if(vC.a>.5) a=uPal[int(vC.a+.5)];
   if(vC.a<3.5&&vP.y<.67&&(abs(vC.r-.0151)<.0036&&abs(ro-.76)<.05||vC.a>2.5)){ // tyres: a coloured band and lettering for the compound, a polished crown, shoulders torn grey by the road
     bool fr=vP.x>0.; vec2 q=vP.xy-(fr?vec2(.735,.3):vec2(-.715,.325)); float R=fr?.3:.325, w=fr?.058:.097, r=length(q), z=abs(vP.z)/w, inn=R-w;
@@ -52,8 +52,8 @@ void main(){
     else if(r<inn+w*.17){ float u=fract((vP.z>0.?-th:th)*4.)*3.-1., v=(r-.219)/(fr?.027:.022), tx=0.;
       if(u>0.&&u<1.&&v>0.&&v<1.) tx=textureLod(uLiv,vec2((54.-v*46.)/1024.,(8.+u*240.)/512.),clamp(log2(D*.55),0.,4.)).r;
       a=mix(a,uBand*.9,mix(tx,.10,fast)); }
-    else { float sh=smoothstep(.30,.62,z)*(1.-smoothstep(.93,1.,z)), g1=texture2D(uNoi,vec2(z*1.7,abs(th)*mix(3.,.02,fast))).b, g2=texture2D(uNoi,vec2(z*5.,abs(th)*mix(21.,.05,fast))).r;
-      a=mix(a,vec3(.052,.052,.056),sh*(.35+.8*g1)*(.55+.6*g2)); ro=mix(.52,.86,sh); } }
+    else { rub=1.; float sh=smoothstep(.30,.62,z)*(1.-smoothstep(.93,1.,z)), g1=texture2D(uNoi,vec2(z*1.7,abs(th)*mix(3.,.02,fast))).b, g2=texture2D(uNoi,vec2(z*5.,abs(th)*mix(21.,.05,fast))).r;
+      a=mix(a,vec3(.052,.052,.056),sh*(.35+.8*g1)*(.55+.6*g2)); ro=mix(.44,.86,sh); a*=vec3(.86,1.,1.16); rub=1.+1.6*(1.-smoothstep(.1,.42,z)); } }
   float rib=0.; if(vU.x>1.5&&vC.a>3.5&&vC.a<8.5){ // sleeves and legs: side stripe, ribbed stretch panels, stitched seams. vU = along the limb, around it (outer side .25)
     bool leg=vU.x>3.5; float f=vU.x-(leg?4.:2.), v=vU.y, wf=fwidth(f)*1.2+.002, wv=fwidth(v)*1.2+.004, o=abs(v-.25), in1=abs(v-.75), bk=leg?abs(v-.5):min(v,1.-v);
     #define BND(x,a) (1.-smoothstep((a)-wv,(a)+wv,x))
@@ -66,8 +66,8 @@ void main(){
     float h=texture2D(uNoi,vec2(vP.x+vP.z*.8,vP.y*.5)*1.5,3.6).g*.8+texture2D(uNoi,vP.zy*vec2(2.6,1.2)+.3,3.2).r*.4; vec3 dx=dFdx(vW),dy=dFdy(vW); vec3 r1=cross(dy,n),r2=cross(n,dx); float dt=dot(dx,r1); vec3 gr=(dFdx(h)*r1+dFdy(h)*r2)*sign(dt); n=normalize((abs(dt)+1e-9)*n-gr*.022*smoothstep(10.,3.,D)); a*=.93+.12*h; }
   if(uCock>.5&&vC.a>3.5&&vC.a<8.5) ro=max(ro,.82);
   float ao=mix(.42,1.,smoothstep(.0,.75,vY))*mix(.62,1.,smoothstep(-1.,.35,n.y))*vA.x; float L=lamps(vW), nl=(uNight>.5?.3+.7*max(dot(n,uSun),0.):max(dot(n,uSun),0.))*L*vA.y*(1.-.82*uShade)*drift(vW.xz), nv=max(dot(n,-t),0.001); vec3 r=reflect(t,n);
-  vec3 F0=mix(vec3(vC.a>8.5&&ro<.4?.17:.04),a,me); float gl=1.-ro; vec3 F=F0+(max(vec3(gl),F0)-F0)*pow(max(1.-nv,0.),5.); vec3 h=normalize(uSun-t); float al=ro*ro+.003, nh=max(dot(n,h),0.), dd=nh*nh*(al*al-1.)+1.; float sp=al*al/(3.14159*dd*dd)*.25/max(.12,nv*.7+.3);
-  vec3 env=mix(world(r,ro,D),ambient(r)*.8,smoothstep(.15,.75,ro)); vec3 c=a*(1.-me)*(uSunCol*nl*.95+ambient(n)*ao*dim(L))+env*F*ao+uSunCol*nl*min(sp,14.)*F;
+  vec3 F0=mix(vec3(vC.a>8.5&&ro<.4?.17:.04+.03*rub),a,me); float gl=1.-ro; vec3 F=F0+(max(vec3(gl),F0)-F0)*pow(max(1.-nv,0.),5.); vec3 h=normalize(uSun-t); float al=ro*ro+.003, nh=max(dot(n,h),0.), dd=nh*nh*(al*al-1.)+1.; float sp=al*al/(3.14159*dd*dd)*.25/max(.12,nv*.7+.3);
+  vec3 env=mix(world(r,ro,D),ambient(r)*.8,smoothstep(.15,.75,ro)); env=mix(env,vec3(dot(env,vec3(.25,.6,.15)))*vec3(.96,1.,1.05),min(rub,1.)*.85); vec3 c=a*(1.-me)*(uSunCol*nl*.95+ambient(n)*ao*dim(L))+env*F*ao+uSunCol*nl*min(sp,14.)*F;
   // at night every lamp overhead runs along the tank and the visor as a hard bright spot
   if(uNight>.5&&ro<.6&&D<40.) for(int i=0;i<4;i++){ vec3 l=uMast[i].xyz-vW; float ll=dot(l,l); l*=inversesqrt(ll); float q=max(dot(normalize(l-t),n),0.); float g=mix(900.,60.,smoothstep(.1,.6,ro)); c+=uSunCol*F*uMast[i].w*vA.y*(pow(q,g)*mix(26.,3.,smoothstep(.1,.6,ro))+pow(q,g*.08)*.5)/(1.+ll*.0006); }
   if(uHeat>.01&&vC.a<.5&&abs(vC.r-.10)<.002) c+=vec3(3.2,.55,.06)*uHeat*uHeat*(.035+.9*uNight); if(vC.a<.5&&vC.r>.88&&vC.g<.06) c+=vec3(1.6,.05,.02)*uBrakeL;
