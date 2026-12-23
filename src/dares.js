@@ -168,6 +168,42 @@ export const DARES = [
     to: 1500,
     about: 'A short braking zone, then the long climb on the 765',
   },
+  {
+    id: 'banking',
+    name: 'The banking',
+    track: 'zandvoort',
+    from: 560,
+    to: 1420,
+    about: 'Eighteen degrees of tilt: pick the high line and trust it',
+  },
+  {
+    id: 'mineshaft',
+    name: 'Mineshaft',
+    track: 'kyalami',
+    from: 2700,
+    to: 3860,
+    about: 'Over the top, then straight down the hill',
+  },
+  {
+    id: 'boot',
+    name: 'Into the boot',
+    track: 'watkinsglen',
+    from: 2560,
+    to: 4160,
+    about: 'Down to the toe, back up to the heel',
+  },
+  {
+    id: 'eifel',
+    name: 'Eifel weather',
+    track: 'nurburgring',
+    race: 1,
+    wet: 1,
+    laps: 1,
+    slot: 9,
+    rivals: 11,
+    goal: [7, 4, 2],
+    about: 'One lap in the rain, from tenth place',
+  },
 ];
 // one more race that changes every day: circuit, weather and grid place are drawn from the date, the same for everyone
 let day = null;

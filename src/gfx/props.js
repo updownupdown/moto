@@ -811,6 +811,39 @@ export function buildProps(track, theme, land, tex) {
       taken.push([c[0], c[2], 12]);
     }
   }
+  // the ruined castle on its hill, a kilometre north of the start
+  if (t.id === 'nurburgring') {
+    const c = [330, 40, -1120],
+      g = [0.075, 0.125, 0.05],
+      rock = [0.36, 0.34, 0.31];
+    ring(c, 540, -80, 250, 48, 28, g);
+    ring(c, 250, 48, 95, 112, 28, [0.085, 0.135, 0.055]);
+    ring(c, 95, 112, 34, 126, 28, [0.13, 0.15, 0.08]);
+    ring(c, 34, 126, 0.1, 128, 20, [0.16, 0.16, 0.1]);
+    ring(c, 10, 122, 9.4, 168, 14, rock);
+    ring(c, 10.4, 164, 10.4, 169, 14, [0.42, 0.4, 0.36]);
+    ring([c[0] - 24, c[1], c[2] + 12], 4.6, 118, 4.3, 138, 10, rock);
+    ring([c[0] + 26, c[1], c[2] + 4], 4, 118, 3.8, 133, 10, rock);
+    for (const [x, z, w, h] of [
+      [-12, 14, 11, 8],
+      [13, 15, 12, 6],
+      [15, -8, 9, 11],
+    ])
+      LB.box([c[0] + x, c[1] + 120, c[2] + z], [1, 0], [0, 1], w, h, 1.4, rock);
+  }
+  // blocks of flats along the sea front, beyond the dunes
+  if (t.id === 'zandvoort')
+    for (let k = 0; k < 9; k++) {
+      const x = -640 - 34 * k + R() * 30,
+        z = 420 + k * 105 + R() * 40,
+        h = 24 + R() * 34,
+        q = 0.62 + R() * 0.16,
+        y = land.h(x, z) - 4;
+      const w = 24 + R() * 22;
+      LB.box([x, y, z], [0.31, 0.95], [0.95, -0.31], w, h, 13, [q, q * 0.97, q * 0.9]);
+      for (let j = 1; j < h / 3.4 - 1; j++)
+        LB.box([x, y + 4 + j * 3.3, z], [0.31, 0.95], [0.95, -0.31], w - 2, 1.4, 13.3, [0.16, 0.2, 0.25]);
+    }
   // the old banked oval, long out of use, standing in the woods
   if (t.id === 'monza') {
     const R0 = 330,

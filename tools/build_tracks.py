@@ -31,12 +31,14 @@ def racing_line(p,hw,margin=0.9,short=2e-4):
         off=lsq_linear(A,b,bounds=(-lim,lim),method='trf',lsq_solver='exact',max_iter=60).x
     o=np.interp(np.arange(n0),np.r_[idx,n0],np.r_[off,off[0]]); return np.clip(gaussian_filter1d(o,2,mode='wrap'),-hw+margin,hw-margin)
 
-def speed_profile(k,ds,y,mu=1.5,ab=1.12,pw=1.0,laps=2):
+def speed_profile(k,ds,y,mu=1.5,ab=1.12,pw=1.0,laps=2,bk=0.):
     n=len(k); sl=(np.roll(y,-1)-np.roll(y,1))/(2*ds); kv=(np.roll(y,-1)-2*y+np.roll(y,1))/ds**2
     kv=gaussian_filter1d(kv,4,mode='wrap')
     v=np.full(n,100.)
-    den=np.abs(k)-mu*kv; vm=np.where(den>1e-5,np.sqrt(mu*G/np.maximum(den,1e-5)),200.); v=np.minimum(vm,98.)
-    def ay(i,u): return u*u*abs(k[i])
+    mb=mu+bk   # steep banking adds to the grip
+    den=np.abs(k)-mb*kv; vm=np.where(den>1e-5,np.sqrt(mb*G/np.maximum(den,1e-5)),200.); v=np.minimum(vm,98.)
+    bk=np.broadcast_to(bk,n)
+    def ay(i,u): return max(0,u*u*abs(k[i])-bk[i]*G)
     def gn(i,u): return max(2.,G+u*u*kv[i])
     for _ in range(laps):
         for i in range(n):
@@ -79,9 +81,11 @@ def build(key,T,src,plot=None):
     rng=np.random.default_rng(abs(hash(key))%1000 if False else sum(map(ord,key)))
     for m in range(6,30): y+=T.get('bump',0.10)*rng.normal()*np.sin(2*np.pi*m*s/l+rng.uniform(0,7))*6/m
     bank=np.tanh(gaussian_filter1d(k,14/ds,mode='wrap')*55)*T.get('bank',0.05)
+    for s0,s1,b in T.get('banked',[]):   # corners built with real banking: from, to, radians (positive leans into a right-hander)
+        w=gaussian_filter1d(((s>=s0)&(s<=s1)).astype(float),16/ds,mode='wrap'); bank=bank*(1-w)+b*w
     off=racing_line(q,hw)
     ln=q+r*off[:,None]; _,_,kl=geom(ln); kl=gaussian_filter1d(kl,2,mode='wrap')
-    v,lap=speed_profile(kl,ds,y)
+    v,lap=speed_profile(kl,ds,y,bk=np.maximum(0,np.sign(kl)*bank-.055))
     # run-off / barrier distance (from road edge)
     cl,cr=clearance(q,ds)
     ro=np.full((2,n),float(T.get('ro',11.)))   # 0 left, 1 right

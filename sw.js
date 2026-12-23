@@ -66,6 +66,10 @@ const V = 'moto-__BUILD__',
       'estoril',
       'imola',
       'magnycours',
+      'zandvoort',
+      'nurburgring',
+      'kyalami',
+      'watkinsglen',
     ].map(t => `src/data/tracks/${t}.json`),
   ];
 self.addEventListener('install', e =>

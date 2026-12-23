@@ -8,7 +8,8 @@ def load(path):
     d=json.load(open(path))['features'][0]
     c=np.array(d['geometry']['coordinates'])[:,:2]; lat=c[:,1].mean()
     x=(c[:,0]-c[0,0])*111320*np.cos(np.radians(lat)); z=-(c[:,1]-c[0,1])*110574
-    return np.c_[x,z][:-1], d['properties']['length']
+    p=np.c_[x,z][:-1]; p=p[np.hypot(*(p-np.roll(p,1,0)).T)>.05]   # some outlines repeat a point
+    return p, d['properties']['length']
 
 def catmull(p,step=1.0,alpha=0.5):
     n=len(p); out=[]

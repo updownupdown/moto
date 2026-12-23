@@ -86,6 +86,7 @@ export class Land {
     this.px = [];
     for (let i = 0; i < track.n; i += st) this.px.push(i);
     [this.ax, this.ay, this.az] = [track.x, track.y, track.z].map(a => Float64Array.from(this.px, i => a[i])); // packed, as near() runs tens of thousands of times
+    this.steep = this.px.filter(i => Math.abs(track.bank[i]) > 0.07); // banked corners, where the land has to follow the tilt of the road
     const x0 = Math.min(...track.x),
       x1 = Math.max(...track.x),
       z0 = Math.min(...track.z),
@@ -114,6 +115,14 @@ export class Land {
       wS += w;
       hS += w * ay[i];
     }
+    if (bd < 14400)
+      for (const i of this.steep) {
+        const a = x - t.x[i],
+          b = z - t.z[i],
+          q = a * a + b * b + 60,
+          m = t.hw + 7.7;
+        hS -= (t.bank[i] * Math.max(-m, Math.min(m, b * t.tx[i] - a * t.tz[i]))) / (q * q);
+      }
     bi = this.px[bi];
     const sd = -(x - t.x[bi]) * t.tz[bi] + (z - t.z[bi]) * t.tx[bi],
       lim = t.hw + (sd < 0 ? t.rl[bi] : t.rr[bi]);

@@ -18,6 +18,11 @@ const NAMES = {
     'the Senna S,the Senna S,Curva do Sol,Descida do Lago,Descida do Lago,Ferradura,Laranjinha,Pinheirinho,,Bico de Pato,Mergulho,Junção,,',
   imola:
     'Tamburello,Tamburello,Tamburello,Villeneuve,Villeneuve,Tosa,Piratella,,Acque Minerali,Acque Minerali,,Variante Alta,Variante Alta,,Rivazza,Rivazza',
+  zandvoort: 'Tarzan,Gerlach,Gerlach,Hugenholtz,Hunserug,Hunserug,Slotemaker,Scheivlak,Masters,,Hans Ernst,Hans Ernst,,Luyendyk',
+  nurburgring:
+    'the Arena,the Arena,the Arena,the Arena,,,Dunlop,the Schumacher S,the Schumacher S,,,,the last chicane,the last chicane,the last corner',
+  kyalami: 'Crowthorne,,,Barbeque,Sunset,Clubhouse,the Esses,the Esses,,Leeukop,Mineshaft,the Crocodiles,,Cheetah,Ingwe',
+  watkinsglen: 'the 90,the Esses,the Esses,the Outer Loop,the Chute,the Toe,the Heel,,,the last corner',
 };
 const lists = {};
 // the name of the corner around this point of the lap, or an empty string
