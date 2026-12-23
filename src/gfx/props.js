@@ -47,7 +47,13 @@ export function makeAtlas(tex, theme) {
     g.fillStyle = bg;
     g.fillRect(x, y, w, h);
     g.fillStyle = fg;
-    g.font = `italic 900 ${n.length > 9 ? 54 : 78}px Arial, sans-serif`;
+    g.save();
+    g.beginPath();
+    g.rect(x, y, w, h);
+    g.clip();
+    const font = px => (g.font = `italic 900 ${px}px Arial, sans-serif`);
+    font(78);
+    font(Math.min(78, (78 * (w - 120)) / g.measureText(n).width));
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     // a plain mark in front of the name, a different one for each
@@ -87,6 +93,7 @@ export function makeAtlas(tex, theme) {
         g.lineTo(cx + 8 + k * 11, cy - r);
         g.stroke();
       }
+    g.restore();
   });
   let [x, y, w, h] = CELL.tyre;
   g.fillStyle = '#0c0c0d';

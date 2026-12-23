@@ -439,7 +439,12 @@ export class World {
               1,
               2,
             );
-        else this.dust(b.x, y, b.z, b, 0.9);
+        else {
+          // a sliding bike ploughs the ground up: a cloud behind it and stones or turf thrown ahead
+          const k = clamp(b.cv / 25, 0.2, 1);
+          for (let i = 0; i < 2; i++) this.dust(b.x, y, b.z, b, 0.6 + 0.5 * k);
+          for (let i = 0; i < 3; i++) this.clod(b.x, y, b.z, b.cpsi, b.cv, b.surf === 4);
+        }
       }
       return;
     }
@@ -493,7 +498,10 @@ export class World {
           );
         }
     }
-    if (!road && v > 6 && Math.random() < dt * 60) this.dust(rx, y, rz, b, clamp(v / 30, 0.2, 1));
+    if (!road && v > 6 && Math.random() < dt * 60) {
+      this.dust(rx, y, rz, b, clamp(v / 30, 0.2, 1));
+      this.clod(rx, y, rz, b.psi, v * 0.5, b.surf === 4);
+    }
     if (this.wet > 0.15 && road && v > 14 && Math.random() < dt * (r.me ? 45 : 70) * this.wet * (1 - U.uDry.value))
       F.add(
         rx - c * 0.3,
@@ -515,15 +523,37 @@ export class World {
       F.add(b.x - s * g * 0.55, y + 0.02, b.z + c * g * 0.55, c * v * 0.5, 1, s * v * 0.5, 0.02, 0, 0.25, 1, 1, 1, 2);
     }
   }
+  // one stone or lump of turf, thrown from the ground
+  clod(x, y, z, dir, v, stones) {
+    const j = () => Math.random() - 0.5,
+      l = 0.7 + Math.random() * 0.5;
+    this.fx.add(
+      x + j(),
+      y + 0.05,
+      z + j(),
+      cos(dir) * v * 0.7 + j() * 7,
+      1.5 + Math.random() * (1.5 + v * 0.14),
+      sin(dir) * v * 0.7 + j() * 7,
+      stones ? 0.03 : 0.05,
+      0,
+      l,
+      stones ? 0.78 : 0.2,
+      stones ? 0.7 : 0.24,
+      stones ? 0.55 : 0.1,
+      0.998,
+    );
+  }
   dust(x, y, z, b, k) {
-    const g = b.surf === 4;
+    const g = b.surf === 4,
+      v = b.crashed ? b.cv : b.vx,
+      dir = b.crashed ? b.cpsi : b.psi;
     this.fx.add(
       x + (Math.random() - 0.5) * 0.3,
       y + 0.1,
       z + (Math.random() - 0.5) * 0.3,
-      cos(b.psi) * b.vx * 0.3,
+      cos(dir) * v * 0.3,
       1 + Math.random(),
-      sin(b.psi) * b.vx * 0.3,
+      sin(dir) * v * 0.3,
       0.35,
       2.4,
       0.9,
