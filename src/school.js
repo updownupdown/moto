@@ -173,5 +173,6 @@ export const score = (d, x, mph) => {
   if (!d.lesson) return `${x.toFixed(2)} s`;
   if (d.unit === 'km/h') return mph ? `${Math.round(x / 1.609)} mph` : `${Math.round(x)} km/h`;
   if (d.lesson === 'brake') return x > 900 ? 'Too far' : `${Math.round(x)} m`;
+  if (d.lesson === 'trail' || d.lesson === 'slide') return `${Math.round(x)} m`;
   return `${x.toFixed(1)} ${d.unit}`;
 };
