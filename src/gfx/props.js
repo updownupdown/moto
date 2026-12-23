@@ -1,5 +1,6 @@
 // Trackside: barriers, tyre walls, fences, boards, stands, pit building, gantries, trees and their shadows.
 import * as T from '../../vendor/three.min.js';
+import { Casts, SHADE, DARKEN } from './casts.js';
 import { U, LIGHT, OUT, lin, rng, fbm2 } from './common.js';
 // Invented sponsors only.
 export const BRANDS = [
@@ -299,6 +300,7 @@ export function buildProps(track, theme, land, tex) {
     B = Array.from({ length: nCh }, () => new Builder()),
     F = Array.from({ length: nCh }, () => new Builder());
   g.userData = { mat, atlas };
+  const casts = theme.night ? null : new Casts((x, z) => shadowY(t, land, x, z), U.uSun.value);
   const at = (s, d) => {
       t.at(s, d, o);
       return [o.x, o.y, o.z];
@@ -381,6 +383,22 @@ export function buildProps(track, theme, land, tex) {
         }
         fb.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
       }
+    }
+  if (casts)
+    for (const sd of [-1, 1]) {
+      let run = [];
+      const flush = () => {
+        if (run.length > 1) casts.strip(run, 2, 0.12);
+        run = [];
+      };
+      for (let i = 0; i <= t.n; i += 2) {
+        const k = i % t.n,
+          p = at(k * t.ds, sd * lim(k, sd));
+        // only where it falls on the side you ride
+        if (casts.along(o.tz * sd, -o.tx * sd) < 0.08) flush();
+        else run.push([p[0], p[2], 0, p[0], p[2], 1]);
+      }
+      flush();
     }
   // --- braking boards before slow corners
   const prof = t.speedProfile();
@@ -497,6 +515,16 @@ export function buildProps(track, theme, land, tex) {
       [0.5, 0.53, 0.58],
       CELL.roof,
     );
+    if (casts && casts.along(-rr[0], -rr[1]) > 0.1) {
+      const rows = [];
+      for (let k = 0; k <= 10; k++) {
+        const a = (k / 10 - 0.5) * len,
+          f = P(a, 0, 0),
+          e = P(a, 0, -1.5);
+        rows.push([f[0], f[2], 0, e[0], e[2], rh]);
+      }
+      casts.strip(rows, 9, 0.06);
+    }
     for (let a = -len / 2; a <= len / 2; a += 12) {
       const q = P(a, 0, D / 2);
       taken.push([q[0], q[2], D / 2 + 7]);
@@ -578,6 +606,17 @@ export function buildProps(track, theme, land, tex) {
           : b.quad(A, Z, up(Z, 1.6), up(A, 1.6), W, CELL.board(k % 12));
       }
       taken.push([p[0], p[2], 26]);
+      if (casts && casts.along(-rr[0], -rr[1]) > 0.1) {
+        const f = u => [base[0] - rr[0] * 7 + tt[0] * u, base[2] - rr[1] * 7 + tt[1] * u];
+        casts.strip(
+          [-0.5, 0, 0.5].map(u => {
+            const [x, z] = f(u * L * 1.01);
+            return [x, z, 0, x, z, 8.2];
+          }),
+          8,
+          0.06,
+        );
+      }
     }
     // the pit wall: a painted top rail, crews leaning over it, and a covered desk for every other team
     const TEAM = ['#c9141c', '#1c4fa8', '#e9e6dc', '#0f8a6a', '#f0a21c', '#6a2f9c', '#20242c', '#e2571d'].map(lin);
@@ -634,6 +673,17 @@ export function buildProps(track, theme, land, tex) {
       y0 = Math.min(l[1], r[1]) - 1;
     b.box([l[0], y0, l[2]], tt, rr, 0.9, y - y0 + 1.7, 0.9, [0.35, 0.36, 0.4]);
     b.box([r[0], y0, r[2]], tt, rr, 0.9, y - y0 + 1.7, 0.9, [0.35, 0.36, 0.4]);
+    if (casts) {
+      const rows = [],
+        legs = Math.abs(casts.along(rr[0], rr[1]));
+      for (let k = 0; k <= 12; k++) {
+        const u = k / 12,
+          x = l[0] + (r[0] - l[0]) * u,
+          z = l[2] + (r[2] - l[2]) * u;
+        rows.push([x, z, h, x, z, h + 1.7]);
+      }
+      if (legs < 0.96) casts.strip(rows, 3, 0.25);
+    }
     const c = [(l[0] + r[0]) / 2, y, (l[2] + r[2]) / 2];
     b.box(c, tt, rr, 1.0, 1.7, w * 2, [0.12, 0.12, 0.14]);
     const n = Math.max(2, Math.round((w * 2) / 7));
@@ -1170,6 +1220,8 @@ export function buildProps(track, theme, land, tex) {
     g.userData.lamps = lamps;
     pools(t, lamps, aims, land.box);
   }
+  const cm = casts?.mesh();
+  if (cm) g.add(cm);
   g.add(buildTrees(track, theme, land, tex, taken, R));
   return g;
 }
@@ -1330,16 +1382,7 @@ function buildTrees(t, th, land, tex, taken, R) {
         polygonOffsetUnits: -12,
         ...(sh
           ? {
-              stencilWrite: true,
-              stencilFunc: T.EqualStencilFunc,
-              stencilRef: 0,
-              stencilZPass: T.IncrementStencilOp,
-              alphaToCoverage: true,
-              blending: 5,
-              blendSrc: 200,
-              blendDst: 202,
-              blendSrcAlpha: 200,
-              blendDstAlpha: 201,
+              ...DARKEN,
             }
           : {}),
         defines: sh ? { SH: 1 } : {},
@@ -1355,10 +1398,10 @@ void main(){ vec3 p; vec2 q=position.xy; if(iB.x>11.5) q.y*=.52; else if(iB.x>8.
  vec2 v=normalize(cameraPosition.xz-iA.xz); vec2 r=vec2(v.y,-v.x); float sw=iB.x>11.5?0.:sin(uTime*1.3+iA.x*.3)*.012*q.y*q.y; p=vec3(iA.x+r.x*(q.x+sw)*iA.w,iA.y+q.y*iA.w,iA.z+r.y*(q.x+sw)*iA.w);
 #endif
  float c=iB.x; vC=c; vec2 u=vec2((q.x*iB.z+.5)*.984+.008,q.y*.984+.008); vU=vec2((mod(c,4.)+u.x)/4.,1.-(floor(c/4.)+1.-u.y)/4.); vT=iB.y; vW=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
-        fragmentShader: `precision highp float; ${LIGHT} uniform sampler2D uMap; uniform vec3 uLeaf; varying vec2 vU; varying float vT,vH,vC; varying vec3 vW; void main(){ vec4 x=texture2D(uMap,vU); vec3 t=vW-cameraPosition; float D=length(t); t/=D;
+        fragmentShader: `precision highp float; ${LIGHT} uniform float uCloud; ${SHADE} uniform sampler2D uMap; uniform vec3 uLeaf; varying vec2 vU; varying float vT,vH,vC; varying vec3 vW; void main(){ vec4 x=texture2D(uMap,vU); vec3 t=vW-cameraPosition; float D=length(t); t/=D;
 #ifdef SH
  // the higher the branch, the softer its shadow. Coverage counts each sample once, so shadows that overlap don't add up
- x.a=mix(x.a,texture2D(uMap,vU,1.+vH*3.).a,smoothstep(.1,.5,vH)); float w=.10+.55*vH, k=clamp((x.a-.45)/max(fwidth(x.a),w)+.5,0.,1.); k+=(fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))))-.5)*.22*step(.02,k)*step(k,.98); if(k<.12) discard; gl_FragColor=vec4(vec3(1.-.42*(1.-.85*uRain)*(1.-smoothstep(180.,320.,D))),k);
+ x.a=mix(x.a,texture2D(uMap,vU,1.+vH*3.).a,smoothstep(.1,.5,vH)); float w=.10+.55*vH, k=clamp((x.a-.45)/max(fwidth(x.a),w)+.5,0.,1.); k+=(fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))))-.5)*.22*step(.02,k)*step(k,.98); if(k<.12) discard; gl_FragColor=vec4(vec3(shade(t,D)),k);
 #else
  float a=x.a; a=clamp((a-.42)/max(fwidth(a),.0001)+.5,0.,1.); if(a<.02) discard; float back=max(dot(t,uSun),0.); vec3 c=x.rgb*(vC>11.5?vec3(1.):mix(vec3(1.),uLeaf,clamp((vT-.76)*3.2,0.,1.)))*vT*(uSunCol*lamps(vW)*(.52+.30*back)*mix(.72,1.,vH)+uSky*dim(lamps(vW))*.78*mix(.55,1.,vH)); c=haze(c,t,D); gl_FragColor=vec4(c,a); ${OUT}
 #endif

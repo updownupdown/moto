@@ -298,6 +298,15 @@ export class World {
       this.rain.update(dt, this.rvx, this.rvz);
     }
     U.uSpeed.value = lerp(U.uSpeed.value, mode === 'ride' ? me.vx : me.vx * 0.5, 0.2);
+    // the eye adapts: it closes a little when the sun is in the picture, and opens in the shade of the trees
+    if (!this.theme.night) {
+      const m = this.cam.matrixWorld.elements,
+        u = U.uSun.value,
+        look = -(m[8] * u.x + m[9] * u.y + m[10] * u.z),
+        into = clamp((look - 0.72) / 0.26, 0, 1) * (1 - U.uCloud.value * 0.7) * (1 - this.rainAmt),
+        want = this.theme.exp * (1 - 0.17 * into + 0.1 * (this.views[0]?.u.uShade.value || 0));
+      this.r.toneMappingExposure = this.snap ? want : lerp(this.r.toneMappingExposure, want, min(1, dt * 2.2));
+    }
     if (!dry) this.r.render(this.scene, this.cam);
   }
   // at night shadows fall away from the nearest masts, and swing round as they go by
