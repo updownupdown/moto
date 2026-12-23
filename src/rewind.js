@@ -6,7 +6,7 @@ const EVERY = 0.2, // seconds of race between two kept moments
   BACK = 4, // how long before the fall to start again
   { atan2, cos, floor, hypot, max, min, sin } = Math;
 // plain values are copied field by field; these hold objects and are looked after by hand
-const HELD = new Set(['rider', 'stat', 'pilot', 'auto', 'rec', 'mp']);
+const HELD = new Set(['pacing', 'rider', 'stat', 'pilot', 'auto', 'rec', 'mp']);
 const names = o => Object.keys(o).filter(k => !HELD.has(k) && (o[k] === null || !/object|function/.test(typeof o[k])));
 
 export class Rewind {

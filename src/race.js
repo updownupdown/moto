@@ -2,6 +2,7 @@
 import { Bike, LEVELS, STEP, TYRES, WORN } from './bike.js';
 import { CLASSES, TOP, forProfile } from './classes.js';
 import { Pilot } from './pilot.js';
+import { Pacing } from './pacing.js';
 import { gridSlot } from './gfx/land.js';
 import { store, rank } from './store.js';
 const { abs, max, min, sin, cos, hypot, sign, round, floor, random, pow } = Math,
@@ -64,11 +65,9 @@ export class Race {
         return u < 0.38 ? 'soft' : u < 0.74 ? 'medium' : 'hard';
       },
       rate = (spec.wear || 1) * clamp({ rookie: 1, club: 170000, pro: 118000, elite: 71000 }[level] / (laps * track.len), 1, 16);
-    const ref = (this.refLap = track.speedProfile({
-      mu: 1.5 * A.grip * (mixed ? 1 : this.grip),
-      brake: 1.12,
-      ...forProfile(spec),
-    }));
+    const limit = { mu: 1.5 * A.grip * (mixed ? 1 : this.grip), brake: 1.12, ...forProfile(spec) },
+      ref = (this.refLap = track.speedProfile(limit));
+    this.pacing = mode === 'race' ? new Pacing(track, limit) : null;
     this.refTime = ref.lap * 1.03;
     if (mixed) {
       this.turnAt = this.refTime * laps * (0.16 + 0.34 * random());
@@ -140,10 +139,10 @@ export class Race {
       if (!me) {
         const u = nR > 1 ? (g < slot ? g / nR : (g - 1) / nR) : 0.5;
         r.talent = 1.022 - 0.044 * clamp(u + (random() - 0.5) * 0.5, 0, 1);
-        r.pilot = new Pilot(b, { profile: ref });
+        r.pilot = new Pilot(b, { profile: ref, pacing: this.pacing });
         r.base = (random() - 0.5) * 0.8;
-        r.react = 0.12 + random() * 0.28;
-        b.power = clamp(0.9 + (skill - 0.75) * 0.45, 0.88, 1.0);
+        r.react = { rookie: 0.12, club: 0.06, pro: 0.02, elite: 0 }[level] + random() * 0.2; // thumbs already on the gas
+        b.power = clamp(0.95 + (skill - 0.75) * 0.2, 0.93, 1.0);
       } else {
         this.me = r;
         b.fitTyres(mode === 'trial', TYRES[this.choice ? tyre : 'medium'], wet || mixed ? 1 : rate);
@@ -264,7 +263,12 @@ export class Race {
           continue;
         }
         this.brain(r, dt);
-        const c = this.t < r.react ? { lean: 0, thr: 0, brk: 0 } : r.pilot.control(dt);
+        if (this.t < r.react) {
+          q.thr = 0.9; // held on the clutch
+          q.rpm = q.k * 11000;
+          continue;
+        }
+        const c = r.pilot.control(dt);
         for (let i = 0; i < n2; i++) q.step(h2, c);
         q.post(dt);
         q.legHint = q.brk > 0.4 ? sign(this.track.lerp(this.track.kl, q.p.s + 60 + q.vx)) : 0;
@@ -423,11 +427,10 @@ export class Race {
       m = this.mp || (this.mp = { p: me.prog, t: this.t, bad: 1 });
     if (me.b.crashed || abs(me.b.p.d) > this.track.hw + 2) m.bad = 1;
     if (me.prog - m.p < 420) return;
-    const T = this.t - m.t,
-      R = (this.refBetween(m.p, me.prog) * 1.03) / this.fast;
     if (!m.bad && this.t > 14) {
-      const p = min(1, match(this.level, R / T)),
-        k = { rookie: 0.2, club: 0.13, pro: 0.06, elite: 0.0 }[this.level] * (this.guess ? 1.8 : 1);
+      const [x, told] = this.pacing.judge(m.p, me.prog, ((this.t - m.t) * this.fast) / 1.03),
+        p = min(1, match(this.level, x)),
+        k = { rookie: 0.2, club: 0.13, pro: 0.06, elite: 0.0 }[this.level] * (this.guess ? 1.8 : 1) * told;
       this.skill += (p - this.skill) * k;
     }
     m.p = me.prog;
@@ -466,7 +469,9 @@ export class Race {
     const band = this.level === 'elite' ? 0.0 : this.level === 'pro' ? 0.014 : this.level === 'club' ? 0.035 : 0.05;
     const lead = me.done ? 0 : clamp((me.prog - r.prog) / 500, -1, 1);
     p.pace =
-      clamp(this.skill * r.talent * (1 + lead * band + 0.013 * sin(this.t / (9 + r.id) + r.id * 2.1)), 0.5, 1.03) *
+      this.pacing.corner(
+        clamp(this.skill * r.talent * (1 + lead * band + 0.013 * sin(this.t / (9 + r.id) + r.id * 2.1)), 0.45, 1.03),
+      ) *
       this.fast *
       this.fade(r);
     p.limit = 1e9;
@@ -477,7 +482,7 @@ export class Race {
     // everyone gets it wrong now and then: too deep into a corner, or over the limit
     if (r.err > 0) {
       r.err -= dt;
-      p.pace *= 1.0 + 0.07 * min(1, r.err);
+      p.pace *= 1.0 + 0.1 * min(1, r.err);
       r.hold = max(r.hold, 0.2);
       const o = sign(t.lerp(t.kl, q.p.s + 20)) || 1;
       p.offset += (-o * 3.4 - p.offset) * min(1, dt * 1.2);
@@ -550,7 +555,7 @@ export class Race {
         str = abs(t.lerp(t.kl, s + 10)) < 0.0016 && abs(t.lerp(t.kl, s + v * 0.8)) < 0.0016,
         style = (r.id * 7 + this.seed) % 3;
       r.dive = max(0, r.dive - dt);
-      if (r.dive > 0) p.pace *= 1.028;
+      if (r.dive > 0) p.pace *= 1.045;
       else if (str && v > 45 && !soon) {
         let ah = null,
           ad = 34;

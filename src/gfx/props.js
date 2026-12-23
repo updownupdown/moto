@@ -636,15 +636,19 @@ export function buildProps(track, theme, land, tex) {
   }
   // --- marshal posts
   t.posts = []; // where a flag can be waved: position and road direction
-  const marshal = (s, d, col) => {
+  const marshal = (s, d, col, rise = 0) => {
     const u = at(s, d),
       tt = [o.tx, o.tz],
       rr = [-o.tz, o.tx],
       b = ch(Math.round(t.wrap(s) / t.ds) % t.n);
+    if (rise) {
+      b.box([u[0], u[1] - 0.5, u[2]], tt, rr, 1.3, 0.5 + rise, 1.2, [0.62, 0.63, 0.66]); // a stand to be seen from
+      u[1] += rise;
+    }
     person(b, u, tt, rr, col);
     return { s: t.wrap(s), p: u, side: Math.sign(d), tx: tt[0], tz: tt[1] };
   };
-  t.finishPost = marshal(7, -pitSide * Math.min(lim(2, -pitSide) - 0.7, hw + 2.6), [0.86, 0.87, 0.88]);
+  t.finishPost = marshal(7, -pitSide * Math.min(lim(2, -pitSide) + 0.9, hw + 9), [0.86, 0.87, 0.88], 0.95);
   for (const c of t.data.corners) {
     const s = c.a - (t.over && Math.abs(c.a - 10 - t.over[1]) < 32 ? 60 : 10), // not on the bridge
       i = Math.round(t.wrap(s) / t.ds) % t.n,
