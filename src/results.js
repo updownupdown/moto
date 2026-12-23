@@ -85,7 +85,7 @@ export function results() {
     lead = o[0];
   const st = me.stat;
   let stats = st
-    ? `<br>${Math.round(st.v * (S.units === 'mph' ? 2.23694 : 3.6))} ${S.units === 'mph' ? 'mph' : 'km/h'} top speed, ${Math.round(st.lean * 57.3)}° of lean${st.up ? `, ${st.up} place${st.up > 1 ? 's' : ''} gained on track` : ''}`
+    ? `<br>${Math.round(st.v * (S.units === 'mph' ? 2.23694 : 3.6))} ${S.units === 'mph' ? 'mph' : 'km/h'} top speed, ${Math.round(st.lean * 57.3)}° of lean${st.up ? `, ${st.up} overtake${st.up > 1 ? 's' : ''}` : ''}`
     : '';
   if (G.back?.used) stats += `, ${G.back.used} rewind${G.back.used > 1 ? 's' : ''} used`;
   if (me.pen) stats += `<br>${me.pen} second penalty for track limits`;
