@@ -17,7 +17,7 @@ void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); vec3 c=mix(uHor,uZen,pow
   float den=n1.r*.62+n2.g*.28+n3.g*.10; float cl=smoothstep(1.-uCloud*.92-.12,1.-uCloud*.92+.20,den+.12)*smoothstep(.015,.16,d.y);
   float th=smoothstep(.45,.95,den); vec3 lit=uNight>.5?uHor*1.6:mix(uSunCol*.30+uSky*.45,uSky*.55+uFogCol*.18,th*.8)+uSunCol*pow(sd,5.)*.12;
   c=mix(c,lit,cl*.86); if(uNight<.5) c+=uSunCol*smoothstep(.99955,.99985,sd)*6.*(1.-cl*.96);
-  else { float st=texture2D(uNoi,uv*3.1).g*texture2D(uNoi,uv*2.3+.5).r; c+=vec3(.7,.8,1.)*smoothstep(.50,.62,st)*.35*smoothstep(.1,.5,d.y)*(1.-cl); }
+  else { vec3 g=d*190.; vec3 id=floor(g); float h3=fract(sin(dot(id,vec3(12.9,78.2,37.7)))*43758.5); float r=length(fract(g)-.5); c+=vec3(.75,.85,1.)*step(.9962,h3)*smoothstep(.34,.0,r)*.8*smoothstep(.12,.6,d.y)*(1.-cl); c+=vec3(.10,.085,.07)*exp(-h*7.); }
   c=mix(c,vec3(dot(c,vec3(.33)))*.62,uRain*.75);
   gl_FragColor=vec4(c,1.); ${OUT} }` })); m.frustumCulled = false; m.renderOrder = 50; g.add(m);
   // distant ridges

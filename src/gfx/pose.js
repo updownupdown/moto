@@ -13,6 +13,13 @@ function limb(o, bu, bl, a, t, L1, L2, pole) {
   seg(bu, a, j, 0); const f = seg(bl, j, t, L1); return { j, t, f };
 }
 const basis = (up, fwd) => { const y = norm(up); let x = sub(fwd, y.map(v => v * dot(fwd, y))); x = norm(x); return { x, y, z: cross(x, y) }; };
+// A rider off the bike: loose limbs around a body lying along +x, then moved to bike space by matrix X (column-major, inverse bike * rider world)
+export function poseLoose(P, X, t, calm) {
+  const o = P.m, fl = 1 - calm, w = (a, b) => sin(t * a + b) * fl; const hip = [-.05, 0, 0], neck = [.47, .03 + .04 * w(7, 1), .03 * w(5, 2)]; const up = norm(sub(neck, hip)); const pv = basis(up, [0, 1, .15 * w(4, 0)]); put(o, B.pelvis, pv.x, pv.y, pv.z, hip); const cb = [neck[0] - pv.y[0] * .5, neck[1] - pv.y[1] * .5, neck[2] - pv.y[2] * .5]; put(o, B.chest, pv.x, pv.y, pv.z, cb); const hb = basis([1, .25, .2 * w(3, 4)], [-.15, 1, .1]); put(o, B.head, hb.x, hb.y, hb.z, [neck[0] + .03, neck[1] + .01, neck[2]]);
+  for (const r of [-1, 1]) { const R = r > 0, S = [cb[0] + pv.y[0] * .425, cb[1] + pv.y[1] * .425, r * .165], h = [.42 + .22 * w(6, r), .10 + .18 * w(8, r * 2), r * (.50 + .1 * w(5, r))]; limb(o, R ? B.uaR : B.uaL, R ? B.faR : B.faL, S, h, DIM.L1a, DIM.L2a, [-.6, .5, r * .4]); const hf = basis([0, 1, 0], [.4, 0, r]); put(o, R ? B.haR : B.haL, hf.x, hf.y, hf.z, h);
+    const H = [hip[0], hip[1], r * .095], f = [-.66 + .16 * w(5, r + 1) + (R ? .14 : 0), .0 + .16 * abs(w(6, r)), r * (.22 + .12 * w(4, r))]; limb(o, R ? B.thR : B.thL, R ? B.shR : B.shL, H, f, DIM.L1l, DIM.L2l, [.1, 1, r * .35]); const fb = basis([1, .3, 0], [-.2, 1, r * .4]); put(o, R ? B.ftR : B.ftL, fb.x, fb.y, fb.z, f); }
+  for (let i = B.pelvis; i <= B.ftR; i++) { const k = i * 16, m = o.slice(k, k + 16); for (let c = 0; c < 4; c++) for (let q = 0; q < 4; q++) o[k + c * 4 + q] = X[q] * m[c * 4] + X[4 + q] * m[c * 4 + 1] + X[8 + q] * m[c * 4 + 2] + X[12 + q] * m[c * 4 + 3]; }
+}
 export function makePose() { return { m: new Float32Array(NB * 16), hang: 0, tuck: 0, sit: 0, leg: 0, look: 0, spin: 0, spinF: 0 }; }
 // st: {lean (rad), steer (rad), spinF, spinR, speed, tuck 0..1, brake 0..1, leg 0..1, look, bob}
 export function poseBike(P, st) {

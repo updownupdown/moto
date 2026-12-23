@@ -34,7 +34,7 @@ export class Bike {
     const q = this.t.at(s, d); this.x = q.x; this.z = q.z; this.psi = atan2(q.tz, q.tx); this.vx = v; this.vy = 0; this.r = 0;
     this.phi = 0; this.dphi = 0; this.phiT = 0; this.pitch = 0; this.dpitch = 0; this.w = v / SPEC.R; this.delta = 0; this.axf = 0; this.ax = 0; this.ay = 0;
     this.gear = 1; while (this.gear < 6 && v / SPEC.R * SPEC.gears[this.gear] * 9.549 > 15500) this.gear++;
-    this.shiftT = 0; this.shiftDir = 0; this.rpm = SPEC.idle; this.thr = 0; this.brk = 0; this.steer = 0; this.crashed = null; this.slipR = 0; this.slipF = 0; this.aR = 0; this.aF = 0;
+    this.shiftT = 0; this.shiftDir = 0; this.rpm = SPEC.idle; this.thr = 0; this.brk = 0; this.steer = 0; this.crashed = null; this.rider = null; this.slipR = 0; this.slipF = 0; this.aR = 0; this.aF = 0;
     this.surf = 0; this.bumpV = 0; this.heave = 0; this.dheave = 0; this.squat = 0; this.dsquat = 0; this.drag = 1; this.tcCut = 0; this.limiter = 0; this.fell = 0; this.throwT = 0;
     this.i = Math.round(this.t.wrap(s) / this.t.ds) % this.t.n; this.project(); this.s0 = this.p.s; this.dist = 0; this.time = 0; this.nf = this.nr = SPEC.m * G / 2; this.load = 1;
     this.usedF = this.usedR = 0; this.manual = false; this.assist = 0; this.wallHit = 0; this.offT = 0;
@@ -156,16 +156,21 @@ export class Bike {
     if (c && this.a.save > 2000 && c !== 'over' && c !== 'loop') { this.phi = clamp(this.phi, -1.2, 1.2); this.dphi *= .5; if (c === 'spin') { this.vy *= .97; this.r *= .97; } return; }
     if (c) this.crash(c);
   }
-  crash(kind) { if (this.crashed) return; this.crashed = kind; this.crashT = 0; this.cv = hypot(this.vx, this.vy); this.cpsi = atan2(sin(this.psi) * this.vx + cos(this.psi) * this.vy, cos(this.psi) * this.vx - sin(this.psi) * this.vy); this.crashSide = sign(this.phi) || 1; this.cr = this.r; this.throwT = kind === 'highside' || kind === 'over' ? 1 : 0; }
+  crash(kind) { if (this.crashed) return; this.crashed = kind; this.crashT = 0; this.cv = hypot(this.vx, this.vy); this.cpsi = atan2(sin(this.psi) * this.vx + cos(this.psi) * this.vy, cos(this.psi) * this.vx - sin(this.psi) * this.vy); this.crashSide = sign(this.phi) || 1; this.cr = this.r; this.throwT = kind === 'highside' || kind === 'over' ? 1 : 0;
+    const up = this.throwT ? 3.2 + min(3, this.cv * .06) : .6, c = cos(this.cpsi), s = sin(this.cpsi), sd = this.crashSide * (this.throwT ? -1 : 1); this.rider = { x: this.x, y: this.y + .55, z: this.z, vx: c * this.cv * (this.throwT ? 1.0 : .93) - s * sd * 1.6, vy: up, vz: s * this.cv * (this.throwT ? 1.0 : .93) + c * sd * 1.6, yaw: this.psi, roll: this.crashSide * 1.2, wy: (Math.random() - .5) * 5, wr: this.crashSide * (this.throwT ? 9 : 3.5), t: 0, air: 1 }; }
   // the bike slides on its side after a fall
   tumble(dt) {
     this.crashT += dt; const mu = [.42, .45, .45, .5, .9][this.surf] || .5; this.cv = max(0, this.cv - mu * G * dt); this.cr *= exp(-dt * .9); this.psi += (this.cr + this.crashSide * min(2.5, this.cv * .06)) * dt;
     this.x += cos(this.cpsi) * this.cv * dt; this.z += sin(this.cpsi) * this.cv * dt; this.vx = this.cv; this.vy = 0; const tgt = this.crashSide * 1.45; this.phi += (tgt - this.phi) * min(1, dt * 7); this.pitch *= exp(-dt * 4); this.w *= exp(-dt * .8); this.thr = 0; this.brk = 0;
-    this.rpm += (SPEC.idle - this.rpm) * min(1, dt * 2); this.r = 0; this.heave *= exp(-dt * 5); this.slipR = 0; this.usedF = this.usedR = 0; this.tcCut = 0;
+    this.slideRider(dt); this.rpm += (SPEC.idle - this.rpm) * min(1, dt * 2); this.r = 0; this.heave *= exp(-dt * 5); this.slipR = 0; this.usedF = this.usedR = 0; this.tcCut = 0;
+  }
+  slideRider(dt) {
+    const r = this.rider; if (!r) return; r.t += dt; const gy = r.gy ?? this.y; r.vy -= G * dt; r.x += r.vx * dt; r.y += r.vy * dt; r.z += r.vz * dt; r.yaw += r.wy * dt; r.roll += r.wr * dt;
+    if (r.y < gy + .13) { const hit = -r.vy; r.y = gy + .13; r.vy = hit > 1.6 ? hit * .28 : 0; const v = hypot(r.vx, r.vz), f = v > .05 ? max(0, v - (hit > 1.6 ? hit * .35 : 0) - .62 * G * dt) / v : 0; r.vx *= f; r.vz *= f; const k = exp(-dt * (v > 9 ? .6 : 3)); r.wr *= k; r.wy *= exp(-dt * 1.4); if (v < 7) { const flat = Math.round(r.roll / PI) * PI; r.roll += (flat - r.roll) * min(1, dt * 5); r.wr *= exp(-dt * 6); } }
   }
   // call once per frame after stepping: track position, walls
   post(dt) {
-    this.project(); if (this.a.steer > 0) this.assist = this.lineLean(0, .75, 1.1); const t = this.t, o = this.p, side = o.d < 0 ? -1 : 1, lim = t.hw + t.runoff(o.s, side) - .7, ex = abs(o.d) - lim; this.wallHit = 0;
+    this.project(); if (this.crashed && this.rider) { const r = this.rider, q = this.t.project(r.x, r.z, this.i, this._rq || (this._rq = {})), sd = q.d < 0 ? -1 : 1, lm = this.t.hw + this.t.runoff(q.s, sd) - .5; if (abs(q.d) > lm) { const e = abs(q.d) - lm; r.x += q.tz * sd * e; r.z -= q.tx * sd * e; const vn = -r.vx * q.tz * sd + r.vz * q.tx * sd; if (vn > 0) { r.vx += q.tz * sd * vn * 1.2; r.vz -= q.tx * sd * vn * 1.2; } } r.gy = this.t.heightAt(q.s, clamp(q.d, -lm, lm)); } if (this.a.steer > 0) this.assist = this.lineLean(0, .75, 1.1); const t = this.t, o = this.p, side = o.d < 0 ? -1 : 1, lim = t.hw + t.runoff(o.s, side) - .7, ex = abs(o.d) - lim; this.wallHit = 0;
     if (ex > 0) {
       const nx = -o.tz * side, nz = o.tx * side; this.x -= nx * ex; this.z -= nz * ex; let wx, wz;
       if (this.crashed) { wx = cos(this.cpsi) * this.cv; wz = sin(this.cpsi) * this.cv; } else { const c = cos(this.psi), s = sin(this.psi); wx = this.vx * c - this.vy * s; wz = this.vx * s + this.vy * c; }

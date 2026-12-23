@@ -1,20 +1,26 @@
 // Draws a bike and rider: team colours, painted panels, sky reflections and a projected shadow.
 import * as T from '../../vendor/three.min.js';
 import { U, LIGHT, OUT, lin } from './common.js';
-import { buildBike, NB, REG } from './bikemesh.js'; import { makePose, poseBike } from './pose.js';
+import { buildBike, NB, REG } from './bikemesh.js'; import { makePose, poseBike, poseLoose } from './pose.js';
 import { BRANDS } from './props.js';
+const NO = 10;
+const OCC = /* glsl */`uniform vec4 uOc[${NO}]; uniform vec3 uSB; varying vec2 vA; varying vec3 vP;
+void occl(vec3 q,vec3 n){ float a=1.,s=1.; for(int i=0;i<${NO};i++){ vec4 o=uOc[i]; vec3 d=o.xyz-q; float l=length(d), f=smoothstep(o.w*.92,o.w*1.35,l); a*=1.-f*min(.75,max(0.,dot(n,d)/l+.25)*o.w*o.w/(l*l)*.95); float t=dot(d,uSB); if(t>0.){ float h=length(d-uSB*t); s*=mix(1.,smoothstep(o.w*.55,o.w*1.12,h),f); } } vA=vec2(a,s); }
+`;
 const VERT = /* glsl */`uniform mat4 uB[${NB}]; attribute vec4 aC; attribute vec2 aM; attribute vec3 aB; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW; varying float vY;
 void main(){ mat4 b0=uB[int(aB.x+.5)], b1=uB[int(aB.y+.5)]; vec4 p=vec4(position,1.); vec3 q=mix((b0*p).xyz,(b1*p).xyz,aB.z); vec3 n=mix(mat3(b0)*normal,mat3(b1)*normal,aB.z); vY=q.y;
 `;
-const mainMat = () => new T.ShaderMaterial({ side: T.DoubleSide, vertexShader: VERT + `vC=aC; vM=aM; vU=uv; vN=mat3(modelMatrix)*n; vW=(modelMatrix*vec4(q,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
-  fragmentShader: /* glsl */`precision highp float; ${LIGHT} uniform sampler2D uLiv; uniform vec3 uPal[7]; uniform float uHeat,uBrakeL; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW; varying float vY;
+const mainMat = () => new T.ShaderMaterial({ side: T.DoubleSide, vertexShader: OCC + VERT + `occl(q,normalize(n)); vP=position; vC=aC; vM=aM; vU=uv; vN=mat3(modelMatrix)*n; vW=(modelMatrix*vec4(q,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
+  fragmentShader: /* glsl */`precision highp float; ${LIGHT} uniform sampler2D uLiv; uniform vec3 uPal[7]; uniform float uHeat,uBrakeL; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW,vP; varying vec2 vA; varying float vY; uniform sampler2D uNoi;
 void main(){
 #ifdef GHOST
  vec2 gq=floor(gl_FragCoord.xy); if(mod(gq.x+gq.y,2.)<.5||mod(gq.x+floor(gq.y*.5),2.)<.5) discard;
 #endif
- vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; vec3 a=vC.rgb; float ro=vM.x,me=vM.y;
+ vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; vec3 a=vC.rgb; float cloth=0.; float ro=vM.x,me=vM.y;
   if(vC.a>8.5){ vec4 L=texture2D(uLiv,vU); a=L.rgb; } else if(vC.a>.5) a=uPal[int(vC.a+.5)];
-  float ao=mix(.42,1.,smoothstep(.0,.75,vY))*mix(.62,1.,smoothstep(-1.,.35,n.y)); float nl=max(dot(n,uSun),0.), nv=max(dot(n,-t),0.001); vec3 r=reflect(t,n);
+  if((vC.a>3.5&&vC.a<8.5)||(vC.a>8.5&&ro>.4)){ cloth=1.; // leather: soft creases and seams
+    float h=texture2D(uNoi,vec2(vP.x+vP.z*.8,vP.y*.5)*1.5,3.6).g*.8+texture2D(uNoi,vP.zy*vec2(2.6,1.2)+.3,3.2).r*.4; vec3 dx=dFdx(vW),dy=dFdy(vW); vec3 r1=cross(dy,n),r2=cross(n,dx); float dt=dot(dx,r1); vec3 gr=(dFdx(h)*r1+dFdy(h)*r2)*sign(dt); n=normalize(abs(dt)*n-gr*.022*smoothstep(10.,3.,D)); a*=.86+.24*h; }
+  float ao=mix(.42,1.,smoothstep(.0,.75,vY))*mix(.62,1.,smoothstep(-1.,.35,n.y))*vA.x; float nl=max(dot(n,uSun),0.)*vA.y, nv=max(dot(n,-t),0.001); vec3 r=reflect(t,n);
   vec3 F0=mix(vec3(.04),a,me); float gl=1.-ro; vec3 F=F0+(max(vec3(gl),F0)-F0)*pow(1.-nv,5.); vec3 h=normalize(uSun-t); float al=ro*ro+.003, nh=max(dot(n,h),0.), dd=nh*nh*(al*al-1.)+1.; float sp=al*al/(3.14159*dd*dd)*.25/max(.12,nv*.7+.3);
   vec3 env=mix(skyRefl(r),ambient(r)*.8,smoothstep(.15,.75,ro)); vec3 c=a*(1.-me)*(uSunCol*nl*.95+ambient(n)*ao)+env*F*ao+uSunCol*nl*min(sp,14.)*F;
   if(uHeat>.01&&vC.a<.5&&abs(vC.r-.10)<.002) c+=vec3(3.2,.55,.06)*uHeat*uHeat; if(vC.a<.5&&vC.r>.88&&vC.g<.06) c+=vec3(1.6,.05,.02)*uBrakeL;
@@ -31,6 +37,7 @@ export function liveryTexture(team, size = 1024) {
     else if (pat === 1) { g.beginPath(); g.moveTo(0, 150); g.bezierCurveTo(200, 150, 260, 60, 512, 60); g.lineTo(512, 0); g.lineTo(0, 0); g.fill(); g.fillStyle = a; g.lineWidth = 9; g.strokeStyle = a; g.beginPath(); g.moveTo(0, 154); g.bezierCurveTo(200, 154, 260, 64, 512, 64); g.stroke(); }
     else if (pat === 2) { for (let i = 0; i < 6; i++) { g.beginPath(); const x = 200 + i * 44; g.moveTo(x, 256); g.lineTo(x + 26, 256); g.lineTo(x + 130, 60); g.lineTo(x + 104, 60); g.fill(); } g.fillStyle = a; g.fillRect(0, 214, 512, 10); }
     else { g.fillRect(0, 128, 512, 128); g.fillStyle = a; g.fillRect(0, 120, 512, 12); }
+    g.strokeStyle = 'rgba(8,9,11,.55)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(236, 256); g.lineTo(262, 150); g.lineTo(300, 96); g.lineTo(440, 66); g.moveTo(262, 150); g.lineTo(420, 160); g.moveTo(330, 256); g.lineTo(352, 160); g.stroke(); g.fillStyle = 'rgba(6,7,9,.92)'; for (const [x, y, w, h] of [[246, 116, 34, 8], [240, 130, 34, 8], [234, 144, 34, 8]]) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y - 6); g.lineTo(x + w - 5, y + h - 6); g.lineTo(x - 5, y + h); g.fill(); } for (const [x, y] of [[270, 236], [318, 226], [404, 150], [300, 104], [430, 74], [262, 182]]) { g.fillStyle = 'rgba(210,212,216,.9)'; g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.fill(); } { const q = g.createLinearGradient(0, 160, 0, 256); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(0,0,0,.34)'); g.fillStyle = q; g.fillRect(180, 160, 332, 96); }
     g.restore(); const T0 = flip ? 512 : 0, X = x => T0 + (flip ? 512 - x : x); // text is upright on both sides
     const txt = (t, x, y, px, col, ang = 0, w = 900) => { g.save(); g.translate(X(x), y); g.rotate(flip ? ang : -ang); g.fillStyle = col; g.font = `italic ${w} ${px}px Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 0, 0); g.restore(); };
     txt(team.sponsor, 332, 158, team.sponsor.length > 7 ? 34 : 42, ink, -.18); txt(team.sponsor2, 306, 206, 20, ink, -.1); txt(BRANDS[6][0].split(' ')[0], 330, 236, 13, ink); g.fillStyle = team.plate || '#f4f2ea'; g.beginPath(); g.ellipse(X(455), 78, 26, 22, 0, 0, 7); g.fill(); txt(String(team.num), 455, 80, 30, team.plateInk || '#15161a', 0); txt(String(team.num), 80, 46, 34, ink, -.1); };
@@ -41,18 +48,18 @@ export function liveryTexture(team, size = 1024) {
   const B = [384, 256, 256, 256]; g.fillStyle = team.suit; g.fillRect(...B); g.fillStyle = team.suit2; g.beginPath(); g.moveTo(B[0], B[1]); g.lineTo(B[0] + 256, B[1]); g.lineTo(B[0] + 256, B[1] + 74); g.lineTo(B[0] + 128, B[1] + 104); g.lineTo(B[0], B[1] + 74); g.fill(); g.fillStyle = a; g.beginPath(); g.moveTo(B[0], B[1] + 74); g.lineTo(B[0] + 128, B[1] + 104); g.lineTo(B[0] + 256, B[1] + 74); g.lineTo(B[0] + 256, B[1] + 84); g.lineTo(B[0] + 128, B[1] + 114); g.lineTo(B[0], B[1] + 84); g.fill();
   g.fillRect(B[0] + 40, B[1] + 170, 8, 86); g.fillRect(B[0] + 208, B[1] + 170, 8, 86); g.fillStyle = team.suitInk || '#fff'; g.font = '900 74px Arial'; g.fillText(String(team.num), B[0] + 128, B[1] + 160); g.font = '900 20px Arial'; g.fillText((team.name || '').toUpperCase(), B[0] + 128, B[1] + 212);
   // helmet: u around (centre = front), v bottom to top
-  const Hh = [640, 256, 384, 256], hx = u => Hh[0] + u * Hh[2], hy = v => Hh[1] + (1 - v) * Hh[3]; g.save(); g.beginPath(); g.rect(...Hh); g.clip(); g.fillStyle = team.helm || m; g.fillRect(...Hh); g.fillStyle = s; g.beginPath(); g.moveTo(hx(0), hy(.62)); g.bezierCurveTo(hx(.25), hy(.95), hx(.4), hy(.70), hx(.5), hy(.98)); g.bezierCurveTo(hx(.6), hy(.70), hx(.75), hy(.95), hx(1), hy(.62)); g.lineTo(hx(1), hy(.74)); g.lineTo(hx(1), hy(1)); g.lineTo(hx(0), hy(1)); g.fill(); g.fillStyle = a; g.fillRect(hx(0), hy(.42), Hh[2], 9); g.fillStyle = team.ink2 || ink; g.font = '900 34px Arial'; g.fillText(String(team.num), hx(.06), hy(.56)); g.fillText(String(team.num), hx(.94), hy(.56));
+  const Hh = [640, 256, 384, 256], hx = u => Hh[0] + u * Hh[2], hy = v => Hh[1] + (1 - v) * Hh[3]; g.save(); g.beginPath(); g.rect(...Hh); g.clip(); g.fillStyle = team.helm || m; g.fillRect(...Hh); g.fillStyle = s; g.beginPath(); g.moveTo(hx(0), hy(.62)); g.bezierCurveTo(hx(.25), hy(.95), hx(.4), hy(.70), hx(.5), hy(.98)); g.bezierCurveTo(hx(.6), hy(.70), hx(.75), hy(.95), hx(1), hy(.62)); g.lineTo(hx(1), hy(.74)); g.lineTo(hx(1), hy(1)); g.lineTo(hx(0), hy(1)); g.fill(); g.fillStyle = a; g.fillRect(hx(0), hy(.42), Hh[2], 9); g.fillStyle = team.ink2 || ink; g.font = '900 34px Arial'; g.fillText(String(team.num), hx(.16), hy(.57)); g.fillText(String(team.num), hx(.84), hy(.57));
   g.fillStyle = '#0a0c10'; g.beginPath(); g.moveTo(hx(.27), hy(.60)); g.quadraticCurveTo(hx(.5), hy(.74), hx(.73), hy(.60)); g.lineTo(hx(.71), hy(.47)); g.quadraticCurveTo(hx(.5), hy(.42), hx(.29), hy(.47)); g.fill(); const q = g.createLinearGradient(0, hy(.7), 0, hy(.45)); q.addColorStop(0, team.visor || 'rgba(60,110,190,.75)'); q.addColorStop(1, 'rgba(10,12,18,.2)'); g.fillStyle = q; g.fill(); g.restore();
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = size > 600 ? 4 : 1; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; return t;
 }
 export class BikeView {
   constructor(team, { hero = false, ghost = false } = {}) {
     this.pose = makePose(); this.g = new T.Group(); this.g.matrixAutoUpdate = false; const cv = v => { const c = lin(v); return c; };
-    const u = { ...U, uB: { value: this.pose.m }, uLiv: { value: liveryTexture(team, hero ? 1024 : 512) }, uPal: { value: [new T.Vector3(1, 1, 1), cv(team.main), cv(team.second), cv(team.accent), cv(team.suit), cv(team.suit2), cv(team.boot || team.suit2)] }, uHeat: { value: 0 }, uBrakeL: { value: 0 }, uPl: { value: new T.Vector4(0, 1, 0, 0) }, uSh: { value: .5 } }; this.u = u;
+    const u = { ...U, uB: { value: this.pose.m }, uLiv: { value: liveryTexture(team, hero ? 1024 : 512) }, uPal: { value: [new T.Vector3(1, 1, 1), cv(team.main), cv(team.second), cv(team.accent), cv(team.suit), cv(team.suit2), cv(team.boot || '#1a1b1f')] }, uHeat: { value: 0 }, uBrakeL: { value: 0 }, uPl: { value: new T.Vector4(0, 1, 0, 0) }, uSh: { value: .5 }, uOc: { value: Array.from({ length: NO }, () => new T.Vector4(0, -9, 0, .01)) }, uSB: { value: new T.Vector3(0, 1, 0) } }; this.u = u;
     const mm = mainMat(); if (ghost) mm.defines = { GHOST: 1 }; mm.uniforms = u; const sm = shadowMat(); sm.vertexShader = 'uniform vec4 uPl; uniform vec3 uSun; varying float vK;\n' + sm.vertexShader; sm.uniforms = u;
     this.mesh = new T.Mesh(geometry(hero ? 1 : .5), mm); this.sh = new T.Mesh(geometry(hero ? .5 : .25), sm); this.sh.renderOrder = 8; this.hero = hero; for (const m of [this.mesh, this.sh]) { m.matrixAutoUpdate = false; this.g.add(m); } this.spinF = 0; this.spinR = 0; this.sm = { hang: 0, tuck: 0, brake: 0, leg: 0, look: 0 }; this.m4 = new T.Matrix4(); this.e = new T.Euler(0, 0, 0, 'YZX');
   }
-  lod(d) { if (this.hero) return; const q = d < 26 ? .5 : .25; const g = geometry(q); if (this.mesh.geometry !== g) this.mesh.geometry = g; this.sh.visible = d < 140; }
+  lod(d) { if (this.hero) return; const q = d < 8 ? 1 : d < 30 ? .5 : .25, g = geometry(q); if (this.mesh.geometry !== g) { this.mesh.geometry = g; this.sh.geometry = geometry(d < 16 ? .5 : .25); } this.sh.visible = d < 140; }
   // b: physics state (Bike or anything with the same fields); gy: ground height, n: ground tilt
   update(b, dt, gy = b.y) {
     const s = this.sm, k = (c, t, r) => c + (t - c) * Math.min(1, dt * r), ph = b.phi, hangT = b.crashed ? 0 : Math.max(-1, Math.min(1, ph / .95 + (b.phiT - ph) * .35)); s.hang = k(s.hang, hangT, 6); const str = b.vx > 42 && Math.abs(ph) < .35 && b.brk < .05 ? 1 : b.vx > 25 && b.thr > .6 && Math.abs(ph) < .3 ? .6 : .12; s.tuck = k(s.tuck, str, 3.2); s.brake = k(s.brake, b.brk > .15 ? Math.min(1, .4 + b.brk) : 0, 6);
@@ -62,6 +69,10 @@ export class BikeView {
     // placement: roll on the round tyre, pitch about the loaded wheel
     const rt = .085, cph = Math.cos(ph), sph = Math.sin(ph), pit = b.pitch, dv = b.squat * .022 + b.slopeP; const m = this.m4; m.makeRotationFromEuler(this.e.set(ph, -b.psi, pit + (b.slope || 0) * 1 - (b.crashed ? 0 : b.squat * .020), 'YZX')); const el = m.elements, off = [0, rt, 0]; // contact-tube centre
     const px = pit > 0 ? -.715 : pit < 0 ? .735 : 0; const ox = el[0] * px + el[4] * rt, oy = el[1] * px + el[5] * rt, oz = el[2] * px + el[6] * rt; const c = Math.cos(b.psi), sn = Math.sin(b.psi); el[12] = b.x + px * c - ox; el[13] = gy + rt + px * (b.slope || 0) - oy + (b.crashed ? .16 * Math.abs(sph) : 0) - Math.abs(b.heave) * .0; el[14] = b.z + px * sn - oz;
+    if (b.crashed && b.rider) { const r = b.rider, a = this.m5 || (this.m5 = new T.Matrix4()), e = this.e2 || (this.e2 = new T.Euler(0, 0, 0, 'YXZ')), q = this.m6 || (this.m6 = new T.Matrix4()); e.set(r.roll, -r.yaw, 0); a.makeRotationFromEuler(e); a.setPosition(r.x, r.y, r.z); q.copy(m).invert().multiply(a); poseLoose(this.pose, q.elements, r.t, Math.min(1, Math.max(0, 1 - Math.hypot(r.vx, r.vz) / 12))); this.u.uB.value = this.pose.m; }
+    { // blockers for soft self-shadowing: wheels, tank, screen, hips, chest, head, thighs
+      const o = this.u.uOc.value, B = this.pose.m, at = (i, b, x, y, z, r) => { const k = b * 16; o[i].set(B[k] * x + B[k + 4] * y + B[k + 8] * z + B[k + 12], B[k + 1] * x + B[k + 5] * y + B[k + 9] * z + B[k + 13], B[k + 2] * x + B[k + 6] * y + B[k + 10] * z + B[k + 14], r); };
+      o[0].set(-.715, .325, 0, .27); at(1, 1, .735, .30, 0, .25); o[2].set(.12, .86, 0, .16); o[3].set(.55, .92, 0, .17); at(4, 4, -.02, 0, 0, .165); at(5, 5, 0, .30, 0, .175); at(6, 6, .02, .11, 0, .125); at(7, 13, 0, -.24, 0, .085); at(8, 15, 0, -.24, 0, .085); o[9].set(-.6, .93, 0, .10); const e = m.elements, s0 = U.uSun.value; this.u.uSB.value.set(e[0] * s0.x + e[1] * s0.y + e[2] * s0.z, e[4] * s0.x + e[5] * s0.y + e[6] * s0.z, e[8] * s0.x + e[9] * s0.y + e[10] * s0.z); }
     this.g.matrix.copy(m); this.g.matrixWorldNeedsUpdate = true; const bank = b.bank || 0, sl = b.slope || 0; const nx = -sl * c - bank * sn, nz = -sl * sn + bank * c, l = Math.hypot(nx, 1, nz); this.u.uPl.value.set(nx / l, 1 / l, nz / l, (nx * b.x + gy + nz * b.z) / l); this.u.uSh.value = U.uNight.value ? .42 : .60 * (1 - U.uCloud.value * .45) * (1 - U.uRain.value * .7);
     this.u.uHeat.value = k(this.u.uHeat.value, b.brk > .3 && b.vx > 20 ? 1 : 0, b.brk > .3 ? .9 : .45); this.u.uBrakeL.value = b.brk > .05 ? 1 : .0;
   }
