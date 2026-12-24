@@ -75,10 +75,10 @@ export function loadTextures() {
         return t;
       });
   return Promise.all([
-    g('noise.webp', 0, 1, 2),
-    g('turf.webp', 0, 1, 3),
+    g('noise.webp', 0, 1, 1),
+    g('turf.webp', 0, 1, 1),
     g('trees.webp', 1, 0, 2),
-    g('crowd.webp', 1, 1, 4),
+    g('crowd.webp', 1, 1, 2),
   ]).then(([noise, turf, trees, crowd]) => {
     U.uNoi.value = noise;
     U.uTurf.value = turf;

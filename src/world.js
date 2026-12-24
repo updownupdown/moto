@@ -162,6 +162,7 @@ export class World {
   setWet(w, rain = w) {
     applyTheme(this.theme, this.hour, this.track);
     this.wet = w;
+    this.air = U.uFogD.value * lerp(1, 1.9, rain);
     U.uDry.value = dryLine(w, rain);
     this.rainAmt = rain;
     if (this.rain) {
@@ -186,7 +187,6 @@ export class World {
       mx(U.uFogCol, 0.47, 0.51, 0.55);
       mx(U.uFogSun, 0.52, 0.55, 0.58);
     }
-    U.uFogD.value *= lerp(1, 1.9, rain);
     U.uMist.value.x *= 1 - rain;
   }
   // the podium scene takes over the first three bikes; null puts it away
@@ -279,6 +279,8 @@ export class World {
     this.riding = mode === 'ride';
     // a long lens brings a far bike close, so it needs the detail of a near one
     const near = mode === 'ride' ? 1 : min(1, Math.tan((this.cam.fov * PI) / 360) * 1.75);
+    // and it looks through a lot of air, which would hide the colours
+    U.uFogD.value = this.air * near;
     // riders behind your back are neither posed nor drawn; the margin leaves room for a long evening shadow
     const close = mode === 'ride' && store.set.cam < 2 && !me.crashed ? NEAR : 1;
     const seen = mode === 'ride' && !this.snap && this.sees();

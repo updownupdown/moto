@@ -57,8 +57,8 @@ void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float d=vG.x,s=v
   float str=.5; if(!land) str=texture2D(uNoi,vec2(d*.9,s*.0045)).b;
   // grass: green, with sweeps of gold where the light catches it, more of them towards the sun; mown in bands across, which rush by. Most of the
   // screen is road, so this is worked out only where there is any
-  vec3 g=vec3(0.); if(e>-.4||land){ float to=max(t.x*uSun.x+t.z*uSun.z,0.)*(1.-uRain)*(1.-uNight); to*=to; float mow=land?.5:mix(edge(sin(s*.2618),fs*.27),.5,clamp(fs*.09,0.,1.)), w0=smoothstep(.36,.70,vPool*.75+vS.x*.25+.14*to);
-  g=mix(mix(uG1,uG2,.35)*vec3(.86,1.02,.66),mix(uG2*vec3(.96,1.,.66),uFogCol*vec3(.33,.33,.12),.18),w0)*(.66+.9*tf)*(.92+.16*mow)*(1.+.6*to*w0); g*=1.+(1.-uTint.y)*vec3(-1.2,.9,-.4); }
+  vec3 g=vec3(0.); if(e>-.4||land){ float to=max(t.x*uSun.x+t.z*uSun.z,0.)*(1.-uRain)*(1.-uNight); to*=to; float mow=land?.5:mix(edge(sin(s*.2618),fs*.27),.5,clamp(fs*.09,0.,1.)), w0=smoothstep(.38,.72,vPool*.75+vS.x*.25+.14*to);
+  g=mix(mix(uG1,uG2,.35)*vec3(.93,.87,.90),mix(uG2*vec3(1.0,.94,.66),uFogCol*vec3(.37,.335,.13),.30),w0)*(.66+.9*tf)*(.92+.16*mow)*(1.+.6*to*w0); g*=1.+(1.-uTint.y)*vec3(-1.05,.55,-.1); }
   if(land) a=uLandM>.5?uLand*(.7+.5*tf):g;
   else if(paint) a=vec3(.6)*(.7+.5*tf);
   else if(kerb){ float kb=mix(edge(sin(s*2.51327),fs*2.6),.5,clamp(fs*.55,0.,1.)); a=mix(uK1,uK2,kb)*(.55+.6*tf); gloss=.5; }

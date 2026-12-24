@@ -2,7 +2,7 @@
 
 Realistic motorcycle racing in the browser, made for a phone held sideways. **[Play it](https://updownupdown.github.io/moto/)**
 
-![The pack leaning through a corner at sunset](docs/race.webp)
+![The pack riding into the sunset, with the road ahead drawn at the top left](docs/race.webp)
 
 | Misty morning | Rain | Night |
 | --- | --- | --- |
