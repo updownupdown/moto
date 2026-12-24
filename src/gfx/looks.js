@@ -61,11 +61,14 @@ void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float d=vG.x,s=v
   // grass: green, with sweeps of gold where the light catches it, more of them towards the sun; mown in bands across, which rush by. Most of the
   // screen is road, so this is worked out only where there is any
   vec3 g=vec3(0.); if(e>-.4||land){ float to=max(t.x*uSun.x+t.z*uSun.z,0.)*(1.-uRain)*(1.-uNight); to*=to; float mow=land?.5:mix(edge(sin(s*.2618),fs*.27),.5,clamp(fs*.09,0.,1.)), w0=smoothstep(.38,.72,vPool*.75+vS.x*.25+.14*to);
-  g=mix(mix(uG1,uG2,.35)*vec3(.93,.87,.90),mix(uG2*vec3(1.0,.94,.66),uFogCol*vec3(.37,.335,.13),.30),w0)*(.66+.9*tf)*(.92+.16*mow)*(1.+.6*to*w0); g*=1.+(1.-uTint.y)*vec3(-1.05,.55,-.1); }
+  g=mix(mix(uG1,uG2,.35)*vec3(.93,.87,.90),mix(uG2*vec3(1.0,.94,.66),uFogCol*vec3(.37,.335,.13),.30),w0)*(.66+.9*tf)*(.88+.24*mow)*(1.+.6*to*w0); g*=1.+(1.-uTint.y)*vec3(-1.05,.55,-.1); }
   if(land) a=uLandM>.5?uLand*(.7+.5*tf):g;
   else if(paint) a=vec3(.6)*(.7+.5*tf);
   else if(kerb){ float kb=mix(edge(sin(s*2.51327),fs*2.6),.5,clamp(fs*.55,0.,1.)); a=mix(uK1,uK2,kb)*(.55+.6*tf); gloss=.5; }
-  else { float dl=d-vG.z, hard=smoothstep(.30,.85,vG.w), x=dl*dl, rub=(exp(-x*.417)*mix(.6,.9,hard)+.25/(1.+x*.12+x*x*.008))*(.45+1.1*str); a=uAsph*(.5+.85*tf)*(.9+.2*str); a=mix(a,vec3(.026,.022,.020),clamp(rub,0.,.74)); gloss=1.;
+  else { float dl=d-vG.z, hard=smoothstep(.30,.85,vG.w), x=dl*dl, rub=(exp(-x*.417)*mix(.6,.9,hard)+.25/(1.+x*.12+x*x*.008))*(.45+1.1*str); a=uAsph*(.5+.85*tf)*(.9+.2*str);
+    // laid in lengths, and mended here and there: far enough apart to be seen going by at full speed, when the grain is only streaks
+    { float sl=s*.0588, c0=floor(sl), f=sl-c0, h1=fract(sin(c0*91.7)*437.5), h2=fract(h1*37.3), so=.014+fs*.05+uMove*.0007, fd2=fd+.05; vec2 pc=abs(vec2(f-.5,d-(h2-.5)*1.5*uHW))-vec2(.16+.2*h2,.9+2.3*h1);
+      float pt=(1.-edge(pc.x,so))*(1.-edge(pc.y,fd2))*step(.42,h1), seam=1.-smoothstep(so*.6,so*1.7,abs(f-.5-.3*(h1-.5))); a*=1.+((h1-.5)*.24-pt*.30-seam*.42)*(1.-smoothstep(.25,.9,fs*.0588*2.)); } a=mix(a,vec3(.026,.022,.020),clamp(rub,0.,.74)); gloss=1.;
     a=mix(a,vec3(.6)*(.7+.5*str),edge(ad-uHW+.34,fd)*(1.-edge(ad-uHW+.18,fd)));
     if(e>-.4){ vec3 o=g; float side=step(0.,d), ro=mix(vH.x,vH.y,side), tr=step(.5,mix(vH.z,vH.w,side)); if(uTrap>.5){ o=mix(o,uRun*(.6+.7*tf),1.-edge(e-3.2,fd)); o=mix(o,uGrav*(.45+.95*tf),edge(e-6.,.3+fd)*(1.-edge(e-ro+2.2,.4+fd))); } else { vec3 r2=uRun*(.6+.7*tf); if(uStr>.5){ float ph=fract(e/9.); r2=mix(r2,uS1,step(4.,e)*step(.12,ph)*step(ph,.42)); r2=mix(r2,uS2,step(4.,e)*step(.55,ph)*step(ph,.85)); } o=mix(r2,o,edge(e-ro+5.,fd)); }
       o=mix(g,o,tr); float w=edge(e-.2,.1+fd); a=mix(a,o,w); gloss*=1.-w; } }

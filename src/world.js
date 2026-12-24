@@ -11,7 +11,7 @@ import { buildProps, shadeAt } from './gfx/props.js';
 import { RoadMap } from './gfx/roadmap.js';
 import { BikeView, NEAR, geometry } from './gfx/bikeview.js';
 import { SHAPES } from './gfx/bikemesh.js';
-import { Particles, Skids, Guide, Rain, Drops, Contacts, Flags, PitBoard } from './gfx/fx.js';
+import { Particles, Skids, Guide, Rain, Motes, Drops, Contacts, Flags, PitBoard } from './gfx/fx.js';
 import { TEAMS } from './gfx/teams.js';
 import { Meter } from './meter.js';
 import { store, save, fmt } from './store.js';
@@ -144,6 +144,7 @@ export class World {
     this.guide.mesh.visible = false;
     this.map = new RoadMap(tr);
     this.rain = new Rain();
+    this.motes = new Motes();
     this.drops = new Drops();
     this.contacts = new Contacts();
     this.flags = new Flags();
@@ -157,6 +158,7 @@ export class World {
       this.map.g,
       this.fx.mesh,
       this.rain.mesh,
+      this.motes.mesh,
       this.drops.mesh,
     );
     this.scene.add(g);
@@ -347,17 +349,18 @@ export class World {
     }
     this.drops.mesh.visible = hide && this.rainAmt > 0.05;
     this.drops.asp.value = this.cam.aspect;
-    if (this.rainAmt > 0.02) {
+    this.motes.mesh.visible = this.rainAmt < 0.05 && (mode === 'ride' || mode === 'orbit');
+    if (dt > 0) {
+      // what hangs or falls in the air stays where it is while the camera moves through it
       const c = this.cam.position,
         l = this.lc || (this.lc = c.clone());
-      let vx = (c.x - l.x) / dt,
-        vz = (c.z - l.z) / dt;
-      if (vx * vx + vz * vz > 2e4) vx = vz = 0;
+      let dx = c.x - l.x,
+        dz = c.z - l.z;
+      if (hypot(dx, dz) > 140 * dt) dx = dz = 0;
       l.copy(c);
-      this.rvx = lerp(this.rvx || 0, vx, 0.15);
-      this.rvz = lerp(this.rvz || 0, vz, 0.15);
-      this.rain.o.x += vx * dt * 0;
-      this.rain.update(dt, this.rvx, this.rvz);
+      this.rvx = lerp(this.rvx || 0, dx / dt, 0.15);
+      this.rvz = lerp(this.rvz || 0, dz / dt, 0.15);
+      (this.rainAmt > 0.02 ? this.rain : this.motes).update(dt, this.rvx, this.rvz, dx, dz);
     }
     U.uSpeed.value = lerp(U.uSpeed.value, mode === 'ride' ? me.vx : me.vx * 0.5, 0.2);
     {
@@ -703,8 +706,8 @@ export class World {
       s = sin(m.yaw),
       lk = b.lookYaw || 0;
     if (mode < 2) {
-      const D = (mode ? 5.6 : 3.75) + (m.ax - m.nudge) * 0.28 + w * 0.35,
-        H = mode ? 2.05 : 1.48;
+      const D = (mode ? 5.6 : 3.75) + (m.ax - m.nudge) * 0.36 + w * 0.3,
+        H = (mode ? 2.05 : 1.48) - w * w * (mode ? 0.3 : 0.17) * max(0, 1 - abs(b.phi) * 2.5); // nearer the road on a fast straight, where it rushes by
       m.lat = lerp(m.lat || 0, b.crashed ? 0 : sin(b.phi) * 0.38, k(6));
       const x = b.x - c * D - s * m.lat,
         z = b.z - s * D + c * m.lat;
@@ -719,7 +722,7 @@ export class World {
       C.lookAt(b.x + cos(ya) * L + jx, m.y + m.sl * L + (mode ? 0.75 : 0.82) - m.nod * 0.17, b.z + sin(ya) * L);
       m.roll = lerp(m.roll, b.crashed ? 0 : b.phi * (mode ? 0.16 : 0.24) * [0, 1, 1.9][store.set.tilt] - slip * 0.5, k(6));
       C.rotateZ(-m.roll);
-      m.fov = lerp(m.fov, 56 + 17 * w + (b.thr > 0.9 ? 1.5 : 0), k(3));
+      m.fov = lerp(m.fov, 55 + 20 * w ** 1.15 + (b.thr > 0.9 ? 1.5 : 0), k(3));
       if (race.intro && race.phase === 'grid' && race.count < race.intro + 1.3) {
         // a sweep from the front wheel round to the riding view while the grid settles
         const u = clamp(race.count / (race.intro + 1.3), 0, 1),
@@ -768,7 +771,7 @@ export class World {
       );
       m.roll = lerp(m.roll, b.phi * (h ? [0.18, 0.6, 0.85] : [0.4, 0.78, 1])[store.set.tilt] + heave * 0.35, k(16));
       C.rotateZ(-m.roll);
-      m.fov = lerp(m.fov, (h ? 70 : 62) + 12 * w, k(3));
+      m.fov = lerp(m.fov, (h ? 69 : 61) + 15 * w ** 1.15, k(3));
     }
     if (abs(C.fov - m.fov) > 0.05) {
       C.fov = m.fov;

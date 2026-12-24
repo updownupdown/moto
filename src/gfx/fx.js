@@ -389,11 +389,54 @@ export class Rain {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 130;
   }
-  update(dt, vx, vz) {
+  update(dt, vx, vz, dx, dz) {
     this.v.set(1.2 - vx, -10.5, 0.6 - vz);
-    this.o.x -= 1.2 * dt;
+    this.o.x += dx - 1.2 * dt;
     this.o.y += 10.5 * dt;
-    this.o.z -= 0.6 * dt;
+    this.o.z += dz - 0.6 * dt;
+  }
+}
+
+// Dust and pollen in the low light. It hangs in the air when you stand still and streaks past when you ride: the wind made visible.
+export class Motes {
+  constructor(n = 110) {
+    const p = new Float32Array(n * 12),
+      q = new Float32Array(n * 8),
+      ix = [];
+    for (let i = 0; i < n; i++) {
+      const a = [Math.random(), Math.random(), Math.random()];
+      for (let k = 0; k < 4; k++) {
+        p.set(a, (i * 4 + k) * 3);
+        q.set([k & 1 ? 1 : -1, k >> 1], (i * 4 + k) * 2);
+      }
+      ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2);
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(p, 3));
+    g.setAttribute('aQ', new T.BufferAttribute(q, 2));
+    g.setIndex(ix);
+    this.v = new T.Vector3();
+    this.o = new T.Vector3();
+    this.mesh = new T.Mesh(
+      g,
+      new T.ShaderMaterial({
+        uniforms: { ...U, uV: { value: this.v }, uO: { value: this.o } },
+        transparent: true,
+        depthWrite: false,
+        side: T.DoubleSide,
+        vertexShader: `attribute vec2 aQ; uniform vec3 uV,uO,uSun; uniform float uNight; varying float vA,vX; void main(){ vec3 B=vec3(26.,7.,26.), rel=mod(position*B-uO,B)-vec3(13.,2.2,13.); float D=length(rel), v=length(uV), l=.03+v*.011; vec3 d=v>.5?uV/v:vec3(0.,1.,0.); vec3 s=normalize(cross(d,rel+vec3(.001))); float w=.005+D*.0015;
+      vec3 e=rel+cameraPosition-d*(aQ.y-.5)*l+s*aQ.x*w; vX=aQ.x; float sun=max(dot(rel/D,uSun),0.); vA=smoothstep(1.2,3.,D)*(1.-smoothstep(9.,12.5,D))*(.34+.6*sun*sun*(1.-uNight))*(.35+.65*smoothstep(15.,75.,v)); gl_Position=projectionMatrix*viewMatrix*vec4(e,1.); }`,
+        fragmentShader: `precision highp float; ${LIGHT} varying float vA,vX; void main(){ gl_FragColor=vec4(mix(uFogSun,uSunCol*.5,.3)*(1.-.6*uNight)*1.25,vA*(1.-vX*vX)); ${OUT} }`,
+      }),
+    );
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 129;
+  }
+  update(dt, vx, vz, dx, dz) {
+    this.v.set(-vx, 0, -vz);
+    this.o.x += dx + 0.35 * dt;
+    this.o.y += 0.12 * dt;
+    this.o.z += dz - 0.2 * dt;
   }
 }
 
