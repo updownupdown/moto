@@ -8,6 +8,9 @@ export class Pilot {
     this.pace = pace;
     this.offset = 0;
     this.offT = 0;
+    this.haste = 0; // in the middle of a move
+    this.floor = 0; // the speed it takes, and the share of the grip it may use
+    this.most = 1;
     this.vt = 0;
     this.limit = 1e9;
     this.d0 = NaN; // last frame's offset, unknown at first
@@ -28,8 +31,9 @@ export class Pilot {
       t = b.t,
       v = b.vx,
       o = this.out;
-    this.offT += clamp(this.offset - this.offT, -2.6 * dt, 2.6 * dt);
-    o.lean = b.lineLean(this.offT);
+    const go = this.haste ? 5 : 2.6; // metres a second across the road
+    this.offT += clamp(this.offset - this.offT, -go * dt, go * dt);
+    o.lean = b.lineLean(this.offT, 1, this.haste ? 1.9 : 1.35);
     // nobody drops a wheel on the grass on purpose: look most of a second ahead, and bend the path back before the edge
     if (!this.lost && this.edge && v > 12) {
       const T = 0.7,
@@ -42,6 +46,7 @@ export class Pilot {
     const s = b.p.s + v * 0.1 + 1;
     let vt = this.look(s);
     vt *= 1 - clamp((abs(err) - 1.2) * 0.03, 0, 0.15);
+    if (this.floor > vt) vt = min(this.floor, max(vt, this.pacing ? this.pacing.at(s, this.most) : vt)); // out-braking somebody
     vt = min(vt, this.limit);
     // after running wide: slow right down on the grass or gravel, then rejoin gently instead of charging across the road
     const lat = (b.p.d - (this.d0 === this.d0 ? this.d0 : b.p.d)) / max(dt, 0.001);

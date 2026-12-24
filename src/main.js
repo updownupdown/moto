@@ -86,6 +86,8 @@ function events() {
         buzz(60);
       }
     } else if (t === 'dirty') G.race.stretch || hud.say('', 'Off track, this lap won’t count', 1.8);
+    else if (t === 'dived')
+      teach('door', 3, 'Inside pass', 'Cover the inside before the corner, or let them run wide and cut back', 3);
     else if (t === 'touch') {
       snd.hit('bike', d.k * 0.8, d.x);
       buzz(25);

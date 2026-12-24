@@ -26,6 +26,15 @@ const PUSH = { rookie: 0.05, club: 0.042, pro: 0.02, elite: 0 }, // how much the
 const GUM = { same: [1, 0.28], slick: [1, 0.3], rain: [0.94, 0.17] };
 // after rain the racing line dries before the rest of the road: 0 is no difference, 1 is bone dry
 export const dryLine = (wet, rain) => clamp(1 - rain * 3.4, 0, 1) * clamp((1 - wet) * 1.9, 0, 0.88);
+// How rivals race, by level: how often they try a move into a corner, shut the door, or crack with somebody on their back wheel, and
+// how much they find for a while after losing a place
+const NERVE = {
+  rookie: { move: 0.3, cover: 0.12, crack: 0.12, fight: 0.012 },
+  club: { move: 0.6, cover: 0.3, crack: 0.11, fight: 0.022 },
+  pro: { move: 0.75, cover: 0.45, crack: 0.085, fight: 0.024 },
+  elite: { move: 0.85, cover: 0.55, crack: 0.06, fight: 0.02 },
+};
+const astray = (t, b) => b.p.d - t.lerp(t.off, b.p.s); // metres off the racing line
 const EDGE = 1; // how far inside the white line rivals aim to keep their wheels, in metres
 export class Race {
   constructor(
@@ -86,7 +95,7 @@ export class Race {
     }
     const skill = paceOf(level);
     this.guess = store.skill[level] == null; // nothing known about the player here, so settle quicker
-    this.skill = skill;
+    this.skill = skill * (level === 'club' || level === 'pro' ? 0.994 : 1); // they race harder than they lap
     {
       const n = track.n,
         c = (this.refCum = new Float32Array(n + 1));
@@ -125,6 +134,7 @@ export class Race {
         // everything a rider will ever carry is declared here, so all twelve keep one shape and the engine can run them fast
         talent: 1,
         pilot: null,
+        prey: null, // who a move is aimed at
         base: 0,
         react: 0,
         tyre: 'medium',
@@ -136,8 +146,15 @@ export class Race {
         cool: 1,
         fall: 0,
         err: 0,
-        dive: 0,
-        plan: 0,
+        dive: 0, // seconds left of a move on the brakes
+        plan: 0, // seconds until the next corner is thought about
+        fight: 0, // seconds left of wanting a place back
+        press: 0, // how long somebody has been right behind: 0 calm, 1 rattled
+        cover: 0, // seconds left on the inside line, to shut the door
+        rest: 0, // seconds before the next move
+        run: 0, // seconds of drifting wide after a move that carried too much speed
+        out: 0, // and on which side
+        slip: 0, // seconds of too much gas on the way out
         off: 0,
         pen: 0,
         gum: 'same', // tyres for changing weather
@@ -351,6 +368,19 @@ export class Race {
     }
     this.order.sort((a, c) => (a.done && c.done ? a.time - c.time : a.done ? -1 : c.done ? 1 : c.prog - a.prog));
     this.order.forEach((r, i) => {
+      // lost a place on the road, and not by falling: it hurts for a lap's worth of corners
+      if (
+        i + 1 > r.pos &&
+        !r.me &&
+        !r.done &&
+        this.t > 9 &&
+        !r.b.crashed &&
+        !r.safe &&
+        r.err <= 0 &&
+        i &&
+        this.order[i - 1].prog - r.prog < 12
+      )
+        r.fight = (9 + 9 * random()) * r.way.heart;
       r.pos = i + 1;
     });
     {
@@ -571,7 +601,7 @@ export class Race {
         clamp(
           this.skill *
             (r.talent + r.way.rain * this.wet + r.way.late * (run - 0.4)) *
-            (1 + lead + 0.013 * sin(this.t / (9 + r.id) + r.id * 2.1)),
+            (1 + lead + (r.fight > 0 ? NERVE[this.level].fight : 0) + 0.013 * sin(this.t / (9 + r.id) + r.id * 2.1)),
           0.45,
           1.03,
         ),
@@ -595,13 +625,29 @@ export class Race {
     } else if (q.brk > 0.5 && q.vx > 30) {
       if (!r.zone) {
         r.zone = 1;
-        const wild = (0.5 + this.wet + abs(near2(this, r)) * 0.8) * r.way.slips,
+        const wild = (0.5 + this.wet + near2(this, r) * 0.8) * r.way.slips,
+          crack = NERVE[this.level].crack * r.press * r.way.slips ** 0.6, // nobody rides their best with a wheel in the mirror for long
           u = random();
         if (this.t > 12 && u < 0.0012 * wild) {
           r.fall = 0.9 + random() * 0.8;
-        } else if (this.t > 12 && u < 0.016 * wild) r.err = 2.2;
+        } else if (this.t > 12 && u < 0.012 * wild + crack) {
+          if (random() < 0.62) r.err = 2.2;
+          else r.slip = 9; // this time it is the exit
+          r.press *= 0.3;
+        }
       }
     } else if (q.brk < 0.1 && q.vx > 45) r.zone = 0;
+    r.press = clamp(r.press + (near2(this, r) ? dt / 9 : -dt / 9), 0, 1);
+    r.fight = max(0, r.fight - dt);
+    // too much gas too soon: the rear steps out, and the drive is gone for a moment
+    if (r.slip > 0) {
+      r.slip -= dt;
+      if (r.slip > 1 && q.thr > 0.25 && abs(q.phi) > 0.45 && q.vx > 16 && q.brk < 0.05) {
+        r.slip = 1;
+        if (!q.crashed) q.vy += sign(q.phi) * 0.07 * q.vx * (q.a.slide ?? 1);
+      }
+      if (r.slip <= 1) p.pace *= 0.94;
+    }
     if (r.fall > 0) {
       r.fall -= dt;
       if (r.fall <= 0 && abs(q.phi) > 0.5) {
@@ -609,6 +655,8 @@ export class Race {
         if (!me.done && abs(me.prog - r.prog) < 700) this.emit('down', r);
       } else if (r.fall <= 0) r.fall = r.fall > -0.05 && q.vx > 20 ? 0.3 : 0;
     }
+    p.haste = r.dive > 0 ? 1 : 0;
+    p.floor = 0;
     r.hold -= dt;
     const ln = t.lerp(t.off, q.p.s + 8);
     let near = null,
@@ -621,6 +669,7 @@ export class Race {
         const la = q.p.d - o.b.p.d;
         if (abs(ds) < 2.9 && abs(la) < (o.me ? 1.75 : 1.35) && this.t > (o.me ? 2 : 4)) {
           p.offset += (sign(la) || 1) * dt * (o.me ? 5 : 2.2);
+          if (o.me && ds > 0.6 && abs(la) < 1.1) p.limit = min(p.limit, o.b.vx - 1.5);
           r.hold = max(r.hold, 0.4);
         }
         if (ds > 0.2 && ds < 6 + q.vx * 0.55 && ds < nd && abs(o.b.p.d - q.p.d) < 3) {
@@ -635,7 +684,7 @@ export class Race {
     if (near) {
       const o = near.b,
         cl = q.vx - o.vx,
-        lat = abs(o.p.d - q.p.d);
+        lat = r.dive > 0 && near === r.prey ? abs(astray(t, o) - astray(t, q)) : abs(o.p.d - q.p.d);
       if (r.hold <= 0 && (cl > 0.4 || nd < 9) && nd < 5 + max(3, cl) * 2.2) {
         const k = t.lerp(t.kl, q.p.s + 30 + q.vx * 0.5),
           lim = t.hw - 0.9,
@@ -646,8 +695,9 @@ export class Race {
         p.offset = (ca < cc ? a : c) - ln;
         r.hold = 1.5 + random();
       }
-      const room = near.me ? 4.6 : 3.4;
-      if (lat < (near.me ? 1.3 : 0.95) && nd < room + 1.6 + max(0, cl) * (near.me ? 1.35 : 1.1))
+      const bold = r.dive > 0 && near === r.prey, // on the way past there is less air between the two
+        room = bold ? (near.me ? 3.3 : 2.7) : near.me ? 4.6 : 3.4;
+      if (lat < (bold ? (near.me ? 1.2 : 0.95) : near.me ? 1.3 : 0.95) && nd < room + 1.6 + max(0, cl) * (near.me ? 1.35 : 1.1))
         p.limit = o.vx + (nd - room) * 1.1;
     } else if (r.hold <= 0 && this.t > 7) {
       p.offset += (r.base - p.offset) * min(1, dt * 0.7);
@@ -661,7 +711,30 @@ export class Race {
         str = abs(t.lerp(t.kl, s + 10)) < 0.0016 && abs(t.lerp(t.kl, s + v * 0.8)) < 0.0016,
         how = r.way.how;
       r.dive = max(0, r.dive - dt);
-      if (r.dive > 0) p.pace *= 1.045;
+      r.cover = max(0, r.cover - dt);
+      r.rest = max(0, r.rest - dt);
+      r.run = max(0, r.run - dt);
+      const nerve = NERVE[this.level],
+        ahead = near && nd < 24 ? near : null;
+      if (r.dive > 0) {
+        const o = r.prey,
+          gap = o ? o.prog - r.prog : 0;
+        // brakes later the more there is to make up, as far as the tyres allow
+        if (o) p.floor = o.b.vx + clamp(1.5 + 0.7 * gap, 1.5, 6.5);
+        p.most = r.fast * this.fade(r) * 1.01;
+        if (o && !o.b.crashed && gap > -1) p.offset += (astray(t, o.b) + r.out * (o.me ? 2.3 : 2) - p.offset) * min(1, dt * 8);
+        if (o && (r.prog - o.prog > 3.4 || o.b.crashed)) {
+          // through, but with more speed than the corner takes: it drifts wide on the way out, and the door stands open again
+          r.dive = 0;
+          if (o.me && !o.b.crashed) this.emit('dived', r);
+          r.run = 1.1 + random() * 0.6;
+          r.out = -r.out;
+        }
+      } else if (r.run > 0) {
+        p.offset += (r.out * 2.6 - p.offset) * min(1, dt * 1.3);
+        r.hold = max(r.hold, 0.3);
+      } else if (r.cover > 0)
+        p.pace *= 0.985; // the tight line costs speed on the way out
       else if (str && v > 45 && !soon) {
         let ah = null,
           ad = 34;
@@ -673,17 +746,29 @@ export class Race {
               ah = o;
             }
           }
-        if (ah && r.hold <= 0 && ad > 8) p.offset += (ah.b.p.d - ln - p.offset) * min(1, dt * 1.6);
-      } else if (soon && str && v > 40 && !r.plan) {
+        const eager = ah && ad < 20 && t.lerp(this.refLap, s + v * 2.5) * r.fast < v * 0.9 && (how === 'dive' || r.fight > 0);
+        if (eager && r.hold <= 0) {
+          // out of the tow and towards the inside, before the brakes
+          const side = sign(t.lerp(t.kl, s + v * 3)) || 1;
+          if (ah.b.p.d * side < t.hw - 2.5) p.offset += (astray(t, ah.b) + side * 1.7 - p.offset) * min(1, dt * 2.5);
+        } else if (ah && r.hold <= 0 && ad > 8) p.offset += (ah.b.p.d - ln - p.offset) * min(1, dt * 1.6);
+      } else if (soon && abs(q.phi) < 0.45 && v > 28 && !r.plan) {
         r.plan = 1.6;
-        const side = sign(k) || 1;
-        if (how === 'dive' && near && nd < 15 && near.b.p.d * side < t.hw - 2.4) {
-          r.dive = 1.5;
-          p.offset = near.b.p.d + side * 1.75 - ln;
-          r.hold = 1.5;
-        } else if (how === 'guard' && this.level !== 'rookie' && near2(this, r) && !near) {
-          p.offset = side * t.hw * 0.34 - ln * 0.5;
-          r.hold = 1.3;
+        const side = sign(k) || 1,
+          will = nerve.move * (how === 'dive' ? 1.5 : how === 'guard' ? 0.6 : 0.9) * (r.fight > 0 ? 1.5 : 1);
+        // a move up the inside, as long as there is room for a bike there: whoever covers that side is safe from it
+        if (ahead && nd < 12 && !r.rest && abs(k) > 0.004 && ahead.b.p.d * side < t.hw - 2.5 && random() < will) {
+          r.dive = 3.2;
+          r.rest = 9;
+          r.prey = ahead;
+          r.out = side;
+          p.offset = astray(t, ahead.b) + side * 2;
+          p.haste = 1;
+          r.hold = 3.2;
+        } else if (!near && near2(this, r) && random() < nerve.cover * (how === 'guard' ? 2.2 : 0.8)) {
+          r.cover = 1.4;
+          p.offset = side * t.hw * 0.38 - ln * 0.6;
+          r.hold = 1.4;
         }
       }
       r.plan = max(0, r.plan - dt);
@@ -731,18 +816,21 @@ export class Race {
           sg = sign(l) || 1,
           rel = abs(a.vx - b.vx),
           push = min(pen, 0.12) * 0.5;
-        const ma = A.me ? 0.35 : 0.65;
+        // whoever comes from behind has to live with it: the bike in front is hardly moved
+        const mine = A.me ? -f : B.me ? f : 0, // how far in front of the other one the player is
+          spare = mine > 0.7 ? 0.25 : 1;
+        const ma = A.me ? 0.35 * spare : B.me ? 1 - 0.35 * spare : 0.65;
         a.x += s * sg * push * 2 * ma;
         a.z -= c * sg * push * 2 * ma;
         b.x -= s * sg * push * 2 * (1 - ma);
         b.z += c * sg * push * 2 * (1 - ma);
         const imp = min(1.2, 0.35 + pen * 2);
-        a.vy -= sg * imp * 0.35 * (A.me ? 0.6 : 1);
-        b.vy += sg * imp * 0.35 * (B.me ? 0.6 : 1);
+        a.vy -= sg * imp * 0.35 * (A.me ? 0.6 * spare : 1);
+        b.vy += sg * imp * 0.35 * (B.me ? 0.6 * spare : 1);
         // a shoulder in the ribs stands one bike up and tips the other
         if (abs(f) < 1.3) {
-          a.dphi -= sg * imp * dt * 14;
-          b.dphi += sg * imp * dt * 14;
+          a.dphi -= sg * imp * dt * 14 * (A.me ? spare : 1);
+          b.dphi += sg * imp * dt * 14 * (B.me ? spare : 1);
         }
         if (abs(f) > 1.1 && rel > 1.5) {
           const F = f > 0 ? [A, B] : [B, A],
@@ -780,7 +868,7 @@ export class Race {
 }
 // Rival pace that would match a lap ridden at this share of the reference speed. Measured: lap time follows pace almost exactly, and
 // falls a little behind near the limit. Rivals then ease off a touch on the lower levels, so that a rider having a normal day can win.
-const EASE = { rookie: 0.95, club: 0.972, pro: 0.972, elite: 1 };
+const EASE = { rookie: 0.95, club: 0.966, pro: 0.966, elite: 1 };
 const match = (level, x) => clamp((x - max(0, x - 0.7) * 0.055) * EASE[level], 0.45, 1.02);
 export const paceFor = (race, lap) => match(race.level, race.refTime / lap);
 // the pace to expect of the player: what the last laps showed, or, on a level not raced yet, a little above the level below
