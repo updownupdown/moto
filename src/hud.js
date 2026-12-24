@@ -18,11 +18,15 @@ export const ICON = {
 };
 // how warm one shoulder of a tyre is, against the least it needs
 const shade = (T, lo) => (T < lo - 22 ? 'cold' : T < lo - 9 ? 'cool' : T > 134 ? 'hot' : 'ok');
+// move an element, but only when it has somewhere to go: every write makes the browser work out styles again and paint
+const move = (e, v) => {
+  if (e._m !== v) e.style.transform = e._m = v;
+};
 export class Hud {
   constructor(el, on) {
     this.el = el;
     el.innerHTML = `<div class="edge"></div><div class="tl"><div class="pos num"></div><div class="lapbox"><div class="k">Lap</div><div class="v num lapn"></div></div><div class="gapbox"><div class="k gk"></div><div class="v num gv"></div></div><div class="gapbox b2"><div class="k gk2"></div><div class="v num gv2"></div></div></div>
-<div class="tc"><div class="lt num"></div><div class="dl num"></div></div><canvas id="map" width="208" height="168"></canvas>
+<div class="tc"><div class="lt num"></div><div class="dl num"></div><div class="aim"><u></u><b class="num"></b><u></u><i><s></s></i></div></div><canvas id="map" width="208" height="168"></canvas>
 <svg class="lean" width="150" height="26" viewBox="0 0 150 26"><path d="M8 5Q75 34 142 5" fill="none" stroke="rgba(243,241,236,.28)" stroke-width="2.5" stroke-linecap="round"/><path class="ask" d="M0 -8V8" stroke="#f3f1ec" stroke-width="2.5" stroke-linecap="round"/><circle r="5" fill="#f3f1ec"/></svg>
 <div class="bc"><div class="rev"><i></i></div><div class="gr num"></div><div class="sp num"></div><div class="un"></div><div class="ped"><i class="k"><b></b><s></s><var></var></i><i class="g"><b></b><em></em><s></s><var></var></i></div><div class="tow">Slipstream</div><div class="tyres"><i><b></b></i><i><b></b></i></div></div>
 <div class="pad st"><div class="ga"><i></i><b></b><u></u></div><div class="kn"></div></div><div class="pad gb"><div class="ga"><i></i><b></b><u></u><em></em><var></var><var class="g"></var></div><div class="kn"></div></div>
@@ -81,11 +85,24 @@ export class Hud {
       st: q('.pad.st'),
       gb: q('.pad.gb'),
       map: q('#map'),
+      aim: q('.aim'),
+      aimN: q('.aim b'),
+      aimS: q('.aim s'),
+      bkE: [q('.ped .k var'), q('.pad.gb .ga var:not(.g)')],
+      gkE: [q('.ped .g var'), q('.pad.gb .ga var.g')],
     });
     this.t = {};
     this.dlT = 0;
     this.noteT = 0;
     this.last = 0;
+  }
+  // where the tyre runs out: a mark in the pedal gauge and one beside the thumb
+  limit([ped, pad], v, dir, ty) {
+    move(ped, `translateY(${(-v * 48).toFixed(1)}px)`);
+    move(pad, `translateY(${(dir * v * ty).toFixed(1)}px)`);
+  }
+  gapLine(h) {
+    if (this.dl._h !== h || !this.dl.firstChild) this.dl.innerHTML = this.dl._h = h;
   }
   txt(k, v) {
     if (this.t[k] !== v) {
@@ -162,7 +179,7 @@ export class Hud {
         this.t.bw = w;
         this.el.dataset.brake = w;
       }
-      if (on) this.el.style.setProperty('--bk', this.bk.toFixed(3));
+      if (on) this.limit(this.bkE, this.bk, 1, input.travel.y);
     }
     // and the most gas the rear can use: little while leaned over, more as the bike stands up
     {
@@ -173,16 +190,17 @@ export class Hud {
         this.t.gw = w;
         this.el.dataset.gas = w;
       }
-      if (on) this.el.style.setProperty('--gk', this.gk0.toFixed(3));
+      if (on) this.limit(this.gkE, this.gk0, -1, input.travel.y);
     }
     for (let i = 0; i < 2; i++) {
       s[i] += (give[i] - s[i]) * k;
       const e = this.pedE[i * 2],
         m = this.pedE[i * 2 + 1],
         held = ask[i] - s[i] > 0.14 && !down ? 1 : s[i] - ask[i] > 0.14 && race.helping && !i ? 1 : 0;
-      e.style.transform = `scaleY(${Math.max(0, Math.min(1, s[i])).toFixed(3)})`;
-      m.style.transform = `translateY(${(-ask[i] * 44).toFixed(1)}px)`;
-      m.style.opacity = ask[i] > 0.02 ? 1 : 0;
+      move(e, `scaleY(${Math.max(0, Math.min(1, s[i])).toFixed(2)})`);
+      move(m, `translateY(${(-ask[i] * 44).toFixed(1)}px)`);
+      const seen = ask[i] > 0.02 ? 1 : 0;
+      if (this.t['as' + i] !== seen) m.style.opacity = this.t['as' + i] = seen;
       if (this.t['hd' + i] !== held) {
         this.t['hd' + i] = held;
         e.parentNode.classList.toggle('held', !!held);
@@ -193,8 +211,8 @@ export class Hud {
       const [f, m] = this.gb.firstChild.children,
         g = ask[1] > 0 ? ask[1] : -ask[0],
         d = ask[1] > 0 ? s[1] : -s[0];
-      f.style.transform = `scaleY(${(-g).toFixed(3)})`;
-      m.style.transform = `scaleY(${(-d).toFixed(3)})`;
+      move(f, `scaleY(${(-g).toFixed(2)})`);
+      move(m, `scaleY(${(-d).toFixed(2)})`);
       const c = g < 0 ? 'k' : 'g';
       if (this.t.gc !== c) {
         this.t.gc = c;
@@ -205,21 +223,36 @@ export class Hud {
       want = Math.max(-1, Math.min(1, b.phiT / lm));
     if (input.L || store.set.lean) {
       const [f, m] = this.st.firstChild.children;
-      f.style.transform = `scaleX(${(o.steer || 0).toFixed(3)})`;
-      m.style.transform = `translateX(calc(var(--tx) * ${Math.max(-1, Math.min(1, b.phi / Math.max(0.3, b.most || lm))).toFixed(3)}))`;
+      move(f, `scaleX(${(o.steer || 0).toFixed(2)})`);
+      move(m, `translateX(${(input.travel.x * Math.max(-1, Math.min(1, b.phi / Math.max(0.3, b.most || lm)))).toFixed(1)}px)`);
     }
     const u = (75 + want * 67 - 8) / 134,
       y = 5 * (1 - u) ** 2 + 34 * 2 * u * (1 - u) + 5 * u * u;
-    this.leanQ.setAttribute(
-      'transform',
-      `translate(${(75 + want * 67).toFixed(1)} ${y.toFixed(1)}) rotate(${(-want * 21).toFixed(1)})`,
-    );
+    move(this.leanQ, `translate(${(75 + want * 67).toFixed(1)}px,${y.toFixed(1)}px) rotate(${(-want * 21).toFixed(1)}deg)`);
     const nudge = !down && go && (b.nudge || 0) > 0.12;
     if (nudge !== this.t.ng) {
       this.t.ng = nudge;
       this.leanQ.setAttribute('stroke', nudge ? '#6db8ff' : '#f3f1ec');
       this.st.classList.toggle('held', nudge);
     }
+  }
+  // The speed guide. The number is the speed for the next corner. The bar shrinks towards the middle as the place to brake comes near, and grows
+  // out again in red with every bit of speed you carry past it
+  advise(race, b, mph) {
+    const a = race.advice,
+      st =
+        !race.tell || race.auto || race.phase !== 'go' || b.crashed || b.vx < 6
+          ? ''
+          : a.need
+            ? 'stop'
+            : a.time < 0.8
+              ? 'soon'
+              : 'go';
+    if (st !== this.t.aim) this.aim.dataset.s = this.t.aim = st;
+    if (!st) return;
+    move(this.aimS, `scaleX(${(st === 'stop' ? Math.min(1, 0.25 + a.need * 0.75) : Math.min(1, a.time / 2)).toFixed(2)})`);
+    // rounded to fives: a corner is not taken to the kilometre, and a number that flickers can't be read
+    this.txt('aimN', a.aim ? String(Math.round((a.aim * (mph ? 2.23694 : 3.6)) / 5) * 5) : '');
   }
   mark(tip) {
     this.tip = tip ? this.race.track.at(tip.s, 0, {}) : null;
@@ -248,6 +281,7 @@ export class Hud {
     if (n) this.backB.lastChild.textContent = `${n} left`;
   }
   delta(d, pre = '') {
+    this.dl._h = '';
     this.dl.innerHTML = `<span class="soft">${pre}</span> ${d == null ? '' : `<span class="${d <= 0 ? 'good' : 'bad'}">${gap(d)}</span>`}`;
     this.dlT = 3.2;
   }
@@ -283,11 +317,17 @@ export class Hud {
     }
   }
   update(dt, race, input) {
+    // Thirty times a second is all a gauge needs, and on a phone each change costs a layout and a paint of its own
+    this.fn = (this.fn || 0) + 1;
+    this.due = (this.due || 0) + dt;
+    if (dt && this.due < 0.031) return;
+    dt = this.due;
+    this.due = 0;
     const m = race.me,
       b = m.b,
       mph = store.set.units === 'mph';
     const rpm = (b.rpm * 18000) / race.spec.redline;
-    this.revI.style.transform = `scaleX(${Math.max(0.02, Math.min(1, (rpm - 3000) / 15000)).toFixed(3)})`;
+    move(this.revI, `scaleX(${Math.max(0.02, Math.min(1, (rpm - 3000) / 15000)).toFixed(2)})`);
     const hi = rpm > 16900;
     if (hi !== this.t.hi) {
       this.t.hi = hi;
@@ -296,9 +336,9 @@ export class Hud {
     const a = Math.max(-1, Math.min(1, b.phi / 1.12)),
       x = 75 + a * 67,
       u = (x - 8) / 134;
-    this.leanD.setAttribute('cx', x.toFixed(1));
-    this.leanD.setAttribute('cy', (5 * (1 - u) ** 2 + 34 * 2 * u * (1 - u) + 5 * u * u).toFixed(1));
+    move(this.leanD, `translate(${x.toFixed(1)}px,${(5 * (1 - u) ** 2 + 34 * 2 * u * (1 - u) + 5 * u * u).toFixed(1)}px)`);
     this.controls(dt, race, input, b);
+    this.advise(race, b, mph);
     const lc = b.usedF > 0.85 || b.usedR > 0.9 ? '#f4b740' : '#f3f1ec';
     if (lc !== this.t.lc) {
       this.t.lc = lc;
@@ -315,8 +355,8 @@ export class Hud {
         el.classList.toggle('on', on);
       }
       if (on) {
-        el.style.transform = `translate(${p.x0}px,${p.y0}px)`;
-        el.lastChild.style.transform = `translate(${kx}px,${ky}px)`;
+        move(el, `translate(${p.x0}px,${p.y0}px)`);
+        move(el.lastChild, `translate(${kx.toFixed(1)}px,${ky.toFixed(1)}px)`);
       }
     };
     const tr = input.travel,
@@ -356,7 +396,6 @@ export class Hud {
       }
     }
     this.last += dt;
-    this.fn = (this.fn || 0) + 1;
     const now = performance.now() / 1000;
     this.ft = now - (this.f0 ??= now);
     if (this.ft > 0.5) {
@@ -477,12 +516,13 @@ export class Hud {
     } else if (st) {
       const G = st.done ? null : st.gap(),
         b = store.dares[`${race.dare.id}.${race.level}`];
-      this.dl.innerHTML =
+      this.gapLine(
         G == null || Math.abs(G) > 20
           ? st.marks && !st.done
             ? `<span class="soft">Gold</span> <span class="num">${score(race.dare, st.marks[2], mph)}</span>`
             : ''
-          : `<span class="soft">Gold</span> <span class="num ${G <= 0 ? 'good' : 'bad'}">${gap(G)}</span>`;
+          : `<span class="soft">Gold</span> <span class="num ${G <= 0 ? 'good' : 'bad'}">${gap(G)}</span>`,
+      );
       this.txt('gk2', '');
       this.txt('gv2', '');
       this.txt('gk', 'Best');
@@ -491,7 +531,7 @@ export class Hud {
       const G = this.q?.ghostGap?.(race);
       if (G != null && this.dlT <= 0.01) {
         const w = Math.abs(G) < 9.95 ? gap(G) : '';
-        this.dl.innerHTML = `<span class="num ${G <= 0 ? 'good' : 'bad'}">${w}</span>`;
+        this.gapLine(`<span class="num ${G <= 0 ? 'good' : 'bad'}">${w}</span>`);
       }
       const best = store.best[race.key()];
       this.txt('gk2', '');
@@ -499,6 +539,8 @@ export class Hud {
       this.txt('gk', 'Best');
       this.txt('gv', best ? fmt(best.t, 2) : 'None yet');
     }
+    this.mapN = (this.mapN || 0) + 1;
+    if (this.mapN % 3 && race.phase !== 'grid') return; // the dots crawl: five pictures a second will do
     const g = this.map.getContext('2d'),
       p = this.mp;
     g.clearRect(0, 0, 208, 168);

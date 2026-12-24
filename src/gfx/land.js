@@ -235,6 +235,7 @@ export function buildLand(track, theme, land) {
     g.setIndex(b.ix);
     g.computeVertexNormals();
     g.computeBoundingSphere();
+    if (b.far) g.far = b.far;
     parts.push(g);
   };
   const CH = 64,
@@ -329,12 +330,20 @@ export function buildLand(track, theme, land) {
         b.k.push(0, 0);
       }
     }
-    for (let r = 0; r < a1 - a0; r++)
-      for (let j = 0; j < W - 1; j++) {
-        const p = r * W + j,
-          q = p + W;
-        b.ix.push(p, p + 1, q, p + 1, q + 1, q);
-      }
+    // Far away a row every few metres is enough. Where the lap crosses itself the bridge needs them all
+    const strip = step => {
+        const ix = [];
+        for (let r = 0; r < a1 - a0; r += step)
+          for (let j = 0; j < W - 1; j++) {
+            const p = r * W + j,
+              q = Math.min(r + step, a1 - a0) * W + j;
+            ix.push(p, p + 1, q, p + 1, q + 1, q);
+          }
+        return ix;
+      },
+      whole = low && a1 * t.ds > t.over[1] - 60 && a0 * t.ds < t.over[1] + 60;
+    b.ix = strip(1);
+    const strips = b.ix.length;
     // kerbs
     const prf = [
       [0, 0.0],
@@ -400,6 +409,27 @@ export function buildLand(track, theme, land) {
         paint(s - 1.4, s, d - 0.75, d - 0.63);
         paint(s - 1.4, s, d + 0.63, d + 0.75);
       }
+    // each simpler strip is used from where it is less than a pixel off
+    if (!whole) {
+      const P = b.p,
+        off = step => {
+          let e = 0;
+          for (let r = 0; r <= a1 - a0; r++) {
+            const lo = r - (r % step),
+              hi = Math.min(lo + step, a1 - a0),
+              f = hi > lo ? (r - lo) / (hi - lo) : 0;
+            for (let j = 4; j < W - 4; j++) {
+              let q = 0;
+              for (let k = 0; k < 3; k++)
+                q += (P[(r * W + j) * 3 + k] - P[(lo * W + j) * 3 + k] * (1 - f) - P[(hi * W + j) * 3 + k] * f) ** 2;
+              e = Math.max(e, q);
+            }
+          }
+          return Math.sqrt(e);
+        };
+      let m = 40;
+      b.far = [2, 4, 8].map(k => [(m = Math.max(m, off(k) * 1100)), strip(k).concat(b.ix.slice(strips))]);
+    }
     fin(b);
   }
   // the land beyond, as a grid that dips under the strips above

@@ -426,7 +426,7 @@ window.moto = {
       if (G.race.events.length) events();
       if (i > n - 50 && i < n - 1) world.frame(dt, G.race, G.mode, true);
     }
-    hud.last = 1;
+    hud.last = hud.due = 1;
     hud.update(dt, G.race, input);
     world.frame(dt, G.race, G.mode);
   },

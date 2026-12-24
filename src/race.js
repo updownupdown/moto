@@ -1,6 +1,7 @@
 // A session on track: riders, traffic, laps, positions, ghosts. Knows nothing about drawing.
 import { way } from './field.js';
 import { setup, tuned } from './garage.js';
+import { Advice } from './advice.js';
 import { Bike, LEVELS, STEP, TYRES, WORN } from './bike.js';
 import { CLASSES, TOP, forProfile, LAUNCH } from './classes.js';
 import { Pilot } from './pilot.js';
@@ -190,6 +191,8 @@ export class Race {
     }
     this.rec = null;
     this.line = store.set.line === 'auto' ? A.line : store.set.line === 'on' ? 2 : 0;
+    this.tell = store.set.tell === 'auto' ? A.line > 0 : store.set.tell === 'on'; // the speed guide
+    this.advice = new Advice(this);
   }
   emit(t, d) {
     this.events.push([t, d]);

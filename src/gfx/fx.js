@@ -1,6 +1,7 @@
 // Smoke, dust, sparks, rubber marks and the braking line.
 import * as T from '../../vendor/three.min.js';
 import { U, LIGHT, OUT } from './common.js';
+import { MARKS, STEP } from '../advice.js';
 export class Particles {
   constructor(n = 1100) {
     this.n = n;
@@ -31,6 +32,7 @@ export class Particles {
     );
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 110;
+    this.mesh.visible = false;
   }
   add(x, y, z, vx, vy, vz, size, grow, life, r, g, b, al) {
     const i = (this.i = (this.i + 1) % this.n);
@@ -41,8 +43,12 @@ export class Particles {
   }
   update(dt) {
     const { a, c, v } = this;
+    let lo = this.n,
+      hi = -1;
     for (let i = 0; i < this.n; i++) {
       if (c[i * 4 + 3] <= 0) continue;
+      if (i < lo) lo = i;
+      hi = i;
       const L = this['l' + i];
       L[0] -= dt;
       if (L[0] <= 0) {
@@ -66,7 +72,14 @@ export class Particles {
         c[i * 4 + 3] = (L[1] * L[0]) / v[i * 5 + 4];
       }
     }
-    this.pa.needsUpdate = this.pc.needsUpdate = true;
+    // only the stretch of the list with something alive in it is sent and drawn, which on most of a dry lap is nothing
+    if (!(this.mesh.visible = hi >= 0)) return;
+    this.geo.setDrawRange(lo, hi - lo + 1);
+    for (const q of [this.pa, this.pc]) {
+      q.clearUpdateRanges();
+      q.addUpdateRange(lo * 4, (hi - lo + 1) * 4);
+      q.needsUpdate = true;
+    }
   }
 }
 export class Contacts {
@@ -136,8 +149,17 @@ export class Contacts {
     this.quad(b.x - s * h, y, b.z + c * h, c, s, sl, 0, 0.95, 0.42, 0.42);
   }
   end() {
-    this.al.fill(0, this.k * 4);
-    this.pa.needsUpdate = this.aa.needsUpdate = true;
+    const k = Math.min(this.k, this.n * 3);
+    if (!(this.mesh.visible = k > 0)) return;
+    this.mesh.geometry.setDrawRange(0, k * 6);
+    for (const [q, w] of [
+      [this.pa, 12],
+      [this.aa, 4],
+    ]) {
+      q.clearUpdateRanges();
+      q.addUpdateRange(0, k * w);
+      q.needsUpdate = true;
+    }
   }
 }
 export class Skids {
@@ -198,19 +220,24 @@ export class Skids {
   }
 }
 export class Guide {
-  // the line to follow, coloured by how your speed compares
+  // the line to follow, in the colours of a traffic light: green while your speed is right for it, red where you'd be too fast
   constructor(track) {
     this.t = track;
-    const N = (this.N = 46);
+    const N = (this.N = MARKS);
     this.p = new Float32Array(N * 12);
     this.c = new Float32Array(N * 16);
-    const g = new T.BufferGeometry();
+    const g = new T.BufferGeometry(),
+      q = new Float32Array(N * 8);
     this.pa = new T.BufferAttribute(this.p, 3).setUsage(T.DynamicDrawUsage);
     this.ca = new T.BufferAttribute(this.c, 4).setUsage(T.DynamicDrawUsage);
     g.setAttribute('position', this.pa);
     g.setAttribute('aC', this.ca);
     const ix = [];
-    for (let i = 0; i < N; i++) ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2);
+    for (let i = 0; i < N; i++) {
+      q.set([-1, -1, 1, -1, -1, 1, 1, 1], i * 8);
+      ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2);
+    }
+    g.setAttribute('aQ', new T.BufferAttribute(q, 2));
     g.setIndex(ix);
     this.mesh = new T.Mesh(
       g,
@@ -221,51 +248,43 @@ export class Guide {
         polygonOffset: true,
         polygonOffsetFactor: -5,
         polygonOffsetUnits: -16,
-        vertexShader: `attribute vec4 aC; varying vec4 v; void main(){ v=aC; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
-        fragmentShader: `varying vec4 v; void main(){ gl_FragColor=v; }`,
+        vertexShader: `attribute vec4 aC; attribute vec2 aQ; varying vec4 v; varying vec2 q; void main(){ v=aC; q=aQ; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
+        // bright paint with a dark edge, so that it stands out on pale road, dark rubber and in haze alike
+        fragmentShader: `precision mediump float; varying vec4 v; varying vec2 q; void main(){ vec2 a=abs(q); float e=max(smoothstep(.66,.74,a.x),smoothstep(.93,.95,a.y)); gl_FragColor=vec4(mix(v.rgb,vec3(.03,.03,.04),e),v.a*mix(1.,.55,e)); }`,
       }),
     );
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 6;
   }
-  update(b, ref, mode, grip = 1) {
+  // mode: 0 no line, 1 only where to brake, 2 all of it
+  update(advice, mode) {
     this.mesh.visible = mode > 0;
     if (!mode) return;
     const t = this.t,
-      st = 4,
-      o = (this.o ||= {}),
-      s0 = Math.ceil((b.p.s + 5) / st) * st,
-      v = b.vx;
+      o = (this.o ||= {});
     for (let i = 0; i < this.N; i++) {
-      const s = s0 + i * st,
-        d = t.lerp(t.off, s),
-        w = 0.13,
-        k = i * 12;
-      for (let q = 0; q < 12; q += 3) {
-        const far = q > 5;
-        t.at(far ? s + 2.5 : s, (far ? t.lerp(t.off, s + 2.5) : d) + (q % 6 ? w : -w), o);
-        this.p[k + q] = o.x;
-        this.p[k + q + 1] = o.y + 0.02;
-        this.p[k + q + 2] = o.z;
-      }
-      const vr = t.lerp(ref, s) * grip,
-        dist = s - b.p.s,
-        can = Math.sqrt(Math.max(0, v * v - 2 * 9.6 * Math.max(0, dist - v * 0.22))),
-        x = Math.max(-1, Math.min(1, (can - vr) / 5 + 0.1));
-      let r = 0.15,
-        g = 0.75,
-        B = 0.35;
-      if (x > 0) {
-        r = 0.95;
-        g = 0.62 - 0.55 * x;
-        B = 0.05;
-      }
-      const al = (mode === 1 && x <= 0 ? 0 : 0.5) * Math.min(1, (this.N - i) / 14);
+      const s = advice.s0 + i * STEP,
+        x = advice.x[i];
       for (let q = 0; q < 4; q++) {
-        this.c[i * 16 + q * 4] = r;
-        this.c[i * 16 + q * 4 + 1] = g;
-        this.c[i * 16 + q * 4 + 2] = B;
-        this.c[i * 16 + q * 4 + 3] = al;
+        const far = q > 1 ? s + 3.2 : s,
+          k = i * 12 + q * 3;
+        t.at(far, t.lerp(t.off, far) + (q & 1 ? 0.235 : -0.235), o);
+        this.p[k] = o.x;
+        this.p[k + 1] = o.y + 0.02;
+        this.p[k + 2] = o.z;
+      }
+      // green, through amber, to red
+      const h = Math.max(0, x) * 2,
+        r = x > 0 ? 1 : 0.2,
+        g = x > 0 ? Math.max(0.12, 0.78 - 0.66 * h) : 1,
+        B = x > 0 ? 0.08 : 0.42,
+        al = (mode === 1 && x <= 0 ? 0 : 0.88) * Math.min(1, (this.N - i) / 14);
+      for (let q = 0; q < 4; q++) {
+        const k = i * 16 + q * 4;
+        this.c[k] = r;
+        this.c[k + 1] = g;
+        this.c[k + 2] = B;
+        this.c[k + 3] = al;
       }
     }
     this.pa.needsUpdate = this.ca.needsUpdate = true;

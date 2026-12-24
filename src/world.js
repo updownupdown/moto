@@ -101,8 +101,9 @@ export class World {
     const w = innerWidth,
       h = innerHeight,
       c = this.q,
-      cap = { auto: 2, high: 2.625, medium: 1.6, low: 1.15 }[store.set.gfx] || 2;
-    this.dpr = min(devicePixelRatio || 1, cap) * (store.set.gfx === 'auto' ? c.scale : 1);
+      // soft air has no fine detail to lose, so golden haze is drawn at less than half the pixels, with smoothed edges
+      cap = look.dust ? 1.25 : { auto: 2, high: 2.625, medium: 1.6, low: 1.15 }[store.set.gfx] || 2;
+    this.dpr = min(devicePixelRatio || 1, cap) * (this.adapts() ? c.scale : 1);
     this.r.setPixelRatio(this.dpr);
     this.r.setSize(w, h, false);
     this.cam.aspect = w / h;
@@ -171,7 +172,7 @@ export class World {
   // the clouds over this circuit, worked out piece by piece: a fair sky, a stormy one, or both when the weather will change
   heavens(fair, storm) {
     if (PLAIN || look.print || look.black) return;
-    const w = globalThis.SKY_W || (store.set.gfx === 'low' ? 1536 : store.set.gfx === 'high' ? 4096 : 3072),
+    const w = globalThis.SKY_W || (look.dust || store.set.gfx === 'low' ? 1536 : store.set.gfx === 'high' ? 4096 : 3072),
       k = `${this.id} ${this.hour}`,
       th = dress(this.theme, this.hour),
       sun = th.night ? U.uMoon.value : U.uSun.value,
@@ -314,12 +315,19 @@ export class World {
     this.riding = mode === 'ride';
     // a long lens brings a far bike close, so it needs the detail of a near one
     const near = mode === 'ride' ? 1 : min(1, Math.tan((this.cam.fov * PI) / 360) * 1.75);
+    // riders behind your back are neither posed nor drawn; the margin leaves room for a long evening shadow
+    const seen = mode === 'ride' && !this.snap && this.sees();
     this.contacts.begin();
     for (const r of race.riders) {
       const q = r.b,
         v = r.view;
       const d = hypot(q.x - this.cam.position.x, q.z - this.cam.position.z);
-      v.g.visible = r.me || (d < 900 && (mode !== 'ride' || d > 2.3) && (mode !== 'replay' || d > 1.2));
+      v.g.visible =
+        r.me ||
+        (d < 900 &&
+          (mode !== 'ride' || d > 2.3) &&
+          (mode !== 'replay' || d > 1.2) &&
+          (!seen || seen.intersectsSphere(this.ball.set(q, 9))));
       if (!v.g.visible) continue;
       v.lod(d * near);
       v.update(q, dt, q.y);
@@ -346,8 +354,10 @@ export class World {
     }
     if (this.ghostV && this.ghost && race.mode === 'trial') this.playGhost(race, dt);
     this.fx.update(dt);
-    if (mode === 'ride' && race.line) this.guide.update(me, race.refLap, race.auto ? 0 : race.line, 0.97 * (race.fast ?? 1));
-    else this.guide.mesh.visible = false;
+    if (mode === 'ride' && race.advice && (race.line || race.tell)) {
+      race.advice.update(me, dt);
+      this.guide.update(race.advice, race.auto ? 0 : race.line);
+    } else this.guide.mesh.visible = false;
     if (mode === 'ride') this.ride(dt, me, race);
     else if (mode === 'orbit') this.orbitCam(dt, me);
     else if (mode === 'replay') this.replayCam(dt, me, race);
@@ -398,6 +408,14 @@ export class World {
       this.meter.draw(() => this.r.render(this.scene, this.cam));
       this.meter.end(performance.now());
     }
+  }
+  // what the camera had in view a moment ago
+  sees() {
+    this.ball ||= new T.Sphere();
+    this.fr ||= new T.Frustum();
+    return this.fr.setFromProjectionMatrix(
+      (this.pm ||= new T.Matrix4()).multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse),
+    );
   }
   // at night shadows fall away from the nearest masts, and swing round as they go by
   mast(b) {
@@ -922,14 +940,17 @@ export class World {
   }
   // on automatic, a phone that has trouble keeping up goes without grass, dense spray and detailed reflections
   lean() {
-    return store.set.gfx === 'low' || (store.set.gfx === 'auto' && !!store.lite);
+    return look.dust || store.set.gfx === 'low' || (store.set.gfx === 'auto' && !!store.lite);
+  }
+  adapts() {
+    return look.dust || store.set.gfx === 'auto';
   }
   // Keeps the picture smooth: sharpness steps down when frames are missed, creeps back up when there is room, and remembers what
   // this phone can hold. Works from missed frames, not averages, so a 90 Hz screen gets even pacing too.
   // `cap` is the time between pictures when their number is limited, or 0.
   pace(ms, cap = 0) {
     const q = this.q;
-    if (store.set.gfx !== 'auto' || ms > 90) return;
+    if (!this.adapts() || ms > 90) return;
     const N = 60,
       b = q.buf || (q.buf = new Float32Array(N));
     b[q.n++] = ms;
@@ -955,7 +976,7 @@ export class World {
     const busy = this.meter.gpu / Math.max(q.hz, a);
     q.hold = Math.max(0, q.hold - 1);
     const fast = q.hz < 14,
-      floor = a > Math.max(19.5, cap * 1.12) ? 0.5 : fast ? 0.75 : 0.5;
+      floor = look.dust ? 0.7 : a > Math.max(19.5, cap * 1.12) ? 0.5 : fast ? 0.75 : 0.5;
     if ((miss > 0.12 || a > Math.max(19.5, cap * 1.12) || busy > 0.9) && s > floor) {
       if (++q.slow > 1 || a > Math.max(24, cap * 1.4)) {
         q.top = s * 0.97;

@@ -1,5 +1,6 @@
 // Riding school: six short lessons, each about one skill, scored by the thing it teaches and not by the clock.
 import { Stretch } from './dares.js';
+import { store } from './store.js';
 export const SCHOOL = [
   {
     id: 'school-brake',
@@ -117,6 +118,7 @@ export class Lesson extends Stretch {
     this.sum = 0;
     this.n = 0;
     race.line = 2; // the line is always drawn at school
+    race.tell = race.tell || store.set.tell === 'auto';
     this.marks = marks(d, race);
     if (d.lesson === 'slide') race.me.b.a.tc = Math.min(race.me.b.a.tc, 0.6); // full traction control would not let it slide
   }

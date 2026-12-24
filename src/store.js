@@ -15,8 +15,9 @@ const KEY = 'moto.v1',
       swap: false,
       cam: 0,
       line: 'auto',
+      tell: 'auto', // the speed guide
       gfx: 'auto',
-      look: 'real', // see gfx/looks.js
+      look: 'dust', // see gfx/looks.js
       units: 'kmh',
       weather: 'dry',
       gears: 'auto',
@@ -39,6 +40,7 @@ const KEY = 'moto.v1',
     },
     best: {},
     skill: {},
+    lookV: 1, // which standard look this phone has been given
     lite: false, // this phone is spared the costlier graphics
     season: null,
     seasons: [], // finished ones, newest last
@@ -57,6 +59,8 @@ let d;
 try {
   const r = JSON.parse(localStorage.getItem(KEY) || '{}');
   d = { ...structuredClone(def), ...r, set: { ...def.set, ...(r.set || {}) } };
+  // golden haze became the standard on Christmas Eve 2026: phones that were set up before get it once, and keep whatever is chosen after
+  if (!r.lookV) Object.assign(d, { scale: 1, lite: false }).set.look = def.set.look;
 } catch {
   d = structuredClone(def);
 }

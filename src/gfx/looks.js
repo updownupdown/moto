@@ -105,16 +105,21 @@ const INK = /* glsl */ `vec3 ink(vec3 a,float k){ return a*mix(vec3(.30,.31,.46)
 export const ground = /* glsl */ `${HEAD} ${INK} uniform sampler2D uTurf;
 uniform float uHW,uStr,uTrap,uLandM; uniform vec3 uAsph,uG1,uG2,uGrav,uRun,uK1,uK2,uS1,uS2,uLand; varying vec4 vG,vH; varying vec2 vK; varying vec3 vN,vS;
 float edge(float x,float w){ return smoothstep(-w,w,x); }
+// short strokes lying along the road, one to a cell and each in its own place: what tells the eye how fast the ground goes by. They grow with the
+// distance covered in a frame, so they do not flicker at speed
+vec2 strokes(vec2 p,vec2 cell,float w,float len,float fd,float fs){ vec2 g=p/cell, id=floor(g), f=g-id; float h=fract(sin(dot(id,vec2(127.1,311.7)))*43758.5453), l=len*(.35+.65*fract(h*17.))+uMove*.009;
+  return vec2(step(.3,h)*(1.-smoothstep(w,w+fd*1.5,abs(f.x-.2-.6*fract(h*7.))*cell.x))*(1.-smoothstep(l,l+fs*1.5,abs(f.y-.5)*cell.y))*clamp(w*3./fd,0.,1.),h); }
 void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float d=vG.x,s=vG.y,kind=vK.x,ad=abs(d),e=ad-uHW, fd=fwidth(d)+1e-4, fs=fwidth(s)+1e-4+uMove*.004; float L=lamps(vW); vec3 n=normalize(vN), a, c;
   float side=step(0.,d), ro=mix(vH.x,vH.y,side), tr=step(.5,mix(vH.z,vH.w,side)), dl=abs(d-vG.z), hard=smoothstep(.30,.85,vG.w), gloss=0.;
   float kb=edge(sin(s*2.51327),fs*2.6), kf=clamp(fs*.55,0.,1.); kb=mix(kb,.5,kf);
 #if LOOKN==1
-  float mow=mix(edge(sin(s*.34907),fs*.36),.5,smoothstep(2.5,8.,fs)); vec3 g=mix(uG1,uG2,mow);
+  float mow=mix(edge(sin(s*.34907),fs*.36),.5,smoothstep(2.5,8.,fs)); vec3 g=mix(uG1,uG2,mow); if(e>0.&&kind<.5&&D<60.){ vec2 k=strokes(vec2(d,s),vec2(.7,2.8),.030,.25,fd,fs); g=mix(g,k.y>.62?uG2*1.35:uG1*.62,k.x*.8); }
   if(kind>2.5) a=uLandM>.5?uLand:mix(uG1,uG2,smoothstep(.47,.53,vS.x));
   else if(kind>1.5) a=vec3(.86);
   else if(kind>.5) a=mix(uK1,uK2*1.05,kb);
   else { a=uAsph*mix(.94,1.06,mix(edge(sin(s*.1309),fs*.14),.5,smoothstep(6.,20.,fs)));
     a=mix(a,uAsph*.70,(1.-edge(dl-mix(1.9,2.7,hard),fd))*.8); a=mix(a,uAsph*.40,(1.-edge(dl-.95,fd))*mix(.4,1.,hard)); gloss=1.-edge(dl-1.,fd);
+    if(D<90.){ vec2 k=strokes(vec2(d,s),vec2(1.2,6.),.022,.9,fd,fs); a=mix(a,k.y>.66?uAsph*1.45:uAsph*.32,k.x*.75); }
     a=mix(a,vec3(.88),edge(ad-uHW+.38,fd)*(1.-edge(ad-uHW+.14,fd)));
     if(e>-.4){ vec3 o=g; float gv=0.; if(uTrap>.5){ gv=edge(e-6.,fd)*(1.-edge(e-ro+2.,fd)); vec3 q=uGrav*mix(1.,.86,mix(edge(sin(e*4.2),fd*4.2),.5,smoothstep(.2,.6,fd))); o=mix(o,uRun,1.-edge(e-3.2,fd)); o=mix(o,q,gv); } else { vec3 q=uRun; if(uStr>.5){ float ph=fract(e/9.); q=mix(q,uS1,step(4.,e)*step(.12,ph)*step(ph,.42)); q=mix(q,uS2,step(4.,e)*step(.55,ph)*step(ph,.85)); } o=mix(q,o,edge(e-ro+5.,fd)); }
       o=mix(g,o,tr); a=mix(a,o,edge(e-.1,fd)); gloss=0.; } }
@@ -123,18 +128,18 @@ void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float d=vG.x,s=v
   else if(gloss>0.&&uNight<.5) c+=uSunCol*.10*gloss*smoothstep(.86,.93,dot(reflect(t,n),uSun));
   c=airy(c,t,D);
 #elif LOOKN==2
-  vec2 uv=kind>2.5?vW.xz:vec2(d,s), gx=dFdx(uv), gy=dFdy(uv); float sm=uMove*.011/(1.+D*.02); gy.y+=(gy.y<0.?-1.:1.)*sm; float q=kind>.5&&kind<2.5?.5:e>.05||kind>2.5?.42:1.1; float smear=smoothstep(4.,18.,sm/(abs(gx.x)+abs(gy.x)+1e-4)); vec2 k=vec2(1.,mix(1.,.06,smear));
-  float tf=.5; if(D<70.) tf=mix(.5,textureGrad(uTurf,uv*q*k,gx*q*k,gy*q*k).r,1.-smoothstep(35.,70.,D));
+  vec2 uv=kind>2.5?vW.xz:vec2(d,s), gx=dFdx(uv), gy=dFdy(uv); float sm=uMove*.011/(1.+D*.02); gy.y+=(gy.y<0.?-1.:1.)*sm; float q=kind>.5&&kind<2.5?.5:e>.05||kind>2.5?.42:1.1; float smear=smoothstep(4.,18.,sm/(abs(gx.x)+abs(gy.x)+1e-4)); vec2 k=vec2(1.,smear>.5?.06:1.); // close by, speed draws the grain out into streaks
+  float tf=.5; if(D<70.) tf=mix(.5,textureGrad(uTurf,uv*q*k,gx*q*k,gy*q*k).r,(1.-smoothstep(35.,70.,D))*smoothstep(0.,.22,abs(smear-.5)));
   vec3 g=mix(uG1,uG2,smoothstep(.3,.7,vS.x))*(.5+1.3*tf)*vec3(1.10,1.04,.72);
   if(kind>2.5) a=uLandM>.5?uLand*(.7+.5*tf):g;
   else if(kind>1.5) a=vec3(.6)*(.7+.5*tf);
   else if(kind>.5){ a=mix(uK1,uK2,kb)*(.55+.6*tf); gloss=.5; }
   else { float str=.5; if(e<.4) str=textureGrad(uNoi,vec2(d*.9,s*.0045),gx*vec2(.9,.0045),gy*vec2(.9,.0045)).b;
-    float rub=(exp(-dl*dl/2.4)*mix(.6,.9,hard)+exp(-dl*dl/11.)*.25)*(.45+1.1*str); a=uAsph*(.5+.85*tf)*(.9+.2*str); a=mix(a,vec3(.012),clamp(rub,0.,.82)); gloss=1.;
+    float rub=(exp(-dl*dl/2.4)*mix(.6,.9,hard)+exp(-dl*dl/11.)*.25)*(.45+1.1*str); a=uAsph*(.5+.85*tf)*(.9+.2*str); a=mix(a,vec3(.026,.022,.020),clamp(rub,0.,.74)); gloss=1.;
     a=mix(a,vec3(.6)*(.7+.5*str),edge(ad-uHW+.34,fd)*(1.-edge(ad-uHW+.18,fd)));
     if(e>-.4){ vec3 o=g; if(uTrap>.5){ o=mix(o,uRun*(.6+.7*tf),1.-edge(e-3.2,fd)); o=mix(o,uGrav*(.45+.95*tf),edge(e-6.,.3+fd)*(1.-edge(e-ro+2.2,.4+fd))); } else { vec3 r2=uRun*(.6+.7*tf); if(uStr>.5){ float ph=fract(e/9.); r2=mix(r2,uS1,step(4.,e)*step(.12,ph)*step(ph,.42)); r2=mix(r2,uS2,step(4.,e)*step(.55,ph)*step(ph,.85)); } o=mix(r2,o,edge(e-ro+5.,fd)); }
       o=mix(g,o,tr); float w=edge(e-.2,.1+fd); a=mix(a,o,w); gloss*=1.-w; } }
-  a*=mix(1.,.6,uWet*min(1.,gloss*1.5)); float nl=lit(n,L)*vS.z; c=a*(uSunCol*nl+ambient(n)*dim(L)); float nv=max(-dot(t,n),0.), fr=pow(1.-nv,5.);
+  a*=mix(1.,.6,uWet*min(1.,gloss*1.5)); float nl=lit(n,L)*vS.z; c=a*(uSunCol*nl+(ambient(n)*1.25+uFogCol*(uNight>.5?0.:.30))*dim(L)); float nv=max(-dot(t,n),0.), fr=pow(1.-nv,5.);
   if(gloss>.02){ vec3 r=reflect(t,n); float h=max(dot(normalize(vec3(r.x,abs(r.y),r.z)),uSun),0.); c+=gloss*uSunCol*L*vS.z*(1.-uRain)*(pow(h,9.)*.035+pow(h,70.)*.16)*(.6+.9*tf); c=mix(c,skyRefl(vec3(r.x,abs(r.y)+.02,r.z)),gloss*(fr*.22+uWet*(.10+.65*fr))); }
   c=airy(c,t,D);
 #else
@@ -146,6 +151,9 @@ void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float d=vG.x,s=v
   else { c=vec3(.0065,.0075,.010); c=mix(c,vec3(.0015),(1.-edge(dl-1.1,.3+fd))*.8);
     c+=vec3(.70,.84,1.)*edge(ad-uHW+.40,fd)*(1.-edge(ad-uHW+.16,fd));
     c+=vec3(.05,.065,.085)*mk*(1.-smoothstep(.06,.06+fd*1.5,abs(d)))*step(fract(s/16.),.35);
+    if(e<0.){ vec2 k=strokes(vec2(d,s),vec2(1.5,7.),.020,.9,fd,fs); float near=exp(-D*.022); c+=vec3(.060,.078,.105)*k.x*(.35+.65*k.y)*near*1.6; // chips in the tarmac that catch the light
+      c+=vec3(.030,.044,.064)*(1.-smoothstep(.05+uMove*.006,.05+uMove*.006+fs*1.5,abs(fract(s/15.)-.5)*15.))*clamp(.25/fs,0.,1.)*(.25+.75*smoothstep(0.,1.,ad/uHW))/(1.+uMove*.03); // and the seams across it
+      c+=vec3(.012,.017,.024)*(1.-smoothstep(.04,.04+fd*1.5,abs(dl-1.1)))*mix(.5,1.6,hard)*clamp(.12/fd,0.,1.); } // where the dark racing line begins
     if(e>.05){ c=vec3(.0012,.0016,.0018); float gv=tr*(uTrap>.5?edge(e-6.,fd)*(1.-edge(e-ro+2.,fd)):0.), post=step(fract(s/12.),.06+fs*.02)*(1.-smoothstep(.07,.07+fd*1.4,abs(e-ro+.7)));
       c+=vec3(1.,.42,.12)*post*mk*2.; c+=vec3(.12,.075,.03)*gv*.35*(.4+.6*edge(sin(e*4.2),fd*4.2)*(1.-smoothstep(.2,.6,fd))); c+=vec3(.012,.030,.018)*(1.-gv)*mix(edge(sin(s*.34907),fs*.36),.4,smoothstep(2.,7.,fs)); } }
   c*=mix(.35,1.,fade); if(kind<2.5&&e<.3&&uWet>.01){ float nv=max(-t.y,0.); c+=(uHor*1.4+vec3(.02,.03,.04))*uWet*pow(1.-nv,6.)*.5; }

@@ -75,32 +75,34 @@ function covered(t, theme) {
   }
   let worst = 0,
     where = 0;
-  for (const { geometry: g } of buildLand(t, theme, new Land(t, theme)).children) {
+  for (const { geometry: g, at } of buildLand(t, theme, new Land(t, theme)).children) {
     if (!g.attributes.aK) continue;
     const p = g.attributes.position.array,
       lane = g.attributes.aG.array,
       kind = g.attributes.aK.array,
-      ix = g.index.array;
-    for (let q = 0; q < ix.length; q += 3) {
-      const v = [ix[q], ix[q + 1], ix[q + 2]];
-      if ((kind[v[0] * 2] !== 0 && kind[v[0] * 2] !== 3) || v.some(i => Math.abs(lane[i * 4]) < t.hw + 1)) continue;
-      for (let a = 0; a <= 4; a++)
-        for (let b = 0; b <= 4 - a; b++) {
-          const [x, y, z] = [0, 1, 2].map(k => (p[v[0] * 3 + k] * a + p[v[1] * 3 + k] * b + p[v[2] * 3 + k] * (4 - a - b)) / 4);
-          for (let i = -1; i < 2; i++)
-            for (let j = -1; j < 2; j++)
-              for (const r of grid.get(key(x + i * cell, z + j * cell)) || []) {
-                const dx = x - t.x[r],
-                  dz = z - t.z[r],
-                  side = dz * t.tx[r] - dx * t.tz[r];
-                if (Math.abs(dx * t.tx[r] + dz * t.tz[r]) < t.ds && Math.abs(side) < t.hw - 0.3) {
-                  const over = y - t.heightAt(r * t.ds, side),
-                    bridge = t.over && Math.abs(r * t.ds - t.over[0]) < 26 && over > 5.5; // the deck belongs up there
-                  if (!bridge && over > worst) [worst, where] = [over, r * t.ds];
+      ix = g.index.array,
+      near = at ? at.map(a => [a.full.start / 4, a.full.start / 4 + a.full.count]) : [[0, ix.length]]; // not the simpler versions for far away
+    for (const [from, to] of near)
+      for (let q = from; q < to; q += 3) {
+        const v = [ix[q], ix[q + 1], ix[q + 2]];
+        if ((kind[v[0] * 2] !== 0 && kind[v[0] * 2] !== 3) || v.some(i => Math.abs(lane[i * 4]) < t.hw + 1)) continue;
+        for (let a = 0; a <= 4; a++)
+          for (let b = 0; b <= 4 - a; b++) {
+            const [x, y, z] = [0, 1, 2].map(k => (p[v[0] * 3 + k] * a + p[v[1] * 3 + k] * b + p[v[2] * 3 + k] * (4 - a - b)) / 4);
+            for (let i = -1; i < 2; i++)
+              for (let j = -1; j < 2; j++)
+                for (const r of grid.get(key(x + i * cell, z + j * cell)) || []) {
+                  const dx = x - t.x[r],
+                    dz = z - t.z[r],
+                    side = dz * t.tx[r] - dx * t.tz[r];
+                  if (Math.abs(dx * t.tx[r] + dz * t.tz[r]) < t.ds && Math.abs(side) < t.hw - 0.3) {
+                    const over = y - t.heightAt(r * t.ds, side),
+                      bridge = t.over && Math.abs(r * t.ds - t.over[0]) < 26 && over > 5.5; // the deck belongs up there
+                    if (!bridge && over > worst) [worst, where] = [over, r * t.ds];
+                  }
                 }
-              }
-        }
-    }
+          }
+      }
   }
   return [worst, where];
 }

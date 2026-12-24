@@ -1139,6 +1139,73 @@ input[type='range'] {
   font-size: 18px;
   min-height: 22px;
 }
+/* the speed guide */
+.aim {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  width: 168px;
+  height: 34px;
+  margin: 0 auto;
+  padding-bottom: 7px;
+  border-radius: 9px;
+  background: rgba(14, 16, 20, 0.5);
+  transition:
+    opacity 0.3s,
+    background 0.12s;
+}
+.aim:not([data-s]),
+.aim[data-s=''] {
+  opacity: 0;
+}
+.aim b {
+  font-weight: 700;
+  font-size: 23px;
+  line-height: 1;
+}
+.aim b:empty::before {
+  content: 'Flat out';
+  font-size: 17px;
+  font-weight: 600;
+}
+/* arrows either side of the number, pointing down: slower */
+.aim u {
+  width: 12px;
+  height: 12px;
+  background: var(--ink);
+  clip-path: polygon(0 20%, 50% 70%, 100% 20%, 100% 50%, 50% 100%, 0 50%);
+  opacity: 0;
+}
+.aim i {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 4px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(243, 241, 236, 0.22);
+  overflow: hidden;
+}
+.aim s {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: #58e07a;
+}
+.aim[data-s='soon'] s {
+  background: #ffc02e;
+}
+.aim[data-s='stop'] {
+  background: #d81f14;
+}
+.aim[data-s='stop'] u {
+  opacity: 1;
+}
+.aim[data-s='stop'] s {
+  background: var(--ink);
+}
 #hud .good {
   color: var(--good);
 }
@@ -1518,10 +1585,10 @@ input[type='range'] {
   opacity: 0;
 }
 .ped var {
-  bottom: calc(var(--bk, 0.6) * 100%);
+  bottom: 0;
 }
 .pad.gb .ga var {
-  top: calc(50% + var(--bk, 0.6) * 50%);
+  top: 50%;
 }
 [data-brake='on'] .ped .k var,
 [data-brake='on'] .pad.gb .ga var:not(.g),
@@ -1536,11 +1603,11 @@ input[type='range'] {
 }
 /* the same for the gas and the rear tyre */
 .ped .g var {
-  bottom: calc(var(--gk, 0.6) * 100%);
+  bottom: 0;
 }
 .pad.gb .ga var.g {
   top: auto;
-  bottom: calc(50% + var(--gk, 0.6) * 50%);
+  bottom: 50%;
 }
 [data-gas='on'] .ped .g var,
 [data-gas='on'] .pad.gb .ga var.g,

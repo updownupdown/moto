@@ -172,7 +172,7 @@ export function settings() {
     ),
   );
   add(
-    'Braking line',
+    'Racing line',
     seg(
       'line',
       [
@@ -184,6 +184,21 @@ export function settings() {
         if (G.race) G.race.line = S.line === 'auto' ? LEVELS[G.race.level].line : S.line === 'on' ? 2 : 0;
       },
     ),
+  );
+  add(
+    'Speed guide',
+    seg(
+      'tell',
+      [
+        ['auto', 'By level'],
+        ['on', 'On'],
+        ['off', 'Off'],
+      ],
+      () => {
+        if (G.race) G.race.tell = S.tell === 'auto' ? LEVELS[G.race.level].line > 0 : S.tell === 'on';
+      },
+    ),
+    'At the top: the speed for the next corner, and red when it is time to brake',
   );
   add(
     'Your number',
@@ -274,30 +289,31 @@ export function settings() {
       ['mph', 'mph'],
     ]),
   );
-  add(
-    'Picture detail',
-    seg(
-      'gfx',
-      [
-        ['auto', 'Auto'],
-        ['high', 'High'],
-        ['medium', 'Medium'],
-        ['low', 'Low'],
-      ],
-      () => {
-        store.lite = false; // choosing again gives every touch another chance
-        world.resize();
-      },
-    ),
-  );
+  if (LOOK !== 'dust')
+    add(
+      'Picture detail',
+      seg(
+        'gfx',
+        [
+          ['auto', 'Auto'],
+          ['high', 'High'],
+          ['medium', 'Medium'],
+          ['low', 'Low'],
+        ],
+        () => {
+          store.lite = false; // choosing again gives every touch another chance
+          world.resize();
+        },
+      ),
+    );
   add(
     'Look',
     seg(
       'look',
       [
+        ['dust', 'Golden haze'],
         ['real', 'Full detail'],
         ['print', 'Poster'],
-        ['dust', 'Golden haze'],
         ['dark', 'After dark'],
       ],
       () => {
@@ -305,7 +321,9 @@ export function settings() {
         if (G.mode === 'orbit' && S.look !== LOOK) setTimeout(() => location.reload(), 250);
       },
     ),
-    G.mode === 'orbit' ? 'The last three ask much less of the phone' : 'Changes on the front page',
+    G.mode === 'orbit'
+      ? 'Golden haze is the standard. Full detail asks several times more of the phone'
+      : 'Changes on the front page',
   );
   add(
     'Pictures a second',
