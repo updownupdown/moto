@@ -43,7 +43,7 @@ export class Hud {
 <div class="bc"><div class="gr num"></div><div class="sp num"></div><div class="rev"><i></i></div><div class="tow">Slipstream</div><div class="tyres"><i><b></b></i><i><b></b></i></div></div>
 <div class="pad st"><svg width="170" height="170" viewBox="-85 -85 170 170"><path class="tr" d="${arc(-54, 54)}"/><path class="v" pathLength="1" d="${arc(0, -54)}"/><path class="v" pathLength="1" d="${arc(0, 54)}"/><path class="tick" d="M0 -68V-54"/><circle cy="-61" r="5.5"/></svg><div class="kn"></div></div>
 <div class="pad gb"><svg width="170" height="170" viewBox="-85 -85 170 170"><path class="tr" d="${arc(-155, -25)}"/><path class="zone" d="M0 0"/><path class="a g" pathLength="1" d="${arc(-90, -25)}"/><path class="v g" pathLength="1" d="${arc(-90, -25)}"/><path class="a k" pathLength="1" d="${arc(-90, -155)}"/><path class="v k" pathLength="1" d="${arc(-90, -155)}"/><path class="mid" d="M-66 0H-56"/><path class="lim g" d="M-69 0H-53"/><path class="lim k" d="M-69 0H-53"/></svg><div class="kn"></div></div>
-<div class="fps num"></div><div class="lights off"><i></i><i></i><i></i><i></i><i></i></div><div class="side l"></div><div class="side r"></div><div class="flag"></div><div class="note"></div>
+<div class="fps num"></div><div class="lights off"><i></i><i></i><i></i><i></i><i></i></div><div class="side l"></div><div class="side r"></div><div class="note"></div>
 <div class="coach off"><div><svg viewBox="0 0 92 40" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"><circle cx="46" cy="20" r="11"/><path d="M27 20H7m6-6-6 6 6 6M65 20h20m-6-6 6 6-6 6"/></svg>Slide your left thumb to lean into corners</div><div><svg viewBox="0 0 92 92" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" style="width:70px"><circle cx="46" cy="46" r="11"/><path d="M46 27V7m-6 6 6-6 6 6M46 65v20m-6-6 6 6 6-6"/></svg>Slide your right thumb up for gas, down to brake</div></div><div class="fade"></div>`;
     this.pauseB = $(`<button id="pauseb" class="ic" aria-label="Pause">${ICON.pause}</button>`);
     this.camB = $(`<button id="camb" class="ic" aria-label="Change camera">${ICON.cam}</button>`);
@@ -81,7 +81,6 @@ export class Hud {
       fps: q('.fps'),
       lights: q('.lights'),
       note: q('.note'),
-      flagE: q('.flag'),
       sL: q('.side.l'),
       sR: q('.side.r'),
       coach: q('.coach'),
@@ -99,7 +98,8 @@ export class Hud {
     });
     this.t = {};
     this.dlT = 0;
-    this.noteT = 0;
+    this.mail = []; // messages that wait for a straight
+    this.gone = 0;
     this.last = 0;
   }
   gapLine(h) {
@@ -213,17 +213,52 @@ export class Hud {
     this.lights.classList.toggle('off', n < 0);
     [...this.lights.children].forEach((e, i) => e.classList.toggle('on', i < n));
   }
-  flag(t, good) {
-    this.flagE.textContent = t;
-    this.flagE.classList.toggle('good2', !!good);
-    this.flagE.classList.add('on');
-    clearTimeout(this.fT);
-    this.fT = setTimeout(() => this.flagE.classList.remove('on'), 4200);
+  // Messages show one at a time, above the road and never on it. What a rider has to know now goes first; what is only nice to hear waits its
+  // turn for a straight, and is forgotten if none comes.
+  flag(text, good) {
+    this.say('', text, 2.8, true, good);
   }
-  say(a, b = '', t = 2) {
-    this.note.innerHTML = a + (b ? `<small>${b}</small>` : '');
-    this.note.classList.toggle('on', !!(a || b));
-    this.noteT = t;
+  say(a, b = '', t = 2, calm = false, good = false) {
+    if (!a && !b) {
+      this.mail = [];
+      this.told = null;
+      this.note.classList.remove('on');
+      this.el.classList.remove('told');
+      return;
+    }
+    const m = { a, b, t, good, till: performance.now() + 15000 };
+    if (calm) this.mail = [...this.mail.slice(-3), m];
+    else this.tell(m);
+  }
+  tell(m) {
+    this.told = m;
+    this.note.innerHTML = (m.a ? `<b>${m.a}</b>` : '') + (m.b ? `<small>${m.b}</small>` : '');
+    this.note.classList.toggle('good2', !!m.good);
+    this.note.classList.add('on');
+    this.el.classList.add('told');
+  }
+  // is there time to read? Standing still, or with the gas open and no corner for the next three seconds
+  easy(race, b) {
+    if (race.phase !== 'go' || race.me.done || b.crashed) return true;
+    if (b.brk > 0.05 || Math.abs(b.phi) > 0.3) return false;
+    for (const t of [1, 2, 3]) if (race.track.lerp(race.refLap, b.p.s + b.vx * t) < b.vx * 0.94) return false;
+    return true;
+  }
+  post(dt, race, b) {
+    const still = race.phase === 'grid' || !!race.me.done || !!b.crashed;
+    if (still !== this.t.still) this.el.classList.toggle('still', (this.t.still = still));
+    if (this.told) {
+      if ((this.told.t -= dt) > 0) return;
+      this.told = null;
+      this.gone = 0.35;
+      this.note.classList.remove('on');
+      this.el.classList.remove('told');
+      return;
+    }
+    if ((this.gone -= dt) > 0 || !this.mail.length || !this.easy(race, b)) return;
+    const now = performance.now();
+    this.mail = this.mail.filter(m => m.till > now);
+    if (this.mail.length) this.tell(this.mail.shift());
   }
   // show the rewind button with the number left, or hide it with 0
   offer(n) {
@@ -291,7 +326,7 @@ export class Hud {
     grip(this.st, 'gF', b.usedF, 0.9, 1.08);
     // under braking the right thumb hears about the brake instead
     grip(this.gb, 'gR', b.brk < 0.05 ? b.usedR : b.snatch > 0.12 ? 2 : b.brk > b.best * 0.94 ? 1.1 : 0, 1.0, 1.3);
-    if (this.noteT > 0 && (this.noteT -= dt) <= 0) this.note.classList.remove('on');
+    this.post(dt, race, b);
     if (this.dlT > 0 && (this.dlT -= dt) <= 0) this.dl.textContent = '';
     if (this.coachT > 0 && race.phase !== 'grid') {
       this.coachT -= dt;

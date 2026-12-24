@@ -1021,25 +1021,6 @@ input[type='range'] {
 .side.r {
   left: calc(50% + 113px);
 }
-.flag {
-  position: absolute;
-  left: 50%;
-  top: 76px;
-  transform: translateX(-50%);
-  white-space: nowrap;
-  padding: 4px 11px 5px;
-  border-radius: 6px;
-  background: #f4c330;
-  color: #17130a;
-  font-weight: 600;
-  font-size: 17px;
-  opacity: 0;
-  transition: opacity 0.25s;
-  text-shadow: none !important;
-}
-.flag.on {
-  opacity: 1;
-}
 .fps {
   position: absolute;
   right: calc(14px + var(--sr));
@@ -1290,29 +1271,66 @@ input[type='range'] {
 #backb:active {
   background: rgba(243, 241, 236, 0.3);
 }
+/* messages: a slim plate above the road while riding, large and in the middle when there is nothing to watch */
 .note {
   position: absolute;
-  top: 27%;
+  top: 50px;
   left: 50%;
   transform: translateX(-50%);
-  font-weight: 700;
-  font-style: italic;
-  font-size: 34px;
-  line-height: 1;
-  text-align: center;
-  white-space: nowrap;
+  display: flex;
+  align-items: baseline;
+  gap: 4px 10px;
+  max-width: 420px;
+  width: max-content;
+  padding: 5px 13px 6px;
+  border-radius: 9px;
+  background: rgba(14, 16, 20, 0.5);
+  line-height: 1.1;
   opacity: 0;
   transition: opacity 0.2s;
 }
 .note.on {
   opacity: 1;
 }
+.note b {
+  font-weight: 700;
+  font-style: italic;
+  font-size: 21px;
+  white-space: nowrap;
+}
 .note small {
+  font-size: 17px;
+  font-weight: 600;
+}
+.note.good2 {
+  background: var(--good);
+  color: #08170f;
+  text-shadow: none;
+}
+.note.good2 small {
+  text-shadow: none;
+}
+.still .note {
+  top: 25%;
   display: block;
-  font: 600 18px BC;
-  margin-top: 6px;
+  max-width: 560px;
+  background: none;
   color: var(--ink);
-  opacity: 0.85;
+  text-align: center;
+}
+.still .note b {
+  display: block;
+  font-size: 34px;
+  line-height: 1;
+}
+.still .note small {
+  display: block;
+  margin-top: 6px;
+  font-size: 18px;
+}
+/* one thing at a time: a message takes the place of the gap below the clock */
+.told .dl {
+  visibility: hidden;
 }
 .pad {
   position: absolute;
@@ -1735,10 +1753,6 @@ input[type='range'] {
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-.flag.good2 {
-  background: var(--good);
-  color: #08170f;
 }
 .rep .drag {
   position: absolute;

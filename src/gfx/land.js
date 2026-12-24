@@ -26,8 +26,8 @@ export function groundMaterial(theme, track) {
   return new T.ShaderMaterial({
     uniforms: u,
     vertexShader: /* glsl */ `precision highp float;
-attribute vec4 aG; attribute vec4 aH; attribute vec2 aK; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN,vS; uniform sampler2D uNoi; uniform float uTime,uCloud,uNight,uRain; ${look.AIR_IN} uniform vec3 uSun,uSunCol,uSky,uGnd; varying vec3 vI; ${DRIFT}
-void main(){ vS=vec3(textureLod(uNoi,position.xz*.0023+.4,1.).rg,drift(position.xz)); vG=aG; vH=aH; vK=aK; vW=position; vN=normal; ${look.AIR_AT} vI=mix(uGnd,uSky,normal.y*.5+.5)*1.25; if(uNight<.5) vI+=uFogCol*.3+uSunCol*max(dot(normal,uSun),0.)*vS.z; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
+varying float vPool; attribute vec4 aG; attribute vec4 aH; attribute vec2 aK; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN,vS; uniform sampler2D uNoi; uniform float uTime,uCloud,uNight,uRain; ${look.AIR_IN} uniform vec3 uSun,uSunCol,uSky,uGnd; varying vec3 vI; ${DRIFT}
+void main(){ vPool=textureLod(uNoi,position.xz*.0105,1.).g; vS=vec3(textureLod(uNoi,position.xz*.0023+.4,1.).rg,drift(position.xz)); vG=aG; vH=aH; vK=aK; vW=position; vN=normal; ${look.AIR_AT} vI=mix(uGnd,uSky,normal.y*.5+.5)*1.25; if(uNight<.5) vI+=uFogCol*.3+uSunCol*max(dot(normal,uSun),0.)*vS.z; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
     fragmentShader: look.ground,
   });
 }

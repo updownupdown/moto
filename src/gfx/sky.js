@@ -136,28 +136,6 @@ const ridgeMat = () =>
       'varying vec3 vC,vD; void main(){ vC=color; vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*(position-vec3(0.,cameraPosition.y*.9,0.)),1.); gl_Position=p.xyww; }',
     fragmentShader: `precision highp float; ${LIGHT} uniform vec3 uTint; varying vec3 vC,vD; void main(){ float s=pow(max(dot(normalize(vD),uSun),0.),4.); vec3 c=mix(vC*uTint,uFogSun,s*.45); c=mix(c,uFogCol*.62,uRain*.7); if(uMist.x>0.) c=mix(c,uFogCol,.85*mist(normalize(vD),2600.)); gl_FragColor=vec4(c,1.); ${OUT} }`,
   });
-// what kind of clouds stand over a place. Towers: [km east, km south, how wide, how tall]
-export function cloudscape(th, id, storm) {
-  let sd = [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 2147483647, 7);
-  const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 5; i++) rn();
-  const s0 = Math.atan2(U.uSun.value.z, U.uSun.value.x),
-    c = th.cloud,
-    at = (a, r, w, h) => [Math.cos(a) * r, Math.sin(a) * r, w, h],
-    side = rn() < 0.5 ? -1 : 1;
-  return {
-    seed: rn(),
-    cover: storm ? 1.02 : th.night ? c * 0.5 - 0.05 : -0.02 + c * 0.95,
-    tall: storm ? 2.2 : 1.1 + c * 2.4,
-    high: storm ? 0 : 0.95 - c * 0.7,
-    thick: storm ? 1.25 : 1,
-    towers: [
-      at(s0 + side * (0.62 + rn() * 0.3), 27 + rn() * 8, 5.5 + rn() * 2, storm ? 5 : 7 + rn() * 2.5), // beside the sun, rimmed with light
-      at(s0 + 3.14 + (rn() - 0.5) * 1.3, 25 + rn() * 8, 7 + rn() * 2, storm ? 6 : 8.5 + rn() * 2.5), // facing it, lit all over
-      at(s0 - side * (1.5 + rn() * 0.6), 34 + rn() * 9, 5 + rn() * 2.5, storm ? 5 : 6 + rn() * 3),
-    ],
-  };
-}
 export function buildSky(th) {
   const g = new T.Group(),
     geo = new T.BufferGeometry(),
@@ -189,7 +167,7 @@ export function buildSky(th) {
       uniforms: U,
       side: T.DoubleSide,
       depthWrite: false,
-      vertexShader: `varying vec3 vD; varying vec2 vU; void main(){ vD=position; vU=uv; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position*100.,1.); gl_Position=p.xyww; }`,
+      vertexShader: look.skyAt,
       fragmentShader: look.sky,
     }),
   );

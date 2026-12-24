@@ -3,11 +3,10 @@ import * as T from '../vendor/three.min.js';
 import { Track } from './track.js';
 import { dryLine } from './race.js';
 import { THEMES } from './gfx/themes.js';
-import { U, loadTextures, PLAIN, refused } from './gfx/common.js';
+import { U, loadTextures, refused } from './gfx/common.js';
 import { Land, buildLand } from './gfx/land.js';
-import { applyTheme, buildSky, cloudscape, dress, night } from './gfx/sky.js';
+import { applyTheme, buildSky, dress, night } from './gfx/sky.js';
 import { buildProps, shadeAt } from './gfx/props.js';
-import { Clouds } from './gfx/clouds.js';
 import { RoadMap } from './gfx/roadmap.js';
 import { BikeView, NEAR, geometry } from './gfx/bikeview.js';
 import { SHAPES } from './gfx/bikemesh.js';
@@ -89,7 +88,6 @@ export class World {
     this.sm = { x: 0, y: 0, z: 0, yaw: 0, roll: 0, fov: 60, shake: 0, h: 0 };
     this.orbit = 0;
     this.cache = new Map();
-    this.clouds = new Clouds(this.r, this.cam);
     this.resize();
   }
   async init() {
@@ -122,6 +120,7 @@ export class World {
       th = (this.theme = hour === 'night' ? night(THEMES[d.theme]) : THEMES[d.theme]);
     this.id = id;
     this.hour = hour;
+    U.uSeed.value = ([...id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 97) / 97;
     applyTheme(th, hour, tr);
     this.r.toneMappingExposure = th.exp;
     const g = (this.env = new T.Group()),
@@ -159,25 +158,6 @@ export class World {
     this.setWet(wet);
     return tr;
   }
-  // the clouds over this circuit, worked out piece by piece: a fair sky, a stormy one, or both when the weather will change
-  heavens(fair, storm) {
-    if (PLAIN) return;
-    const w = globalThis.SKY_W || 1536,
-      k = `${this.id} ${this.hour}`,
-      th = dress(this.theme, this.hour),
-      sun = th.night ? U.uMoon.value : U.uSun.value,
-      ask = bad => this.clouds.want(bad ? k + ' storm' : k, cloudscape(th, this.id, bad), sun, w);
-    if (fair) {
-      const a = ask(0);
-      if (a !== this.skyA) this.skyIn = a.mat ? 0 : 1;
-      this.skyA = a;
-      U.uSkyA.value = a.texture;
-    } else this.skyA = null;
-    if (storm) {
-      this.skyB = ask(1);
-      U.uSkyB.value = this.skyB.texture;
-    } else this.skyB = null;
-  }
   // w: how wet the road is, rain: how hard it falls (both 0 to 1)
   setWet(w, rain = w) {
     applyTheme(this.theme, this.hour, this.track);
@@ -190,7 +170,6 @@ export class World {
     }
     U.uWet.value = w;
     U.uRain.value = rain;
-    this.heavens(rain < 1 || this.both, rain > 0 || this.both);
     if (!rain) return;
     const mx = (u, x, y, z) => {
       const c = u.value;
@@ -292,16 +271,6 @@ export class World {
     const me = race.me.b,
       tr = this.track;
     U.uTime.value += dt;
-    if (!PLAIN) {
-      this.clouds.step(mode === 'ride' ? 2 : 4);
-      const k = U.uSkyK.value,
-        a = this.skyA && !this.skyA.mat,
-        b = this.skyB && !this.skyB.mat;
-      this.skyIn = a ? min(1, (this.skyIn || 0) + dt * 1.4) : 0;
-      k.x = this.skyIn;
-      k.y = b ? min(1, this.rainAmt * 1.5) : 0;
-      k.z = U.uTime.value * 0.00003;
-    }
     if (this.lamps) this.mast(me);
     this.px2 = this.px / (2 * Math.tan((this.cam.fov * PI) / 360));
     this.fx.mesh.material.uniforms.uPx.value = this.px2;

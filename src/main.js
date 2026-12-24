@@ -72,7 +72,7 @@ function events() {
     else if (t === 'cold') {
       const side = d > 0 ? 'right' : 'left';
       teach('cold', 3, `Cold ${side} side`, `Few ${side}-handers lately, so lean in gently`);
-    } else if (t === 'worn') hud.say('', `Your ${d ? 'rear' : 'front'} tyre is going off`, 2.4);
+    } else if (t === 'worn') hud.say('', `Your ${d ? 'rear' : 'front'} tyre is going off`, 2.4, true);
     else if (t === 'down') {
       const at = cornerAt(G.race.track, d.b.p.s);
       hud.flag(`${d.team.name} is down${at ? ` at ${at}` : d.prog > G.race.me.prog ? ' ahead' : ''}`);
@@ -351,9 +351,6 @@ addEventListener('resize', () => {
   redraw();
 });
 $('#gl').addEventListener('webglcontextrestored', () => {
-  world.clouds.reset();
-  world.skyA = world.skyB = null;
-  world.heavens(true, world.both || world.rainAmt > 0);
   setTimeout(redraw, 60);
 });
 document.addEventListener('visibilitychange', () => {

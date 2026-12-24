@@ -1,6 +1,6 @@
 // Golden haze, the look of the game: the last warm light of the day, where soft air swallows whatever is far, and trees and stands stand in it as
 // dark shapes. The style is also what keeps a phone cool: surfaces are worked out with a few sums and one or two texture reads for each pixel.
-import { LIGHT, PICTURE, OUT } from './common.js';
+import { LIGHT, OUT } from './common.js';
 const mix = (a, b, k) =>
   '#' +
   [1, 3, 5]
@@ -47,26 +47,29 @@ export const AIR_AT = /* glsl */ `{ vec3 t=vW-cameraPosition; float D=length(t);
 
 // --- the ground. vG: metres from the middle and round the lap, where the racing line lies, how hard bikes work here
 export const ground = /* glsl */ `${HEAD} varying vec3 vI; uniform sampler2D uTurf;
-uniform float uHW,uStr,uTrap,uLandM; uniform vec3 uAsph,uG1,uG2,uGrav,uRun,uK1,uK2,uS1,uS2,uLand; varying vec4 vG,vH; varying vec2 vK; varying vec3 vN,vS;
+uniform float uHW,uStr,uTrap,uLandM; uniform vec3 uTint,uAsph,uG1,uG2,uGrav,uRun,uK1,uK2,uS1,uS2,uLand; varying vec4 vG,vH; varying vec2 vK; varying vec3 vN,vS; varying float vPool;
 float edge(float x,float w){ return smoothstep(-w,w,x); }
-void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float d=vG.x,s=vG.y,kind=vK.x,ad=abs(d),e=ad-uHW, fd=fwidth(d)+1e-4, fs=fwidth(s)+1e-4+uMove*.004; float L=lamps(vW); vec3 n=normalize(vN), a, c;
-  float side=step(0.,d), ro=mix(vH.x,vH.y,side), tr=step(.5,mix(vH.z,vH.w,side)), dl=abs(d-vG.z), hard=smoothstep(.30,.85,vG.w), gloss=0.;
-  float kb=edge(sin(s*2.51327),fs*2.6), kf=clamp(fs*.55,0.,1.); kb=mix(kb,.5,kf);
+void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float d=vG.x,s=vG.y,kind=vK.x,ad=abs(d),e=ad-uHW, fd=fwidth(d)+1e-4, fs=fwidth(s)+1e-4+uMove*.004; float L=lamps(vW); vec3 a, c;
+  float gloss=0.;
   bool land=kind>2.5, paint=!land&&kind>1.5, kerb=!land&&!paint&&kind>.5; vec2 uv=land?vW.xz:vec2(d,s); float px=fwidth(uv.x)+1e-4, sm=uMove*.011/(1.+D*.02), smear=smoothstep(4.,18.,sm/px); float q=kerb||paint?.5:e>.05||land?.42:1.1;
   // grain: close by, speed draws it out into streaks
   float tf=mix(.5,texture2D(uTurf,uv*vec2(q,smear>.5?q*.06:q)).r,(1.-smoothstep(35.,70.,D))*smoothstep(0.,.22,abs(smear-.5)));
-  float str=texture2D(uNoi,vec2(d*.9,s*.0045)).b; vec3 g=mix(uG1,uG2,smoothstep(.3,.7,vS.x))*(.5+1.3*tf)*vec3(1.10,1.04,.72);
+  float str=.5; if(!land) str=texture2D(uNoi,vec2(d*.9,s*.0045)).b;
+  // grass: green, with sweeps of gold where the light catches it, more of them towards the sun; mown in bands across, which rush by. Most of the
+  // screen is road, so this is worked out only where there is any
+  vec3 g=vec3(0.); if(e>-.4||land){ float to=max(t.x*uSun.x+t.z*uSun.z,0.)*(1.-uRain)*(1.-uNight); to*=to; float mow=land?.5:mix(edge(sin(s*.2618),fs*.27),.5,clamp(fs*.09,0.,1.)), w0=smoothstep(.36,.70,vPool*.75+vS.x*.25+.14*to);
+  g=mix(mix(uG1,uG2,.35)*vec3(.86,1.02,.66),mix(uG2*vec3(.96,1.,.66),uFogCol*vec3(.33,.33,.12),.18),w0)*(.66+.9*tf)*(.92+.16*mow)*(1.+.6*to*w0); g*=1.+(1.-uTint.y)*vec3(-1.2,.9,-.4); }
   if(land) a=uLandM>.5?uLand*(.7+.5*tf):g;
   else if(paint) a=vec3(.6)*(.7+.5*tf);
-  else if(kerb){ a=mix(uK1,uK2,kb)*(.55+.6*tf); gloss=.5; }
-  else { float x=dl*dl, rub=(exp(-x*.417)*mix(.6,.9,hard)+.25/(1.+x*.12+x*x*.008))*(.45+1.1*str); a=uAsph*(.5+.85*tf)*(.9+.2*str); a=mix(a,vec3(.026,.022,.020),clamp(rub,0.,.74)); gloss=1.;
+  else if(kerb){ float kb=mix(edge(sin(s*2.51327),fs*2.6),.5,clamp(fs*.55,0.,1.)); a=mix(uK1,uK2,kb)*(.55+.6*tf); gloss=.5; }
+  else { float dl=d-vG.z, hard=smoothstep(.30,.85,vG.w), x=dl*dl, rub=(exp(-x*.417)*mix(.6,.9,hard)+.25/(1.+x*.12+x*x*.008))*(.45+1.1*str); a=uAsph*(.5+.85*tf)*(.9+.2*str); a=mix(a,vec3(.026,.022,.020),clamp(rub,0.,.74)); gloss=1.;
     a=mix(a,vec3(.6)*(.7+.5*str),edge(ad-uHW+.34,fd)*(1.-edge(ad-uHW+.18,fd)));
-    if(e>-.4){ vec3 o=g; if(uTrap>.5){ o=mix(o,uRun*(.6+.7*tf),1.-edge(e-3.2,fd)); o=mix(o,uGrav*(.45+.95*tf),edge(e-6.,.3+fd)*(1.-edge(e-ro+2.2,.4+fd))); } else { vec3 r2=uRun*(.6+.7*tf); if(uStr>.5){ float ph=fract(e/9.); r2=mix(r2,uS1,step(4.,e)*step(.12,ph)*step(ph,.42)); r2=mix(r2,uS2,step(4.,e)*step(.55,ph)*step(ph,.85)); } o=mix(r2,o,edge(e-ro+5.,fd)); }
+    if(e>-.4){ vec3 o=g; float side=step(0.,d), ro=mix(vH.x,vH.y,side), tr=step(.5,mix(vH.z,vH.w,side)); if(uTrap>.5){ o=mix(o,uRun*(.6+.7*tf),1.-edge(e-3.2,fd)); o=mix(o,uGrav*(.45+.95*tf),edge(e-6.,.3+fd)*(1.-edge(e-ro+2.2,.4+fd))); } else { vec3 r2=uRun*(.6+.7*tf); if(uStr>.5){ float ph=fract(e/9.); r2=mix(r2,uS1,step(4.,e)*step(.12,ph)*step(ph,.42)); r2=mix(r2,uS2,step(4.,e)*step(.55,ph)*step(ph,.85)); } o=mix(r2,o,edge(e-ro+5.,fd)); }
       o=mix(g,o,tr); float w=edge(e-.2,.1+fd); a=mix(a,o,w); gloss*=1.-w; } }
   a*=mix(1.,.6,uWet*min(1.,gloss*1.5)); c=a*(uNight>.5?uSunCol*L+vI*dim(L):vI);
-  if(gloss>.02){ // what the road gives back: a wide sheen towards the sun with a hard core, and in the rain the sky
+  if(gloss>.02){ // what the road gives back: a wide sheen towards the sun with a hard core, and the colour of the sky, most of all far off and in the rain
     float h=max(t.x*uSun.x-t.y*uSun.y+t.z*uSun.z,0.), h2=h*h, h8=h2*h2; h8*=h8; float h64=h8*h8; h64*=h64; h64*=h64; c+=gloss*uSunCol*L*vS.z*(1.-uRain)*(h8*.035+h64*.16)*(.6+.9*tf);
-    float fr=1.+t.y; fr=max(fr,0.); fr*=fr*fr; float k=gloss*(fr*.18+uWet*(.10+.62*fr)); c=mix(c,mix(uHor,uMid,min(1.,-t.y*4.)),k); }
+    float fr=1.+t.y; fr=max(fr,0.); fr*=fr*fr; float k=gloss*(fr*.44+.045+uWet*(.055+.42*fr)); c=mix(c,mix(mix(uHor,uFogSun,h),uMid,min(1.,-t.y*4.)),k); }
   c=mix(c,vF.rgb,vF.a);
   gl_FragColor=vec4(c,1.); ${OUT} }`;
 
@@ -79,15 +82,23 @@ void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 n=normalize
 // --- trees and people: vH up the crown, vL which side of it the sun is on, vC which picture
 export const trees = /* glsl */ `${HEAD} uniform sampler2D uMap; uniform vec3 uLeaf; varying vec2 vU,vL; varying float vT,vH,vC,vCl;
 void main(){ vec4 x=texture2D(uMap,vU); float a=clamp((x.a-.42)/max(fwidth(x.a),.0001)+.5,0.,1.); if(a<.02) discard; vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 c; bool folk=vC>11.5;
-  float back=max(dot(t,uSun),0.); back*=back; back*=back; c=folk?x.rgb*vT*(uSunCol*.3+uSky*.7):x.rgb*vT*(uSunCol*(.10+.42*clamp(vL.x+.2,0.,1.)+.35*back*a)+uSky*.42)*vec3(1.05,.95,.8); c*=mix(.6,1.,vH); c=mix(c,vF.rgb,vF.a);
+  float back=max(dot(t,uSun),0.); back*=back; back*=back; c=folk?x.rgb*vT*(uSunCol*.3+uSky*.7):x.rgb*vT*(uSunCol*(.10+.42*clamp(vL.x+.2,0.,1.)+.35*back*a)+uSky*.42)*vec3(1.05,.95,.8); c*=mix(.6,1.,vH);
+  // farther off a tree is a warm dark shape
+  if(!folk){ vec3 far=mix(uLeaf*uFogCol*vec3(.13,.15,.05),uFogCol*vec3(.36,.30,.20),.35)*(.55+.8*vH)*(1.+1.8*back); c=mix(c,far,smoothstep(20.,110.,D)*(1.-uNight*.5)); } c=mix(c,vF.rgb,vF.a);
   gl_FragColor=vec4(c,a); ${OUT} }`;
 
-// --- the sky
-export const sky = /* glsl */ `precision highp float; ${LIGHT} ${PICTURE} uniform sampler2D uNoi; uniform float uCloud; uniform vec3 uTint,uMoon; varying vec3 vD; varying vec2 vU;
-void main(){ vec3 d=normalize(vD); float h=max(d.y,0.), sd=dot(d,uNight>.5?uMoon:uSun); vec3 c=mix(mix(uHor,uMid,smoothstep(0.,.26,h)),uZen,smoothstep(.10,.75,h));
-  vec4 k=pictureAt(vU); float s=max(sd,0.); if(uNight<.5) c+=uFogSun*(1.-uRain*.9)*(pow(s,5.)*.20+pow(s,40.)*.45+smoothstep(.9990,.9994,sd)*2.2*(1.-uRain)); else c+=vec3(.8,.88,1.)*(smoothstep(.99985,.9999,sd)*.9+pow(s,300.)*.12)*(1.-uRain);
-  k.a*=1.-exp(-h*9.)*.8; vec3 l=uNight>.5?vec3(.115,.13,.175)*k.r+uMid*k.g:uSunCol*vec3(1.,.82,.62)*k.r*.42+(uSky*.4+uMid*.35)*k.g; if(uNight<.5) l=mix(l,vec3(dot(l,vec3(.33))),uRain*.7); c=mix(c,l,k.a*.92); c=mix(c,mix(uFogCol,uFogSun,s*s*s*.8),exp(-h*9.));
-  gl_FragColor=vec4(c,1.); ${OUT} }`;
+// --- the sky: a large low sun, and long streaks of cloud across it that are lit from below. uSeed: each circuit has its own. What changes slowly
+// is worked out at the corners: vC the colour behind the clouds, vF the haze along the horizon and how thick it is
+export const skyAt = /* glsl */ `precision highp float; uniform vec3 uSun,uMoon,uHor,uMid,uZen,uFogCol,uFogSun; uniform float uNight,uRain; varying vec3 vD,vC; varying vec4 vF; varying vec2 vU;
+void main(){ vD=position; vU=uv; float h=max(vD.y,0.), s=max(dot(normalize(vD),uNight>.5?uMoon:uSun),0.), s2=s*s; vC=mix(mix(uHor,uMid,smoothstep(0.,.26,h)),uZen,smoothstep(.10,.75,h)); if(uNight<.5) vC+=uFogSun*(1.-uRain*.9)*s2*s2*s*.20;
+  vF=vec4(mix(uFogCol,uFogSun,s2*s*.8),exp(-h*9.)); vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position*100.,1.); gl_Position=p.xyww; }`;
+export const sky = /* glsl */ `precision highp float; ${LIGHT} uniform sampler2D uNoi; uniform float uCloud,uSeed; uniform vec3 uMoon; varying vec3 vD,vC; varying vec4 vF; varying vec2 vU;
+void main(){ float h=max(vD.y,0.), sd=dot(normalize(vD),uNight>.5?uMoon:uSun), s=max(sd,0.), s2=s*s, s8=s2*s2, dry=1.-uRain; s8*=s8; float s40=s8*s8; s40*=s40*s8; vec3 c=vC;
+  if(uNight<.5) c+=uFogSun*((1.-uRain*.9)*s40*.45+smoothstep(.9966,.9971,sd)*1.4*dry); else c+=vec3(.8,.88,1.)*(smoothstep(.9996,.99968,sd)*.8+pow(s,300.)*.14)*dry;
+  if(h<.66){ float n=dot(texture2D(uNoi,vec2(vU.x*2.+uSeed,h*1.9+uTime*.0005)).rg,vec2(.72,.28)), at=.60-.13*uCloud; if(n>at-.04){
+    float b=smoothstep(at-.04,at+.05,n)*min(1.,h*9.-.3)*min(1.,(.66-h)*3.5), rim=1.-clamp((n-at)*8.,0.,1.);
+    vec3 l=uNight>.5?mix(uMid*1.7,vec3(.10,.12,.17),s2):mix(uMid*.62+uSky*.06,uFogSun*1.05,(.16+.62*s2)*(.55+.45*rim)+.12*rim); c=mix(c,l,max(b,0.)*mix(.66,.42,uRain)); } }
+  gl_FragColor=vec4(mix(c,vF.rgb,vF.a),1.); ${OUT} }`;
 
 // --- bikes and riders
 export const bikes = /* glsl */ `${HEAD} uniform sampler2D uLiv; uniform vec3 uPal[7]; uniform float uHeat,uBrakeL,uCock,uShade,uMet; uniform vec3 uBand; varying vec4 vC; varying vec2 vM,vU,vA; varying vec3 vN,vP; varying float vY;
@@ -98,7 +109,9 @@ void main(){
  vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; float ro=vM.x,me=vM.y; bool inside=!gl_FrontFacing&&vC.a>8.5&&ro<.4;
  vec3 a=inside?vec3(.016):vC.a>8.5?texture2D(uLiv,vU).rgb:vC.a>.5?uPal[int(vC.a+.5)]:vC.rgb; if(uCock>.5&&vC.a>8.5&&ro<.4&&vP.x>.28&&vP.x<.63&&vP.y>.93) a=vec3(.014);
  float L=lamps(vW), nv=max(dot(n,-t),0.), ao=mix(.55,1.,smoothstep(.0,.75,vY))*vA.x; vec3 h=normalize(uSun-t), c; float nh=max(dot(n,h),0.), sun=(uNight>.5?.3+.7*max(dot(n,uSun),0.):max(dot(n,uSun),0.))*vA.y*(1.-.82*uShade);
- if(vC.a<.5&&me<.6) a+=vec3(.012); vec3 F0=mix(vec3(vC.a>8.5&&ro<.4?.14:.04),a,me), F=F0+(1.-F0)*(1.-ro)*(1.-ro)*pow(1.-nv,5.); float p=mix(260.,10.,sqrt(ro)); c=a*(1.-me)*(uSunCol*sun*L+ambient(n)*ao*dim(L)+uSunCol*.10*(.5-.5*n.y))+skyRefl(reflect(t,n))*F*ao*(1.-ro)*(1.-ro)*1.3+uSunCol*sun*L*F*pow(nh,p)*(p*.06); c=mix(c,vF.rgb,vF.a);
+ // colours grow calmer with distance, and the sun behind a bike draws a glowing edge round it
+ float g2=dot(a,vec3(.3,.55,.15)), rim=1.-nv, b2=max(dot(t,uSun),0.), sh=(1.-ro)*(1.-ro); a=mix(a,vec3(g2)*mix(vec3(1.),uFogCol*1.2,.7),.08+.37*clamp(D*.014,0.,1.)); if(vC.a<.5&&me<.6) a+=vec3(.012); rim*=rim; rim*=rim; b2*=b2; nh*=nh; nh*=nh; nh*=nh; nh*=nh;
+ c=a*(uSunCol*sun*L+ambient(n)*ao*dim(L)*1.1+uSunCol*.10*(.5-.5*n.y))+uSunCol*sun*L*nh*sh*(.10+.5*me)+uFogSun*rim*(.15+1.05*b2)*(1.-uRain*.8)*(1.-.85*uNight)*ao; c=mix(c,vF.rgb,vF.a);
  if(vC.a<.5&&vC.r>.88&&vC.g<.06) c+=vec3(1.6,.05,.02)*uBrakeL;
  if(uHeat>.01&&vC.a<.5&&abs(vC.r-.10)<.002) c+=vec3(3.2,.55,.06)*uHeat*uHeat*.05;
 #ifdef GLASS
