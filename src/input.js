@@ -1,27 +1,10 @@
 // Two thumbs: left slides sideways to lean, right slides up for gas and down for brake. The neutral point is wherever the thumb
 // lands (or fixed near the corner, if chosen in Settings), and it follows a thumb that runs past the end of travel, so changing your mind is always immediate.
 import { store } from './store.js';
+import { Tilt } from './tilt.js';
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 // from the side and the bottom of the screen to a thumb at rest
 const HOLD = { low: [92, 112], mid: [98, 146], high: [104, 181] };
-// How the phone is held, from the angles it reports and the way its screen is turned, in radians. `roll`: how far its right side hangs lower than
-// its left. `lay`: how far its top is tipped away, from 0 upright to a quarter turn lying flat. Turning the phone to steer hardly moves `lay`,
-// whether it is turned like a wheel or tipped like a bike, because the sideways part of gravity counts for about a third.
-export const held = (beta, gamma, angle) => {
-  const k = Math.PI / 180,
-    x = Math.cos(beta * k) * Math.sin(gamma * k),
-    y = -Math.sin(beta * k),
-    out = Math.cos(beta * k) * Math.cos(gamma * k), // gravity into the back of the phone
-    q = angle * k,
-    right = x * Math.cos(q) - y * Math.sin(q),
-    down = -y * Math.cos(q) - x * Math.sin(q),
-    flat = Math.sqrt(down * down + 0.35 * right * right);
-  return {
-    roll: Math.asin(clamp(right / Math.max(0.6, Math.hypot(right, down)), -1, 1)),
-    lay: Math.atan2(out, down < 0 ? -flat : flat),
-  };
-};
-const part = a => Math.atan2(Math.sin(a), Math.cos(a)); // the short way round
 export class Input {
   constructor(el) {
     this.el = el;
@@ -61,23 +44,23 @@ export class Input {
       this.key[e.code] = 0;
     });
     // tilting the phone, whichever way round it is held
-    this.roll = this.lay = null;
-    this.flat = 0; // the lay that means neither gas nor brake
-    this.settle = 0;
+    this.tilt = new Tilt();
+    this.pose = null; // in a demonstration: how the phone would be held
     addEventListener('deviceorientation', e => {
       if (!(store.set.lean || store.set.pitch) || e.beta == null) return;
-      const h = held(e.beta, e.gamma, screen.orientation?.angle ?? 90);
-      this.roll = this.roll === null ? h.roll : this.roll + (h.roll - this.roll) * 0.5;
-      this.lay = this.lay === null ? h.lay : this.lay + part(h.lay - this.lay) * 0.5;
+      this.tilt.sense(e.beta, e.gamma, screen.orientation?.angle ?? 90, e.timeStamp);
     });
     addEventListener('blur', () => {
       this.key = {};
       this.L = this.R = null;
     });
   }
-  // take the way the phone is held over the next moments as the middle between gas and brake
-  level(t = 0.7) {
-    this.settle = Math.max(this.settle, t);
+  level(t) {
+    this.tilt.level(t);
+  }
+  // is the phone itself the control for gas and brake at this moment?
+  get tipping() {
+    return !!store.set.pitch && !this.R && this.tilt.lay !== null;
   }
   // how far each thumb slides from its neutral point to everything there is
   get travel() {
@@ -95,13 +78,15 @@ export class Input {
   get slot() {
     return { ...this.rest(1), fixed: 1 };
   }
-  // a demonstration: the thumbs on screen follow the controls given
+  // a demonstration: the thumbs on screen, or a small phone, follow the controls given
   play(o) {
     const t = this.travel,
       a = this.rest(0),
       { x0, y0 } = this.slot;
-    this.L = { id: -1, ...a, x: a.x0 + o.steer * t.x, y: a.y0 };
-    this.R = { id: -1, x0, y0, fixed: 1, x: 0, y: y0 + (o.brk - o.thr) * t.y };
+    const { lean, pitch } = store.set;
+    this.L = lean ? null : { id: -1, ...a, x: a.x0 + o.steer * t.x, y: a.y0 };
+    this.R = pitch ? null : { id: -1, x0, y0, fixed: 1, x: 0, y: y0 + (o.brk - o.thr) * t.y };
+    this.pose = lean || pitch ? Tilt.pose(lean ? o.steer : 0, pitch ? o.thr - o.brk : 0) : null;
     return o;
   }
   // on the side that steers
@@ -154,6 +139,7 @@ export class Input {
     if (this.R?.id === e.pointerId) this.R = null;
   }
   read(dt) {
+    this.pose = null;
     const t = this.travel,
       k = this.key;
     let s = 0,
@@ -170,27 +156,16 @@ export class Input {
         u = clamp(q / (q < 0 ? this.R.dn || t.y : t.y), -1, 1);
       if (u > 0.08) th = Math.pow((u - 0.08) / 0.92, 1.12);
       else if (u < -0.08) br = Math.pow((-u - 0.08) / 0.92, 1.15);
-    } else if (store.set.pitch && this.lay !== null) {
-      // The top of the phone away from you is gas, towards you is brake: all of it at 17 degrees, with 2.5 in the middle that do nothing. A thumb
-      // on that side still wins
-      if (this.settle > 0) {
-        this.settle -= dt;
-        this.flat = this.lay;
-      }
-      const a = part(this.lay - this.flat) * store.set.tsens,
-        u = clamp((Math.abs(a) - 0.044) / 0.253, 0, 1);
-      if (a > 0) th = Math.pow(u, 1.25);
-      else br = Math.pow(u, 1.25);
+    } else if (this.tipping) {
+      // a thumb on that side still wins
+      const p = this.tilt.pull(store.set.tsens, dt);
+      if (p > 0) th = p;
+      else br = -p;
     }
     const kx = (k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0);
     this.ks = (this.ks || 0) + clamp(kx * 0.92 - (this.ks || 0), -4.2 * dt, 4.2 * dt);
     if (Math.abs(this.ks) > 0.001 && !this.L) s = this.ks;
-    else if (store.set.lean && this.roll !== null && !this.L) {
-      // full lean at 28 degrees; a thumb on the steering side still wins
-      const u = clamp((this.roll * store.set.tsens) / 0.49, -1, 1),
-        a = Math.abs(u);
-      s = a < 0.035 ? 0 : Math.sign(u) * Math.pow((a - 0.035) / 0.965, 1.15);
-    }
+    else if (store.set.lean && this.tilt.roll !== null && !this.L) s = this.tilt.turn(store.set.tsens);
     // a key is all or nothing, so the race turns it into the most the tyres can use
     const ku = k.ArrowUp || k.KeyW,
       kd = k.ArrowDown || k.KeyS || k.Space;

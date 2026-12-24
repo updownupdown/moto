@@ -39,8 +39,8 @@ export class Hud {
 <div class="pad st"><div class="kn"></div></div><div class="pad gb"><div class="kn"></div></div>
 <div class="gau st"><svg width="224" height="30" viewBox="-112 -15 224 30"><path class="tr" d="M-${SWAY} 0H${SWAY}"/><path class="v" pathLength="1" d="M0 0H-${SWAY}"/><path class="v" pathLength="1" d="M0 0H${SWAY}"/><path class="mid" d="M0 -7V7"/><path class="tick" d="M0 -9V9"/><circle r="7"/></svg></div>
 <div class="gau gb"><svg width="40" height="180" viewBox="-20 -90 40 180"><path class="tr" d="M0 -${PULL}V${PULL}"/><path class="zone" d="M0 0"/><path class="a g" pathLength="1" d="M0 0V-${PULL}"/><path class="v g" pathLength="1" d="M0 0V-${PULL}"/><path class="a k" pathLength="1" d="M0 0V${PULL}"/><path class="v k" pathLength="1" d="M0 0V${PULL}"/><path class="mid" d="M-9 0H9"/><path class="lim g" d="M-13 0H13"/><path class="lim k" d="M-13 0H13"/></svg></div>
-<div class="fps num"></div><div class="lights off"><i></i><i></i><i></i><i></i><i></i></div><div class="side l"></div><div class="side r"></div><div class="note"></div>
-<div class="coach off"><div><svg viewBox="0 0 92 40" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"><circle cx="46" cy="20" r="11"/><path d="M27 20H7m6-6-6 6 6 6M65 20h20m-6-6 6 6-6 6"/></svg>Slide your left thumb to lean into corners</div><div><svg viewBox="0 0 92 92" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" style="width:70px"><circle cx="46" cy="46" r="11"/><path d="M46 27V7m-6 6 6-6 6 6M46 65v20m-6-6 6 6 6-6"/></svg>Slide your right thumb up for gas, down to brake</div></div><div class="fade"></div>`;
+<div class="phone"><i></i></div><div class="fps num"></div><div class="lights off"><i></i><i></i><i></i><i></i><i></i></div><div class="side l"></div><div class="side r"></div><div class="note"></div>
+<div class="coach off"><div><svg viewBox="0 0 92 40" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"><circle cx="46" cy="20" r="11"/><path d="M27 20H7m6-6-6 6 6 6M65 20h20m-6-6 6 6-6 6"/></svg><span></span></div><div><svg viewBox="0 0 92 92" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" style="width:70px"><circle cx="46" cy="46" r="11"/><path d="M46 27V7m-6 6 6-6 6 6M46 65v20m-6-6 6 6 6-6"/></svg><span></span></div></div><div class="fade"></div>`;
     this.pauseB = $(`<button id="pauseb" class="ic" aria-label="Pause">${ICON.pause}</button>`);
     this.camB = $(`<button id="camb" class="ic" aria-label="Change camera">${ICON.cam}</button>`);
     this.shifters = $(
@@ -80,6 +80,7 @@ export class Hud {
       sL: q('.side.l'),
       sR: q('.side.r'),
       coach: q('.coach'),
+      phone: q('.phone'),
       fade: q('.fade'),
       st: q('.pad.st'),
       gb: q('.pad.gb'),
@@ -132,6 +133,13 @@ export class Hud {
     const first = !store.seen.coach;
     this.coach.classList.toggle('off', !first);
     this.el.classList.toggle('teach', first);
+    {
+      const [a, b] = this.coach.querySelectorAll('span');
+      a.textContent = store.set.lean ? 'Turn the phone to lean into corners' : 'Slide your left thumb to lean into corners';
+      b.textContent = store.set.pitch
+        ? 'Tip the top of the phone away for gas, towards you to brake'
+        : 'Slide your right thumb up for gas, down to brake';
+    }
     this.coachT = first ? 9 : 0;
     this.offer(0);
     this.setLights(race.mode === 'race' && !race.intro ? 0 : -1);
@@ -142,6 +150,10 @@ export class Hud {
   }
   // gas and brake stand beside the thumb that works them, towards the middle of the screen, a good way off from where the hand lies
   place(input) {
+    {
+      const { x0, y0 } = input.rest(0);
+      move(this.phone, `translate(${Math.max(8, x0 - 50)}px,${y0 - 34}px)`);
+    }
     const { x0, y0 } = input.rest(1),
       { b } = input.inset;
     this.gx = x0 + (store.set.swap ? 1 : -1) * 122;
@@ -315,7 +327,8 @@ export class Hud {
       move(el, `translate(${q.x0}px,${q.y0}px)`);
       move(el.lastChild, `translate(${kx.toFixed(1)}px,${ky.toFixed(1)}px)`);
     };
-    const tr = input.travel,
+    const o = input.o || {},
+      tr = input.travel,
       cl = (v, l) => Math.max(-l, Math.min(l, v));
     pad(this.st, input.L, input.rest(0), !!input.L, input.L ? cl(input.L.x - input.L.x0, tr.x) : 0, 0);
     pad(
@@ -326,6 +339,28 @@ export class Hud {
       0,
       input.R ? cl(input.R.y - input.R.y0, tr.y) : 0,
     );
+    // a demonstration of tilting: a small phone, held the way yours would be
+    {
+      const p = input.pose,
+        on = !!p;
+      if (on !== this.t.pose) {
+        this.t.pose = on;
+        this.phone.classList.toggle('on', on);
+      }
+      if (on) {
+        const D = 57.3 * 1.35; // a little more than life, to be seen from the corner of an eye
+        move(
+          this.phone.firstChild,
+          `perspective(260px) rotateX(${(20 + p.lay * D * 1.4).toFixed(1)}deg) rotateZ(${(p.roll * D).toFixed(1)}deg)`,
+        );
+      }
+    }
+    // tilting, there is no thumb to feel the middle with: the notch lights up while the phone asks for neither gas nor brake
+    const idle = input.tipping && !(o.thr || o.brk);
+    if (idle !== this.t.idle) {
+      this.t.idle = idle;
+      this.gbB.classList.toggle('idle', idle);
+    }
     // a thumb that lands close to the gas gauge pushes it further in
     {
       const d = store.set.swap ? 1 : -1,

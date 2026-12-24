@@ -113,7 +113,7 @@ export async function start(intro = 0, show = false) {
     hud.begin(G.race, input);
     layout();
     if (gh?.medal) hud.say('', `The ${MEDALS[gh.medal].toLowerCase()} ghost laps in ${fmt(gh.t, 2)}`, 4);
-    if (G.show) hud.say('Watch the thumbs', 'Tap the screen when you want to try', 4);
+    if (G.show) hud.say(S.lean || S.pitch ? 'Watch the phone' : 'Watch the thumbs', 'Tap the screen when you want to try', 4);
     else if (D) hud.say(D.name, D.about, G.race.lightAt ? G.race.lightAt - 0.3 : 3.2);
     if (sea && !quali && !G.race.gamble)
       hud.say(`Round ${sea.round + 1} of ${sea.cal.length}`, stakes(sea.pts), G.race.lightAt - 0.3);

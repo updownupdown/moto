@@ -119,7 +119,8 @@ let wasSurf = 0,
   wasCrash = false,
   slip = 0, // how long a tyre has been sliding
   wild = 0,
-  told = false;
+  told = false,
+  wasSide = 0;
 
 function feel(b, dt) {
   if (b.surf !== wasSurf) {
@@ -151,6 +152,12 @@ function feel(b, dt) {
   if (past !== wasPast) {
     if (past) buzz(16);
     wasPast = past;
+  }
+  // tilting, the middle between gas and brake can be felt as well: a light tick on the way through
+  const side = input.tipping ? Math.sign(input.thr - input.brk) : 0;
+  if (side !== wasSide) {
+    if (!side && input.tipping && b.vx > 6 && !b.crashed) buzz(6);
+    wasSide = side;
   }
   // a grabbed brake: the front chatters because the weight has not arrived yet
   if (b.a.deep && b.snatch > 0.4 && !b.crashed && b.vx > 14 && G.race.phase === 'go' && !G.race.stretch) {

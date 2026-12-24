@@ -1,5 +1,6 @@
 // Riding school: six short lessons, each about one skill, scored by the thing it teaches and not by the clock.
 import { Stretch } from './dares.js';
+import { store } from './store.js';
 export const SCHOOL = [
   {
     id: 'school-brake',
@@ -13,7 +14,16 @@ export const SCHOOL = [
     about: 'From the start line, slow to 90 km/h in as few metres as you can',
     hints: [
       [-190, 'Braking', 'Stay on the gas until you reach the start line'],
-      [-6, 'Now', 'Right thumb down to the white mark, and stay with it', 'Right thumb all the way down, and hold it'],
+      [
+        -6,
+        'Now',
+        'Right thumb down to the white mark, and stay with it',
+        {
+          easy: 'Right thumb all the way down, and hold it',
+          tip: 'Tip the phone towards you up to the white mark, and stay with it',
+          tipEasy: 'Tip the phone well towards you, and hold it',
+        },
+      ],
     ],
   },
   {
@@ -28,7 +38,7 @@ export const SCHOOL = [
     about: 'One long left: hold more than 40 degrees of lean for as long as you can',
     hints: [
       [4195, 'Leaning', 'Slow down first. The bike turns by leaning, not by steering'],
-      [4385, '', 'Lean in and hold it there, with a little gas'],
+      [4385, '', 'Lean in and hold it there, with a little gas', { turn: 'Turn the phone, hold it there, and add a little gas' }],
     ],
   },
   {
@@ -43,7 +53,16 @@ export const SCHOOL = [
     about: 'Leave the last corner fast: only your speed far down the straight counts',
     hints: [
       [3080, 'Gas', 'Enter calmly. The exit is what counts'],
-      [3530, 'Gas', 'Follow the white mark up as the bike stands up', 'Slide up bit by bit as the bike stands up'],
+      [
+        3530,
+        'Gas',
+        'Follow the white mark up as the bike stands up',
+        {
+          easy: 'Slide up bit by bit as the bike stands up',
+          tip: 'Tip the phone away little by little, and follow the white mark up',
+          tipEasy: 'Tip the phone away little by little as the bike stands up',
+        },
+      ],
     ],
   },
   {
@@ -57,7 +76,12 @@ export const SCHOOL = [
     about: 'Four corners in a row: stay close to the marked line, at a fair pace',
     hints: [
       [600, 'Linking corners', 'Look past this corner to the next one'],
-      [1000, '', 'Smooth from side to side. Being early beats being fast'],
+      [
+        1000,
+        '',
+        'Smooth from side to side. Being early beats being fast',
+        { turn: 'Turn the phone smoothly from side to side, and start early' },
+      ],
     ],
   },
   {
@@ -73,7 +97,12 @@ export const SCHOOL = [
     about: 'Keep some brake on while you lean in: the loaded front tyre turns the bike quicker',
     hints: [
       [250, 'Braking into the corner', 'Brake hard while upright, as you know it'],
-      [560, '', 'Now lean in and let the brake off slowly, not all at once'],
+      [
+        560,
+        '',
+        'Now lean in and let the brake off slowly, not all at once',
+        { tip: 'Now lean in, and bring the phone back to the middle slowly' },
+      ],
     ],
   },
   {
@@ -89,7 +118,12 @@ export const SCHOOL = [
     about: 'Break the rear loose with a little gas, and hold it there for as many metres as you can',
     hints: [
       [4195, 'Sliding', 'Settle into the long left first, at a calm pace'],
-      [4450, '', 'Add gas until the rear steps out, then hold that much'],
+      [
+        4450,
+        '',
+        'Add gas until the rear steps out, then hold that much',
+        { tip: 'Tip the phone away until the rear steps out, then hold it there' },
+      ],
     ],
   },
 ];
@@ -125,7 +159,11 @@ export class Lesson extends Stretch {
     const h = this.d.hints[this.k];
     if (!h || this.base + this.r.me.b.dist < h[0]) return null;
     this.k++;
-    return h[3] && this.r.level === 'rookie' ? [h[0], h[1], h[3]] : h;
+    // the words fit the level and the control in use: a thumb, or the phone itself
+    const { easy, tip, tipEasy, turn } = h[3] || {},
+      calm = this.r.level === 'rookie',
+      { pitch, lean } = store.set;
+    return [h[0], h[1], (pitch && ((calm && tipEasy) || tip)) || (lean && turn) || (calm && !pitch && easy) || h[2]];
   }
   tick() {
     const b = this.r.me.b,

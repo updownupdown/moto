@@ -85,13 +85,13 @@ function controls(g) {
       const off = !(S.lean || S.pitch);
       far.classList.toggle('dim', off);
       far.querySelector('input').disabled = off;
-      input.roll = input.lay = null;
+      input.tilt.forget();
       if (off) return;
       askTilt();
       const why = far.querySelector('small');
       why.textContent = 'For steering and for gas';
       setTimeout(() => {
-        if (input.lay === null && (S.lean || S.pitch))
+        if (input.tilt.lay === null && (S.lean || S.pitch))
           why.textContent = "This phone isn't saying how it is held, so the thumbs still work";
       }, 1200);
     };

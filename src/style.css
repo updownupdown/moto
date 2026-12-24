@@ -2472,3 +2472,29 @@ input[type='range'] {
   margin-left: 14px;
   font-style: normal;
 }
+
+/* a demonstration of tilting: a small phone that moves the way yours would */
+.phone {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.phone.on {
+  opacity: 1;
+}
+.phone i {
+  display: block;
+  width: 94px;
+  height: 44px;
+  border: 3px solid #f3f1ec;
+  border-top-width: 6px;
+  border-radius: 9px;
+  background: rgba(12, 14, 17, 0.45);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+.gau.gb.idle .mid {
+  stroke: #fff;
+  stroke-width: 5;
+}
