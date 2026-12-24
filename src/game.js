@@ -71,6 +71,29 @@ export async function immersive(toggle) {
 }
 let wake = null;
 
+// How big the screen is while riding. A bar of the phone that slides in or out for a moment changes that by a few millimetres, and then
+// everything at the bottom would jump: so the largest size seen holds until the ride is over or the phone is turned
+let box = null,
+  later = 0;
+export function hold(fresh) {
+  const e = hud.el,
+    [w, h] = [innerWidth, innerHeight];
+  clearTimeout(later);
+  if (!fresh && box && box.w === w && h <= box.h && box.h - h < 90) {
+    // smaller for good after all: then what is at the bottom has to come up
+    if (h < box.h) later = setTimeout(hold, 3000, true);
+    return;
+  }
+  e.style.removeProperty('--sb');
+  const css = getComputedStyle(e),
+    px = k => parseFloat(css.getPropertyValue(k)) || 0;
+  box = { w, h };
+  input.h = h;
+  input.inset = { l: px('--sl'), r: px('--sr'), b: px('--sb') };
+  e.style.height = `${h}px`;
+  e.style.setProperty('--sb', `${input.inset.b}px`);
+  layout();
+}
 // the road map stands above the gauge of the thumb on its side
 export const layout = () => {
   hud.place(input);

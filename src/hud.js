@@ -109,20 +109,21 @@ export class Hud {
       this[k].textContent = v;
     }
   }
+  // Shifting by hand takes two buttons, and a bar that says when. The automatic box needs neither
+  gears(manual) {
+    this.shifters.hidden = this.rev.hidden = !manual;
+  }
   show(v) {
     this.el.hidden = !v;
   }
   begin(race, input) {
     this.race = race;
     this.t = {};
-    const css = getComputedStyle(this.el),
-      px = k => parseFloat(css.getPropertyValue(k)) || 0;
-    input.inset = { l: px('--sl'), r: px('--sr'), b: px('--sb') };
     this.ty.hidden = race.level === 'rookie';
     this.ty.dataset.t = race.dot(race.me) || '';
     this.place(input);
     this.el.classList.toggle('bare', !store.set.gauge);
-    this.shifters.hidden = store.set.gears !== 'manual';
+    this.gears(store.set.gears === 'manual');
     this.shifters.classList.toggle('l', !store.set.swap);
     // a race needs your place and the gap to the next bike; riding alone, the clock
     this.el.classList.toggle('duel', race.mode === 'race');
@@ -144,7 +145,7 @@ export class Hud {
     const { x0, y0 } = input.rest(1),
       { b } = input.inset;
     this.gx = x0 + (store.set.swap ? 1 : -1) * 122;
-    this.gy = Math.min(y0, innerHeight - b - PULL - 14);
+    this.gy = Math.min(y0, input.h - b - PULL - 14);
   }
   // What the thumbs ask for, and what the bike makes of it. Green is gas, red is brake, amber is grip running out, and blue is
   // help: electronics holding gas or brake back, or a hand on the steering.
@@ -287,11 +288,11 @@ export class Hud {
       b = m.b,
       mph = store.set.units === 'mph';
     const rpm = (b.rpm * 18000) / race.spec.redline;
-    move(this.revI, `scaleX(${Math.max(0.02, Math.min(1, (rpm - 3000) / 15000)).toFixed(2)})`);
-    const hi = rpm > 16900;
+    if (!this.rev.hidden) move(this.revI, `scaleX(${Math.max(0.02, Math.min(1, (rpm - 3000) / 15000)).toFixed(2)})`);
+    const hi = rpm > 16700 ? 'now' : rpm > 14800 ? 'soon' : ''; // time to shift
     if (hi !== this.t.hi) {
       this.t.hi = hi;
-      this.rev.classList.toggle('hi', hi);
+      this.rev.dataset.shift = hi;
     }
     this.controls(dt, race, input, b);
     const lc = b.usedF > 0.85 || b.usedR > 0.9 ? '#f4b740' : '#f3f1ec';

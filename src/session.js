@@ -1,5 +1,5 @@
 // A race from start to finish: setting it up, pausing, tyre choice, rewinding, and what happens as each lap is done.
-import { G, ui, S, world, input, snd, hud, guard, immersive, fade, layout } from './game.js';
+import { G, ui, S, world, input, snd, hud, guard, immersive, fade, layout, hold } from './game.js';
 import { Race, paceFor, paceOf, targets, medalFor } from './race.js';
 import { LEVELS } from './bike.js';
 import { sign } from './icons.js';
@@ -109,6 +109,7 @@ export async function start(intro = 0, show = false) {
     G.falls = 0;
     G.causes = {};
     hud.show(true);
+    hold(true);
     hud.begin(G.race, input);
     layout();
     if (gh?.medal) hud.say('', `The ${MEDALS[gh.medal].toLowerCase()} ghost laps in ${fmt(gh.t, 2)}`, 4);

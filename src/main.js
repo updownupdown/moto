@@ -1,7 +1,7 @@
 // Runs the frame, reacts to what happens in a race, and starts the app.
 import { LAUNCH } from './classes.js';
 import { keepFresh } from './version.js';
-import { G, world, input, snd, hud, awake, boot, S } from './game.js';
+import { G, world, input, snd, hud, awake, boot, S, hold } from './game.js';
 import { buzz } from './input.js';
 import { store, fmt, save } from './store.js';
 import { cornerAt } from './corners.js';
@@ -354,6 +354,7 @@ const redraw = () =>
   });
 addEventListener('resize', () => {
   world.resize();
+  if (!hud.el.hidden) hold();
   redraw();
 });
 $('#gl').addEventListener('webglcontextrestored', () => {

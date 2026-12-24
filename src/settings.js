@@ -55,14 +55,15 @@ async function version(p) {
   }
 }
 
+// Everywhere: less or off on the left, more or on to the right, and what follows the level last
 const AUTO = [
-    ['auto', 'By level'],
-    ['on', 'On'],
     ['off', 'Off'],
+    ['on', 'On'],
+    ['auto', 'By level'],
   ],
   SWITCH = [
-    [true, 'On'],
     [false, 'Off'],
+    [true, 'On'],
   ];
 const range = (k, a, b, on) => {
   const r = el(`<input type="range" min="${a}" max="${b}" step=".05" value="${S[k]}">`);
@@ -81,9 +82,11 @@ function controls(g) {
       [true, 'Tilt the phone'],
     ],
     tilted = () => {
-      far.hidden = !(S.lean || S.pitch);
+      const off = !(S.lean || S.pitch);
+      far.classList.toggle('dim', off);
+      far.querySelector('input').disabled = off;
       input.roll = input.lay = null;
-      if (far.hidden) return;
+      if (off) return;
       askTilt();
       const why = far.querySelector('small');
       why.textContent = 'For steering and for gas';
@@ -104,7 +107,10 @@ function controls(g) {
     'With tilt, tip the top away for gas and towards you to brake',
   );
   const far = line(g, 'sliders', 'Tilt sensitivity', range('tsens', 0.5, 1.8), 'For steering and for gas');
-  far.hidden = !(S.lean || S.pitch);
+  if (!(S.lean || S.pitch)) {
+    far.classList.add('dim'); // it keeps its place, so nothing moves when tilt goes on
+    far.querySelector('input').disabled = true;
+  }
   line(g, 'thumb', 'Thumb sensitivity', range('sens', 0.6, 1.6), 'More means a shorter slide');
   line(
     g,
@@ -139,10 +145,10 @@ function controls(g) {
       ],
       x => {
         if (G.race?.me) G.race.me.b.manual = x === 'manual';
-        hud.shifters.hidden = x !== 'manual';
+        hud.gears(x === 'manual');
       },
     ),
-    'Manual adds two buttons for shifting',
+    'Manual adds two buttons and a bar for the revs',
   );
 }
 
@@ -155,10 +161,10 @@ function helping(g) {
   ])
     line(g, i, t, seg(k, AUTO, refit), why);
   const TC = [
-    ['auto', 'By level'],
-    ['high', 'High'],
-    ['low', 'Low'],
     ['off', 'Off'],
+    ['low', 'Low'],
+    ['high', 'High'],
+    ['auto', 'By level'],
   ];
   line(g, 'grip', 'Traction control', seg('aTc', TC, refit), 'Holds the gas back when the rear wheel spins');
 }
@@ -225,9 +231,9 @@ function racing(g) {
     seg(
       'ghost',
       [
-        ['medal', 'Next medal'],
-        ['best', 'My best'],
         ['off', 'Off'],
+        ['best', 'My best'],
+        ['medal', 'Next medal'],
       ],
       () => {
         if (G.race && G.race.mode === 'trial' && !G.race.demo) world.setGhost(chase());
@@ -267,8 +273,8 @@ function phone(g) {
     'chart',
     'Performance numbers',
     seg('fps', [
-      [true, 'Show'],
       [false, 'Hide'],
+      [true, 'Show'],
     ]),
     'Shown while you ride',
   );

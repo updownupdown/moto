@@ -34,6 +34,7 @@ export class Input {
     this.shift = 0;
     this.on = false;
     this.used = 'touch';
+    this.h = innerHeight;
     this.inset = { l: 0, r: 0, b: 0 }; // what a camera hole or a bar of the phone takes from the screen
     const o = { passive: false };
     el.addEventListener('pointerdown', e => this.down(e), o);
@@ -87,7 +88,7 @@ export class Input {
   rest(side) {
     const [dx, dy] = HOLD[store.set.reach] || HOLD.low,
       { l, r, b } = this.inset,
-      y0 = Math.round(innerHeight - b - dy);
+      y0 = Math.round(this.h - b - dy);
     return !side !== store.set.swap ? { x0: l + dx, y0 } : { x0: innerWidth - r - dx, y0 };
   }
   // the fixed slider for gas and brake: always in the same place, so the thumb learns it like a real grip
@@ -101,15 +102,18 @@ export class Input {
       { x0, y0 } = this.slot;
     this.L = { id: -1, ...a, x: a.x0 + o.steer * t.x, y: a.y0 };
     this.R = { id: -1, x0, y0, fixed: 1, x: 0, y: y0 + (o.brk - o.thr) * t.y };
-    this.o = o;
     return o;
+  }
+  // on the side that steers
+  left(e) {
+    return e.clientX < innerWidth / 2 !== store.set.swap;
   }
   down(e) {
     if (!this.on) return;
     e.preventDefault();
     if (this.tap) return this.tap();
     this.used = e.pointerType === 'mouse' ? 'mouse' : 'touch';
-    const left = e.clientX < innerWidth / 2 !== store.set.swap,
+    const left = this.left(e),
       p = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
     try {
       this.el.setPointerCapture(e.pointerId);
@@ -122,13 +126,17 @@ export class Input {
       p.tx = clamp(Math.min(e.clientX - l, innerWidth - r - e.clientX) - 10, 36, t.x);
       this.L = p;
     } else {
-      p.dn = clamp(innerHeight - b - 12 - e.clientY, 34, t.y);
+      p.dn = clamp(this.h - b - 12 - e.clientY, 34, t.y);
       this.R = store.set.slider ? Object.assign(p, this.slot, { dn: t.y }) : p;
     }
   }
   move(e) {
     const p = this.L?.id === e.pointerId ? this.L : this.R?.id === e.pointerId ? this.R : null;
-    if (!p) return;
+    if (!p) {
+      // a thumb that stayed on the screen while a new ride began: it lands where it is now
+      if (this.on && !this.tap && e.buttons && !(this.left(e) ? this.L : this.R)) this.down(e);
+      return;
+    }
     e.preventDefault();
     p.x = e.clientX;
     p.y = e.clientY;

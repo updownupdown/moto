@@ -16,7 +16,7 @@ export const PARTS = [
     what: 'Short gears for tight circuits, long ones for fast circuits.',
     say: ['Very short', 'Short', 'Standard', 'Long', 'Very long'],
     less: 'Pulls harder out of corners, runs out of revs sooner.',
-    more: 'More speed at the end of a long straight, slower to get there.',
+    more: 'More speed on long straights, slower to get there.',
     fit: (s, k) => ({ gears: s.gears.map(g => g * (1 - 0.024 * k)) }),
   },
   {
@@ -24,8 +24,8 @@ export const PARTS = [
     name: 'Wings',
     what: 'Small to slip through the air, large to keep the front down.',
     say: ['Tiny', 'Small', 'Standard', 'Large', 'Huge'],
-    less: 'Slips through the air on the straights, lifts the front more easily.',
-    more: 'Holds the front down on the gas and under braking, costs speed on the straights.',
+    less: 'Faster on the straights, lifts the front more easily.',
+    more: 'Holds the front down, costs speed on the straights.',
     fit: (s, k) => ({ wing: s.wing * (1 + 0.36 * k), cda: s.cda * (1 + 0.03 * k) }),
     only: s => s.id !== '250',
   },
@@ -43,8 +43,8 @@ export const PARTS = [
     name: 'Balance',
     what: 'Which wheel carries more of the weight.',
     say: ['Far back', 'Back', 'Standard', 'Forward', 'Far forward'],
-    less: 'The rear holds better on the gas in corners. Slower to turn, and the front lifts sooner.',
-    more: 'Turns in quickly and holds its line, and the rear lets go sooner on the gas.',
+    less: 'More rear grip on the gas, but slower to turn.',
+    more: 'Turns in quickly, but the rear lets go sooner.',
     fit: (s, k) => ({ lf: s.lf - 0.016 * k, lr: s.lr + 0.016 * k, flick: s.flick * (1 + 0.02 * k) }),
   },
   {
@@ -53,7 +53,7 @@ export const PARTS = [
     what: 'How much the bike slows when you let go of the gas.',
     say: ['Very light', 'Light', 'Standard', 'Strong', 'Very strong'],
     less: 'Rolls freely into corners, so the brakes do all the work.',
-    more: 'Slows the bike as you let go of the gas, and can loosen the rear.',
+    more: 'Slows the bike off the gas, and can loosen the rear.',
     fit: (s, k) => ({ drag: s.drag * (1 + 0.28 * k), clutch: 1 + 0.28 * k }),
   },
 ];
@@ -236,7 +236,7 @@ export function garage(now, done) {
   const rider = g => {
     let look = store.team || 0;
     const list = el('<div class="paints"></div>'),
-      told = el('<p class="told"></p>'),
+      told = el('<p class="earn"></p>'),
       pick = i => {
         look = i;
         const t = PAINTS[i],

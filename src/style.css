@@ -470,6 +470,7 @@ input:focus-visible {
   line-height: 1.05;
 }
 .task p {
+  min-height: 62px; /* three lines, so the button below stays put */
   font-size: 17px;
   line-height: 1.2;
 }
@@ -513,6 +514,9 @@ input:focus-visible {
 .seg button.on {
   background: var(--ink);
   color: #14161a;
+}
+.step.gone {
+  visibility: hidden;
 }
 .blurb {
   color: var(--dim);
@@ -833,10 +837,12 @@ input:focus-visible {
   display: grid;
   grid-template-columns: 26px 1fr minmax(0, 330px);
   align-items: center;
-  gap: 4px 14px;
-  min-height: 62px;
-  padding: 7px 0;
+  gap: 0 14px;
+  height: 66px; /* always room for two lines of small print, so a longer reason moves nothing */
   border-bottom: 1px solid rgba(243, 241, 236, 0.07);
+}
+.line.dim > * {
+  opacity: 0.4;
 }
 .line:last-child {
   border-bottom: 0;
@@ -886,7 +892,7 @@ input:focus-visible {
   pointer-events: none;
   opacity: 0.5;
 }
-.told {
+.earn {
   min-height: 21px;
   margin: 9px 0 4px;
   color: var(--dim);
@@ -933,7 +939,7 @@ input:focus-visible {
 }
 .figs em {
   display: block;
-  min-height: 15px;
+  height: 16px;
   color: var(--dim);
   font-size: 13px;
   font-style: normal;
@@ -1722,7 +1728,7 @@ input[type='range'] {
 }
 #hud .rev {
   grid-column: 1/-1;
-  height: 4px;
+  height: 6px;
   background: rgba(0, 0, 0, 0.38);
   border-radius: 3px;
   overflow: hidden;
@@ -1735,8 +1741,14 @@ input[type='range'] {
   background: var(--ink);
   border-radius: 3px;
 }
-#hud .rev.hi i {
+#hud .rev[data-shift='soon'] i {
+  background: var(--warn);
+}
+#hud .rev[data-shift='now'] i {
   background: var(--hot);
+}
+#hud .rev[hidden] {
+  display: none;
 }
 .lights {
   position: absolute;

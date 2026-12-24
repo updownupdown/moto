@@ -205,7 +205,7 @@ function plan(st, k) {
     const [a, b] = summary();
     go.children[1].textContent = a.split(', ').pop();
     go.children[2].textContent = b;
-    if (tyre) tyre.hidden = S.level === 'rookie' || wx() === 'wet' || wx() === 'mixed';
+    if (tyre) tyre.classList.toggle('gone', S.level === 'rookie' || wx() === 'wet' || wx() === 'mixed');
     aims();
     cards();
   };
