@@ -5,6 +5,7 @@ import { dryLine } from './race.js';
 import { THEMES } from './gfx/themes.js';
 import { U, loadTextures, refused } from './gfx/common.js';
 import { Land, buildLand } from './gfx/land.js';
+import { Landmarks } from './gfx/landmarks.js';
 import { applyTheme, buildSky, dress, night } from './gfx/sky.js';
 import { buildProps, shadeAt } from './gfx/props.js';
 import { RoadMap } from './gfx/roadmap.js';
@@ -128,6 +129,7 @@ export class World {
     this.r.toneMappingExposure = th.exp;
     const g = (this.env = new T.Group()),
       land = (this.land = new Land(tr, th));
+    land.marks = new Landmarks(tr, th, land);
     g.add(buildLand(tr, th, land));
     await breathe();
     const props = buildProps(tr, th, land, this.tex);

@@ -16,6 +16,9 @@ const base = {
 export const THEMES = {
   tuscany: {
     ...base,
+    kerb: ['#1f7a3d', '#ece8de'],
+    air: ['#f2c48c', 0.35],
+    gate: ['stone', '#b08d66'],
     sun: [215, 40],
     sunCol: '#ffedd0',
     sunI: 2.35,
@@ -43,6 +46,9 @@ export const THEMES = {
   },
   catalan: {
     ...base,
+    air: ['#f5d3a0', 0.3],
+    gate: ['arch', '#c79a66', '#b5452e'],
+    ridge: 'peaks',
     cloud: 0.31,
     sun: [150, 52],
     sunCol: '#fff1dc',
@@ -61,7 +67,7 @@ export const THEMES = {
       [9, 2.5, 5, 0.3],
     ],
     amp: 34,
-    kerb: ['#c22a20', '#ece8dc'],
+    kerb: ['#c22a20', '#e8c33a'],
     runoff: '#606166',
     hills: [
       ['#8d9a80', 380, 1.7, 3800],
@@ -70,6 +76,9 @@ export const THEMES = {
   },
   alpine: {
     ...base,
+    air: ['#cfe0ea', 0.32],
+    gate: ['timber', '#6b4a2f', '#4a3222'],
+    ridge: 'peaks',
     sun: [250, 44],
     sunCol: '#fff3de',
     sunI: 2.4,
@@ -98,6 +107,9 @@ export const THEMES = {
   },
   england: {
     ...base,
+    kerb: ['#1d4fa3', '#ece8de'],
+    air: ['#dadfd6', 0.32],
+    gate: ['plain', '#23457a'],
     sun: [120, 34],
     sunCol: '#fff0dc',
     sunI: 1.55,
@@ -124,6 +136,9 @@ export const THEMES = {
   },
   texas: {
     ...base,
+    air: ['#f2b98a', 0.32],
+    gate: ['plain', '#a52b25'],
+    ridge: 'tables',
     cloud: 0.24,
     sun: [330, 48],
     sunCol: '#fff0d8',
@@ -153,6 +168,10 @@ export const THEMES = {
   },
   tropic: {
     ...base,
+    kerb: ['#12607a', '#e8c33a'],
+    air: ['#dbdcaa', 0.36],
+    gate: ['swept', '#7a5232', '#5a3a2a'],
+    ridge: 'domes',
     sun: [100, 60],
     sunCol: '#fff2dc',
     sunI: 2.2,
@@ -182,6 +201,7 @@ export const THEMES = {
   },
   desertnight: {
     ...base,
+    gate: ['masts', '#d9cba8'],
     night: 1,
     sun: [140, 66],
     sunCol: '#f4f6ff',
@@ -212,6 +232,8 @@ export const THEMES = {
   },
   algarve: {
     ...base,
+    air: ['#f7e2b8', 0.4],
+    gate: ['arch', '#ece8dc', '#2c62a0'],
     cloud: 0.18,
     sun: [200, 36],
     sunCol: '#ffe9c8',
@@ -239,6 +261,8 @@ export const THEMES = {
   },
   ardennes: {
     ...base,
+    air: ['#ccd6cc', 0.34],
+    gate: ['stone', '#77716a'],
     sun: [285, 36],
     sunCol: '#fff0da',
     sunI: 1.95,
@@ -269,6 +293,8 @@ export const THEMES = {
   },
   paulista: {
     ...base,
+    air: ['#ecd8a4', 0.3],
+    gate: ['arch', '#1f7a3d', '#e9c93c'],
     sun: [60, 50],
     sunCol: '#fff0d6',
     sunI: 2.35,
@@ -301,6 +327,8 @@ export const THEMES = {
   },
   bosphorus: {
     ...base,
+    air: ['#ecc8b8', 0.38],
+    gate: ['masts', '#c9cdd2'],
     cloud: 0.35,
     sun: [175, 42],
     sunCol: '#fff0d6',
@@ -321,7 +349,7 @@ export const THEMES = {
     ],
     amp: 40,
     dense: 1.0,
-    kerb: ['#b7211e', '#ebe6dc'],
+    kerb: ['#0f7682', '#ebe6dc'],
     runoff: '#5d5f65',
     city: [4.1, 1.5, 150, '#98a3ad'],
     hills: [
@@ -331,6 +359,8 @@ export const THEMES = {
   },
   laurentian: {
     ...base,
+    air: ['#d3dde6', 0.32],
+    gate: ['plain', '#4f7f70'],
     sun: [235, 45],
     sunCol: '#fff2dd',
     sunI: 2.35,
@@ -363,6 +393,8 @@ export const THEMES = {
   },
   sintra: {
     ...base,
+    air: ['#dfe0c0', 0.36],
+    gate: ['stone', '#d9cdb8'],
     cloud: 0.36,
     sun: [165, 38],
     sunCol: '#ffeecf',
@@ -385,7 +417,7 @@ export const THEMES = {
     amp: 36,
     dense: 1.35,
     runoff: '#5f6064',
-    kerb: ['#b7231d', '#ece7da'],
+    kerb: ['#1f7a3d', '#ece7da'],
     pad: ['#1f7a3d', '#e8e6e0', '#b3201c'],
     hills: [
       ['#6f8a66', 430, 1.7, 3300],
@@ -394,6 +426,8 @@ export const THEMES = {
   },
   emilia: {
     ...base,
+    air: ['#f0cc96', 0.3],
+    gate: ['stone', '#a8623f'],
     cloud: 0.4,
     sun: [230, 43],
     sunCol: '#ffefd4',
@@ -423,6 +457,8 @@ export const THEMES = {
   },
   nivernais: {
     ...base,
+    air: ['#f0e2ac', 0.42],
+    gate: ['arch', '#e6e2d8', '#2d5fa5'],
     cloud: 0.5,
     sun: [110, 41],
     sunCol: '#fff1da',
@@ -453,6 +489,8 @@ export const THEMES = {
   },
   lombardy: {
     ...base,
+    air: ['#edc083', 0.4],
+    gate: ['plain', '#2c6b46'],
     cloud: 0.46,
     sun: [255, 33],
     sunCol: '#ffe8c4',
@@ -482,6 +520,8 @@ export const THEMES = {
   },
   dunes: {
     ...base,
+    air: ['#dde6e6', 0.38],
+    gate: ['masts', '#d06a2c', '#e6e2d8'],
     cloud: 0.46,
     sun: [205, 40],
     sunCol: '#fff0d8',
@@ -504,7 +544,7 @@ export const THEMES = {
     dense: 0.8,
     gravel: '#c3b083',
     runoff: '#5f6166',
-    kerb: ['#c2281e', '#ece8dc'],
+    kerb: ['#d9641c', '#ece8dc'],
     pad: ['#e0701c', '#e8e6e0', '#1d4fa3'],
     hills: [
       ['#9aa07a', 70, 4.2, 3000],
@@ -513,6 +553,8 @@ export const THEMES = {
   },
   eifel: {
     ...base,
+    air: ['#d6d9d2', 0.3],
+    gate: ['timber', '#ddd6c8', '#3f4450'],
     cloud: 0.6,
     sun: [320, 35],
     sunCol: '#fff0da',
@@ -544,6 +586,9 @@ export const THEMES = {
   },
   highveld: {
     ...base,
+    air: ['#f0ae84', 0.4],
+    gate: ['timber', '#7a5232', '#8a6a35'],
+    ridge: 'tables',
     cloud: 0.27,
     sun: [35, 47],
     sunCol: '#fff0d2',
@@ -568,7 +613,7 @@ export const THEMES = {
     dense: 0.95,
     gravel: '#b98a5c',
     runoff: '#606064',
-    kerb: ['#b7231d', '#ece7da'],
+    kerb: ['#1f4fb0', '#ece7da'],
     pad: ['#1f7a3d', '#e8b23a', '#1d2f55'],
     hills: [
       ['#9c9468', 230, 1.8, 3500],
@@ -577,6 +622,8 @@ export const THEMES = {
   },
   fingerlakes: {
     ...base,
+    air: ['#f0b480', 0.4],
+    gate: ['timber', '#a5281f', '#5d6166'],
     cloud: 0.4,
     sun: [195, 36],
     sunCol: '#ffeccb',
@@ -609,6 +656,8 @@ export const THEMES = {
   },
   ise: {
     ...base,
+    air: ['#f0c6c0', 0.4],
+    gate: ['swept', '#b8391f', '#2f3940'],
     cloud: 0.48,
     sun: [245, 42],
     sunCol: '#fff0d8',
@@ -641,6 +690,8 @@ export const THEMES = {
   },
   jiading: {
     ...base,
+    air: ['#e8dccb', 0.45],
+    gate: ['swept', '#a5281f', '#4a5a4a'],
     cloud: 0.66,
     sun: [205, 48],
     sunCol: '#fff0d8',
@@ -663,13 +714,16 @@ export const THEMES = {
     amp: 6,
     dense: 0.9,
     runoff: '#63656a',
-    kerb: ['#b3201c', '#e8e4da'],
+    kerb: ['#b3201c', '#e8c33a'],
     pad: ['#b3201c', '#e8e6e0', '#d6a628'],
     city: [2.2, 2.2, 330, '#a3adb4'],
     hills: [],
   },
   castellet: {
     ...base,
+    air: ['#e6cfdc', 0.36],
+    gate: ['arch', '#1f4fb0', '#c02c26'],
+    ridge: 'tables',
     cloud: 0.16,
     sun: [225, 46],
     sunCol: '#ffeed2',
@@ -702,6 +756,9 @@ export const THEMES = {
   },
   barra: {
     ...base,
+    air: ['#f3cfa0', 0.25],
+    gate: ['arch', '#e6e2d8', '#1c7a45'],
+    ridge: 'domes',
     cloud: 0.4,
     sun: [310, 50],
     sunCol: '#fff0d6',

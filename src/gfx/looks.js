@@ -20,7 +20,10 @@ const AIR = {
 };
 // a theme in the colours of the look
 export function restyle(th) {
-  const [zen, mid, hor, fogC, fogS, sunCol, sky, up] = AIR[hourOf(th)];
+  const [zen, mid0, hor0, fog0, fogS, sunCol, sky, up] = AIR[hourOf(th)],
+    // each place has its own air: a little of it goes into the haze
+    [tint, k] = th.air || ['#ffffff', 0],
+    [mid, hor, fogC] = th.night ? [mid0, hor0, fog0] : [mix(mid0, tint, k), mix(hor0, tint, k * 0.6), mix(fog0, tint, k)];
   return {
     ...th,
     zen,
@@ -78,6 +81,11 @@ export const props = /* glsl */ `${HEAD} varying float vCl; uniform sampler2D uM
 void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 n=normalize(vN); bool bk=dot(n,t)>0.; if(bk) n=-n; vec3 a=texture2D(uMap,vU).rgb*vC.rgb; bool board=vU.y>.586&&vU.y<.961; if(bk&&board) a=vec3(.30,.31,.33); float L=lamps(vW); vec3 c;
   c=a*(uSunCol*lit(n,L)*.9+ambient(n)*dim(L))+a*vC.a; c=mix(c,vF.rgb,vF.a);
   gl_FragColor=vec4(c,1.); ${OUT} }`;
+
+// --- landmarks: big and far off, so their light is worked out at the corners and a pixel costs next to nothing
+export const marksAt = /* glsl */ `precision highp float; ${LIGHT} attribute vec4 aC; varying vec4 vF; varying vec3 vC;
+void main(){ vec3 vW=position, e=normalize(vW-cameraPosition), n=normal; if(dot(n,e)>0.) n=-n; float L=uNight>.5?.1:1.; vC=aC.rgb*(uSunCol*lit(n,L)*.9+ambient(n)*dim(L)+aC.a); ${AIR_AT} gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`;
+export const marks = /* glsl */ `precision highp float; ${LIGHT} varying vec4 vF; varying vec3 vC; void main(){ gl_FragColor=vec4(mix(vC,vF.rgb,vF.a),1.); ${OUT} }`;
 
 // --- trees and people: vH up the crown, vL which side of it the sun is on, vC which picture
 export const trees = /* glsl */ `${HEAD} uniform sampler2D uMap; uniform vec3 uLeaf; varying vec2 vU,vL; varying float vT,vH,vC,vCl;

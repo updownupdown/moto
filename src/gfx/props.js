@@ -2,6 +2,7 @@
 import * as T from '../../vendor/three.min.js';
 import { Casts, DARKEN } from './casts.js';
 import { Pack } from './pack.js';
+import { AW, AH, CELL, Builder } from './builder.js';
 import * as look from './looks.js';
 import { U, LIGHT, DRIFT, OUT, lin, rng, fbm2 } from './common.js';
 // Invented sponsors only.
@@ -19,23 +20,6 @@ export const BRANDS = [
   ['VANTRO OIL', '#ffd21f', '#1b1b1b'],
   ['MOTO', '#101114', '#ff4b2e'],
 ];
-const AW = 2048,
-  AH = 1024;
-// atlas cells (x,y,w,h in px)
-const CELL = {
-  white: [2, 2, 28, 28],
-  board: i => [(i % 4) * 512, 40 + ((i / 4) | 0) * 128, 512, 128],
-  tyre: [0, 440, 256, 128],
-  pad: [256, 440, 256, 128],
-  armco: [512, 440, 256, 128],
-  glass: [768, 440, 256, 128],
-  garage: [1024, 440, 256, 128],
-  roof: [1280, 440, 256, 128],
-  check: [1536, 440, 256, 128],
-  n: i => [1792 + (i % 2) * 128, 440 + ((i / 2) | 0) * 64, 128, 64],
-  crowd: [0, 600, 1024, 400],
-  seats: [1024, 600, 512, 200],
-};
 export function makeAtlas(tex, theme) {
   const c = document.createElement('canvas');
   c.width = AW;
@@ -202,122 +186,6 @@ export function makeAtlas(tex, theme) {
   t.generateMipmaps = true;
   return t;
 }
-// growing vertex buffer with textured quads and boxes
-export class Builder {
-  constructor() {
-    this.p = [];
-    this.n = [];
-    this.c = [];
-    this.u = [];
-    this.i = [];
-  }
-  quad(a, b, c, d, col = [1, 1, 1], cell = CELL.white, em = 0) {
-    // a,b bottom left/right; c,d top right/left (seen from the front, counter-clockwise)
-    const k = this.p.length / 3,
-      ux = b[0] - a[0],
-      uy = b[1] - a[1],
-      uz = b[2] - a[2],
-      vx = d[0] - a[0],
-      vy = d[1] - a[1],
-      vz = d[2] - a[2];
-    let nx = uy * vz - uz * vy,
-      ny = uz * vx - ux * vz,
-      nz = ux * vy - uy * vx;
-    const l = Math.hypot(nx, ny, nz) || 1;
-    nx /= l;
-    ny /= l;
-    nz /= l;
-    const [x, y, w, h] = cell,
-      u0 = (x + 1) / AW,
-      u1 = (x + w - 1) / AW,
-      v0 = 1 - (y + h - 1) / AH,
-      v1 = 1 - (y + 1) / AH;
-    for (const [q, uu, vv] of [
-      [a, u0, v0],
-      [b, u1, v0],
-      [c, u1, v1],
-      [d, u0, v1],
-    ]) {
-      this.p.push(q[0], q[1], q[2]);
-      this.n.push(nx, ny, nz);
-      this.c.push(col[0], col[1], col[2], em);
-      this.u.push(uu, vv);
-    }
-    this.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
-  }
-  // oriented box: centre-bottom o, axes t (length) and r (depth), size l,h,w
-  box(o, t, r, l, h, w, col, cells = {}) {
-    const P = (a, b, c) => [
-      o[0] + (t[0] * a * l) / 2 + (r[0] * c * w) / 2,
-      o[1] + b * h,
-      o[2] + (t[1] * a * l) / 2 + (r[1] * c * w) / 2,
-    ];
-    this.quad(P(1, 0, -1), P(-1, 0, -1), P(-1, 1, -1), P(1, 1, -1), col, cells.front);
-    this.quad(P(-1, 0, 1), P(1, 0, 1), P(1, 1, 1), P(-1, 1, 1), col, cells.back);
-    this.quad(P(-1, 0, -1), P(-1, 0, 1), P(-1, 1, 1), P(-1, 1, -1), col, cells.side);
-    this.quad(P(1, 0, 1), P(1, 0, -1), P(1, 1, -1), P(1, 1, 1), col, cells.side);
-    this.quad(P(1, 1, -1), P(-1, 1, -1), P(-1, 1, 1), P(1, 1, 1), col, cells.top);
-    this.quad(P(1, 0, 1), P(-1, 0, 1), P(-1, 0, -1), P(1, 0, -1), col);
-  }
-  // a smooth tube through rings [centre, radius, radius across]; `side` is the direction across, and the ends are closed
-  tube(rings, side, col, sides = 7) {
-    const k0 = this.p.length / 3,
-      [x, y, w, h] = CELL.white,
-      uu = (x + w / 2) / AW,
-      vv = 1 - (y + h / 2) / AH,
-      N = rings.length;
-    rings.forEach(([c, r, q = r], i) => {
-      const a = rings[Math.max(0, i - 1)][0],
-        b = rings[Math.min(N - 1, i + 1)][0],
-        d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
-        l = Math.hypot(...d) || 1,
-        f = d.map(v => v / l);
-      // across, and the direction square to both
-      const dot = side[0] * f[0] + side[1] * f[1] + side[2] * f[2],
-        e = side.map((v, j) => v - f[j] * dot),
-        el = Math.hypot(...e) || 1,
-        X = e.map(v => v / el),
-        Y = [f[1] * X[2] - f[2] * X[1], f[2] * X[0] - f[0] * X[2], f[0] * X[1] - f[1] * X[0]],
-        cap = i === 0 ? -0.6 : i === N - 1 ? 0.6 : 0;
-      for (let j = 0; j < sides; j++) {
-        const t = (j / sides) * 6.28319,
-          cs = Math.cos(t),
-          sn = Math.sin(t),
-          n = [0, 1, 2].map(m => X[m] * cs + Y[m] * sn + f[m] * cap),
-          nl = Math.hypot(...n);
-        this.p.push(
-          c[0] + X[0] * cs * q + Y[0] * sn * r,
-          c[1] + X[1] * cs * q + Y[1] * sn * r,
-          c[2] + X[2] * cs * q + Y[2] * sn * r,
-        );
-        this.n.push(n[0] / nl, n[1] / nl, n[2] / nl);
-        this.c.push(col[0], col[1], col[2], 0);
-        this.u.push(uu, vv);
-      }
-    });
-    for (let i = 0; i + 1 < N; i++)
-      for (let j = 0; j < sides; j++) {
-        const a = k0 + i * sides + j,
-          b = k0 + i * sides + ((j + 1) % sides);
-        this.i.push(a, b, b + sides, a, b + sides, a + sides);
-      }
-    for (const e of [0, N - 1])
-      for (let j = 1; j + 1 < sides; j++) {
-        const a = k0 + e * sides;
-        e ? this.i.push(a, a + j, a + j + 1) : this.i.push(a, a + j + 1, a + j);
-      }
-  }
-  geometry() {
-    const g = new T.BufferGeometry();
-    g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3));
-    g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3));
-    g.setAttribute('aC', new T.Float32BufferAttribute(this.c, 4));
-    g.setAttribute('uv', new T.Float32BufferAttribute(this.u, 2));
-    g.setIndex(this.i);
-    g.computeBoundingSphere();
-    return g;
-  }
-}
 export const propMaterial = atlas =>
   new T.ShaderMaterial({
     uniforms: { ...U, uMap: { value: atlas } },
@@ -336,6 +204,85 @@ export const fenceMaterial = () =>
     fragmentShader: `precision highp float; ${LIGHT} varying vec2 vU; varying vec3 vW; float ln(float x,float w){ float f=fwidth(x)+1e-4; float d=abs(fract(x-.5)-.5); return mix(1.-smoothstep(w-f,w+f,d),w*2.,smoothstep(.25,.9,f)); }
 void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec2 q=vU*vec2(9.,9.); float a=max(ln(q.x+q.y,.055),ln(q.x-q.y,.055))*.62; float post=ln(vU.x/4.,.012); float rail=max(ln(vU.y/3.02,.012),0.); a=max(a,max(post,rail)); vec3 c=mix(vec3(.22,.23,.24),vec3(.10),post)*(uSunCol*.32+uSky*.7); c=haze(c,t,D); gl_FragColor=vec4(c,a*.85*(1.-smoothstep(260.,420.,D))); ${OUT} }`,
   });
+
+// What carries a bridge over the road, in the manner of the country: [style, colour of the posts, colour of what tops it]
+function gate(b, [style, postC, topC = postC], l, r, tt, rr, y0, y) {
+  const c3 = h => lin(h).toArray(),
+    post = c3(postC),
+    top = c3(topC),
+    w = Math.hypot(r[0] - l[0], r[2] - l[2]) / 2,
+    cx = (l[0] + r[0]) / 2,
+    cz = (l[2] + r[2]) / 2,
+    Y = y + 1.7,
+    // u: across the road from its middle, h: above the beam, v: along the road
+    P = (u, h, v) => [cx + rr[0] * u + tt[0] * v, Y + h, cz + rr[1] * u + tt[1] * v],
+    wide = { stone: 2.6, timber: 1.2, swept: 1.1, masts: 1, arch: 1.3 }[style] || 0.9;
+  for (const p of [l, r]) b.box([p[0], y0, p[2]], tt, rr, wide, y - y0 + 1.7, wide, post);
+  if (style === 'stone') {
+    // two towers with battlements
+    for (const p of [l, r]) {
+      b.box([p[0], Y, p[2]], tt, rr, 3, 1.6, 3, post);
+      for (const u of [-1.1, 1.1])
+        for (const v of [-1.1, 1.1])
+          b.box([p[0] + rr[0] * u + tt[0] * v, Y + 1.6, p[2] + rr[1] * u + tt[1] * v], tt, rr, 0.8, 0.8, 0.8, top);
+    }
+  } else if (style === 'timber') {
+    // a pitched roof with deep eaves
+    for (const f of [-1, 1])
+      b.quad(P(-w - 1.4, -0.1, f * 1.7), P(w + 1.4, -0.1, f * 1.7), P(w + 1, 1.5, 0), P(-w - 1, 1.5, 0), top);
+    for (const s of [-1, 1])
+      b.quad(P(s * w, -3.6, 0.1), P(s * (w - 2.6), -1.7, 0.1), P(s * (w - 2.9), -1.7, 0.1), P(s * w, -4.2, 0.1), post);
+  } else if (style === 'swept') {
+    // a roof whose ends turn up
+    const N = 10,
+      lift = u => 2 * Math.abs(u) ** 4;
+    for (let i = 0; i < N; i++) {
+      const u = -1 + (2 * i) / N,
+        v = u + 2 / N,
+        W = w + 1.8;
+      for (const f of [-1, 1])
+        b.quad(
+          P(u * W, lift(u), f * 1.7),
+          P(v * W, lift(v), f * 1.7),
+          P(v * W * 0.95, lift(v) + 1.3, 0),
+          P(u * W * 0.95, lift(u) + 1.3, 0),
+          top,
+        );
+    }
+  } else if (style === 'masts') {
+    // two masts and the cables they hold it by
+    for (const s of [-1, 1]) {
+      const p = s < 0 ? l : r;
+      b.box([p[0], Y, p[2]], tt, rr, 0.6, 8, 0.6, post);
+      for (const u of [0.72, 0.42, 0.12])
+        b.quad(P(s * w, 7.9 - u, 0.05), P(s * w, 7.6 - u, 0.05), P(s * w * u, 0, 0.05), P(s * w * u + s * 0.3, 0, 0.05), top);
+    }
+  } else if (style === 'arch') {
+    // a wide bow over the beam
+    const N = 14;
+    for (let i = 0; i < N; i++) {
+      const q = j => (j / N) * Math.PI,
+        a = q(i),
+        e = q(i + 1),
+        H = Math.min(6.5, w * 0.42);
+      for (const v of [-0.5, 0.5])
+        b.quad(
+          P(-Math.cos(a) * w, Math.sin(a) * H - 0.1, v),
+          P(-Math.cos(e) * w, Math.sin(e) * H - 0.1, v),
+          P(-Math.cos(e) * (w + 0.5), Math.sin(e) * (H + 0.9), v),
+          P(-Math.cos(a) * (w + 0.5), Math.sin(a) * (H + 0.9), v),
+          top,
+        );
+      b.quad(
+        P(-Math.cos(a) * w, Math.sin(a) * H - 0.1, -0.5),
+        P(-Math.cos(e) * w, Math.sin(e) * H - 0.1, -0.5),
+        P(-Math.cos(e) * w, Math.sin(e) * H - 0.1, 0.5),
+        P(-Math.cos(a) * w, Math.sin(a) * H - 0.1, 0.5),
+        top,
+      );
+    }
+  }
+}
 
 export function buildProps(track, theme, land, tex) {
   const t = track,
@@ -846,8 +793,7 @@ export function buildProps(track, theme, land, tex) {
       r = at(s, w),
       y = Math.max(l[1], r[1]) + h,
       y0 = Math.min(l[1], r[1]) - 1;
-    b.box([l[0], y0, l[2]], tt, rr, 0.9, y - y0 + 1.7, 0.9, [0.35, 0.36, 0.4]);
-    b.box([r[0], y0, r[2]], tt, rr, 0.9, y - y0 + 1.7, 0.9, [0.35, 0.36, 0.4]);
+    gate(b, theme.gate || ['plain', '#5a5c66'], l, r, tt, rr, y0, y);
     if (casts) {
       const rows = [],
         legs = Math.abs(casts.along(rr[0], rr[1]));
@@ -1016,38 +962,6 @@ export function buildProps(track, theme, land, tex) {
       LB.quad(P(r0, y0, b), P(r0, y0, a), P(r1, y1, a), P(r1, y1, b), col, CELL.white, em);
     }
   };
-  if (t.id === 'cota') {
-    const c = clear(4330, 1, 16, 22);
-    if (c) {
-      ring(c, 3.2, 0, 2.6, 70, 12, [0.82, 0.82, 0.84]);
-      ring(c, 2.6, 70, 8, 73, 14, [0.75, 0.75, 0.78]);
-      ring(c, 8, 73, 8, 77, 14, [0.8, 0.8, 0.83]);
-      ring(c, 8, 77, 0.1, 78, 14, [0.7, 0.7, 0.72]);
-      for (let k = 0; k < 17; k++) {
-        const f = (k / 16 - 0.5) * 2,
-          a0 = 0.6 + f * 1.15,
-          pts = [
-            [1, 82],
-            [9, 80],
-            [11.5, 70],
-            [9, 52],
-            [5, 34],
-            [4.4, 14],
-            [7, 2],
-            [15 + Math.abs(f) * 6, 0],
-          ];
-        for (let j = 0; j < pts.length - 1; j++) {
-          const [r0, y0] = pts[j],
-            [r1, y1] = pts[j + 1],
-            a1 = a0 * (1 - j * 0.035),
-            a2 = a0 * (1 - (j + 1) * 0.035),
-            P = (r, y, a, o) => [c[0] + Math.cos(a) * r - Math.sin(a) * o, c[1] + y, c[2] + Math.sin(a) * r + Math.cos(a) * o];
-          LB.quad(P(r1, y1, a2, -0.22), P(r1, y1, a2, 0.22), P(r0, y0, a1, 0.22), P(r0, y0, a1, -0.22), [0.72, 0.05, 0.05]);
-        }
-      }
-      taken.push([c[0], c[2], 26]);
-    }
-  }
   if (t.id === 'sepang')
     for (let k = 0; k < 11; k++) {
       const s = -190 + k * 38,
@@ -1114,17 +1028,6 @@ export function buildProps(track, theme, land, tex) {
       LB.box([c[0], c[1] - 13.5, c[2]], [1, 0], [0, 1], 1.8, 1.6, 1.8, [0.32, 0.2, 0.1]);
     }
   glow(n0, 0.8); // balloons
-  // water tower above the hairpin that is named after it
-  if (t.id === 'magnycours') {
-    const c = clear(3430, -1, 26, 14) || clear(3430, 1, 26, 14);
-    if (c) {
-      ring(c, 2.6, 0, 1.9, 20, 14, [0.78, 0.77, 0.73]);
-      ring(c, 1.9, 20, 8.6, 28, 18, [0.84, 0.83, 0.79]);
-      ring(c, 8.6, 28, 8.8, 32, 18, [0.8, 0.79, 0.75]);
-      ring(c, 8.8, 32, 0.1, 34, 18, [0.7, 0.69, 0.66]);
-      taken.push([c[0], c[2], 12]);
-    }
-  }
   const sun = U.uSun.value;
   // where the lap crosses over itself: a deck, walls that carry it, and its shade on the road below
   if (t.over) {
@@ -1308,31 +1211,6 @@ export function buildProps(track, theme, land, tex) {
     ])
       LB.box([c[0] + x, c[1] + 120, c[2] + z], [1, 0], [0, 1], w, h, 1.4, rock);
   }
-  // two buildings shaped like wings, carried over the main straight on towers
-  if (t.id === 'shanghai')
-    for (const s of [-150, 150]) {
-      const i = Math.round(t.wrap(s) / t.ds) % t.n,
-        W = Math.max(lim(i, 1), lim(i, -1)) + 34,
-        m = at(s, 0),
-        tt = [o.tx, o.tz],
-        rr = [-o.tz, o.tx],
-        y = m[1] + 25;
-      for (const sd of [-1, 1])
-        for (const f of [-7, 7]) {
-          const q = at(s + f, sd * W);
-          LB.box([q[0], q[1] - 3, q[2]], tt, rr, 5, y - q[1] + 4, 7, [0.6, 0.62, 0.65]);
-        }
-      // stacked slabs, longest and deepest in the middle
-      for (const [h, d, w, k] of [
-        [0, 15, 0.94, 0.6],
-        [1.1, 22, 1.1, 0.74],
-        [2.6, 26, 1.2, 0.86],
-        [4.2, 21, 1.12, 0.8],
-        [5.4, 12, 0.98, 0.7],
-      ])
-        LB.box([m[0], y + h, m[2]], tt, rr, d, 1.7, W * 2 * w, [k, k, k * 1.02]);
-      LB.box([m[0], y + 2.9, m[2]], tt, rr, 26.3, 1.0, W * 2.2, [0.1, 0.14, 0.2]);
-    }
   // blocks of flats along the sea front, beyond the dunes
   if (t.id === 'zandvoort')
     for (let k = 0; k < 9; k++) {
@@ -1375,6 +1253,9 @@ export function buildProps(track, theme, land, tex) {
       last = ok ? r : null;
     }
   }
+  const marks = land.marks.build(taken),
+    near = t.over ? [...B, LB] : B; // the bridge at a crossing needs the light of the lamps
+  if (!t.over) marks.push(LB);
   // --- floodlights for the night race
   const lamps = [],
     aims = []; // where each one points
@@ -1402,10 +1283,18 @@ export function buildProps(track, theme, land, tex) {
       }
   {
     const full = L => L.filter(b => b.i.length).map(b => b.geometry()),
-      solid = new Pack(full([...B, LB]), mat),
+      solid = new Pack(full(near), mat),
       wire = full(F);
     solid.renderOrder = -1; // before the ground, which it hides a good part of
     g.add(solid);
+    if (marks.length) {
+      const m = new Pack(
+        full(marks),
+        new T.ShaderMaterial({ uniforms: U, side: T.DoubleSide, vertexShader: look.marksAt, fragmentShader: look.marks }),
+      );
+      m.renderOrder = 45; // after whatever stands in front of them, before the sky behind
+      g.add(m);
+    }
     if (wire.length) {
       const f = new Pack(wire, fmat);
       f.renderOrder = 100;

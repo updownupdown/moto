@@ -48,6 +48,7 @@ export class Land {
       z1 = Math.max(...track.z);
     this.box = [x0, x1, z0, z1];
     this._r = {};
+    this.mounds = []; // hills that carry a landmark: x, z, metres across, height, how much of it is flat
   }
   // nearest-road info for a point: weighted road height and distance to the barrier
   near(x, z) {
@@ -95,8 +96,14 @@ export class Land {
       th = this.th;
     const hill = (fbm2(x * th.freq + 40, z * th.freq + 11, 4) - 0.46) * 2.0 * th.amp,
       big = (fbm2(x / 1500 + 7, z / 1500 + 3, 3) - 0.45) * th.amp * 1.5 * smooth(150, 900, r.out);
+    let up = 0;
+    for (const [mx, mz, mr, mh, flat] of this.mounds) {
+      const d = Math.hypot(x - mx, z - mz) / (mr * (0.86 + 0.3 * fbm2(x / 90 + 5, z / 90, 2)));
+      if (d < 1) up += mh * smooth(0, 1 - flat, 1 - d);
+    }
     return (
-      r.h -
+      r.h +
+      up -
       0.3 -
       0.02 * Math.max(0, Math.min(r.out, 30)) +
       f * hill +

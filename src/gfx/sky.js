@@ -126,14 +126,15 @@ export function applyTheme(th0, hour, track) {
   U.uNight.value = th.night ? 1 : 0;
 }
 // Far hills, and a city's skyline by day
-const ridgeMat = () =>
+// They stand just in front of the sky and are drawn before it, nearest first, so that no pixel is worked out twice. `n`: how far in front
+const far = n => ({ ...U, uAhead: { value: 1 - n * 1e-5 } });
+const ridgeMat = n =>
   new T.ShaderMaterial({
-    uniforms: U,
+    uniforms: far(n),
     side: T.DoubleSide,
-    depthWrite: false,
     vertexColors: true,
     vertexShader:
-      'varying vec3 vC,vD; void main(){ vC=color; vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*(position-vec3(0.,cameraPosition.y*.9,0.)),1.); gl_Position=p.xyww; }',
+      'uniform float uAhead; varying vec3 vC,vD; void main(){ vC=color; vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*(position-vec3(0.,cameraPosition.y*.9,0.)),1.); gl_Position=vec4(p.xy,p.w*uAhead,p.w); }',
     fragmentShader: `precision highp float; ${LIGHT} uniform vec3 uTint; varying vec3 vC,vD; void main(){ float s=pow(max(dot(normalize(vD),uSun),0.),4.); vec3 c=mix(vC*uTint,uFogSun,s*.45); c=mix(c,uFogCol*.62,uRain*.7); if(uMist.x>0.) c=mix(c,uFogCol,.85*mist(normalize(vD),2600.)); gl_FragColor=vec4(c,1.); ${OUT} }`,
   });
 export function buildSky(th) {
@@ -228,16 +229,15 @@ export function buildSky(th) {
     const m = new T.Mesh(
       geo,
       new T.ShaderMaterial({
-        uniforms: U,
+        uniforms: far(5),
         side: T.DoubleSide,
-        depthWrite: false,
         vertexShader:
-          'varying vec2 v; varying float y; void main(){ v=uv; y=position.y; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*(position-vec3(0.,cameraPosition.y*.9,0.)),1.); gl_Position=p.xyww; }',
+          'uniform float uAhead; varying vec2 v; varying float y; void main(){ v=uv; y=position.y; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*(position-vec3(0.,cameraPosition.y*.9,0.)),1.); gl_Position=vec4(p.xy,p.w*uAhead,p.w); }',
         fragmentShader: `precision highp float; ${LIGHT} varying vec2 v; varying float y; void main(){ vec2 c=floor(v); float h=fract(sin(dot(c,vec2(12.98,78.23)))*43758.54), b=fract(sin(floor(v.x/40.)*91.7)*4375.8); vec2 f=abs(fract(v)-.5); float fw=fwidth(v.y); float w=mix(step(.45,h)*step(f.x,.32)*step(f.y,.30),.16,clamp(fw*1.4-.3,0.,1.)); vec3 k=mix(vec3(1.,.78,.45),vec3(.65,.82,1.),step(.6,b)); gl_FragColor=vec4(vec3(.012,.016,.028)+k*w*(.10+.35*b)+uFogCol*.6*exp(-max(y,0.)*.012),1.); ${OUT} }`,
       }),
     );
     m.frustumCulled = false;
-    m.renderOrder = 61;
+    m.renderOrder = 46;
     g.add(m);
   }
   if (th.city && !th.night) {
@@ -279,9 +279,9 @@ export function buildSky(th) {
     geo.setAttribute('position', new T.Float32BufferAttribute(p, 3));
     geo.setAttribute('color', new T.Float32BufferAttribute(c, 3));
     geo.setIndex(ix);
-    const m = new T.Mesh(geo, ridgeMat());
+    const m = new T.Mesh(geo, ridgeMat(5));
     m.frustumCulled = false;
-    m.renderOrder = 62;
+    m.renderOrder = 46;
     g.add(m);
   }
   // distant ridges
@@ -293,11 +293,36 @@ export function buildSky(th) {
       base = lin(col),
       hz = lin(th.fogC),
       S = 3;
+    const lumps = Array.from({ length: 26 }, (_, i) => {
+      const q = Math.abs(Math.sin(i * 78.2 + k * 31 + th.sun[0]) * 43.7585);
+      return [(i + (q % 1) * 0.9) * (6.28319 / 26), 0.035 + 0.11 * ((q * 7) % 1), 0.3 + 0.7 * ((q * 13) % 1)];
+    });
     const hh = i => {
       const a = (i / N) * 6.28319,
         x = Math.cos(a) * fr * 2 + k * 9,
         y = Math.sin(a) * fr * 2 + k * 5;
-      return Math.max(0.03, (fbm2(x + 30, y + 30, 5) - 0.28) * 1.5) * H;
+      const n = fbm2(x + 30, y + 30, 5);
+      // the shape of the country: sharp peaks, flat-topped hills, or domes of rock
+      if (th.ridge === 'peaks')
+        return (
+          (0.1 +
+            0.95 * (1 - Math.min(1, Math.abs(fbm2(x * 0.8 + 9, y * 0.8 + 4, 2) - 0.5) * 4)) * (0.35 + n) +
+            0.26 * (0.5 - Math.abs(fbm2(x * 2.6, y * 2.6 + 5, 3) - 0.5) * 3.4)) *
+          H
+        );
+      if (th.ridge === 'tables') {
+        const f = q => Math.max(0, Math.min(1, (n - q) * 22));
+        return (0.06 + 0.35 * f(0.42) + 0.42 * f(0.52) + 0.12 * n) * H;
+      }
+      if (th.ridge === 'domes') {
+        let h = 0.05 + 0.25 * n;
+        for (const [c, w, t] of lumps) {
+          const d = (((a - c + 9.42478) % 6.28319) - 3.14159) / w;
+          if (Math.abs(d) < 1) h = Math.max(h, t * Math.pow(1 - d * d, 0.55));
+        }
+        return h * H;
+      }
+      return Math.max(0.03, (n - 0.28) * 1.5) * H;
     };
     const H1 = Float32Array.from({ length: N }, (_, i) => hh(i));
     for (let i = 0; i <= N; i++) {
@@ -327,9 +352,9 @@ export function buildSky(th) {
     geo.setAttribute('position', new T.Float32BufferAttribute(p, 3));
     geo.setAttribute('color', new T.Float32BufferAttribute(c, 3));
     geo.setIndex(ix);
-    const m = new T.Mesh(geo, ridgeMat());
+    const m = new T.Mesh(geo, ridgeMat(4 - k));
     m.frustumCulled = false;
-    m.renderOrder = 60 - k;
+    m.renderOrder = 47 + k;
     g.add(m);
   });
   return g;
