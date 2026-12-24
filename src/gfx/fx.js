@@ -1,6 +1,7 @@
 // Smoke, dust, sparks, rubber marks and the braking line.
 import * as T from '../../vendor/three.min.js';
 import { U, LIGHT, OUT } from './common.js';
+import { dust } from './looks.js';
 import { MARKS, STEP } from '../advice.js';
 export class Particles {
   constructor(n = 1100) {
@@ -24,7 +25,12 @@ export class Particles {
         transparent: true,
         depthWrite: false,
         vertexShader: `attribute vec4 aP,aC; varying vec4 vC; varying vec3 vR,vL; uniform vec3 uSun; uniform float uPx; void main(){ vC=aC; vR=vec3(cos(position.x*6.28),sin(position.x*6.28),position.y*7.+position.z); vL=mat3(viewMatrix)*uSun; vec4 p=viewMatrix*vec4(aP.xyz,1.); gl_Position=projectionMatrix*p; gl_PointSize=min(uPx*aP.w/max(.4,-p.z),220.); if(aC.a<.99) vC.a*=smoothstep(1.,5.,-p.z); if(aC.a<=0.) gl_Position=vec4(2.,2.,2.,1.); }`,
-        fragmentShader: `precision highp float; ${LIGHT} varying vec4 vC; varying vec3 vR,vL; uniform sampler2D uNoi; void main(){ vec2 q=gl_PointCoord-.5; float r=length(q)*2.; if(vC.a>2.5){ float s=pow(max(0.,1.-r),1.6); gl_FragColor=vec4(mix(vec3(3.2,.95,.18),vec3(2.4,2.5,3.2),smoothstep(.40,.95,s)),min(1.,s*1.3)); } else if(vC.a>1.5){ float s=smoothstep(1.,.0,r); gl_FragColor=vec4(vec3(1.,.62,.22)*2.5,s); } else if(vC.a>.985) { vec3 c=vC.rgb*(uSunCol*.34+uSky*.75); gl_FragColor=vec4(c,vC.a*smoothstep(1.,.15,r)); }
+        // sparks, flames, stones and confetti are the same everywhere; smoke and spray are soft round breaths in golden haze, lit once for the whole
+        // puff, where the full picture tears them and lights them pixel by pixel. They overlap a lot, so each pixel counts many times over
+        fragmentShader: dust
+          ? `precision highp float; ${LIGHT} varying vec4 vC; varying vec3 vR,vL; void main(){ vec2 q=gl_PointCoord-.5; float r=dot(q,q)*4.; if(r>1.) discard; if(vC.a>.985){ r=sqrt(r); if(vC.a>2.5){ float s=pow(1.-r,1.6); gl_FragColor=vec4(mix(vec3(3.2,.95,.18),vec3(2.4,2.5,3.2),smoothstep(.40,.95,s)),min(1.,s*1.3)); } else if(vC.a>1.5) gl_FragColor=vec4(vec3(1.,.62,.22)*2.5,smoothstep(1.,.0,r)); else gl_FragColor=vec4(vC.rgb*(uSunCol*.34+uSky*.75),vC.a*smoothstep(1.,.15,r)); }
+ else { float s=1.-r; gl_FragColor=vec4(vC.rgb*(uSunCol*(.24+.16*(q.x*vL.x-q.y*vL.y))+uSky*.6),vC.a*s*s*1.15); } ${OUT} }`
+          : `precision highp float; ${LIGHT} varying vec4 vC; varying vec3 vR,vL; uniform sampler2D uNoi; void main(){ vec2 q=gl_PointCoord-.5; float r=length(q)*2.; if(vC.a>2.5){ float s=pow(max(0.,1.-r),1.6); gl_FragColor=vec4(mix(vec3(3.2,.95,.18),vec3(2.4,2.5,3.2),smoothstep(.40,.95,s)),min(1.,s*1.3)); } else if(vC.a>1.5){ float s=smoothstep(1.,.0,r); gl_FragColor=vec4(vec3(1.,.62,.22)*2.5,s); } else if(vC.a>.985) { vec3 c=vC.rgb*(uSunCol*.34+uSky*.75); gl_FragColor=vec4(c,vC.a*smoothstep(1.,.15,r)); }
  // a puff of smoke or spray: torn at the edges, thick in places, bright on the side the sun is on, and lit through when the sun is behind it
  else { vec2 p=vec2(q.x*vR.x-q.y*vR.y,q.x*vR.y+q.y*vR.x); vec4 k=texture2D(uNoi,p*.16+vR.z*.37); float b=k.r*.6+k.b*.4, s=smoothstep(1.,.25,r+(b-.5)*1.1)*(1.-r*r)*(1.-r*r)*(.55+1.2*b);
  float l=uNight>.5?.5:clamp(.5+.9*(q.x*vL.x-q.y*vL.y)+.35*vL.y+(b-.5)*.5,0.,1.), t=uNight>.5?0.:pow(max(-vL.z,0.),4.)*.6; vec3 c=vC.rgb*(uSunCol*(.10+.42*l+t)+uSky*(.55+.3*b)); gl_FragColor=vec4(c,vC.a*s); } ${OUT} }`,
@@ -192,6 +198,8 @@ export class Skids {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 4;
     this.last = new Map();
+    this.used = 0; // marks laid so far, up to the most it can hold
+    this.mesh.visible = false;
   }
   mark(id, x, y, z, rx, rz, w, a) {
     const L = this.last.get(id);
@@ -208,14 +216,19 @@ export class Skids {
         this.k = (this.k + 1) % this.n;
         this.p.set([...L.slice(0, 6), ...cur.slice(0, 6)], i * 12);
         this.al.set([L[6], L[6], a, a], i * 4);
+        this.used = Math.max(this.used, i + 1);
+        this.mesh.visible = true;
+        this.mesh.geometry.setDrawRange(0, this.used * 6);
+        this.pa.addUpdateRange(i * 12, 12);
+        this.aa.addUpdateRange(i * 4, 4);
         this.pa.needsUpdate = this.aa.needsUpdate = true;
       }
     }
     this.last.set(id, cur);
   }
   clear() {
-    this.al.fill(0);
-    this.aa.needsUpdate = true;
+    this.used = this.k = 0;
+    this.mesh.visible = false;
     this.last.clear();
   }
 }
@@ -347,7 +360,7 @@ export class Drops {
 }
 export class Rain {
   // streaks in a box that travels with the camera
-  constructor(n = 520) {
+  constructor(n = dust ? 260 : 520) {
     const p = new Float32Array(n * 12),
       q = new Float32Array(n * 8),
       ix = [];
@@ -372,7 +385,7 @@ export class Rain {
         transparent: true,
         depthWrite: false,
         side: T.DoubleSide,
-        vertexShader: `attribute vec2 aQ; uniform vec3 uV,uO; varying float vA; void main(){ vec3 B=vec3(22.,12.,22.); float zoom=max(1.,projectionMatrix[1][1]/1.7); vec3 rel=(mod(position*B-uO,B)-B*.5)*zoom, p=rel+cameraPosition; /* seen through a long lens, the drops are further off */ vec3 d=normalize(uV); vec3 e=p-d*aQ.y*(.30+length(uV)*.014); vec3 s=normalize(cross(d,p-cameraPosition)); float D=length(rel)/zoom; e+=s*aQ.x*(.004+D*.0009); vA=(1.-aQ.y*.8)*smoothstep(.8,2.5,D)*(1.-smoothstep(8.,12.,D)); gl_Position=projectionMatrix*viewMatrix*vec4(e,1.); }`,
+        vertexShader: `attribute vec2 aQ; uniform vec3 uV,uO; varying float vA; void main(){ vec3 B=vec3(22.,12.,22.); float zoom=max(1.,projectionMatrix[1][1]/1.7); vec3 rel=(mod(position*B-uO,B)-B*.5)*zoom, p=rel+cameraPosition; /* seen through a long lens, the drops are further off */ vec3 d=normalize(uV); vec3 e=p-d*aQ.y*(.30+length(uV)*.014); vec3 s=normalize(cross(d,p-cameraPosition)); float D=length(rel)/zoom; e+=s*aQ.x*(.004+D*.0009)*${dust ? '1.7' : '1.'}; vA=(1.-aQ.y*.8)*smoothstep(.8,2.5,D)*(1.-smoothstep(8.,12.,D)); gl_Position=projectionMatrix*viewMatrix*vec4(e,1.); }`,
         fragmentShader: `precision highp float; ${LIGHT} varying float vA; void main(){ gl_FragColor=vec4(uHor*1.15+.08,vA*.34*uRain); ${OUT} }`,
       }),
     );

@@ -100,7 +100,7 @@ void main(){ vec4 x=texture2D(uMap,vU); float a=clamp((x.a-.42)/max(fwidth(x.a),
 // --- the sky
 export const sky = /* glsl */ `precision highp float; ${LIGHT} ${PICTURE} uniform sampler2D uNoi; uniform float uCloud; uniform vec3 uTint,uMoon; varying vec3 vD; varying vec2 vU;
 void main(){ vec3 d=normalize(vD); float h=max(d.y,0.), sd=dot(d,uNight>.5?uMoon:uSun); vec3 c=mix(mix(uHor,uMid,smoothstep(0.,.26,h)),uZen,smoothstep(.10,.75,h));
-  vec4 k=pictureAt(vU); float s=max(sd,0.); if(uNight<.5) c+=uFogSun*(1.-uRain*.9)*(pow(s,5.)*.20+pow(s,40.)*.45+smoothstep(.9990,.9994,sd)*2.2); else c+=vec3(.8,.88,1.)*(smoothstep(.99985,.9999,sd)*.9+pow(s,300.)*.12)*(1.-uRain);
+  vec4 k=pictureAt(vU); float s=max(sd,0.); if(uNight<.5) c+=uFogSun*(1.-uRain*.9)*(pow(s,5.)*.20+pow(s,40.)*.45+smoothstep(.9990,.9994,sd)*2.2*(1.-uRain)); else c+=vec3(.8,.88,1.)*(smoothstep(.99985,.9999,sd)*.9+pow(s,300.)*.12)*(1.-uRain);
   k.a*=1.-exp(-h*9.)*.8; vec3 l=uNight>.5?vec3(.115,.13,.175)*k.r+uMid*k.g:uSunCol*vec3(1.,.82,.62)*k.r*.42+(uSky*.4+uMid*.35)*k.g; if(uNight<.5) l=mix(l,vec3(dot(l,vec3(.33))),uRain*.7); c=mix(c,l,k.a*.92); c=mix(c,mix(uFogCol,uFogSun,s*s*s*.8),exp(-h*9.));
   gl_FragColor=vec4(c,1.); ${OUT} }`;
 

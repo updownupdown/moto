@@ -21,11 +21,11 @@ const mainMat = () =>
     vertexShader:
       OCC +
       // seen from the helmet, head and torso are left out of the picture but keep their shadow
-      ('uniform float uNoHead,uTime; ' + look.AIR_IN + (look.dust ? 'uniform vec3 uSun;' : '') + HEAT + VERT).replace(
+      ('uniform float uNoHead,uFar,uTime; ' + look.AIR_IN + (look.dust ? 'uniform vec3 uSun;' : '') + HEAT + VERT).replace(
         'HEAD',
         'if(uNoHead>.5){ if(abs(aB.x-5.)<1.5) b0*=0.; if(abs(aB.y-5.)<1.5) b1*=0.; }',
       ) +
-      `occl(q,normalize(n)); vP=position; vC=aC; vM=aM; vU=uv; vN=mat3(modelMatrix)*n; vW=(modelMatrix*vec4(q,1.)).xyz; ${look.AIR_AT} gl_Position=hot(projectionMatrix*viewMatrix*vec4(vW,1.),vW); }`,
+      `vA=vec2(1.); if(uFar<.5) occl(q,normalize(n)); vP=position; vC=aC; vM=aM; vU=uv; vN=mat3(modelMatrix)*n; vW=(modelMatrix*vec4(q,1.)).xyz; ${look.AIR_AT} gl_Position=hot(projectionMatrix*viewMatrix*vec4(vW,1.),vW); }`,
     fragmentShader: !look.real
       ? look.bikes
       : /* glsl */ `precision highp float; ${LIGHT} uniform sampler2D uLiv; uniform vec3 uPal[7]; uniform float uTread,uHeat,uBrakeL,uCock,uShade,uMet,uFoot; uniform vec3 uBand; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW,vP; varying vec2 vA; varying float vY; uniform sampler2D uNoi,uTurf; uniform float uCloud,uLean; uniform vec4 uMast[6]; ${DRIFT} ${PICTURE}
@@ -609,6 +609,7 @@ export class BikeView {
       uShade: { value: 0 },
       uPl: { value: new T.Vector4(0, 1, 0, 0) },
       uSh: { value: 0.5 },
+      uFar: { value: 0 }, // too far off for the shadows of its own parts to show
       uOc: { value: Array.from({ length: NO }, () => new T.Vector4(0, -9, 0, 0.01)) },
       uSB: { value: new T.Vector3(0, 1, 0) },
     };
@@ -621,7 +622,7 @@ export class BikeView {
     sm.uniforms = u;
     this.mesh = new T.Mesh(geometry(hero ? 1 : 0.5, this.wings, this.make), mm);
     this.mesh.renderOrder = -2; // first of all, so that the road behind the bikes is never worked out
-    this.sh = new T.Mesh(geometry(hero ? 0.5 : 0.25, this.wings, this.make), sm);
+    this.sh = new T.Mesh(geometry(hero && !look.dust ? 0.5 : 0.25, this.wings, this.make), sm);
     this.sh.renderOrder = 8;
     this.hero = hero;
     const L = [this.mesh, this.sh];
@@ -732,11 +733,21 @@ export class BikeView {
       this.mesh.geometry = this.shape(near);
       return;
     }
-    const q = d < (store.set.gfx === 'high' ? 6 : 3.6) ? near : d < 26 ? 0.5 : 0.25,
+    // how finely the bike and its shadow are built, by distance in metres
+    const [q, k] = look.dust
+        ? d < 3
+          ? [near, 0.25]
+          : d < 7
+            ? [0.5, 0.25]
+            : d < 18
+              ? [0.25, 0.08]
+              : [0.08, 0.08]
+        : [d < (store.set.gfx === 'high' ? 6 : 3.6) ? near : d < 26 ? 0.5 : 0.25, d < 16 ? 0.5 : 0.25],
       g = this.shape(q);
+    if (look.dust) this.u.uFar.value = d < 7 ? 0 : 1;
     if (this.mesh.geometry !== g) {
       this.mesh.geometry = g;
-      this.sh.geometry = geometry(d < 16 ? 0.5 : 0.25, this.wings, this.make);
+      this.sh.geometry = geometry(k, this.wings, this.make);
     }
     this.sh.visible = d < 140;
   }

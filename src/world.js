@@ -95,6 +95,7 @@ export class World {
   }
   async init() {
     this.tex = await loadTextures();
+    if (look.dust) [U.uTurf.value.anisotropy, U.uNoi.value.anisotropy] = [3, 2]; // soft air hides what more would bring out
     this.resize();
   }
   resize() {
@@ -245,7 +246,15 @@ export class World {
     });
     // one make at a time, while nothing much is moving
     clearTimeout(this.warm);
-    const todo = [...new Set(this.views.map(v => v.make))].flatMap(m => [[1, m], ...(NEAR < 1 ? [[NEAR, m]] : [])]),
+    const todo = [...new Set(this.views.map(v => v.make))].flatMap(m => [
+        [1, m],
+        ...(NEAR < 1
+          ? [
+              [0.08, m],
+              [NEAR, m],
+            ]
+          : []),
+      ]),
       next = () => {
         if (!todo.length) return;
         const [q, make] = todo.pop();
@@ -350,7 +359,7 @@ export class World {
       const v = race.me.view;
       v.u.uNoHead.value = hide ? 1 : 0;
       v.sh.visible = true;
-      v.sh.geometry = geometry(hide ? 1 : 0.5, v.wings, v.make); // the shadow is right in front of the camera
+      v.sh.geometry = geometry(look.dust ? 0.25 : hide ? 1 : 0.5, v.wings, v.make); // the shadow is right in front of the camera
       if (!hide) v.plain();
     }
     if (this.ghostV && this.ghost && race.mode === 'trial') this.playGhost(race, dt);

@@ -6,7 +6,7 @@ export class Sound {
     this.ok = false;
     this.vol = 1;
     this.riv = [];
-    this.voices = 3; // how many bikes around you have an engine of their own
+    this.voices = 2; // how many bikes around you have an engine of their own; the rest share one
     this.gaps = this.late = 0;
   }
   async init(ctx) {
@@ -332,6 +332,8 @@ export class Sound {
     S(this.crowd.g.gain, near * (0.24 + 0.08 * Math.sin(this.crowdLfo * 1.7) + this.joy * 0.5), 0.3);
     S(this.crowd.b.frequency, 640 + this.joy * 420, 0.4);
     if (near > 0.35 && Math.random() < 0.0022 + this.joy * 0.012) this.horn(near);
+    // The bikes around you change slowly, so half as many updates are enough for them, and each one wakes the sound thread
+    if ((this.odd = !this.odd)) return;
     // The nearest get a voice each, and keep it until they are well out of it, or every pass would swap one engine for another. A voice that
     // changes bikes goes quiet first: an engine that jumps to another's revs is a click.
     const near3 = env.rivals || [],

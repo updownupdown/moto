@@ -253,7 +253,7 @@ export class EngineCore {
       K = this.K,
       N1 = this.n,
       lite = this.lite,
-      k = 1 - Math.exp(-1 / (sr * 0.007)),
+      k = 1 - Math.exp(-1 / (sr * (lite ? 0.018 : 0.007))),
       kc = 1 - Math.exp(-1 / (sr * 0.002)),
       { fire, bank } = K,
       { x, amp, fwd, back, tf, tb, end, was, dp, dt, share, at: here, r, q: Q } = this,
