@@ -87,7 +87,7 @@ function events() {
       }
     } else if (t === 'dirty') G.race.stretch || hud.say('', 'Off track, this lap won’t count', 1.8);
     else if (t === 'touch') {
-      snd.hit(d * 0.5, 120);
+      snd.hit('bike', d.k * 0.8, d.x);
       buzz(25);
     } else if (t === 'back') {
       world.snap = true;
@@ -210,14 +210,18 @@ function feel(b, dt) {
     if (b.crashed) wild = 0;
   }
   if (b.wallHit > 2) {
-    snd.hit(b.wallHit / 14, 70);
+    snd.hit('wall', b.wallHit / 13);
     buzz(80);
   }
   const cr = !!b.crashed;
   if (cr && !wasCrash) {
     G.falls++;
-    snd.hit(1, 60);
-    snd.crash();
+    // thrown over the top lands hard; losing the front is a slap and a long slide
+    snd.hit(
+      'fall',
+      ({ highside: 1, over: 1, wall: 0.9, tangle: 0.85, loop: 0.8 }[b.crashed] || 0.55) *
+        (0.6 + 0.4 * Math.min(1, (b.cv || 0) / 45)),
+    );
     buzz([120, 40, 60]);
     const gas = b.spun > 0.12,
       brake = b.held > 0.2;

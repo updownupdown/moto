@@ -224,7 +224,7 @@ export class EngineCore {
       let k;
       if (K.pair ? c % 2 === 0 : this.n > 3 ? c === 0 || c === 2 : true) {
         if (this.drop > 0) this.drop--;
-        else if (die() < 0.075) this.drop = die() < 0.5 ? 2 : 1;
+        else if (die() < 0.045) this.drop = die() < 0.5 ? 2 : 1;
         k = this.drop > 0 ? 0.12 : (c === 2 ? 0.95 : 1) + 0.12 * this.rnd();
         hard = 0.1;
         // and it fires late, so the beats limp: that is the hollow in the note

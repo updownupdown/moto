@@ -158,11 +158,7 @@ export function results() {
     // when most falls have one cause, there is a lesson for exactly that
     learn = from?.[1];
     stats += `<br>${G.falls} falls${from ? `, ${n === G.falls ? 'all' : 'most'} from ${from[0]} <button class="lnk">Lesson</button>` : ''}`;
-    stats += d
-      ? `<br>${LEVELS[d].name} is more forgiving, and Settings has riding help`
-      : from
-        ? ''
-        : '. Riding school can help';
+    stats += d ? `<br>${LEVELS[d].name} is more forgiving, and Settings has riding help` : from ? '' : '. Riding school can help';
   }
   // alone at the back is no fun: point to the level where there is someone to race
   else if (!G.race.dare && P === o.length && o.length > 4 && G.race.level !== 'rookie' && proj(me) - proj(o[P - 2]) > 12) {

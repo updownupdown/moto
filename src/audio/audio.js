@@ -1,5 +1,6 @@
 // All sound: engines, brakes, tyres, wind, surface, crashes and crowd. Nothing is sampled; no music.
 import { params } from './params.js';
+import { knock, KINDS } from './knocks.js';
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 export class Sound {
   constructor() {
@@ -182,34 +183,18 @@ export class Sound {
       (p || g).connect(this.verbIn);
       this.pack = { e, g, p };
     }
-    // a fall: fairings, levers and pegs, each ringing for a moment, and more of them as the bike tumbles
-    {
-      const sr = c.sampleRate,
-        n = (sr * 1.5) | 0,
-        d = (this.crunch = c.createBuffer(2, n, sr));
-      for (let ch = 0; ch < 2; ch++) {
-        const o = d.getChannelData(ch);
-        for (const [at, k] of [
-          [0, 1],
-          [0.045, 0.6],
-          [0.13, 0.75],
-          [0.31, 0.5],
-          [0.56, 0.42],
-          [0.78, 0.2],
-          [1.02, 0.24],
-        ])
-          for (let m = 0; m < 9; m++) {
-            const f = 180 * 1.62 ** (m * 0.72 + Math.random()),
-              a = (k * (0.5 + Math.random())) / (1 + m * 0.35),
-              q = 26 + f * 0.022,
-              s0 = ((at + Math.random() * 0.012) * sr) | 0;
-            for (let i = s0; i < Math.min(n, s0 + sr * 0.22); i++) {
-              const t = (i - s0) / sr;
-              o[i] += a * 0.2 * Math.exp(-t * q) * (Math.sin(t * f * 6.283) + (Math.random() * 2 - 1) * Math.exp(-t * 160) * 1.6);
-            }
-          }
-      }
-    }
+    // blows are made one at a time while nothing much is going on, three of each kind
+    this.knocks = {};
+    const todo = [0, 1, 2].flatMap(() => KINDS),
+      make = () => {
+        const k = todo.shift(),
+          o = knock(k, c.sampleRate),
+          b = c.createBuffer(1, o.length, c.sampleRate);
+        b.copyToChannel(o, 0);
+        (this.knocks[k] ||= []).push(b);
+        if (todo.length) ctx ? make() : setTimeout(make, 40);
+      };
+    make();
     // tone controls that move once a block and not once a sample cost far less and sound the same
     for (const n of [this.engLP, this.crowd.b, ...this.riv.map(q => q.f)])
       for (const k of ['frequency', 'Q', 'gain', 'detune'])
@@ -460,46 +445,35 @@ export class Sound {
       p.connect(this.verbIn);
     } else g.connect(this.bus);
   }
-  hit(force = 0.5, tone = 90) {
-    if (!this.ok) return;
+  // A blow against another bike, a barrier or the ground. The harder it is, the louder, the brighter and the deeper.
+  hit(kind, force = 0.5, pan = 0) {
+    const L = this.ok && this.knocks[kind];
+    if (!L) return;
     const c = this.ctx,
       t = c.currentTime,
-      o = c.createOscillator(),
-      g = c.createGain();
-    o.frequency.setValueAtTime(tone * 1.8, t);
-    o.frequency.exponentialRampToValueAtTime(tone * 0.5, t + 0.16);
-    g.gain.setValueAtTime(clamp(force, 0, 1) * 0.8, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
-    o.connect(g);
-    g.connect(this.bus);
-    o.start(t);
-    o.stop(t + 0.32);
+      k = clamp(force, 0.05, 1),
+      w = (this.struck ||= {});
+    // leaning on a barrier is one blow and not sixty a second
+    if (t - (w[kind]?.t ?? -9) < 0.16 && k < w[kind].k * 1.5) return;
+    w[kind] = { t, k };
     const s = c.createBufferSource(),
       f = c.createBiquadFilter(),
-      h = c.createGain();
-    s.buffer = this.nb;
-    f.type = 'bandpass';
-    f.frequency.value = 1300;
-    f.Q.value = 0.7;
-    h.gain.setValueAtTime(clamp(force, 0, 1) * 0.7, t);
-    h.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      g = c.createGain(),
+      p = pan ? c.createStereoPanner?.() : null;
+    s.buffer = L.splice((Math.random() * Math.max(1, L.length - 1)) | 0, 1)[0];
+    L.push(s.buffer); // to the back, and the last one is never picked
+    s.playbackRate.value = 1.16 - 0.26 * k + (Math.random() - 0.5) * 0.14;
+    f.type = 'lowpass';
+    f.frequency.value = 700 + 8300 * k * k;
+    g.gain.value = 0.3 + 1.55 * k ** 1.2;
     s.connect(f);
-    f.connect(h);
-    h.connect(this.bus);
-    s.start(t, Math.random());
-    s.stop(t + 0.25);
-  }
-  crash(k = 1) {
-    if (!this.ok) return;
-    const c = this.ctx,
-      s = c.createBufferSource(),
-      g = c.createGain();
-    s.buffer = this.crunch;
-    s.playbackRate.value = 0.9 + Math.random() * 0.25;
-    g.gain.value = 0.8 * k;
-    s.connect(g);
-    g.connect(this.bus);
-    g.connect(this.verbIn);
+    f.connect(g);
+    if (p) {
+      p.pan.value = clamp(pan, -0.7, 0.7);
+      g.connect(p);
+    }
+    (p || g).connect(this.bus);
+    (p || g).connect(this.verbIn);
     s.start();
   }
   // a soft rush of air for the picture running backwards

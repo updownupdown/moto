@@ -756,7 +756,8 @@ export class Race {
         const me = A.me ? A : B.me ? B : null;
         if (me && this.t - me.contact > 0.35) {
           me.contact = this.t;
-          this.emit('touch', min(1, rel * 0.12 + 0.3));
+          // how hard, and on which side of you
+          this.emit('touch', { k: min(1, rel * 0.12 + 0.3), x: (me === A ? 1 : -1) * sg * 0.6 });
         }
       }
   }

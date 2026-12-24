@@ -1,5 +1,7 @@
 // Everything you hear from a motorcycle that isn't its engine: brakes, tyres, wind, road, kerbs, gravel. Each is made the way it comes about:
 // pads dragging over a disc that turns more and more slowly, rubber that sticks and lets go, air tearing at a rider who has just sat up.
+// Pitch, spread and flutter of the screech, the scrape and the ground were set against recordings, and so that a phone's small speaker can
+// carry them: whatever matters has a part above 400 Hz.
 const TAU = Math.PI * 2;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const ease = (a, b, x) => {
@@ -32,25 +34,43 @@ class Band {
     return v1 * this.k;
   }
 }
-// Rubber on tarmac: it stretches, lets go, and grabs again. No two grabs are the same length, which is what keeps it from sounding like a horn.
-class Rubber {
+// Rubber on tarmac sticks and lets go some eight hundred times a second: a note, with a second one near it, that wanders, breaks up and comes
+// back. Without that flutter it would be a whistle.
+class Squeal {
   constructor(sr, rnd) {
     this.sr = sr;
     this.rnd = rnd;
-    this.ph = this.jit = this.burst = 0;
-    this.amp = 1;
+    this.a = this.b = this.wander = this.lvl = this.ia = this.ib = 0;
+    this.fl = this.ft = this.gl = this.gt = 1;
+    this.wait = 0;
+    this.out = new Band(sr, 1250, 0.7); // nothing below and little above
   }
-  run(f, rough) {
-    this.ph += (f * (1 + this.jit)) / this.sr;
-    if (this.ph >= 1) {
-      this.ph -= 1;
-      this.jit = this.jit * 0.45 + this.rnd() * rough;
-      this.amp = 0.8 + 0.5 * this.rnd() * rough * 3;
-      this.burst = 1;
+  // every 32 samples: how loud, how high, how hoarse
+  slow(n, level, f, hoarse) {
+    const { rnd, sr } = this;
+    this.lvl += (level - this.lvl) * (1 - Math.exp(-n / (sr * (level > this.lvl ? 0.016 : 0.055))));
+    this.wander += rnd() * 0.012 - this.wander * 0.035;
+    if ((this.wait -= n / sr) < 0) {
+      this.wait = 0.02 + 0.07 * Math.abs(rnd());
+      this.ft = 1.25 - (0.65 + 0.5 * hoarse) * Math.abs(rnd());
+      this.gt = Math.abs(rnd()) ** 1.5;
     }
-    this.burst *= 0.985;
-    const p = this.ph;
-    return this.amp * (p < 0.82 ? p * 2.44 - 1 : 1 - (p - 0.82) * 11.1) + this.burst * this.rnd() * 0.7;
+    this.fl += (this.ft - this.fl) * 0.11;
+    this.gl += (this.gt - this.gl) * 0.06;
+    const w = 1 + this.wander;
+    this.ia = (f * w) / sr;
+    this.ib = (f * 1.39 * (1 + this.wander * 0.5)) / sr;
+    this.rough = 0.12 + 0.5 * hoarse;
+  }
+  run(nz) {
+    const j = 1 + nz * this.rough;
+    this.a += this.ia * j;
+    this.b += this.ib * j;
+    this.a -= this.a | 0;
+    this.b -= this.b | 0;
+    const x = Math.sin(this.a * TAU) + 0.85 * this.gl * Math.sin(this.b * TAU),
+      y = x + 0.55 * x * x - 0.3;
+    return this.out.run(((1.5 * y) / (1 + 0.5 * Math.abs(y))) * this.fl * (0.86 + 0.5 * nz * this.rough)) * this.lvl;
   }
 }
 // what each message holds, in this order
@@ -71,36 +91,46 @@ export class RideCore {
       return s / 2147483648;
     };
     const B = (f, q) => new Band(sr, f, q);
-    // brake discs: carbon is dull and broad, steel rings
-    this.carbon = [B(640, 2.2), B(1500, 2.6), B(3100, 2.2)];
-    this.metal = [B(1180, 14), B(2460, 18), B(4350, 16)];
-    this.howl = [B(700, 7), B(1400, 7)];
-    this.pad = B(5200, 0.8);
-    this.slur = 0;
+    // brakes: pads on a disc, a dry scrape that beats once a turn; steel discs ring a little
+    this.disc = [B(520, 0.9), B(1250, 1.1)];
+    this.metal = [B(2460, 14), B(4350, 14)];
     this.turn = 0; // how far round the front wheel is
     // tyres
-    this.front = new Rubber(sr, this.rnd);
-    this.rear = new Rubber(sr, this.rnd);
-    this.fb = [B(410, 1.8), B(980, 2.6), B(2050, 2.4)];
-    this.rb = [B(230, 1.8), B(640, 2.4), B(1500, 2.2)];
+    this.front = new Squeal(sr, this.rnd);
+    this.rear = new Squeal(sr, this.rnd);
     this.grain = B(520, 0.9);
-    this.hop = 0;
-    this.hopA = 0;
-    this.skip = 0;
+    this.tear = B(230, 1.8);
+    this.peel = B(1500, 0.8);
+    this.wash = B(2300, 0.6);
+    this.cf = { ph: 0, on: 0, len: 1 }; // chirps of a wheel that locks and rolls and locks again
+    this.cr = { ph: 0, on: 0, len: 1 };
+    this.gate = this.gateR = 0;
     // air, one set for each ear
     this.air = [0, 1].map(() => ({ low: B(95, 0.7), mid: B(480, 0.6), top: B(2600, 0.5), n: 0 }));
     this.gst = [0, 0, 0];
     this.flap = 0;
     // road, kerbs, gravel, bodywork
     this.road = [B(820, 0.8), B(900, 0.8)];
-    this.thud = B(105, 3.5);
-    this.rattle = [B(620, 5), B(1340, 6)];
+    this.thud = B(150, 2.2);
+    this.box = B(390, 1.8);
+    this.rattle = [B(860, 3.5), B(1900, 4)];
     this.ridge = this.blow = this.push = 0;
     this.blowK = Math.exp(-1 / (sr * 0.0028));
     this.blowA = 1 - Math.exp(-1 / (sr * 0.0007));
-    this.stone = [B(1500, 2.2), B(3300, 2.5)];
-    this.grass = B(900, 0.5);
-    this.body = [B(870, 4), B(2140, 7), B(3720, 9)];
+    // off the road: the ground knocks from below, grass swishes, stones crunch and clatter against the belly
+    this.earth = [B(120, 1.1), B(270, 1.1)];
+    this.swish = B(620, 0.55);
+    this.crunch = [B(820, 1.3), B(1750, 1.4)];
+    this.belly = [B(430, 7), B(1020, 8)];
+    this.lump = this.lumpS = this.gr = this.grS = this.nk = 0;
+    this.grK = Math.exp(-1 / (sr * 0.0034));
+    this.grA = 1 - Math.exp(-1 / (sr * 0.0004));
+    this.lumpK = Math.exp(-1 / (sr * 0.02));
+    this.lumpA = 1 - Math.exp(-1 / (sr * 0.004));
+    // a bike on its side: pegs and bars grinding, fairing chattering
+    this.peg = [B(1780, 9), B(2480, 11), B(3350, 10)];
+    this.shell = [B(560, 3), B(1120, 4)];
+    this.bite = this.biteT = 0;
     this.spray = B(4200, 0.5);
     this.tap = [B(1500, 1.6), B(3300, 1.4)];
     this.pat = this.patS = 0;
@@ -114,9 +144,8 @@ export class RideCore {
     this.clack = 1;
   }
   slow(n) {
-    const p = this.p,
-      t = this.t,
-      e = 1 - Math.exp(-n / (this.sr * 0.018));
+    const { p, t, sr } = this,
+      e = 1 - Math.exp(-n / (sr * 0.018));
     for (const k of RIDE) p[k] += (t[k] - p[k]) * (k === 'surf' ? 1 : e);
     const { v } = p,
       rnd = this.rnd,
@@ -125,42 +154,60 @@ export class RideCore {
     // pads touch the disc
     if (t.brk > 0.06 && this.was <= 0.06 && v > 8) this.knock = 1;
     this.was = t.brk;
-    // --- brakes. The disc's holes pass the pads: a howl that falls as you slow, all the way into the corner
-    const hf = clamp(rot * 24, 60, 1400);
-    this.hf = hf;
-    this.howl[0].tune(hf, 6);
-    this.howl[1].tune(hf * 2.02, 7);
+    // --- brakes: more a scrape you feel than a noise you hear, and it slows down with the wheel
     const work = q * Math.sqrt(clamp(v / 60, 0, 1.3)) * ease(2, 9, v);
-    this.gDisc = work ** 0.5 * (0.7 + 0.3 * q);
-    this.gHowl = work * ease(0.05, 0.6, q);
-    this.gHiss = work ** 0.5 * (0.7 + 0.5 * p.steel);
-    // low down it stops hissing and starts to groan
+    this.gDisc = work ** 0.7;
+    // low down it starts to groan
     this.gGroan = q * ease(24, 9, v) * ease(3, 6, v);
-    // --- front tyre: a torn growl under load, a howl near the limit, chatter when it skips
+    // --- front tyre: a torn growl under load, chirps as the limit comes near, a screech in broken bursts once it skips
     const road = p.surf < 2.5 && p.fall < 0.5 ? 1 : 0,
-      dry = 1 - 0.72 * p.wet,
-      roll = ease(2, 9, v) * road;
+      wet = p.wet,
+      dry = 1 - 0.72 * wet,
+      roll = ease(2, 9, v) * road,
+      used = Math.max(p.usedF, p.usedR);
     this.gGrowl =
       roll *
       dry *
-      clamp(q * 0.9 + (p.lean / 1.05) ** 1.6 * (0.5 + 0.9 * Math.min(1, Math.max(p.usedF, p.usedR)) ** 2), 0, 1) *
+      clamp(q * 0.9 + (p.lean / 1.05) ** 1.6 * (0.5 + 0.9 * Math.min(1, used) ** 2), 0, 1) *
       (0.6 + 0.4 * Math.min(1, v / 60)); // the tyres are heard all through a corner, the more of their grip it takes
-    const edge = Math.max(ease(0.72, 1.06, p.lim) * 0.6, ease(0.9, 1.35, p.usedF)),
-      slip = clamp(Math.max(p.slipF * 4, (p.snatch - 0.12) * 1.1), 0, 1);
-    // and long before that, a hum as the last of the grip is used in a lean
-    const hum = ease(0.72, 1, Math.max(p.usedF, p.usedR)) * ease(0.35, 0.8, p.lean) * 0.5;
-    this.gFront = roll * dry * clamp(edge * 0.55 + slip + hum, 0, 1);
-    this.fFront = (330 + 190 * edge + 240 * slip + v * 1.1) * (1 - 0.15 * p.wet);
-    this.skip = slip;
-    // --- rear tyre: skips on the brakes, moans in a slide, screams when it spins
+    const slip = clamp(Math.max(p.slipF * 4, (p.snatch - 0.12) * 1.1), 0, 1),
+      edge = Math.max(ease(0.84, 1.1, p.lim), ease(0.93, 1.3, p.usedF)),
+      scrub = ease(0.9, 1.12, used) * ease(0.35, 0.8, p.lean) * 0.3, // both tyres at the end of their grip in a lean
+      squeal = 1 - 0.93 * wet, // water lets rubber slide without grabbing
+      slow = 0.75 + 0.25 * ease(5, 25, v);
+    // chirp by chirp: how often one comes, and how long it lasts
+    const chirp = (c, rate, chance, full) => {
+      if ((c.ph += (rate * n) / sr) >= 1) {
+        c.ph -= 1;
+        c.on = Math.abs(rnd()) < chance ? 0.65 + 0.35 * Math.abs(rnd()) : 0;
+        c.len = full + (0.9 - full) * Math.abs(rnd()) ** 2;
+      }
+      return c.ph < c.len ? c.on : 0;
+    };
+    const cf = chirp(this.cf, 9 + 5 * slip, Math.max(edge * 0.8, slip * 1.4), 0.3 + 0.35 * slip),
+      skid = Math.max(cf * (0.2 + 0.25 * edge + 0.75 * slip), slip * slip * 0.12);
+    this.front.slow(
+      n,
+      roll * squeal * slow * Math.max(skid, scrub * 0.7),
+      (1010 + v * 1.4 - 90 * slip) * (1 + (skid > scrub ? 0.13 * (0.4 - this.cf.ph) : 0)),
+      0.25 + 0.5 * slip,
+    );
+    // --- rear tyre: hops on the brakes, moans in a slide, tears when it spins
     const drag = clamp((-p.slipR - 0.035) * 7, 0, 1) * ease(0.05, 0.2, q + 0.05),
       spin = clamp(p.slipR * 3.2 - 0.12, 0, 1),
-      side = clamp((p.usedR - 0.93) * 0.95, 0, 1);
-    this.gHop = roll * dry * drag;
-    this.hopF = 11 + 7 * drag + v * 0.05;
-    this.gRear = roll * dry * clamp(Math.max(spin, side) + drag * 0.35, 0, 1);
-    this.fRear = 165 + 210 * spin + 70 * side + v * 0.7;
-    this.gSmoke = roll * clamp(Math.max(spin, side - 0.2, slip) * 0.8, 0, 1);
+      side = clamp((p.usedR - 0.97) * 1.5, 0, 1),
+      cr = chirp(this.cr, 10 + 5 * drag, drag * 1.5, 0.35 + 0.2 * drag);
+    this.hop = drag * cr * roll;
+    this.rear.slow(
+      n,
+      roll * squeal * slow * Math.max(side ** 0.7 * 0.85, spin ** 0.7, cr * drag * 0.8, scrub * 0.6),
+      (740 + 60 * side + 120 * spin + v * 1) * (1 + (cr && drag > side ? 0.16 * (0.4 - this.cr.ph) : 0)),
+      0.3 + 0.55 * spin,
+    );
+    this.spin = spin * roll;
+    this.gSmoke = roll * dry * clamp(Math.max(spin, side * 0.7, slip * 0.8), 0, 1);
+    // in the wet a slide washes instead
+    this.gWash = roll * wet * clamp(Math.max(spin, side, slip, drag * 0.7, scrub), 0, 1);
     // --- air. Sitting up on the brakes puts your chest in the wind, and it comes in lumps
     const w = clamp(v / 95, 0, 1.05);
     for (let i = 0; i < 3; i++) this.gst[i] += (rnd() - this.gst[i]) * [0.02, 0.07, 0.2][i];
@@ -178,9 +225,19 @@ export class RideCore {
     this.drops = p.rain * (0.35 + 0.65 * p.onboard);
     const s = t.surf | 0;
     this.kerb = s === 1 && v > 3 && !(t.fall > 0.5) ? 1 : 0;
-    this.stones = s === 4 ? clamp(v / 22, 0, 1) : 0;
-    this.turf = s === 3 ? clamp(v / 25, 0, 1) : 0;
-    this.gFall = p.fall > 0.5 ? clamp(v / 30, 0, 1) : 0;
+    const down = p.fall > 0.5;
+    this.stones = s === 4 ? clamp(v / 22, 0, 1.2) ** 0.8 : 0;
+    this.turf = s === 3 ? clamp(v / 25, 0, 1.2) ** 0.8 : 0;
+    this.lumps = (this.stones || this.turf ? 12 + v * 2.6 : 0) / sr;
+    this.grains = (this.stones * (260 + v * 26)) / sr;
+    this.knocks = (this.stones * (4 + v * 0.35)) / sr;
+    // sliding on its side it bites, skips and bites again
+    if (down && (this.biteT -= n / sr) < 0) {
+      this.biteT = 0.02 + 0.1 * rnd() ** 2;
+      this.bite = 0.25 + 1.1 * Math.abs(rnd()) ** 1.6;
+      if (rnd() > 0.55) this.slap = 0.5 + 0.5 * Math.abs(rnd());
+    }
+    this.gFall = down ? clamp(v / 26, 0, 1) ** 0.8 * (s > 2 ? 0.12 : 1 - 0.35 * wet) : 0;
   }
   render(L, R, n) {
     const { sr, rnd, p } = this;
@@ -194,86 +251,91 @@ export class RideCore {
       // --- brakes
       this.turn += p.v / 1.9 / sr;
       this.turn -= this.turn | 0;
-      const a = this.turn * TAU;
       if (this.gDisc > 0.001 || this.knock > 0.01) {
-        // no disc is perfectly flat, so the pads bear harder once and twice a turn
-        const wave = 1 + 0.3 * Math.sin(a) + 0.18 * Math.sin(2 * a + 1),
-          // the pads grab and let go a little early or late each time, so this is a rough howl and not a whistle
-          sl = (this.slur += nz * 0.3 - this.slur * 0.0016),
-          holes = Math.sin(a * 24 + sl),
-          bite = nz * (0.55 + 0.75 * Math.max(0, holes)) * wave,
-          C = this.carbon,
-          M = this.metal,
-          st = p.steel;
-        let d = (C[0].run(bite) * 0.9 + C[1].run(bite) * 0.8 + C[2].run(bite) * 0.5) * (1 - 0.45 * st);
-        if (st > 0.01) d += (M[0].run(bite) * 0.7 + M[1].run(bite) * 0.8 + M[2].run(bite) * 0.5) * st;
-        const h = (holes + 0.35 * Math.sin(a * 48 + 0.6 + sl * 1.7)) * (0.35 + 0.5 * wave) + nz * 1.8,
-          hw = this.howl[0].run(h) + this.howl[1].run(h) * 0.55;
-        mid += d * this.gDisc * 0.4 + hw * this.gHowl * 0.4 + this.pad.run(bite) * this.gHiss * 0.08;
-        if (this.gGroan > 0.001) mid += Math.tanh(this.carbon[0].lo * 3 + Math.sin(a * 7) * 0.6) * this.gGroan * 0.2;
+        // no disc is perfectly flat, so the pads bear harder once a turn
+        const w = 0.5 + 0.5 * Math.sin(this.turn * TAU),
+          x = nz * (0.35 + 0.65 * w * w);
+        let d = this.disc[0].run(x) * 0.55 + this.disc[1].run(x) * 0.4;
+        if (p.steel > 0.01) d += (this.metal[0].run(x) * 0.5 + this.metal[1].run(x) * 0.35) * p.steel;
+        mid += d * this.gDisc * 0.2;
+        if (this.gGroan > 0.001) mid += Math.tanh(this.disc[0].lo * 4 + Math.sin(this.turn * TAU * 7) * 0.6) * this.gGroan * 0.1;
         this.knock *= 0.9965;
-        mid += this.knock * (nz * 0.12 + 0.2 * Math.sin(this.knock * 40));
+        mid += this.knock * (nz * 0.1 + 0.2 * Math.sin(this.knock * 40));
       }
-      // --- front tyre
+      // --- tyres
       if (this.gGrowl > 0.001) {
-        const tear = this.grain.run(nz) * (0.7 + 1.5 * Math.abs(this.rb[0].a)); // rough, never steady
-        mid += (tear * 0.25 + this.fb[2].run(n2) * 0.05) * this.gGrowl; // and the hiss of rubber peeling off stone
+        const y = this.grain.run(nz) * (0.7 + 1.5 * Math.abs(this.tear.a)); // rough, never steady
+        this.tear.run(nz * 0.5);
+        mid += (y * 0.42 + this.peel.run(n2) * 0.05) * this.gGrowl; // and the hiss of rubber peeling off stone
         low += this.grain.lo * this.gGrowl * 0.25;
       }
-      if (this.gFront > 0.002) {
-        // a front that locks and rolls and locks again, some 25 times a second
-        this.ch = (this.ch || 0) + (24 + 5 * rnd() * 0.3) / sr;
-        this.ch -= this.ch | 0;
-        const gate = 1 - this.skip * 0.85 * ease(0.35, 0.6, this.ch),
-          x = this.front.run(this.fFront * (1 + 0.12 * this.skip * (0.5 - this.ch)), 0.16),
-          y = this.fb[0].run(x) * 0.8 + this.fb[1].run(x) * 1.1 + this.fb[2].run(x) * 0.6;
-        mid += y * this.gFront * gate * 0.5;
+      if (this.front.lvl > 0.002) mid += this.front.run(nz) * 0.95;
+      if (this.rear.lvl > 0.002) {
+        let y = this.rear.run(n2);
+        // a spinning wheel shudders
+        if (this.spin > 0.02) {
+          this.shud = (this.shud || 0) + (34 + 14 * this.spin) / sr;
+          this.shud -= this.shud | 0;
+          y *= 1 - 0.55 * this.spin * this.shud;
+        }
+        mid += y * 0.85;
       }
-      // --- rear tyre
-      const er = this.gRear + this.gHop;
-      if (er > 0.002) {
-        this.hop += (this.hopF * (1 + 0.25 * this.gst[1] * 4)) / sr;
-        if (this.hop >= 1) {
-          this.hop -= 1;
-          this.hopA = this.gHop * (0.7 + 0.5 * rnd());
-        }
-        this.hopA *= 1 - 26 / sr;
-        const x = this.rear.run(this.fRear * (1 + 0.9 * this.hopA), 0.2),
-          y = this.rb[0].run(x) * 0.8 + this.rb[1].run(x) * 1.0 + this.rb[2].run(x) * 0.6;
-        mid += y * (this.gRear * 0.45 + this.hopA * 0.6);
-      } else this.rb[0].run(nz * 0.5);
-      if (this.gSmoke > 0.002) mid += this.fb[2].run(n2) * this.gSmoke * 0.5;
+      if (this.gSmoke > 0.002) mid += this.peel.run(n2) * this.gSmoke * 0.17;
+      if (this.gWash > 0.002) mid += this.wash.run(nz) * this.gWash * (0.5 + 1.6 * Math.abs(this.gst[1])) * 0.55;
+      // the wheel coming down again after each hop
+      if (this.hop > 0.01 && !this.landed) {
+        this.blow += this.hop * 1.6;
+        this.landed = 1;
+      } else if (this.hop <= 0.01) this.landed = 0;
       // --- kerb: ridges under the wheels, thumps below and rattling bodywork above
-      if (this.kerb) {
-        this.ridge += clamp(p.v / 1.15, 6, 70) / sr;
+      if (this.kerb || this.blow > 0.004) {
         let hit = 0;
-        if (this.ridge >= 1) {
+        if (this.kerb && (this.ridge += clamp(p.v / 1.15, 6, 70) / sr) >= 1) {
           this.ridge -= 1;
-          hit = 0.8 + 0.3 * rnd();
+          hit = 0.85 + 0.35 * rnd();
         }
-        this.hit = (this.hit || 0) * 0.993 + hit;
         // a tyre rolls up and over each ridge, so the blow is round and not a spike
         this.blow = this.blow * this.blowK + hit;
         this.push += (this.blow - this.push) * this.blowA;
-        const x = this.push + this.hit * nz * 0.8;
-        low += this.thud.run(x) * 1.2;
-        mid += (this.rattle[0].run(x) + this.rattle[1].run(x) * 0.8) * 1.3;
+        const x = this.push * (1 + 0.5 * nz);
+        low += this.thud.run(x) * 1.7;
+        mid += this.box.run(x) * 4 + (this.rattle[0].run(x) + this.rattle[1].run(x) * 0.8) * 4.5;
       }
       // --- off the road
-      if (this.stones > 0.01) {
-        const x = Math.abs(nz) > 1 - 0.012 * this.stones ? nz * 9 : nz * 0.35;
-        mid += (this.stone[0].run(x) + this.stone[1].run(x) * 0.8 + this.grass.run(nz) * 0.7) * this.stones * 0.55;
-        low += this.grass.lo * this.stones * 0.8;
-      }
-      if (this.turf > 0.01) {
-        mid += this.grass.run(nz) * this.turf * 0.55 * (1 + this.gst[2] * 1.5);
-        low += this.grass.lo * this.turf * 0.7;
+      if (this.lumps > 0) {
+        // the ground is never flat: soft blows from below, no two alike
+        if (Math.abs(n2) < this.lumps) this.lump += 0.2 + 0.7 * Math.abs(nz) ** 2;
+        this.lump *= this.lumpK;
+        this.lumpS += (this.lump - this.lumpS) * this.lumpA;
+        const g = this.lumpS,
+          e = Math.max(this.stones, this.turf);
+        low += (this.earth[0].run(g * (1 + nz)) + this.earth[1].run(g * (1 + nz)) * 0.8) * e * (1.5 + 1.8 * this.stones);
+        if (this.turf > 0.01) mid += this.swish.run(nz) * this.turf * (0.2 + 0.5 * g) * 0.75;
+        if (this.stones > 0.01) {
+          if (Math.abs(n2) > 1 - this.grains) this.gr += 0.2 + 1.5 * Math.abs(nz) ** 4;
+          this.gr *= this.grK;
+          this.grS += (this.gr - this.grS) * this.grA;
+          const x = this.grS * nz;
+          let y = this.crunch[0].run(x) + this.crunch[1].run(x) * 0.5;
+          // now and then a stone finds the belly pan
+          if (Math.abs(rnd()) < this.knocks) this.nk = 0.4 + 0.9 * Math.abs(nz);
+          y += (this.belly[0].run(this.nk) + this.belly[1].run(this.nk) * 0.8) * 1.3;
+          this.nk *= 0.9;
+          mid += y * this.stones * 0.55;
+        }
       }
       // --- a fallen bike scraping along
       if (this.gFall > 0.005) {
-        this.gr = (this.gr || 0) * 0.9995 + (Math.abs(n2) > 0.9985 ? 1 : 0);
-        const x = nz * (0.35 + this.gr);
-        mid += (this.body[0].run(x) + this.body[1].run(x) + this.body[2].run(x) * 0.7) * this.gFall * 0.5;
+        this.bt = (this.bt || 0) + (this.bite - (this.bt || 0)) * 0.004;
+        const x = nz * this.bt,
+          k = this.slap ? this.slap * (1 + n2) : 0;
+        this.slap = this.slap > 0.01 ? this.slap * 0.992 : 0;
+        mid +=
+          ((this.peg[0].run(x) + this.peg[1].run(x) * 0.9 + this.peg[2].run(x) * 0.6) * 0.95 +
+            this.shell[0].run(x * 0.5 + k) * 0.8 +
+            this.shell[1].run(x * 0.4 + k) * 0.7) *
+          this.gFall *
+          6;
       }
       if (this.clack > 0.01) {
         mid += this.clack * (this.rattle[1].run(nz * 2.4) * 0.35 + nz * 0.05);
@@ -338,7 +400,7 @@ export class PassCore {
         this.turn -= this.turn | 0;
         this.slur += nz * 0.3 - this.slur * 0.0016;
         const h = Math.sin(this.turn * TAU * 24 + this.slur);
-        y += (this.howl.run(h * 0.6 + nz * 2) * 0.42 + this.disc.run(nz * (0.6 + 0.6 * Math.max(0, h))) * 0.3) * q;
+        y += (this.howl.run(h * 0.35 + nz * 2) * 0.16 + this.disc.run(nz * (0.6 + 0.6 * Math.max(0, h))) * 0.2) * q;
       }
       out[i] += y;
     }
