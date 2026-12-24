@@ -680,6 +680,82 @@ input:focus-visible {
 .set .seg button.on {
   color: #14161a;
 }
+/* the thumb readout */
+.lab {
+  display: flex;
+  flex-direction: column;
+}
+.lab .two {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  padding-top: 14px;
+  min-height: 0;
+}
+.pad0 {
+  order: 1;
+  display: grid;
+  align-content: space-between;
+  border-radius: 12px;
+  padding: 16px;
+  background: rgba(243, 241, 236, 0.07);
+  touch-action: none;
+}
+.pad0 p {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.pad0 .meter {
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: rgba(243, 241, 236, 0.12);
+}
+.pad0 i {
+  display: block;
+  height: 100%;
+  background: var(--hot);
+  transform-origin: 0 0;
+  transform: scaleX(0);
+}
+.lab table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+}
+.lab th {
+  text-align: left;
+  font-weight: 600;
+  padding: 3px 0;
+}
+.lab td:nth-child(2) {
+  font-size: 19px;
+  font-weight: 700;
+  width: 62px;
+}
+.lab td:nth-child(3) {
+  color: var(--dim);
+}
+.lab canvas {
+  display: block;
+  width: 100%;
+  height: 78px;
+  margin: 8px 0;
+  border-radius: 8px;
+  background: rgba(8, 9, 11, 0.4);
+}
+.lab .say {
+  min-height: 38px;
+  font-size: 15.5px;
+  line-height: 1.2;
+}
+.lab .again {
+  width: 100%;
+  height: 40px;
+  font-size: 17px;
+}
 .set .step {
   justify-self: end;
 }

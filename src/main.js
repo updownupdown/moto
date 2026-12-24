@@ -270,6 +270,8 @@ function tick(now) {
   if (G.paused) return;
   if (!(wait > 30)) world.pace(ms, wait);
   world.meter.start(performance.now());
+  // until the first light comes on, the phone may be held any way: that becomes the middle
+  if (S.pitch && G.race.phase === 'grid' && !G.race.lights) input.level(0.05);
   const inp = G.show && G.mode === 'ride' ? input.play(G.show.ride(dt)) : input.read(dt);
   if (G.race.demo) {
     if (G.mode === 'orbit') {

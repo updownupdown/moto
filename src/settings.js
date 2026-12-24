@@ -7,6 +7,7 @@ import { el, seg, step } from './ui.js';
 import { PAINTS, lineup } from './gfx/teams.js';
 import { askTilt } from './input.js';
 import { sign } from './icons.js';
+import { readout } from './touch.js';
 import { chase } from './session.js';
 import { BUILD, label, newest, update, look } from './version.js';
 
@@ -67,6 +68,7 @@ export function settings() {
       const l = el(`<label>${sign(i)}<span>${t}${why ? `<small>${why}</small>` : ''}</span></label>`);
       l.append(n);
       g.append(l);
+      return l;
     },
     range = (k, a, b, on) => {
       const r = el(`<input type="range" min="${a}" max="${b}" step=".05" value="${S[k]}">`);
@@ -107,8 +109,22 @@ export function settings() {
     'Holds the gas back when the rear wheel spins',
   );
   g.append(el('<h3>Controls</h3>'));
+  // tilt needs the phone to say how it is held, and some don't
+  const tilts = [],
+    tilted = () => {
+      for (const l of tilts) l.hidden = !(S.lean || S.pitch);
+      input.roll = input.lay = null;
+      if (!S.lean && !S.pitch) return;
+      askTilt();
+      const why = tilts[0].querySelector('small');
+      why.textContent = 'How much a tilt does, for steering and for gas';
+      setTimeout(() => {
+        if (input.lay === null && (S.lean || S.pitch))
+          why.textContent = "This phone isn't saying how it is held, so the thumbs still work";
+      }, 1200);
+    };
   add(
-    'thumb',
+    'tilt',
     'Steering',
     seg(
       'lean',
@@ -116,23 +132,70 @@ export function settings() {
         [false, 'Thumb'],
         [true, 'Tilt the phone'],
       ],
+      tilted,
+    ),
+    'With tilt, hold the phone level to ride straight, and turn it like the bike to lean',
+  );
+  add(
+    'nod',
+    'Gas and brake',
+    seg(
+      'pitch',
+      [
+        [false, 'Thumb'],
+        [true, 'Tilt the phone'],
+      ],
       () => {
-        input.roll = null;
-        if (S.lean) askTilt();
+        tilted();
+        input.level(1.5);
       },
     ),
-    'Hold the phone level to ride straight, and tip it like the bike to lean',
+    'With tilt, tip the top away for gas and towards you to brake. How you hold it before the start is the middle',
   );
-  add('sliders', 'Sensitivity', range('sens', 0.6, 1.6));
+  tilts.push(add('sliders', 'Tilt sensitivity', range('tsens', 0.5, 1.8), 'How much a tilt does, for steering and for gas'));
+  tilts[0].hidden = !(S.lean || S.pitch);
+  add('thumb', 'Thumb sensitivity', range('sens', 0.6, 1.6));
   add(
     'pedals',
-    'Gas and brake thumb',
+    'Gas thumb starts',
     seg('slider', [
       [false, 'Anywhere'],
       [true, 'Fixed slider'],
     ]),
-    'Start from wherever the thumb lands, or from a slider that stays by the corner',
+    'From wherever the thumb lands, or from a slider that stays by the corner',
   );
+  {
+    const STYLE = {
+      even: 'Every part of the slide counts the same',
+      soft: 'The first half of the slide gives only a little, for a gentle hand on the gas while leaning',
+      trim: 'Slide the thumb out to the side, and moving up or down changes the gas in finer steps',
+      press: 'A test: slide as usual, and press harder for up to half more. The thumb readout has to measure your thumb first',
+    };
+    const l = add(
+      'press',
+      'Gas thumb style',
+      seg(
+        'touch',
+        [
+          ['even', 'Even'],
+          ['soft', 'Soft'],
+          ['trim', 'Fine trim'],
+          ['press', 'Press'],
+        ],
+        x => {
+          l.querySelector('small').textContent = STYLE[x];
+          if (x === 'press' && !store.press) readout();
+        },
+      ),
+      STYLE[S.touch],
+    );
+    const b = el('<button class="btn">Open</button>');
+    b.onclick = e => {
+      e.preventDefault();
+      readout();
+    };
+    add('chart', 'Thumb readout', b, 'What this phone can tell about how your thumb presses, live');
+  }
   add(
     'reach',
     'Thumb height',
@@ -187,7 +250,7 @@ export function settings() {
     ),
   );
   add(
-    'tilt',
+    'horizon',
     'Horizon tilt',
     seg('tilt', [
       [0, 'Low'],
@@ -328,7 +391,7 @@ export function settings() {
     'Fewer keeps the phone cooler and the battery fuller',
   );
   add(
-    'chart',
+    'number',
     'Performance numbers',
     seg('fps', [
       [false, 'Hide'],

@@ -112,6 +112,7 @@ export async function start(intro = 0, show = false) {
     G.mode = 'ride';
     G.paused = false;
     input.on = true;
+    input.level();
     G.slow = 1;
     G.falls = 0;
     G.causes = {};
@@ -128,6 +129,10 @@ export async function start(intro = 0, show = false) {
       const me = G.race.me.id,
         o = G.race.riders[me ? me - 1 : 1];
       if (o) hud.say(`${o.team.name} starts just ${me ? 'ahead' : 'behind'}`, o.way.line, G.race.lightAt - 0.2);
+    }
+    if (S.pitch && !G.show && !store.seen.pitch) {
+      store.seen.pitch = 1;
+      hud.say('Tip the phone away for gas', 'Towards you to brake', 4, true);
     }
     if (quali) hud.say('Qualifying', 'One flying lap sets your place on the grid', 4.5);
     world.r.compile(world.scene, world.cam);
@@ -173,7 +178,7 @@ export function pause(p) {
     snd.pause(true);
     const item = (i, t, hot) => `<button class="btn${hot ? ' hot' : ''}">${sign(i)}${t}</button>`,
       v = el(
-        `<div class="veil"><div class="sheet pause"><h2>Paused</h2>${item('play', 'Resume', 1)}${G.race.quali ? item('skip', 'Skip to the race') : item('again', 'Restart')}${item('back', `Rewind${G.back ? ` <small>${G.back.left} left</small>` : ''}`)}${item('film', 'Replay')}${item('study', 'Study the lap')}${item('eye', 'Show me how')}${item('sliders', 'Settings')}${item('door', 'Quit to menu')}</div></div>`,
+        `<div class="veil"><div class="sheet pause"><h2>Paused</h2>${item('play', 'Resume', 1)}${G.race.quali ? item('skip', 'Skip to the race') : item('again', 'Restart')}${item('back', `Rewind${G.back ? ` <small>${G.back.left} left</small>` : ''}`)}${item('film', 'Replay')}${item('study', 'Study the lap')}${item('eye', 'Show me how')}${S.pitch ? item('flat', 'Level the tilt') : ''}${item('sliders', 'Settings')}${item('door', 'Quit to menu')}</div></div>`,
       ),
       b = v.querySelectorAll('button');
     b[0].onclick = () => {
@@ -204,8 +209,16 @@ export function pause(p) {
       ui.innerHTML = '';
       start(0, true);
     };
-    b[6].onclick = () => settings();
-    b[7].onclick = () => {
+    // hold the phone as you want to ride, tap, and that is neither gas nor brake
+    if (S.pitch)
+      b[6].onclick = () => {
+        guard();
+        immersive();
+        input.level();
+        pause(false);
+      };
+    b[b.length - 2].onclick = () => settings();
+    b[b.length - 1].onclick = () => {
       snd.pause(false);
       snd.quiet();
       fade(menu);

@@ -317,7 +317,14 @@ export class Hud {
     const tr = input.travel,
       cl = (v, l) => Math.max(-l, Math.min(l, v));
     pad(this.st, input.L, input.rest(0), !!input.L, input.L ? cl(input.L.x - input.L.x0, tr.x) : 0, 0);
-    pad(this.gb, input.R, input.slot, !!input.R || store.set.slider, 0, input.R ? cl(input.R.y - input.R.y0, tr.y) : 0);
+    pad(
+      this.gb,
+      input.R,
+      input.slot,
+      !!input.R || (store.set.slider && !store.set.pitch),
+      0,
+      input.R ? cl(input.R.y - input.R.y0, tr.y) : 0,
+    );
     // a thumb that lands close to the gas gauge pushes it further in
     {
       const d = store.set.swap ? 1 : -1,

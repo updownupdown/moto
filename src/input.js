@@ -4,6 +4,26 @@ import { store } from './store.js';
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 // from the side and the bottom of the screen to a thumb at rest
 const HOLD = { low: [92, 112], mid: [98, 146], high: [104, 181] };
+// How the phone is held, from the angles it reports and the way its screen is turned, in radians. `roll`: how far its right side hangs lower than
+// its left. `lay`: how far its top is tipped away, from 0 upright to a quarter turn lying flat. Turning the phone to steer hardly moves `lay`,
+// whether it is turned like a wheel or tipped like a bike, because the sideways part of gravity counts for about a third.
+export const held = (beta, gamma, angle) => {
+  const k = Math.PI / 180,
+    x = Math.cos(beta * k) * Math.sin(gamma * k),
+    y = -Math.sin(beta * k),
+    out = Math.cos(beta * k) * Math.cos(gamma * k), // gravity into the back of the phone
+    q = angle * k,
+    right = x * Math.cos(q) - y * Math.sin(q),
+    down = -y * Math.cos(q) - x * Math.sin(q),
+    flat = Math.sqrt(down * down + 0.35 * right * right);
+  return {
+    roll: Math.asin(clamp(right / Math.max(0.6, Math.hypot(right, down)), -1, 1)),
+    lay: Math.atan2(out, down < 0 ? -flat : flat),
+  };
+};
+const part = a => Math.atan2(Math.sin(a), Math.cos(a)); // the short way round
+// how a touch presses, as far as the phone says: the size of the contact in pixels, and a force from 0 to 1
+export const touchOf = e => ({ size: ((e.width || 0) + (e.height || 0)) / 2, force: e.pressure || 0 });
 export class Input {
   constructor(el) {
     this.el = el;
@@ -41,24 +61,24 @@ export class Input {
     addEventListener('keyup', e => {
       this.key[e.code] = 0;
     });
-    // tilting the phone: how far its right side hangs lower than its left, whichever way round it is held
-    this.roll = null;
+    // tilting the phone, whichever way round it is held
+    this.roll = this.lay = null;
+    this.flat = 0; // the lay that means neither gas nor brake
+    this.settle = 0;
     addEventListener('deviceorientation', e => {
-      if (!store.set.lean || e.beta == null) return;
-      // gravity along the two edges of the phone, turned to the way the screen is held
-      const k = Math.PI / 180,
-        x = Math.cos(e.beta * k) * Math.sin(e.gamma * k),
-        y = -Math.sin(e.beta * k),
-        q = (screen.orientation?.angle ?? 90) * k,
-        right = x * Math.cos(q) - y * Math.sin(q),
-        down = -y * Math.cos(q) - x * Math.sin(q),
-        r = Math.asin(clamp(right / Math.max(0.6, Math.hypot(right, down)), -1, 1));
-      this.roll = this.roll === null ? r : this.roll + (r - this.roll) * 0.5;
+      if (!(store.set.lean || store.set.pitch) || e.beta == null) return;
+      const h = held(e.beta, e.gamma, screen.orientation?.angle ?? 90);
+      this.roll = this.roll === null ? h.roll : this.roll + (h.roll - this.roll) * 0.5;
+      this.lay = this.lay === null ? h.lay : this.lay + part(h.lay - this.lay) * 0.5;
     });
     addEventListener('blur', () => {
       this.key = {};
       this.L = this.R = null;
     });
+  }
+  // take the way the phone is held over the next moments as the middle between gas and brake
+  level(t = 0.7) {
+    this.settle = Math.max(this.settle, t);
   }
   // how far each thumb slides from its neutral point to everything there is
   get travel() {
@@ -92,7 +112,16 @@ export class Input {
     if (this.tap) return this.tap();
     this.used = e.pointerType === 'mouse' ? 'mouse' : 'touch';
     const left = e.clientX < innerWidth / 2 !== store.set.swap,
-      p = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
+      p = {
+        id: e.pointerId,
+        x0: e.clientX,
+        y0: e.clientY,
+        x: e.clientX,
+        y: e.clientY,
+        sx: e.clientX,
+        sy: e.clientY,
+        at: touchOf(e),
+      };
     try {
       this.el.setPointerCapture(e.pointerId);
     } catch {}
@@ -113,7 +142,12 @@ export class Input {
     if (!p) return;
     e.preventDefault();
     p.x = e.clientX;
-    p.y = e.clientY;
+    // fine trim: the further the thumb is out to the side of where it landed, the less a slide up or down does
+    if (p === this.R && store.set.touch === 'trim')
+      p.y += (e.clientY - p.sy) / (1 + Math.max(0, Math.abs(e.clientX - p.sx) - 22) / 28);
+    else p.y = e.clientY;
+    p.sy = e.clientY;
+    p.at = touchOf(e);
     const t = this.travel;
     if (p === this.L) {
       if (p.x - p.x0 > p.tx) p.x0 = p.x - p.tx;
@@ -126,6 +160,14 @@ export class Input {
   up(e) {
     if (this.L?.id === e.pointerId) this.L = null;
     if (this.R?.id === e.pointerId) this.R = null;
+  }
+  // how hard the thumb presses, from 0 for its lightest to 1 for its firmest, once the readout in Settings has measured both
+  press(p) {
+    const c = store.press;
+    if (!c || !p?.at) return 0;
+    const u = clamp((p.at[c.src] - c.lo) / (c.hi - c.lo), 0, 1);
+    p.pr = (p.pr ?? 0) + (u - (p.pr ?? 0)) * 0.35;
+    return p.pr < 0.12 ? 0 : (p.pr - 0.12) / 0.88;
   }
   read(dt) {
     const t = this.travel,
@@ -142,15 +184,28 @@ export class Input {
     if (this.R) {
       const q = this.R.y0 - this.R.y,
         u = clamp(q / (q < 0 ? this.R.dn || t.y : t.y), -1, 1);
-      if (u > 0.08) th = Math.pow((u - 0.08) / 0.92, 1.12);
-      else if (u < -0.08) br = Math.pow((-u - 0.08) / 0.92, 1.15);
+      const soft = store.set.touch === 'soft',
+        more = store.set.touch === 'press' ? 0.5 * this.press(this.R) : 0;
+      if (u > 0.08) th = Math.min(1, Math.pow((u - 0.08) / 0.92, soft ? 1.9 : 1.12) + more);
+      else if (u < -0.08) br = Math.min(1, Math.pow((-u - 0.08) / 0.92, soft ? 1.7 : 1.15) + more);
+    } else if (store.set.pitch && this.lay !== null) {
+      // The top of the phone away from you is gas, towards you is brake: all of it at 17 degrees, with 2.5 in the middle that do nothing. A thumb
+      // on that side still wins
+      if (this.settle > 0) {
+        this.settle -= dt;
+        this.flat = this.lay;
+      }
+      const a = part(this.lay - this.flat) * store.set.tsens,
+        u = clamp((Math.abs(a) - 0.044) / 0.253, 0, 1);
+      if (a > 0) th = Math.pow(u, 1.25);
+      else br = Math.pow(u, 1.25);
     }
     const kx = (k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0);
     this.ks = (this.ks || 0) + clamp(kx * 0.92 - (this.ks || 0), -4.2 * dt, 4.2 * dt);
     if (Math.abs(this.ks) > 0.001 && !this.L) s = this.ks;
     else if (store.set.lean && this.roll !== null && !this.L) {
       // full lean at 28 degrees; a thumb on the steering side still wins
-      const u = clamp((this.roll * store.set.sens) / 0.49, -1, 1),
+      const u = clamp((this.roll * store.set.tsens) / 0.49, -1, 1),
         a = Math.abs(u);
       s = a < 0.035 ? 0 : Math.sign(u) * Math.pow((a - 0.035) / 0.965, 1.15);
     }
