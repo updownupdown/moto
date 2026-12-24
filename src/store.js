@@ -20,6 +20,7 @@ const KEY = 'moto.v1',
       weather: 'dry',
       gears: 'auto',
       fps: false,
+      fpsCap: 60,
       lean: false, // steer by tilting the phone
       slider: false, // gas and brake on a slider that stays in one place
       gauge: true, // bars that show gas, brake and lean

@@ -637,6 +637,7 @@ export class BikeView {
     sm.vertexShader = 'uniform vec4 uPl; uniform vec3 uSun; varying float vK;\n' + sm.vertexShader;
     sm.uniforms = u;
     this.mesh = new T.Mesh(geometry(hero ? 1 : 0.5, this.wings, this.make), mm);
+    this.mesh.renderOrder = -2; // first of all, so that the road behind the bikes is never worked out
     this.sh = new T.Mesh(geometry(hero ? 0.5 : 0.25, this.wings, this.make), sm);
     this.sh.renderOrder = 8;
     this.mir = [true, false].map(first => {

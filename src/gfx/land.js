@@ -1,6 +1,7 @@
 // The ground: road, kerbs, run-off, verges and the land beyond, built from track data as chunked meshes with one shader.
 import * as T from '../../vendor/three.min.js';
 import { U, LIGHT, HEAT, DRIFT, PICTURE, OUT, lin, smooth, fbm2 } from './common.js';
+import { Pack } from './pack.js';
 import { Track } from '../track.js';
 
 export function groundMaterial(theme, track) {
@@ -219,7 +220,8 @@ export function buildLand(track, theme, land) {
     for (let j = -12; j <= 12; j++) s += wear[(i + j + n) % n];
     ws[i] = s / 25;
   }
-  const mk = () => ({ p: [], g: [], h: [], k: [], ix: [] });
+  const parts = [],
+    mk = () => ({ p: [], g: [], h: [], k: [], ix: [] });
   const fin = b => {
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(b.p, 3));
@@ -229,10 +231,7 @@ export function buildLand(track, theme, land) {
     g.setIndex(b.ix);
     g.computeVertexNormals();
     g.computeBoundingSphere();
-    const m = new T.Mesh(g, mat);
-    m.matrixAutoUpdate = false;
-    group.add(m);
-    return m;
+    parts.push(g);
   };
   const CH = 64,
     o = {},
@@ -439,6 +438,7 @@ export function buildLand(track, theme, land) {
         }
       fin(b);
     }
+  group.add(new Pack(parts, mat));
   if (theme.water) {
     const w = new T.Mesh(new T.PlaneGeometry(16000, 16000).rotateX(-Math.PI / 2), waterMaterial());
     w.position.set((x0 + x1) / 2, theme.water, (z0 + z1) / 2);

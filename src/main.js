@@ -1,7 +1,7 @@
 // Runs the frame, reacts to what happens in a race, and starts the app.
 import { LAUNCH } from './classes.js';
 import { keepFresh } from './version.js';
-import { G, world, input, snd, hud, awake, boot } from './game.js';
+import { G, world, input, snd, hud, awake, boot, S } from './game.js';
 import { buzz } from './input.js';
 import { store, fmt, save } from './store.js';
 import { cornerAt } from './corners.js';
@@ -244,15 +244,32 @@ function feel(b, dt) {
   wasCrash = cr;
 }
 
+// How long to wait between pictures, in ms. Behind a menu, thirty a second is plenty, and once nobody has touched the screen for a while the
+// last one can stand still.
+let touched = performance.now(),
+  due = 0;
+for (const e of ['pointerdown', 'pointermove', 'keydown', 'scroll'])
+  addEventListener(e, () => (touched = performance.now()), { capture: true, passive: true });
+const rest = now =>
+  G.mode === 'orbit' || G.mode === 'tv' ? (now - touched > 45000 ? 1e9 : 1000 / 30) : S.fpsCap ? 1000 / S.fpsCap : 0;
+
 function tick(now) {
   requestAnimationFrame(tick);
   if (document.hidden || window.moto?.freeze) return;
+  const wait = rest(now);
+  if (wait) {
+    // keeps the average right on a screen whose own rate isn't a multiple of it
+    if (G.last && now < due - 3) return;
+    due = Math.max(due + wait, now + wait * 0.4);
+    if (wait > 1e6) due = 0;
+  }
   const ms = G.last ? now - G.last : 16.7;
   G.last = now;
   const dt = Math.min(0.05, Math.max(0.001, ms / 1000));
   if (!G.race || (G.busy && G.mode !== 'ride')) return;
-  world.pace(ms);
   if (G.paused) return;
+  if (!(wait > 30)) world.pace(ms, wait);
+  world.meter.start(performance.now());
   const inp = G.show && G.mode === 'ride' ? input.play(G.show.ride(dt)) : input.read(dt);
   if (G.race.demo) {
     if (G.mode === 'orbit') {

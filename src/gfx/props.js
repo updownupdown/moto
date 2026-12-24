@@ -1,6 +1,7 @@
 // Trackside: barriers, tyre walls, fences, boards, stands, pit building, gantries, trees and their shadows.
 import * as T from '../../vendor/three.min.js';
 import { Casts, SHADE, DARKEN } from './casts.js';
+import { Pack } from './pack.js';
 import { U, LIGHT, HEAT, DRIFT, OUT, lin, rng, fbm2 } from './common.js';
 // Invented sponsors only.
 export const BRANDS = [
@@ -305,8 +306,7 @@ export class Builder {
         e ? this.i.push(a, a + j, a + j + 1) : this.i.push(a, a + j + 1, a + j);
       }
   }
-  mesh(mat) {
-    if (!this.i.length) return null;
+  geometry() {
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3));
     g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3));
@@ -314,9 +314,7 @@ export class Builder {
     g.setAttribute('uv', new T.Float32BufferAttribute(this.u, 2));
     g.setIndex(this.i);
     g.computeBoundingSphere();
-    const m = new T.Mesh(g, mat);
-    m.matrixAutoUpdate = false;
-    return m;
+    return g;
   }
 }
 export const propMaterial = atlas =>
@@ -1379,10 +1377,6 @@ export function buildProps(track, theme, land, tex) {
       last = ok ? r : null;
     }
   }
-  {
-    const m = LB.mesh(mat);
-    if (m) g.add(m);
-  }
   // --- floodlights for the night race
   const lamps = [],
     aims = []; // where each one points
@@ -1408,11 +1402,14 @@ export function buildProps(track, theme, land, tex) {
         aims.push(at(s, sd * (hw * 0.5 + lim(i, sd) * 0.12)));
         taken.push([p[0], p[2], 6]);
       }
-  for (let c = 0; c < nCh; c++) {
-    const m = B[c].mesh(mat);
-    if (m) g.add(m);
-    if (F[c].i.length) {
-      const f = F[c].mesh(fmat);
+  {
+    const full = L => L.filter(b => b.i.length).map(b => b.geometry()),
+      solid = new Pack(full([...B, LB]), mat),
+      wire = full(F);
+    solid.renderOrder = -1; // before the ground, which it hides a good part of
+    g.add(solid);
+    if (wire.length) {
+      const f = new Pack(wire, fmat);
       f.renderOrder = 100;
       g.add(f);
     }
@@ -1572,37 +1569,33 @@ function buildTrees(t, th, land, tex, taken, R) {
         }
       }
     }
-  const quad = [-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0],
-    mk = sh =>
-      new T.ShaderMaterial({
-        uniforms: { ...U, uMap: { value: tex.trees }, uLeaf: { value: new T.Vector3(...(th.leaf || [1, 1, 1])) } },
-        transparent: sh,
-        depthWrite: !sh,
-        alphaToCoverage: true,
-        side: T.DoubleSide,
-        polygonOffset: sh,
-        polygonOffsetFactor: -4,
-        polygonOffsetUnits: -12,
-        ...(sh
-          ? {
-              ...DARKEN,
-            }
-          : { blending: 5, blendSrc: 201, blendDst: 200, blendSrcAlpha: 200, blendDstAlpha: 201 }), // soft edges must not make the picture itself see-through
-        defines: sh ? { SH: 1 } : {},
-        vertexShader: `precision highp float; attribute vec4 iA; attribute vec4 iB; uniform sampler2D uNoi; uniform float uCloud,uNight,uRain; varying float vCl;
-#ifdef SH
-attribute vec4 iH0; attribute vec4 iH1; attribute vec4 iH2; attribute vec4 iH3;
-#endif
+  const mk = sh =>
+    new T.ShaderMaterial({
+      uniforms: { ...U, uMap: { value: tex.trees }, uLeaf: { value: new T.Vector3(...(th.leaf || [1, 1, 1])) } },
+      transparent: sh,
+      depthWrite: !sh,
+      alphaToCoverage: true,
+      side: T.DoubleSide,
+      polygonOffset: sh,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -12,
+      ...(sh
+        ? {
+            ...DARKEN,
+          }
+        : { blending: 5, blendSrc: 201, blendDst: 200, blendSrcAlpha: 200, blendDstAlpha: 201 }), // soft edges must not make the picture itself see-through
+      defines: sh ? { SH: 1 } : {},
+      vertexShader: `precision highp float; attribute vec4 iA; attribute vec4 iB; uniform sampler2D uNoi; uniform float uCloud,uNight,uRain; varying float vCl;
 varying vec2 vU,vL; varying float vT,vH,vC; varying vec3 vW; uniform vec3 uSun; uniform float uTime; ${DRIFT} ${HEAT}
 void main(){ vec3 p; vCl=drift(iA.xz); vec2 q=position.xy; if(iB.x>11.5) q.y*=.52; else if(iB.x>8.5&&iB.x<10.5) q.y*=.5; vH=q.y;
 #ifdef SH
- float sq=floor(position.y*7.+.5); vec2 sd=-normalize(uSun.xz), sr=vec2(-sd.y,sd.x); float L=iA.w/max(.35,uSun.y)*length(uSun.xz); p=vec3(iA.x+sr.x*q.x*iA.w+sd.x*q.y*L,mix(sq<3.5?iH0[int(sq)]:iH1[int(sq)-4],sq<3.5?iH2[int(sq)]:iH3[int(sq)-4],q.x*1.25+.5),iA.z+sr.y*q.x*iA.w+sd.y*q.y*L);
+ vec2 sd=-normalize(uSun.xz), sr=vec2(-sd.y,sd.x); float L=iA.w/max(.35,uSun.y)*length(uSun.xz); p=vec3(iA.x+sr.x*q.x*iA.w+sd.x*q.y*L,position.z,iA.z+sr.y*q.x*iA.w+sd.y*q.y*L);
 #else
  vec2 v=normalize(cameraPosition.xz-iA.xz); vec2 r=vec2(v.y,-v.x); float sw=iB.x>11.5?0.:sin(uTime*1.3+iA.x*.3)*.012*q.y*q.y; p=vec3(iA.x+r.x*(q.x+sw)*iA.w,iA.y+q.y*iA.w,iA.z+r.y*(q.x+sw)*iA.w);
  vec2 sh=normalize(uSun.xz+1e-4); vL=iB.x>11.5||uNight>.5?vec2(0.):vec2(dot(sh,r)*q.x*2.6,dot(sh,v)); // which side of the crown the sun is on
 #endif
  float c=iB.x; vC=c; vec2 u=vec2((q.x*iB.z+.5)*.984+.008,q.y*.984+.008); vU=vec2((mod(c,4.)+u.x)/4.,1.-(floor(c/4.)+1.-u.y)/4.); vT=iB.y; vW=p; gl_Position=hot(projectionMatrix*viewMatrix*vec4(p,1.),p); }`,
-        fragmentShader: `precision highp float; ${LIGHT} uniform float uCloud; ${SHADE} uniform sampler2D uMap; uniform vec3 uLeaf; varying vec2 vU,vL; varying float vT,vH,vC,vCl; varying vec3 vW; void main(){ vec4 x=texture2D(uMap,vU); vec3 t=vW-cameraPosition; float D=length(t); t/=D;
+      fragmentShader: `precision highp float; ${LIGHT} uniform float uCloud; ${SHADE} uniform sampler2D uMap; uniform vec3 uLeaf; varying vec2 vU,vL; varying float vT,vH,vC,vCl; varying vec3 vW; void main(){ vec4 x=texture2D(uMap,vU); vec3 t=vW-cameraPosition; float D=length(t); t/=D;
 #ifdef SH
  // the higher the branch, the softer its shadow. Coverage counts each sample once, so shadows that overlap don't add up
  x.a=mix(x.a,texture2D(uMap,vU,1.+vH*3.).a,smoothstep(.1,.5,vH)); float w=.10+.55*vH, k=clamp((x.a-.45)/max(fwidth(x.a),w)+.5,0.,1.); k+=(fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))))-.5)*.22*step(.02,k)*step(k,.98); if(k<.12) discard; gl_FragColor=vec4(vec3(shade(t,D)),k);
@@ -1610,61 +1603,74 @@ void main(){ vec3 p; vCl=drift(iA.xz); vec2 q=position.xy; if(iB.x>11.5) q.y*=.5
  float a=x.a; a=clamp((a-.42)/max(fwidth(a),.0001)+.5,0.,1.); if(a<.02) discard; float back=max(dot(t,uSun),0.); float sun=clamp(.60+.55*vL.x+.16*vL.y+.34*(vH-.55),.10,1.15); vec3 c=x.rgb*(vC>11.5?vec3(1.):vec3(.93,.87,.84)*mix(vec3(1.),uLeaf,clamp((vT-.76)*3.2,0.,1.)))*vT*(uSunCol*vCl*lamps(vW)*(vC>11.5||uNight>.5?.52:.86*sun+.30*back*sun)*mix(.72,1.,vH)+uSky*dim(lamps(vW))*.78*mix(.55,1.,vH)); c=haze(c,t,D); gl_FragColor=vec4(c,a); ${OUT}
 #endif
  }`,
-      });
+    });
   const mt = mk(false),
     ms = mk(true);
+  // every tree is a flat picture that turns to face you: four corners, each knowing the whole tree
+  const quads = (L, corners, ix, at) => {
+      const n = corners.length,
+        P = new Float32Array(L.length * n * 3),
+        A = new Float32Array(L.length * n * 4),
+        B = new Float32Array(L.length * n * 4),
+        I = new Uint32Array(L.length * ix.length);
+      L.forEach((q, i) => {
+        for (let k = 0; k < n; k++) {
+          const v = i * n + k;
+          P.set([corners[k][0], corners[k][1], at ? at(q, k) : 0], v * 3);
+          A.set([q[0], q[1], q[2], q[3]], v * 4);
+          B.set([q[4], q[5], q[6], q[7]], v * 4);
+        }
+        for (let k = 0; k < ix.length; k++) I[i * ix.length + k] = ix[k] + i * n;
+      });
+      const ge = new T.BufferGeometry();
+      ge.setAttribute('position', new T.BufferAttribute(P, 3));
+      ge.setAttribute('iA', new T.BufferAttribute(A, 4));
+      ge.setAttribute('iB', new T.BufferAttribute(B, 4));
+      ge.setIndex(new T.BufferAttribute(I, 1));
+      return ge;
+    },
+    card = [
+      [-0.5, 0],
+      [0.5, 0],
+      [0.5, 1],
+      [-0.5, 1],
+    ],
+    strip = [],
+    six = [],
+    crowns = [],
+    shadows = [];
+  // shadows lie on the ground in seven steps, so they follow banks, ditches and the road
+  for (let k = 0; k < 8; k++) {
+    strip.push([-0.5, k / 7], [0.5, k / 7]);
+    if (k < 7) six.push(k * 2, k * 2 + 1, k * 2 + 3, k * 2, k * 2 + 3, k * 2 + 2);
+  }
   for (const L of buckets.values()) {
-    const ge = new T.InstancedBufferGeometry();
-    ge.setAttribute('position', new T.Float32BufferAttribute(quad, 3));
-    ge.setIndex([0, 1, 2, 0, 2, 3]);
-    const A = new Float32Array(L.length * 4),
-      B = new Float32Array(L.length * 4),
-      c = new T.Vector3();
-    L.forEach((q, i) => {
-      A.set([q[0], q[1], q[2], q[3]], i * 4);
-      B.set([q[4], q[5], q[6], q[7]], i * 4);
-      c.add(new T.Vector3(q[0], q[1] + 6, q[2]));
-    });
+    const c = new T.Vector3();
+    for (const q of L) c.add(new T.Vector3(q[0], q[1] + 6, q[2]));
     c.divideScalar(L.length);
     let r = 0;
-    L.forEach(q => {
-      r = Math.max(r, Math.hypot(q[0] - c.x, q[2] - c.z) + 34);
-    });
-    ge.setAttribute('iA', new T.InstancedBufferAttribute(A, 4));
-    ge.setAttribute('iB', new T.InstancedBufferAttribute(B, 4));
-    ge.instanceCount = L.length;
+    for (const q of L) r = Math.max(r, Math.hypot(q[0] - c.x, q[2] - c.z) + 34);
+    const ge = quads(L, card, [0, 1, 2, 0, 2, 3]);
     ge.boundingSphere = new T.Sphere(c, r);
-    const m = new T.Mesh(ge, mt);
-    m.matrixAutoUpdate = false;
-    g.add(m);
+    crowns.push(ge);
     const D = L.filter(q => q[8]?.length);
     if (D.length) {
-      // shadows lie on the ground in seven steps, so they follow banks, ditches and the road
-      const gs = new T.InstancedBufferGeometry(),
-        v = [],
-        ix = [];
-      for (let k = 0; k < 8; k++) {
-        v.push(-0.5, k / 7, 0, 0.5, k / 7, 0);
-        if (k < 7) ix.push(k * 2, k * 2 + 1, k * 2 + 3, k * 2, k * 2 + 3, k * 2 + 2);
-      }
-      gs.setAttribute('position', new T.Float32BufferAttribute(v, 3));
-      gs.setIndex(ix);
-      for (const [nm, f] of [
-        ['iA', q => q.slice(0, 4)],
-        ['iB', q => q.slice(4, 8)],
-        ['iH0', q => q[8].slice(0, 4)],
-        ['iH1', q => q[8].slice(4, 8)],
-        ['iH2', q => q[8].slice(8, 12)],
-        ['iH3', q => q[8].slice(12)],
-      ])
-        gs.setAttribute(nm, new T.InstancedBufferAttribute(new Float32Array(D.flatMap(f)), 4));
-      gs.instanceCount = D.length;
+      // the heights were taken along the two edges of the shadow; the picture is a little wider than that
+      const gs = quads(D, strip, six, (q, k) => {
+        const st = k >> 1,
+          a = q[8][st],
+          b = q[8][st + 8];
+        return a + (b - a) * (k & 1 ? 1.125 : -0.125);
+      });
       gs.boundingSphere = new T.Sphere(c, r + 30);
-      const s = new T.Mesh(gs, ms);
-      s.renderOrder = 5;
-      s.matrixAutoUpdate = false;
-      g.add(s);
+      shadows.push(gs);
     }
+  }
+  if (crowns.length) g.add(new Pack(crowns, mt));
+  if (shadows.length) {
+    const s = new Pack(shadows, ms);
+    s.renderOrder = 5;
+    g.add(s);
   }
   g.userData.count = made;
   return g;

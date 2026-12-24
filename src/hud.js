@@ -357,10 +357,19 @@ export class Hud {
     }
     this.last += dt;
     this.fn = (this.fn || 0) + 1;
-    this.ft = (this.ft || 0) + dt;
+    const now = performance.now() / 1000;
+    this.ft = now - (this.f0 ??= now);
     if (this.ft > 0.5) {
-      this.txt('fps', store.set.fps ? `${Math.round(this.fn / this.ft)} fps, ${Math.round(this.q?.dpr * 100) / 100}x` : '');
-      this.fn = this.ft = 0;
+      if (store.set.fps) {
+        const m = this.q?.meter,
+          ms = v => v.toFixed(1);
+        this.txt(
+          'fps',
+          `${Math.round(this.fn / this.ft)} fps, ${Math.round(this.q?.dpr * 100) / 100}x${m?.gpu ? `, graphics ${ms(m.gpu)} ms` : ''}${m?.cpu ? `, processor ${ms(m.cpu)} ms` : ''}`,
+        );
+      } else this.txt('fps', '');
+      this.fn = 0;
+      this.f0 = now;
     }
     if (this.last < 0.06) return;
     this.last = 0;

@@ -13,6 +13,7 @@ import { BikeView, geometry } from './gfx/bikeview.js';
 import { SHAPES } from './gfx/bikemesh.js';
 import { Particles, Skids, Guide, Rain, Drops, Contacts, Flags, PitBoard } from './gfx/fx.js';
 import { TEAMS } from './gfx/teams.js';
+import { Meter } from './meter.js';
 import { store, save, fmt } from './store.js';
 const { sin, cos, abs, max, min, atan2, hypot, exp, sign, PI } = Math,
   clamp = (x, a, b) => (x < a ? a : x > b ? b : x),
@@ -79,6 +80,7 @@ export class World {
     r.debug.onShaderError = refused;
     r.toneMapping = T.NeutralToneMapping;
     r.info.autoReset = true;
+    this.meter = new Meter(r.getContext());
     this.scene = new T.Scene();
     this.scene.matrixWorldAutoUpdate = true;
     this.cam = new T.PerspectiveCamera(62, 2, 0.18, 9000);
@@ -390,7 +392,10 @@ export class World {
         want = this.theme.exp * (1 + 0.34 * this.rainAmt - 0.17 * into + 0.1 * (this.views[0]?.u.uShade.value || 0));
       this.r.toneMappingExposure = this.snap ? want : lerp(this.r.toneMappingExposure, want, min(1, dt * 2.2));
     }
-    if (!dry) this.r.render(this.scene, this.cam);
+    if (!dry) {
+      this.meter.draw(() => this.r.render(this.scene, this.cam));
+      this.meter.end(performance.now());
+    }
   }
   // at night shadows fall away from the nearest masts, and swing round as they go by
   mast(b) {
@@ -919,7 +924,8 @@ export class World {
   }
   // Keeps the picture smooth: sharpness steps down when frames are missed, creeps back up when there is room, and remembers what
   // this phone can hold. Works from missed frames, not averages, so a 90 Hz screen gets even pacing too.
-  pace(ms) {
+  // `cap` is the time between pictures when their number is limited, or 0.
+  pace(ms, cap = 0) {
     const q = this.q;
     if (store.set.gfx !== 'auto' || ms > 90) return;
     const N = 60,
@@ -932,23 +938,27 @@ export class World {
     b.sort();
     q.avg = a;
     q.hz = Math.min(q.hz, clamp(b[8], 6.5, 16.9));
+    if (cap) q.hz = cap;
     let miss = 0;
     for (const x of b) if (x > q.hz * 1.45) miss++;
     miss /= N;
-    if (b[54] - b[6] < 2.5 && a < 17.6) {
+    if (!cap && b[54] - b[6] < 2.5 && a < 17.6) {
       miss = 0;
       q.hz = clamp(a, 6.5, 16.9);
     }
     q.miss = miss;
     let s = q.scale;
+    // How much of its time the graphics chip is busy. Keeping up is not enough: a chip that is always busy is what heats the phone and drains
+    // it, so sharpness only goes up while there is plenty of room.
+    const busy = this.meter.gpu / Math.max(q.hz, a);
     q.hold = Math.max(0, q.hold - 1);
     const fast = q.hz < 14,
-      floor = a > 19.5 ? 0.5 : fast ? 0.75 : 0.5;
-    if ((miss > 0.12 || a > 19.5) && s > floor) {
-      if (++q.slow > 1 || a > 24) {
+      floor = a > Math.max(19.5, cap * 1.12) ? 0.5 : fast ? 0.75 : 0.5;
+    if ((miss > 0.12 || a > Math.max(19.5, cap * 1.12) || busy > 0.9) && s > floor) {
+      if (++q.slow > 1 || a > Math.max(24, cap * 1.4)) {
         q.top = s * 0.97;
         q.hold = 60;
-        s = Math.max(floor, s * (a > 26 ? 0.82 : 0.9));
+        s = Math.max(floor, s * (a > Math.max(26, cap * 1.5) ? 0.82 : 0.9));
         // already well below full sharpness: leave out the finer touches before the picture gets any softer
         if (s < 0.72 && !store.lite) {
           store.lite = true;
@@ -960,7 +970,7 @@ export class World {
       }
     } else {
       q.slow = 0;
-      if (miss < 0.04 && s < 1 && ++q.good > 4) {
+      if (miss < 0.04 && s < 1 && busy < 0.55 && ++q.good > 4) {
         q.good = 0;
         if (!q.hold || s * 1.06 < q.top) s *= 1.06;
       }

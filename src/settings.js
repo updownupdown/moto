@@ -290,11 +290,21 @@ export function settings() {
     ),
   );
   add(
-    'Frame rate',
+    'Pictures a second',
+    seg('fpsCap', [
+      [45, '45'],
+      [60, '60'],
+      [0, 'All it can'],
+    ]),
+    'Fewer keeps the phone cooler and the battery fuller',
+  );
+  add(
+    'Performance numbers',
     seg('fps', [
       [false, 'Hide'],
       [true, 'Show'],
     ]),
+    'Shown while you ride, to compare settings on this phone',
   );
   v.querySelector('.btn').onclick = () => v.remove();
   ui.append(v);
