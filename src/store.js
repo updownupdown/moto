@@ -16,6 +16,7 @@ const KEY = 'moto.v1',
       cam: 0,
       line: 'auto',
       gfx: 'auto',
+      look: 'real', // see gfx/looks.js
       units: 'kmh',
       weather: 'dry',
       gears: 'auto',

@@ -14,6 +14,7 @@ import { SHAPES } from './gfx/bikemesh.js';
 import { Particles, Skids, Guide, Rain, Drops, Contacts, Flags, PitBoard } from './gfx/fx.js';
 import { TEAMS } from './gfx/teams.js';
 import { Meter } from './meter.js';
+import * as look from './gfx/looks.js';
 import { store, save, fmt } from './store.js';
 const { sin, cos, abs, max, min, atan2, hypot, exp, sign, PI } = Math,
   clamp = (x, a, b) => (x < a ? a : x > b ? b : x),
@@ -139,7 +140,7 @@ export class World {
     g.add(props);
     this.lamps = props.userData.lamps || null;
     this.near = null;
-    this.sky = buildSky(dress(th, hour), store.set.gfx !== 'low' && !PLAIN);
+    this.sky = buildSky(dress(th, hour), store.set.gfx !== 'low' && !PLAIN && look.real);
     g.add(this.sky);
     this.fx = new Particles();
     this.skids = new Skids();
@@ -169,7 +170,7 @@ export class World {
   }
   // the clouds over this circuit, worked out piece by piece: a fair sky, a stormy one, or both when the weather will change
   heavens(fair, storm) {
-    if (PLAIN) return;
+    if (PLAIN || look.print || look.black) return;
     const w = globalThis.SKY_W || (store.set.gfx === 'low' ? 1536 : store.set.gfx === 'high' ? 4096 : 3072),
       k = `${this.id} ${this.hour}`,
       th = dress(this.theme, this.hour),
@@ -202,7 +203,8 @@ export class World {
     if (!rain) return;
     const mx = (u, x, y, z) => {
       const c = u.value;
-      c.set(lerp(c.x, x, rain), lerp(c.y, y, rain), lerp(c.z, z, rain));
+      const k = look.black ? 0.05 : 1;
+      c.set(lerp(c.x, x * k, rain), lerp(c.y, y * k, rain), lerp(c.z, z * k, rain));
     };
     U.uCloud.value = lerp(U.uCloud.value, 0.95, min(1, rain * 1.6));
     U.uSunCol.value.multiplyScalar(lerp(1, this.theme.night ? 0.82 : 0.28, rain));
@@ -292,8 +294,8 @@ export class World {
     const me = race.me.b,
       tr = this.track;
     U.uTime.value += dt;
-    U.uSwim.value = U.uNight.value > 0.5 ? 0 : clamp(1.15 - U.uCloud.value, 0, 1) * (1 - min(1, this.wet * 4));
-    if (!PLAIN) {
+    U.uSwim.value = !look.real || U.uNight.value > 0.5 ? 0 : clamp(1.15 - U.uCloud.value, 0, 1) * (1 - min(1, this.wet * 4));
+    if (!PLAIN && !look.print && !look.black) {
       this.clouds.step(mode === 'ride' ? 2 : 4);
       const k = U.uSkyK.value,
         a = this.skyA && !this.skyA.mat,
@@ -330,7 +332,7 @@ export class World {
       if (d < 90) this.effects(r, dt);
     }
     this.contacts.end();
-    this.grass.mesh.visible = !PLAIN && store.set.gfx !== 'low' && !this.lean() && me.p.s !== undefined;
+    this.grass.mesh.visible = look.real && !PLAIN && store.set.gfx !== 'low' && !this.lean() && me.p.s !== undefined;
     if (this.grass.mesh.visible) this.grass.update(me.p.s, me.x, me.y, me.z);
     this.flags.update(this.track, race.riders);
     if (race.order) this.board.update(race, this.track);

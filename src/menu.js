@@ -19,6 +19,7 @@ import { el, seg, step, ord, MEDALS, medal, outline } from './ui.js';
 import { PAINTS, lineup } from './gfx/teams.js';
 import { start } from './session.js';
 import { settings } from './settings.js';
+import { LOOK, LOOKS } from './gfx/looks.js';
 
 export async function menu() {
   G.champ = false;
@@ -32,6 +33,7 @@ export async function menu() {
   await show(S.track);
   if (waiting()) return new Promise(() => location.reload()); // a new version came in during the ride
   G.mode = 'orbit';
+  if (LOOKS.includes(S.look) && S.look !== LOOK) return location.reload(); // chosen during a ride
   ui.innerHTML = '';
   const m = el(
       `<div class="menu"><div class="top"><div class="mark">Moto</div><div class="icons"><button class="ic" id="rec" aria-label="Records">${ICON.cup}</button><button class="ic" id="fs" aria-label="Full screen">${ICON.full}</button><button class="ic" id="cfg" aria-label="Settings">${ICON.gear}</button></div></div><div class="opts"></div><div class="paint bike"><button aria-label="Smaller bike">‹</button><button class="shop"></button><button aria-label="Bigger bike">›</button></div><div class="paint colour"><button aria-label="Previous colours">‹</button><span></span><button aria-label="Next colours">›</button></div><div class="foot"><div class="tracks"></div><button class="go">Ride<small></small></button></div></div>`,

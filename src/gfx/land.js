@@ -2,9 +2,11 @@
 import * as T from '../../vendor/three.min.js';
 import { U, LIGHT, HEAT, DRIFT, PICTURE, OUT, lin, smooth, fbm2 } from './common.js';
 import { Pack } from './pack.js';
+import * as look from './looks.js';
 import { Track } from '../track.js';
 
-export function groundMaterial(theme, track) {
+export function groundMaterial(theme0, track) {
+  const theme = look.soil(theme0);
   const u = {
     ...U,
     uHW: { value: track.hw },
@@ -28,7 +30,9 @@ export function groundMaterial(theme, track) {
     vertexShader: /* glsl */ `precision highp float;
 attribute vec4 aG; attribute vec4 aH; attribute vec2 aK; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN,vS; uniform sampler2D uNoi; uniform float uTime,uCloud,uNight,uRain; ${DRIFT} ${HEAT}
 void main(){ vS=vec3(textureLod(uNoi,position.xz*.0023+.4,1.).rg,drift(position.xz)); vG=aG; vH=aH; vK=aK; vW=position; vN=normal; gl_Position=hot(projectionMatrix*viewMatrix*vec4(position,1.),position); }`,
-    fragmentShader: /* glsl */ `precision highp float; ${LIGHT} ${PICTURE}
+    fragmentShader: !look.real
+      ? look.ground
+      : /* glsl */ `precision highp float; ${LIGHT} ${PICTURE}
 uniform sampler2D uDet,uNoi,uTurf; uniform vec4 uMast[6]; uniform float uHW,uStr,uTrap,uLandM,uCloud,uRough; uniform vec3 uAsph,uG1,uG2,uGrav,uRun,uK1,uK2,uS1,uS2,uLand; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN,vS;
 float band(float x,float a,float b,float w){ return smoothstep(a-w,a+w,x)*(1.-smoothstep(b-w,b+w,x)); }
 // vS: slow variation of the ground, and the shadows of clouds

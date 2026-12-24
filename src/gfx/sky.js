@@ -1,5 +1,6 @@
 import * as T from '../../vendor/three.min.js';
 import { U, LIGHT, PICTURE, OUT, lin, fbm2 } from './common.js';
+import * as look from './looks.js';
 const mixHex = (a, b, k) =>
   '#' +
   [1, 3, 5]
@@ -87,7 +88,7 @@ export const night = th =>
         exp: 0.98,
       };
 export const dress = (th, hour) =>
-  th.night ? { mid: '#0a1128', ...th } : hour === 'late' ? dusk(th) : hour === 'dawn' ? dawn(th) : noon(th);
+  look.restyle(th.night ? { mid: '#0a1128', ...th } : hour === 'late' ? dusk(th) : hour === 'dawn' ? dawn(th) : noon(th));
 export function applyTheme(th0, hour, track) {
   const th = dress(th0, hour);
   if (th.dawn && track) {
@@ -200,7 +201,9 @@ export function buildSky(th, relief = true) {
       side: T.DoubleSide,
       depthWrite: false,
       vertexShader: `varying vec3 vD; varying vec2 vU; void main(){ vD=position; vU=uv; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position*100.,1.); gl_Position=p.xyww; }`,
-      fragmentShader: /* glsl */ `precision highp float; ${LIGHT} ${PICTURE} uniform sampler2D uNoi; uniform float uCloud; uniform vec3 uTint,uMoon; varying vec3 vD; varying vec2 vU;
+      fragmentShader: !look.real
+        ? look.sky
+        : /* glsl */ `precision highp float; ${LIGHT} ${PICTURE} uniform sampler2D uNoi; uniform float uCloud; uniform vec3 uTint,uMoon; varying vec3 vD; varying vec2 vU;
 void main(){ vec3 d=normalize(vD); float h=max(d.y,0.), sd=max(dot(d,uSun),0.), low=(1.-smoothstep(.16,.36,uSun.y))*(1.-uNight);
   vec2 f=normalize(d.xz+1e-4); float toward=.5+.5*dot(f,normalize(uSun.xz+1e-4));
   vec3 c=mix(mix(uHor,uMid,smoothstep(0.,.26,h)),uZen,smoothstep(.10,.82,h));
@@ -233,7 +236,7 @@ void main(){ vec3 d=normalize(vD); float h=max(d.y,0.), sd=max(dot(d,uSun),0.), 
   m.frustumCulled = false;
   m.renderOrder = 50;
   g.add(m);
-  if (!th.night) {
+  if (!th.night && (look.real || look.dust)) {
     // glare: light from the sun spills over whatever stands in front of it
     const m = new T.Mesh(
       new T.PlaneGeometry(2, 2),

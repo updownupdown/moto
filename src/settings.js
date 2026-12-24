@@ -7,6 +7,7 @@ import { el, seg, step } from './ui.js';
 import { PAINTS, lineup } from './gfx/teams.js';
 import { askTilt } from './input.js';
 import { chase } from './session.js';
+import { LOOK } from './gfx/looks.js';
 import { BUILD, label, newest, update, look } from './version.js';
 
 // riding help chosen by hand wins over the level's own
@@ -288,6 +289,23 @@ export function settings() {
         world.resize();
       },
     ),
+  );
+  add(
+    'Look',
+    seg(
+      'look',
+      [
+        ['real', 'Full detail'],
+        ['print', 'Poster'],
+        ['dust', 'Golden haze'],
+        ['dark', 'After dark'],
+      ],
+      () => {
+        // the front page loads the game again in the new look; a ride keeps the one it started with
+        if (G.mode === 'orbit' && S.look !== LOOK) setTimeout(() => location.reload(), 250);
+      },
+    ),
+    G.mode === 'orbit' ? 'The last three ask much less of the phone' : 'Changes on the front page',
   );
   add(
     'Pictures a second',
