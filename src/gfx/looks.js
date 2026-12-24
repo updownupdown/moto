@@ -16,7 +16,7 @@ const AIR = {
   day: ['#5f8fb4', '#dcc7a4', '#ffe4b4', '#efd3a4', '#ffe9b4', '#ffdfae', '#b4c6e4', 19],
   late: ['#4c5f94', '#dd8f68', '#ffc27a', '#e39c68', '#ffbe66', '#ffb673', '#9ea6d6', 10],
   dawn: ['#7391b3', '#d8b8b0', '#ffe3c2', '#dcc4b6', '#ffe0b0', '#ffdcb0', '#aab9d6', 13],
-  night: ['#060b18', '#0f1a30', '#1d2c46', '#152238', '#22344f', '#eef3ff', '#4d5d80', 62],
+  night: ['#070b1c', '#171d3e', '#7a5548', '#2c2a3d', '#5a463f', '#ffdfae', '#4f5984', 62], // under warm lamps, with the last glow of the day on the horizon
 };
 // a theme in the colours of the look
 export function restyle(th) {
@@ -33,7 +33,7 @@ export function restyle(th) {
     fogS,
     sunCol,
     sky,
-    sunI: th.night ? 2.3 : 4.4,
+    sunI: th.night ? 2.5 : 4.4,
     skyI: th.night ? 0.5 : 1.25,
     fog: th.night ? 0.0014 : 0.0016,
     sun: [th.sun[0], up],
@@ -53,29 +53,31 @@ export const ground = /* glsl */ `${HEAD} varying vec3 vI; uniform sampler2D uTu
 uniform float uHW,uStr,uTrap,uLandM; uniform vec3 uTint,uAsph,uG1,uG2,uGrav,uRun,uK1,uK2,uS1,uS2,uLand; varying vec4 vG,vH; varying vec2 vK; varying vec3 vN,vS; varying float vPool;
 float edge(float x,float w){ return smoothstep(-w,w,x); }
 void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float d=vG.x,s=vG.y,kind=vK.x,ad=abs(d),e=ad-uHW, fd=fwidth(d)+1e-4, fs=fwidth(s)+1e-4+uMove*.004; float L=lamps(vW); vec3 a, c;
-  float gloss=0.;
+  float gloss=0.,wetp=0.,str=.5;
   bool land=kind>2.5, paint=!land&&kind>1.5, kerb=!land&&!paint&&kind>.5; vec2 uv=land?vW.xz:vec2(d,s); float px=fwidth(uv.x)+1e-4, sm=uMove*.011/(1.+D*.02), smear=smoothstep(4.,18.,sm/px); float q=kerb||paint?.5:e>.05||land?.42:1.1;
   // grain: close by, speed draws it out into streaks
   float tf=mix(.5,texture2D(uTurf,uv*vec2(q,smear>.5?q*.06:q)).r,(1.-smoothstep(35.,70.,D))*smoothstep(0.,.22,abs(smear-.5)));
-  float str=.5; if(!land) str=texture2D(uNoi,vec2(d*.9,s*.0045)).b;
+  if(!land) str=texture2D(uNoi,vec2(d*.9,s*.0045)).b;
   // grass: green, with sweeps of gold where the light catches it, more of them towards the sun; mown in bands across, which rush by. Most of the
   // screen is road, so this is worked out only where there is any
   vec3 g=vec3(0.); if(e>-.4||land){ float to=max(t.x*uSun.x+t.z*uSun.z,0.)*(1.-uRain)*(1.-uNight); to*=to; float mow=land?.5:mix(edge(sin(s*.2618),fs*.27),.5,clamp(fs*.09,0.,1.)), w0=smoothstep(.38,.72,vPool*.75+vS.x*.25+.14*to);
-  g=mix(mix(uG1,uG2,.35)*vec3(.93,.87,.90),mix(uG2*vec3(1.0,.94,.66),uFogCol*vec3(.37,.335,.13),.30),w0)*(.66+.9*tf)*(.88+.24*mow)*(1.+.6*to*w0); g*=1.+(1.-uTint.y)*vec3(-1.05,.55,-.1); }
+  g=mix(mix(uG1,uG2,.35)*vec3(.93,.87,.90),mix(uG2*vec3(1.0,.94,.66),uFogCol*vec3(.37,.335,.13),.30),w0)*(.66+.9*tf)*(.88+.24*mow)*(1.+.6*to*w0); g*=1.+(1.-uTint.y)*vec3(-1.05,.55,-.1); g=mix(g,vec3(dot(g,vec3(.3,.6,.1)))*vec3(.95,1.,.80),.45*uNight+.15*uRain); }
   if(land) a=uLandM>.5?uLand*(.7+.5*tf):g;
   else if(paint) a=vec3(.6)*(.7+.5*tf);
   else if(kerb){ float kb=mix(edge(sin(s*2.51327),fs*2.6),.5,clamp(fs*.55,0.,1.)); a=mix(uK1,uK2,kb)*(.55+.6*tf); gloss=.5; }
   else { float dl=d-vG.z, hard=smoothstep(.30,.85,vG.w), x=dl*dl, rub=(exp(-x*.417)*mix(.6,.9,hard)+.25/(1.+x*.12+x*x*.008))*(.45+1.1*str); a=uAsph*(.5+.85*tf)*(.9+.2*str);
     // laid in lengths, and mended here and there: far enough apart to be seen going by at full speed, when the grain is only streaks
     { float sl=s*.0588, c0=floor(sl), f=sl-c0, h1=fract(sin(c0*91.7)*437.5), h2=fract(h1*37.3), so=.014+fs*.05+uMove*.0007, fd2=fd+.05; vec2 pc=abs(vec2(f-.5,d-(h2-.5)*1.5*uHW))-vec2(.16+.2*h2,.9+2.3*h1);
-      float pt=(1.-edge(pc.x,so))*(1.-edge(pc.y,fd2))*step(.42,h1), seam=1.-smoothstep(so*.6,so*1.7,abs(f-.5-.3*(h1-.5))); a*=1.+((h1-.5)*.24-pt*.30-seam*.42)*(1.-smoothstep(.25,.9,fs*.0588*2.)); } a=mix(a,vec3(.026,.022,.020),clamp(rub,0.,.74)); gloss=1.;
+      float pt=(1.-edge(pc.x,so))*(1.-edge(pc.y,fd2))*step(.42,h1), seam=1.-smoothstep(so*.6,so*1.7,abs(f-.5-.3*(h1-.5))); float far=1.-smoothstep(.25,.9,fs*.0588*2.); a*=1.+((h1-.5)*.24-pt*.30-seam*.42)*far;
+      wetp=clamp(pt+seam*.7+smoothstep(.48,.70,str)*.45,0.,1.)*mix(.4,1.,far); } a=mix(a,vec3(.026,.022,.020),clamp(rub,0.,.74)); gloss=1.;
     a=mix(a,vec3(.6)*(.7+.5*str),edge(ad-uHW+.34,fd)*(1.-edge(ad-uHW+.18,fd)));
     if(e>-.4){ vec3 o=g; float side=step(0.,d), ro=mix(vH.x,vH.y,side), tr=step(.5,mix(vH.z,vH.w,side)); if(uTrap>.5){ o=mix(o,uRun*(.6+.7*tf),1.-edge(e-3.2,fd)); o=mix(o,uGrav*(.45+.95*tf),edge(e-6.,.3+fd)*(1.-edge(e-ro+2.2,.4+fd))); } else { vec3 r2=uRun*(.6+.7*tf); if(uStr>.5){ float ph=fract(e/9.); r2=mix(r2,uS1,step(4.,e)*step(.12,ph)*step(ph,.42)); r2=mix(r2,uS2,step(4.,e)*step(.55,ph)*step(ph,.85)); } o=mix(r2,o,edge(e-ro+5.,fd)); }
       o=mix(g,o,tr); float w=edge(e-.2,.1+fd); a=mix(a,o,w); gloss*=1.-w; } }
   a*=mix(1.,.6,uWet*min(1.,gloss*1.5)); c=a*(uNight>.5?uSunCol*L+vI*dim(L):vI);
   if(gloss>.02){ // what the road gives back: a wide sheen towards the sun with a hard core, and the colour of the sky, most of all far off and in the rain
-    float h=max(t.x*uSun.x-t.y*uSun.y+t.z*uSun.z,0.), h2=h*h, h8=h2*h2; h8*=h8; float h64=h8*h8; h64*=h64; h64*=h64; c+=gloss*uSunCol*L*vS.z*(1.-uRain)*(h8*.035+h64*.16)*(.6+.9*tf);
-    float fr=1.+t.y; fr=max(fr,0.); fr*=fr*fr; float k=gloss*(fr*.44+.045+uWet*(.055+.42*fr)); c=mix(c,mix(mix(uHor,uFogSun,h),uMid,min(1.,-t.y*4.)),k); }
+    float h=max(uNight>.5?(t.x*uSun.x+t.z*uSun.z)*1.7:t.x*uSun.x-t.y*uSun.y+t.z*uSun.z,0.), h2=h*h, h8=h2*h2; h8*=h8; float h64=h8*h8; h64*=h64; h64*=h64; c+=gloss*uSunCol*L*vS.z*(1.-uRain)*(1.+.6*uNight)*(h8*.035+h64*.16)*(.6+.9*tf);
+    float fr=1.+t.y; fr=max(fr,0.); fr*=fr*fr; float pud=uWet*wetp, k=gloss*(fr*.44+.045+uWet*(.075+.44*fr)+pud*(.16+.2*fr));
+    c+=gloss*uSunCol*L*uWet*uNight*(.03+h8*.16+h64*.22)*(.3+str+pud); c=mix(c,mix(mix(uHor,uFogSun,uNight>.5?0.:h),uMid,min(1.,-t.y*4.)),min(k,.92)); }
   c=mix(c,vF.rgb,vF.a);
   gl_FragColor=vec4(c,1.); ${OUT} }`;
 

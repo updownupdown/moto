@@ -46,7 +46,7 @@ export const LIGHT = /* glsl */ `
 uniform vec3 uSun,uSunCol,uSky,uGnd,uFogCol,uFogSun,uZen,uMid,uHor,uMist; uniform float uFogD,uTime,uWet,uDry,uSpeed,uMove,uNight,uRain;
 uniform sampler2D uLamp; uniform vec4 uLampB;
 // strength of the floodlights at a point: 1 is well lit, 0 is out in the dark
-float lamps(vec3 w){ if(uNight<.5) return 1.; float v=texture2D(uLamp,(w.xz-uLampB.xy)*uLampB.zw).r*2.; return v*1.08/(1.+.3*v); } // the eye doesn't let the brightest spots run away
+float lamps(vec3 w){ if(uNight<.5) return 1.; float v=texture2D(uLamp,(w.xz-uLampB.xy)*uLampB.zw).r*2.; return v*v*1.42/(1.+.62*v*v)+.06; } // the eye doesn't let the brightest spots run away
 // direct light on a fixed surface: the sun by day, masts on every side at night
 float lit(vec3 n,float L){ return uNight>.5?L*(.52+.48*max(n.y,0.)):max(dot(n,uSun),0.); }
 float dim(float L){ return uNight>.5?.22+.78*min(L,1.2):1.; }
@@ -62,7 +62,7 @@ float drift(vec2 p){ float k=4.*uCloud*(1.-uCloud)*(1.-uNight)*(1.-uRain); retur
 // The last step for every pixel: brightness, the screen's colour curve and a gentle grade for deeper shadows. The exact curve takes three powers;
 // this one follows it to within a few steps in 255 with a square root
 export const OUT = /* glsl */ `{ vec3 g=gl_FragColor.rgb*toneMappingExposure; float m=min(g.r,min(g.g,g.b)); g-=m<.08?m-6.25*m*m:.04; g=mix(g,1.-.0576/(max(g,vec3(.76))-.52),step(.76,g)); g=sqrt(max(g,vec3(0.))); g*=1.1214-g*(.0754+.0504*g);
-  g=mix(g,g*g*(3.-2.*g),.28*(1.-uRain)*(1.-.7*uNight)); gl_FragColor.rgb=mix(vec3(dot(g,vec3(.25,.65,.10))),g,1.07); }`;
+  g=mix(g,g*g*(3.-2.*g),.28*(1.-.45*uRain)*(1.-.4*uNight)); gl_FragColor.rgb=mix(vec3(dot(g,vec3(.25,.65,.10))),g,1.07); }`;
 export function loadTextures() {
   const L = new T.TextureLoader(),
     g = (n, srgb, rep, an = 4) =>

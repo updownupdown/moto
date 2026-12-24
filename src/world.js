@@ -46,6 +46,12 @@ const dispose = (o, r) =>
     if (m.geometry && !m.geometry.userData.keep) m.geometry.dispose();
     if (m.material) retire(m.material, r);
   });
+// the light that breaks through under the rain clouds: gold, rose or straw, each circuit has its own
+const STORM = [
+  [1.15, 0.8, 0.42],
+  [1.12, 0.66, 0.48],
+  [1.08, 0.9, 0.6],
+];
 // where each kind of exhaust ends, and the size of the flame that a shut throttle sends out of it
 const MOUTHS = {
   under: [
@@ -178,6 +184,7 @@ export class World {
       this.rain.mesh.visible = rain > 0.02;
       this.rain.mesh.material.uniforms.uAmt && (this.rain.mesh.material.uniforms.uAmt.value = rain);
     }
+    this.env?.traverse(o => (o.userData.cast || o.material?.defines?.SH) && (o.visible = rain < 0.9));
     U.uWet.value = w;
     U.uRain.value = rain;
     if (!rain) return;
@@ -186,15 +193,18 @@ export class World {
       c.set(lerp(c.x, x, rain), lerp(c.y, y, rain), lerp(c.z, z, rain));
     };
     U.uCloud.value = lerp(U.uCloud.value, 0.95, min(1, rain * 1.6));
-    U.uSunCol.value.multiplyScalar(lerp(1, this.theme.night ? 0.82 : 0.28, rain));
+    U.uSunCol.value.multiplyScalar(lerp(1, this.theme.night ? 0.82 : 0.4, rain));
     U.uSky.value.multiplyScalar(lerp(1, 0.8, rain));
     U.uGnd.value.multiplyScalar(lerp(1, 0.7, rain));
     if (!this.theme.night) {
-      mx(U.uHor, 0.52, 0.55, 0.56);
-      mx(U.uMid, 0.3, 0.34, 0.38);
-      mx(U.uZen, 0.17, 0.2, 0.25);
-      mx(U.uFogCol, 0.47, 0.51, 0.55);
-      mx(U.uFogSun, 0.52, 0.55, 0.58);
+      // slate clouds, and under them towards the sun a strip of evening light that the wet road throws back
+      const [r, g, b] = STORM[Math.floor(U.uSeed.value * 97) % STORM.length];
+      mx(U.uHor, 0.46, 0.47, 0.52);
+      mx(U.uMid, 0.23, 0.26, 0.35);
+      mx(U.uZen, 0.1, 0.12, 0.19);
+      mx(U.uFogCol, 0.4, 0.43, 0.5);
+      mx(U.uFogSun, r, g, b);
+      mx(U.uSunCol, r * 1.7, g * 1.7, b * 1.7);
     }
     U.uMist.value.x *= 1 - rain;
   }

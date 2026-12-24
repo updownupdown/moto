@@ -3,7 +3,7 @@ import * as T from '../../vendor/three.min.js';
 import { U, LIGHT } from './common.js';
 // Darkens whatever is on the ground. Looking towards a low sun, the glint on the road goes too.
 export const SHADE = /* glsl */ `
-float shade(vec3 t,float D){ float g=pow(max(dot(vec3(t.x,-t.y,t.z),uSun),0.),6.)*(1.-smoothstep(.45,.8,uCloud)); return 1.-(.42+.24*g)*(1.-.85*uRain)*(1.-smoothstep(180.,320.,D)); }`;
+float shade(vec3 t,float D){ float g=pow(max(dot(vec3(t.x,-t.y,t.z),uSun),0.),6.)*(1.-smoothstep(.45,.8,uCloud)); return 1.-(.42+.24*g)*max(0.,1.-1.12*uRain)*(1.-smoothstep(180.,320.,D)); }`;
 export const DARKEN = {
   stencilWrite: true,
   stencilFunc: T.EqualStencilFunc,
@@ -74,6 +74,7 @@ void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float k=clamp(vE
       }),
     );
     m.renderOrder = 5;
+    m.userData.cast = 1; // heavy rain has no shadows, and needn't pay for them
     m.matrixAutoUpdate = false;
     return m;
   }

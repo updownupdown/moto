@@ -1368,8 +1368,8 @@ function glows(ps) {
       transparent: true,
       depthWrite: false,
       blending: T.AdditiveBlending,
-      vertexShader: `attribute vec3 iP; varying vec2 v; void main(){ v=position.xy; vec4 p=viewMatrix*vec4(iP,1.); p.xy+=position.xy*(4.5+length(p.xyz)*.012); p.z+=2.; gl_Position=projectionMatrix*p; }`,
-      fragmentShader: `varying vec2 v; void main(){ float r=length(v); float a=pow(max(0.,1.-r),3.)*.55+pow(max(0.,1.-r*2.6),2.)*.6; gl_FragColor=vec4(vec3(.85,.92,1.)*a,1.); }`,
+      vertexShader: `attribute vec3 iP; varying vec2 v; void main(){ v=position.xy; vec4 p=viewMatrix*vec4(iP,1.); p.xy+=position.xy*(6.5+length(p.xyz)*.016); p.z+=2.; gl_Position=projectionMatrix*p; }`,
+      fragmentShader: `varying vec2 v; void main(){ float r=length(v); float a=pow(max(0.,1.-r),3.)*.55+pow(max(0.,1.-r*2.6),2.)*.6; gl_FragColor=vec4(mix(vec3(1.,.62,.28),vec3(1.,.95,.84),min(1.,a*1.7))*a,1.); }`,
     }),
   );
   m.frustumCulled = false;
@@ -1481,7 +1481,7 @@ void main(){ vec3 p; vCl=drift(iA.xz); vec2 q=position.xy; if(iB.x>11.5) q.y*=.5
  vec2 v=normalize(cameraPosition.xz-iA.xz); vec2 r=vec2(v.y,-v.x); float sw=iB.x>11.5?0.:sin(uTime*1.3+iA.x*.3)*.012*q.y*q.y; p=vec3(iA.x+r.x*(q.x+sw)*iA.w,iA.y+q.y*iA.w,iA.z+r.y*(q.x+sw)*iA.w);
  vec2 sh=normalize(uSun.xz+1e-4); vL=iB.x>11.5||uNight>.5?vec2(0.):vec2(dot(sh,r)*q.x*2.6,dot(sh,v)); // which side of the crown the sun is on
 #endif
- float c=iB.x; vC=c; vec2 u=vec2((q.x*iB.z+.5)*.984+.008,q.y*.984+.008); vU=vec2((mod(c,4.)+u.x)/4.,1.-(floor(c/4.)+1.-u.y)/4.); vT=iB.y; vW=p; vSh=1.; ${sh ? '{ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float g=max(dot(vec3(t.x,-t.y,t.z),uSun),0.); g*=g*g; vSh=1.-(.42+.24*g*g*(1.-smoothstep(.45,.8,uCloud)))*(1.-.85*uRain)*(1.-smoothstep(180.,310.,D)); }' : ''} ${look.AIR_AT} gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+ float c=iB.x; vC=c; vec2 u=vec2((q.x*iB.z+.5)*.984+.008,q.y*.984+.008); vU=vec2((mod(c,4.)+u.x)/4.,1.-(floor(c/4.)+1.-u.y)/4.); vT=iB.y; vW=p; vSh=1.; ${sh ? '{ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float g=max(dot(vec3(t.x,-t.y,t.z),uSun),0.); g*=g*g; vSh=1.-(.42+.24*g*g*(1.-smoothstep(.45,.8,uCloud)))*max(0.,1.-1.12*uRain)*(1.-smoothstep(180.,310.,D)); }' : ''} ${look.AIR_AT} gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
       fragmentShader: sh
         ? `precision highp float; uniform sampler2D uMap; varying vec2 vU; varying float vH,vSh; void main(){
  // the higher the branch, the softer its shadow. Coverage counts each sample once, so shadows that overlap don't add up
