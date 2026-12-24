@@ -60,7 +60,7 @@ async function version(p) {
 
 export function settings() {
   const v = el(
-      '<div class="veil"><div class="sheet"><div class="hd"><h2>Settings</h2><p class="ver"><span></span><b></b><button class="lnk" hidden>Update</button></p></div><div class="set"></div><div class="acts"><button class="btn hot">Done</button></div></div></div>',
+      '<div class="veil wide"><div class="sheet full"><div class="hd"><h2>Settings</h2><p class="ver"><span></span><b></b><button class="lnk" hidden>Update</button></p><button class="btn hot">Done</button></div><div class="set"></div></div></div>',
     ),
     g = v.querySelector('.set'),
     add = (i, t, n, why) => {
@@ -145,7 +145,7 @@ export function settings() {
       ],
       layout,
     ),
-    'How far above the corner the slider and the gauges sit',
+    'How far above the corner the slider and the gas gauge sit',
   );
   add(
     'swap',
@@ -222,7 +222,7 @@ export function settings() {
   );
   add(
     'arcs',
-    'Gauges round the thumbs',
+    'Gauges',
     seg(
       'gauge',
       [
@@ -231,6 +231,7 @@ export function settings() {
       ],
       () => hud.el.classList.toggle('bare', !S.gauge),
     ),
+    'Bars that show your gas, brake and lean',
   );
   add(
     'speed',

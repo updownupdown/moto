@@ -1,4 +1,4 @@
-// The signs beside each setting: one set, drawn with a single line weight in a square of 24.
+// The signs beside each setting and in the pause menu: one set, drawn with a single line weight in a square of 24.
 const o = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`; // a circle
 const LINES = {
   road: 'M4 20 9.500 4M20 20 14.500 4M12 5v2.500M12 11v2.500M12 17v3',
@@ -16,7 +16,7 @@ const LINES = {
   tilt: `${o(12, 12, 8.5)}M4 14.500 20 9.500`,
   line: 'M6 9l6-5 6 5M6 15l6-5 6 5M6 21l6-5 6 5',
   half: `${o(12, 12, 8.5)}M12 3.500v17M15 5.500v13M18 8v8`,
-  arcs: `M7 4.500a10.500 10.500 0 0 0 0 15${o(15, 12, 4)}`,
+  arcs: 'M6 3v18M3.500 12h5M12 18h9.500M16.700 15.500v5',
   speed: 'M5.500 19a9 9 0 1 1 13 0M12 14l4-5',
   watch: `${o(12, 13.5, 7.5)}M12 13.500v-4M9.500 2.500h5`,
   ghost: 'M5.500 21V10.500a6.500 6.500 0 0 1 13 0V21l-3.200-2.300L12 21l-3.300-2.300zM9.700 10.500v.5M14.300 10.500v.5',
@@ -26,5 +26,16 @@ const LINES = {
   buzz: 'M8 4h8v16H8zM4.500 8v8M19.500 8v8M1.500 10.500v3M22.500 10.500v3',
   battery: 'M2.500 8h16v8h-16zM21.500 11v2M6 11v2M9.500 11v2',
   chart: 'M5 20v-7M12 20V4M19 20v-11',
+  play: 'M7 4.500v15l12-7.500z',
+  again: 'M5 12a7.300 7.300 0 1 0 2.300-5.300L4.500 9.300M4.500 4.500v4.800h4.800',
+  back: 'M11 6.500 3.500 12l7.500 5.500zM20 6.500 12.500 12l7.500 5.500z',
+  film: 'M3.500 5h17v14h-17zM8 5v14M16 5v14M3.500 9.700H8M3.500 14.300H8M16 9.700h4.500M16 14.300h4.500',
+  study: 'M3.500 20.500h17M4 16l4.500-5 4 3.500L20 5.500M15.500 5.500H20V10',
+  eye: `M2 12c2.500-4.300 6-6.500 10-6.500s7.500 2.200 10 6.500c-2.500 4.300-6 6.500-10 6.500S4.500 16.300 2 12z${o(12, 12, 3)}`,
+  door: 'M13.500 4H5v16h8.500M10 12h11M17 8l4 4-4 4',
+  skip: 'M5 5v14l10-7zM19 5v14',
+  nod: 'M4 17 8 6h8l4 11zM12 2v2M9.500 20.500 12 23l2.500-2.500',
+  flat: 'M3 15h18M7 15V9h10v6M12 3v3M10 4.500l2 2 2-2',
+  press: `${o(12, 12, 2.5)}${o(12, 12, 6)}M12 1.500v2M12 20.500v2M1.500 12h2M20.500 12h2`,
 };
 export const sign = k => `<svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><path d="${LINES[k]}"/></svg>`;

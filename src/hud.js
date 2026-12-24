@@ -22,27 +22,23 @@ const shade = (T, lo) => (T < lo - 22 ? 'cold' : T < lo - 9 ? 'cool' : T > 134 ?
 const move = (e, v) => {
   if (e._m !== v) e.style.transform = e._m = v;
 };
-// a piece of the ring round a thumb, in degrees from the top, clockwise
-const arc = (a, b, r = 61) => {
-  const p = d => `${(r * Math.sin((d * Math.PI) / 180)).toFixed(2)} ${(-r * Math.cos((d * Math.PI) / 180)).toFixed(2)}`;
-  return `M${p(a)}A${r} ${r} 0 ${Math.abs(b - a) > 180 ? 1 : 0} ${b > a ? 1 : 0} ${p(b)}`;
-};
-const SWEEP = 65, // degrees from rest to full gas or full brake
-  LEAN = 54; // and from upright to full lean
+const PULL = 74, // pixels from rest to full gas or full brake
+  SWAY = 96; // and from upright to full lean
 // attributes, like move() below: written only when they change
 const put = (e, k, v) => {
   if (e['_' + k] !== v) e.setAttribute(k, (e['_' + k] = v));
 };
 const fill = (e, v) => put(e, 'stroke-dasharray', `${v < 0.012 ? 0 : v.toFixed(2)} 2`),
-  turn = (e, d) => put(e, 'transform', `rotate(${d.toFixed(1)})`);
+  shift = (e, x, y) => put(e, 'transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
 export class Hud {
   constructor(el, on) {
     this.el = el;
-    // gauges run in an arc round each thumb, where the hand doesn't cover them. Lengths along an arc go from 0 to 1
+    // The gauges are straight and stand clear of the hands: gas and brake inwards of the right thumb, lean above the speed. Lengths go from 0 to 1
     el.innerHTML = `<div class="edge"></div><div class="tc"><div class="row"><div class="pos num"></div><div class="lt num"></div><div class="lapn num"></div><div class="gv num"></div></div><div class="dl num"></div></div>
 <div class="bc"><div class="gr num"></div><div class="sp num"></div><div class="rev"><i></i></div><div class="tow">Slipstream</div><div class="tyres"><i><b></b></i><i><b></b></i></div></div>
-<div class="pad st"><svg width="170" height="170" viewBox="-85 -85 170 170"><path class="tr" d="${arc(-54, 54)}"/><path class="v" pathLength="1" d="${arc(0, -54)}"/><path class="v" pathLength="1" d="${arc(0, 54)}"/><path class="tick" d="M0 -68V-54"/><circle cy="-61" r="5.5"/></svg><div class="kn"></div></div>
-<div class="pad gb"><svg width="170" height="170" viewBox="-85 -85 170 170"><path class="tr" d="${arc(-155, -25)}"/><path class="zone" d="M0 0"/><path class="a g" pathLength="1" d="${arc(-90, -25)}"/><path class="v g" pathLength="1" d="${arc(-90, -25)}"/><path class="a k" pathLength="1" d="${arc(-90, -155)}"/><path class="v k" pathLength="1" d="${arc(-90, -155)}"/><path class="mid" d="M-66 0H-56"/><path class="lim g" d="M-69 0H-53"/><path class="lim k" d="M-69 0H-53"/></svg><div class="kn"></div></div>
+<div class="pad st"><div class="kn"></div></div><div class="pad gb"><div class="kn"></div></div>
+<div class="gau st"><svg width="224" height="30" viewBox="-112 -15 224 30"><path class="tr" d="M-${SWAY} 0H${SWAY}"/><path class="v" pathLength="1" d="M0 0H-${SWAY}"/><path class="v" pathLength="1" d="M0 0H${SWAY}"/><path class="mid" d="M0 -7V7"/><path class="tick" d="M0 -9V9"/><circle r="7"/></svg></div>
+<div class="gau gb"><svg width="40" height="180" viewBox="-20 -90 40 180"><path class="tr" d="M0 -${PULL}V${PULL}"/><path class="zone" d="M0 0"/><path class="a g" pathLength="1" d="M0 0V-${PULL}"/><path class="v g" pathLength="1" d="M0 0V-${PULL}"/><path class="a k" pathLength="1" d="M0 0V${PULL}"/><path class="v k" pathLength="1" d="M0 0V${PULL}"/><path class="mid" d="M-9 0H9"/><path class="lim g" d="M-13 0H13"/><path class="lim k" d="M-13 0H13"/></svg></div>
 <div class="fps num"></div><div class="lights off"><i></i><i></i><i></i><i></i><i></i></div><div class="side l"></div><div class="side r"></div><div class="note"></div>
 <div class="coach off"><div><svg viewBox="0 0 92 40" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"><circle cx="46" cy="20" r="11"/><path d="M27 20H7m6-6-6 6 6 6M65 20h20m-6-6 6 6-6 6"/></svg>Slide your left thumb to lean into corners</div><div><svg viewBox="0 0 92 92" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" style="width:70px"><circle cx="46" cy="46" r="11"/><path d="M46 27V7m-6 6 6-6 6 6M46 65v20m-6-6 6 6 6-6"/></svg>Slide your right thumb up for gas, down to brake</div></div><div class="fade"></div>`;
     this.pauseB = $(`<button id="pauseb" class="ic" aria-label="Pause">${ICON.pause}</button>`);
@@ -87,14 +83,16 @@ export class Hud {
       fade: q('.fade'),
       st: q('.pad.st'),
       gb: q('.pad.gb'),
-      asked: [q('.gb .a.k'), q('.gb .a.g')],
-      given: [q('.gb .v.k'), q('.gb .v.g')],
-      limB: q('.gb .lim.k'),
-      limG: q('.gb .lim.g'),
-      band: q('.gb .zone'),
-      leanV: [...el.querySelectorAll('.st .v')],
-      leanQ: q('.st .tick'),
-      leanD: q('.st circle'),
+      stB: q('.gau.st'),
+      gbB: q('.gau.gb'),
+      asked: [q('.gau.gb .a.k'), q('.gau.gb .a.g')],
+      given: [q('.gau.gb .v.k'), q('.gau.gb .v.g')],
+      limB: q('.gau.gb .lim.k'),
+      limG: q('.gau.gb .lim.g'),
+      band: q('.gau.gb .zone'),
+      leanV: [...el.querySelectorAll('.gau.st .v')],
+      leanQ: q('.gau.st .tick'),
+      leanD: q('.gau.st circle'),
     });
     this.t = {};
     this.dlT = 0;
@@ -122,8 +120,7 @@ export class Hud {
     input.inset = { l: px('--sl'), r: px('--sr'), b: px('--sb') };
     this.ty.hidden = race.level === 'rookie';
     this.ty.dataset.t = race.dot(race.me) || '';
-    // the arc of the right thumb opens towards the middle, away from the hand
-    this.gb.classList.toggle('flip', !!store.set.swap);
+    this.place(input);
     this.el.classList.toggle('bare', !store.set.gauge);
     this.shifters.hidden = store.set.gears !== 'manual';
     this.shifters.classList.toggle('l', !store.set.swap);
@@ -140,7 +137,14 @@ export class Hud {
     this.say('', '');
     const z = LAUNCH[race.spec.id] || LAUNCH[1000];
     this.zone = race.mode === 'race' && race.level !== 'rookie' ? z : null;
-    put(this.band, 'd', arc(-90 + z.from * SWEEP, -90 + z.to * SWEEP));
+    put(this.band, 'd', `M0 ${-z.from * PULL}V${-z.to * PULL}`);
+  }
+  // gas and brake stand beside the thumb that works them, towards the middle of the screen, a good way off from where the hand lies
+  place(input) {
+    const { x0, y0 } = input.rest(1),
+      { b } = input.inset;
+    this.gx = x0 + (store.set.swap ? 1 : -1) * 122;
+    this.gy = Math.min(y0, innerHeight - b - PULL - 14);
   }
   // What the thumbs ask for, and what the bike makes of it. Green is gas, red is brake, amber is grip running out, and blue is
   // help: electronics holding gas or brake back, or a hand on the steering.
@@ -172,7 +176,7 @@ export class Hud {
         this.t.bw = w;
         this.el.dataset.brake = w;
       }
-      if (on) turn(this.limB, -this.bk * SWEEP);
+      if (on) shift(this.limB, 0, this.bk * PULL);
     }
     // and the most gas the rear can use: little while leaned over, more as the bike stands up
     {
@@ -183,7 +187,7 @@ export class Hud {
         this.t.gw = w;
         this.el.dataset.gas = w;
       }
-      if (on) turn(this.limG, this.gk0 * SWEEP);
+      if (on) shift(this.limG, 0, -this.gk0 * PULL);
     }
     for (let i = 0; i < 2; i++) {
       s[i] += (give[i] - s[i]) * k;
@@ -192,21 +196,21 @@ export class Hud {
       fill(this.given[i], s[i]);
       if (this.t['hd' + i] !== held) {
         this.t['hd' + i] = held;
-        this.gb.classList.toggle(i ? 'heldg' : 'heldk', !!held);
+        this.gbB.classList.toggle(i ? 'heldg' : 'heldk', !!held);
       }
     }
-    // round the steering thumb: how far the bike leans, and a mark at the lean the thumb asks for
+    // how far the bike leans, and a mark at the lean the thumb asks for
     const lm = 1.12,
       of = v => Math.max(-1, Math.min(1, v / lm)),
       lean = of(b.phi);
     fill(this.leanV[0], -lean);
     fill(this.leanV[1], lean);
-    turn(this.leanD, lean * LEAN);
-    turn(this.leanQ, of(b.phiT) * LEAN);
+    shift(this.leanD, lean * SWAY, 0);
+    shift(this.leanQ, of(b.phiT) * SWAY, 0);
     const nudge = !down && go && (b.nudge || 0) > 0.12;
     if (nudge !== this.t.ng) {
       this.t.ng = nudge;
-      this.st.classList.toggle('held', nudge);
+      this.stB.classList.toggle('held', nudge);
     }
   }
   setLights(n) {
@@ -299,7 +303,7 @@ export class Hud {
       this.t.lit = 1;
       this.setLights(race.lights);
     }
-    // a gauge goes where its thumb is, and waits near the corner when there is none
+    // a knob goes where its thumb is, and waits near the corner when there is none
     const pad = (el, p, rest, knob, kx, ky) => {
       const q = p || rest,
         on = p ? (knob ? 'on' : 'on tilt') : `on rest${knob ? '' : ' tilt'}`;
@@ -314,6 +318,13 @@ export class Hud {
       cl = (v, l) => Math.max(-l, Math.min(l, v));
     pad(this.st, input.L, input.rest(0), !!input.L, input.L ? cl(input.L.x - input.L.x0, tr.x) : 0, 0);
     pad(this.gb, input.R, input.slot, !!input.R || store.set.slider, 0, input.R ? cl(input.R.y - input.R.y0, tr.y) : 0);
+    // a thumb that lands close to the gas gauge pushes it further in
+    {
+      const d = store.set.swap ? 1 : -1,
+        x = input.R && (input.R.x0 - this.gx) * -d < 100 ? input.R.x0 + d * 122 : this.gx;
+      this.gxs = this.gxs === undefined || Math.abs(x - this.gxs) < 1 ? x : this.gxs + (x - this.gxs) * Math.min(1, dt * 12);
+      move(this.gbB, `translate(${this.gxs.toFixed(1)}px,${this.gy}px)`);
+    }
     // each thumb is told about its own tyre: the front answers to steering, the rear to gas and brake
     const grip = (el, k, u, a, z) => {
       const g = b.crashed || b.vx < 8 ? 0 : u > z ? 2 : u > a ? 1 : 0;

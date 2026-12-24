@@ -2,6 +2,7 @@
 import { G, ui, S, world, input, snd, hud, guard, immersive, fade, layout } from './game.js';
 import { Race, paceFor, paceOf, targets, medalFor } from './race.js';
 import { LEVELS } from './bike.js';
+import { sign } from './icons.js';
 import { buzz } from './input.js';
 import { Tape } from './replay.js';
 import { Rewind } from './rewind.js';
@@ -170,8 +171,9 @@ export function pause(p) {
   if (p) {
     input.L = input.R = null;
     snd.pause(true);
-    const v = el(
-        `<div class="veil"><div class="sheet pause"><h2>Paused</h2><button class="btn hot">Resume</button><button class="btn">${G.race.quali ? 'Skip to the race' : 'Restart'}</button><button class="btn">Rewind${G.back ? ` <small>${G.back.left} left</small>` : ''}</button><button class="btn">Replay</button><button class="btn">Study the lap</button><button class="btn">Show me how</button><button class="btn">Settings</button><button class="btn">Quit to menu</button></div></div>`,
+    const item = (i, t, hot) => `<button class="btn${hot ? ' hot' : ''}">${sign(i)}${t}</button>`,
+      v = el(
+        `<div class="veil"><div class="sheet pause"><h2>Paused</h2>${item('play', 'Resume', 1)}${G.race.quali ? item('skip', 'Skip to the race') : item('again', 'Restart')}${item('back', `Rewind${G.back ? ` <small>${G.back.left} left</small>` : ''}`)}${item('film', 'Replay')}${item('study', 'Study the lap')}${item('eye', 'Show me how')}${item('sliders', 'Settings')}${item('door', 'Quit to menu')}</div></div>`,
       ),
       b = v.querySelectorAll('button');
     b[0].onclick = () => {
