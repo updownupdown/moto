@@ -1,5 +1,5 @@
 // A race from start to finish: setting it up, pausing, tyre choice, rewinding, and what happens as each lap is done.
-import { G, ui, S, world, input, snd, hud, guard, immersive, fade } from './game.js';
+import { G, ui, S, world, input, snd, hud, guard, immersive, fade, layout } from './game.js';
 import { Race, paceFor, paceOf, targets, medalFor } from './race.js';
 import { LEVELS } from './bike.js';
 import { buzz } from './input.js';
@@ -117,6 +117,7 @@ export async function start(intro = 0, show = false) {
     G.causes = {};
     hud.show(true);
     hud.begin(G.race, input);
+    layout();
     if (gh?.medal) hud.say('', `The ${MEDALS[gh.medal].toLowerCase()} ghost laps in ${fmt(gh.t, 2)}`, 4);
     if (G.show) hud.say('Watch the thumbs', 'Tap the screen when you want to try', 4);
     else if (D) hud.say(D.name, D.about, G.race.lightAt ? G.race.lightAt - 0.3 : 3.2);
@@ -231,7 +232,7 @@ function gamble() {
   for (const b of v.querySelectorAll('.btn'))
     b.onclick = () => {
       G.race.shoe(G.race.me, b.dataset.t);
-      hud.shoe(hud.ty, G.race.dot(G.race.me));
+      hud.ty.dataset.t = G.race.dot(G.race.me) || '';
       v.remove();
       G.hold = false;
       input.on = true;
@@ -300,7 +301,6 @@ export function lapDone({ t, n, clean, rec: tr, again }) {
   }
   if (G.race.coach) {
     const tip = G.race.coach.lap(t);
-    hud.mark(tip);
     if (tip)
       setTimeout(
         () =>

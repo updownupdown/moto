@@ -71,6 +71,10 @@ export async function immersive(toggle) {
 }
 let wake = null;
 
+// the road map stands above the gauge of the thumb on its side
+export const layout = () => {
+  if (world.map) world.map.floor = input.rest(S.swap ? 1 : 0).y0 - (S.swap ? 122 : 92);
+};
 export async function fade(fn) {
   G.busy = true;
   hud.fade.classList.add('on');

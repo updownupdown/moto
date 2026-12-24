@@ -16,7 +16,6 @@ const KEY = 'moto.v1',
       cam: 0,
       line: 'auto',
       glow: 'normal', // how strongly the racing line shows
-      guide: false, // the speed for the next corner, at the top
       units: 'kmh',
       weather: 'dry',
       gears: 'auto',
@@ -24,6 +23,7 @@ const KEY = 'moto.v1',
       fpsCap: 60,
       lean: false, // steer by tilting the phone
       slider: false, // gas and brake on a slider that stays in one place
+      reach: 'low', // how high above the corner a thumb rests
       gauge: true, // bars that show gas, brake and lean
       aBrake: 'auto',
       aSteer: 'auto',
@@ -58,7 +58,7 @@ try {
   d = { ...structuredClone(def), ...r, set: { ...def.set, ...(r.set || {}) } };
   // there used to be other looks: a phone that comes from one of them finds its sharpness anew, and what they saved is forgotten
   if (r.set && r.set.look !== 'dust') d.scale = 1;
-  for (const k of ['look', 'gfx', 'tell']) delete d.set[k];
+  for (const k of ['look', 'gfx', 'tell', 'guide']) delete d.set[k];
   delete d.lite;
   delete d.lookV;
 } catch {

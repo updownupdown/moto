@@ -8,6 +8,7 @@ import { Land, buildLand } from './gfx/land.js';
 import { applyTheme, buildSky, cloudscape, dress, night } from './gfx/sky.js';
 import { buildProps, shadeAt } from './gfx/props.js';
 import { Clouds } from './gfx/clouds.js';
+import { RoadMap } from './gfx/roadmap.js';
 import { BikeView, NEAR, geometry } from './gfx/bikeview.js';
 import { SHAPES } from './gfx/bikemesh.js';
 import { Particles, Skids, Guide, Rain, Drops, Contacts, Flags, PitBoard } from './gfx/fx.js';
@@ -136,6 +137,7 @@ export class World {
     this.skids = new Skids();
     this.guide = new Guide(tr);
     this.guide.mesh.visible = false;
+    this.map = new RoadMap(tr);
     this.rain = new Rain();
     this.drops = new Drops();
     this.contacts = new Contacts();
@@ -147,6 +149,7 @@ export class World {
       this.contacts.mesh,
       this.skids.mesh,
       this.guide.mesh,
+      this.map.g,
       this.fx.mesh,
       this.rain.mesh,
       this.drops.mesh,
@@ -345,11 +348,13 @@ export class World {
     }
     if (this.ghostV && this.ghost && race.mode === 'trial') this.playGhost(race, dt);
     this.fx.update(dt);
-    if (mode === 'ride' && race.advice && (race.line || race.tell)) {
+    if (mode === 'ride' && race.advice && race.line) {
       race.advice.update(me, dt);
       this.guide.update(race.advice, race.auto ? 0 : race.line, store.set.glow);
       this.guide.through.visible &&= !hide; // from the saddle nothing is in the way
     } else this.guide.mesh.visible = false;
+    this.map.g.visible = mode === 'ride' && !me.crashed;
+    if (this.map.g.visible) this.map.update(me, innerWidth, innerHeight, dt);
     if (mode === 'ride') this.ride(dt, me, race);
     else if (mode === 'orbit') this.orbitCam(dt, me);
     else if (mode === 'replay') this.replayCam(dt, me, race);

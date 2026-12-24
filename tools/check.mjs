@@ -75,6 +75,15 @@ const ok = (what, pass, more = '') => {
     }
   ok('every import is exported', !miss.length, miss.join(', '));
 }
+// and whatever is asked of the gauges, the sound and the picture they have to know how to do
+{
+  const miss = [],
+    who = { hud: 'src/hud.js', snd: 'src/audio/audio.js', world: 'src/world.js', input: 'src/input.js' };
+  for (const f of walkJs('src'))
+    for (const [, o, m] of read(f).matchAll(/\b(hud|snd|world|input)\.(\w+)\(/g))
+      if (!new RegExp(`^  (?:async )?${m}\\(`, 'm').test(read(who[o]))) miss.push(`${f}: ${o}.${m}`);
+  ok('every call has an answer', !miss.length, miss.join(', '));
+}
 const { Track } = await import('../src/track.js'),
   { Bike, LEVELS, STEP } = await import('../src/bike.js'),
   { CLASSES } = await import('../src/classes.js'),

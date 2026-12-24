@@ -1,11 +1,12 @@
 // The settings sheet.
-import { G, ui, S, world, snd, hud, input } from './game.js';
+import { G, ui, S, world, snd, hud, input, layout } from './game.js';
 import { CAMS } from './world.js';
 import { LEVELS } from './bike.js';
 import { store, save } from './store.js';
 import { el, seg, step } from './ui.js';
 import { PAINTS, lineup } from './gfx/teams.js';
 import { askTilt } from './input.js';
+import { sign } from './icons.js';
 import { chase } from './session.js';
 import { BUILD, label, newest, update, look } from './version.js';
 
@@ -62,8 +63,8 @@ export function settings() {
       '<div class="veil"><div class="sheet"><div class="hd"><h2>Settings</h2><p class="ver"><span></span><b></b><button class="lnk" hidden>Update</button></p></div><div class="set"></div><div class="acts"><button class="btn hot">Done</button></div></div></div>',
     ),
     g = v.querySelector('.set'),
-    add = (t, n, why) => {
-      const l = el(`<label><span>${t}${why ? `<small>${why}</small>` : ''}</span></label>`);
+    add = (i, t, n, why) => {
+      const l = el(`<label>${sign(i)}<span>${t}${why ? `<small>${why}</small>` : ''}</span></label>`);
       l.append(n);
       g.append(l);
     },
@@ -83,14 +84,15 @@ export function settings() {
     ['off', 'Off'],
   ];
   g.append(el('<h3>Riding help</h3>'));
-  for (const [k, t, why] of [
-    ['aRoad', 'Stay on the road', 'A nudge when you are about to run wide'],
-    ['aBrake', 'Braking help', 'Slows you for corners you reach too fast'],
-    ['aSteer', 'Steering help', 'Leans a little towards the best line'],
-    ['aSlide', 'Slide help', 'Slides build slowly, and the bike runs wide before it falls'],
+  for (const [i, k, t, why] of [
+    ['road', 'aRoad', 'Stay on the road', 'A nudge when you are about to run wide'],
+    ['brake', 'aBrake', 'Braking help', 'Slows you for corners you reach too fast'],
+    ['bars', 'aSteer', 'Steering help', 'Leans a little towards the best line'],
+    ['slide', 'aSlide', 'Slide help', 'Slides build slowly, and the bike runs wide before it falls'],
   ])
-    add(t, seg(k, three, refit), why);
+    add(i, t, seg(k, three, refit), why);
   add(
+    'grip',
     'Traction control',
     seg(
       'aTc',
@@ -104,8 +106,9 @@ export function settings() {
     ),
     'Holds the gas back when the rear wheel spins',
   );
-  g.append(el('<h3>Controls and view</h3>'));
+  g.append(el('<h3>Controls</h3>'));
   add(
+    'thumb',
     'Steering',
     seg(
       'lean',
@@ -120,28 +123,60 @@ export function settings() {
     ),
     'Hold the phone level to ride straight, and tip it like the bike to lean',
   );
-  add('Sensitivity', range('sens', 0.6, 1.6));
+  add('sliders', 'Sensitivity', range('sens', 0.6, 1.6));
   add(
+    'pedals',
     'Gas and brake thumb',
+    seg('slider', [
+      [false, 'Anywhere'],
+      [true, 'Fixed slider'],
+    ]),
+    'Start from wherever the thumb lands, or from a slider that stays by the corner',
+  );
+  add(
+    'reach',
+    'Thumb height',
     seg(
-      'slider',
+      'reach',
       [
-        [false, 'Anywhere'],
-        [true, 'Fixed slider'],
+        ['low', 'Low'],
+        ['mid', 'Middle'],
+        ['high', 'High'],
       ],
-      () => hud.el.style.setProperty('--ty', `${input.travel.y}px`),
+      layout,
     ),
-    'Start from wherever the thumb lands, or from a slider that stays put',
+    'How far above the corner the slider and the gauges sit',
   );
   add(
-    'Sound volume',
-    range('vol', 0, 1, () => snd.setVolume(S.vol)),
-    // says so when the phone couldn't keep up, which is easy to mistake for a bad sound
-    snd.gaps
-      ? `The phone fell behind ${snd.gaps === 1 ? 'once' : `${snd.gaps} times`} since you opened the game, heard as short gaps`
-      : '',
+    'swap',
+    'Steering side',
+    seg(
+      'swap',
+      [
+        [false, 'Left'],
+        [true, 'Right'],
+      ],
+      layout,
+    ),
   );
   add(
+    'gears',
+    'Gears',
+    seg(
+      'gears',
+      [
+        ['auto', 'Automatic'],
+        ['manual', 'Manual'],
+      ],
+      x => {
+        if (G.race?.me) G.race.me.b.manual = x === 'manual';
+        hud.shifters.hidden = x !== 'manual';
+      },
+    ),
+  );
+  g.append(el('<h3>View</h3>'));
+  add(
+    'cam',
     'Camera',
     seg(
       'cam',
@@ -152,6 +187,7 @@ export function settings() {
     ),
   );
   add(
+    'tilt',
     'Horizon tilt',
     seg('tilt', [
       [0, 'Low'],
@@ -160,17 +196,7 @@ export function settings() {
     ]),
   );
   add(
-    'Gas and brake bars',
-    seg(
-      'gauge',
-      [
-        [true, 'On'],
-        [false, 'Off'],
-      ],
-      () => hud.el.classList.toggle('bare', !S.gauge),
-    ),
-  );
-  add(
+    'line',
     'Racing line',
     seg(
       'line',
@@ -185,6 +211,7 @@ export function settings() {
     ),
   );
   add(
+    'half',
     'Line strength',
     seg('glow', [
       ['faint', 'Faint'],
@@ -194,20 +221,51 @@ export function settings() {
     'How clearly the racing line shows. It turns red where you should brake',
   );
   add(
-    'Speed guide',
+    'arcs',
+    'Gauges round the thumbs',
     seg(
-      'guide',
+      'gauge',
       [
-        [false, 'Off'],
         [true, 'On'],
+        [false, 'Off'],
       ],
-      () => {
-        if (G.race) G.race.tell = S.guide;
-      },
+      () => hud.el.classList.toggle('bare', !S.gauge),
     ),
-    'At the top: the speed for the next corner',
   );
   add(
+    'speed',
+    'Speed in',
+    seg('units', [
+      ['kmh', 'km/h'],
+      ['mph', 'mph'],
+    ]),
+  );
+  g.append(el('<h3>Racing</h3>'));
+  add(
+    'watch',
+    'Season qualifying',
+    seg('quali', [
+      [true, 'On'],
+      [false, 'Off'],
+    ]),
+  );
+  add(
+    'ghost',
+    'Time trial ghost',
+    seg(
+      'ghost',
+      [
+        ['medal', 'Next medal'],
+        ['best', 'My best'],
+        ['off', 'Off'],
+      ],
+      () => {
+        if (G.race && G.race.mode === 'trial' && !G.race.demo) world.setGhost(chase());
+      },
+    ),
+  );
+  add(
+    'number',
     'Your number',
     step(
       () => store.num || PAINTS[store.team || 0].num,
@@ -238,23 +296,20 @@ export function settings() {
       e.stopPropagation();
       if (e.key === 'Enter') f.blur();
     };
-    add('Name on your leathers', f);
+    add('tag', 'Name on your leathers', f);
   }
+  g.append(el('<h3>Phone</h3>'));
   add(
-    'Gears',
-    seg(
-      'gears',
-      [
-        ['auto', 'Automatic'],
-        ['manual', 'Manual'],
-      ],
-      x => {
-        if (G.race?.me) G.race.me.b.manual = x === 'manual';
-        hud.shifters.hidden = x !== 'manual';
-      },
-    ),
+    'sound',
+    'Sound volume',
+    range('vol', 0, 1, () => snd.setVolume(S.vol)),
+    // says so when the phone couldn't keep up, which is easy to mistake for a bad sound
+    snd.gaps
+      ? `The phone fell behind ${snd.gaps === 1 ? 'once' : `${snd.gaps} times`} since you opened the game, heard as short gaps`
+      : '',
   );
   add(
+    'buzz',
     'Vibration',
     seg('vib', [
       [true, 'On'],
@@ -262,41 +317,7 @@ export function settings() {
     ]),
   );
   add(
-    'Steering side',
-    seg('swap', [
-      [false, 'Left'],
-      [true, 'Right'],
-    ]),
-  );
-  add(
-    'Time trial ghost',
-    seg(
-      'ghost',
-      [
-        ['medal', 'Next medal'],
-        ['best', 'My best'],
-        ['off', 'Off'],
-      ],
-      () => {
-        if (G.race && G.race.mode === 'trial' && !G.race.demo) world.setGhost(chase());
-      },
-    ),
-  );
-  add(
-    'Season qualifying',
-    seg('quali', [
-      [true, 'On'],
-      [false, 'Off'],
-    ]),
-  );
-  add(
-    'Speed in',
-    seg('units', [
-      ['kmh', 'km/h'],
-      ['mph', 'mph'],
-    ]),
-  );
-  add(
+    'battery',
     'Pictures a second',
     seg('fpsCap', [
       [45, '45'],
@@ -306,6 +327,7 @@ export function settings() {
     'Fewer keeps the phone cooler and the battery fuller',
   );
   add(
+    'chart',
     'Performance numbers',
     seg('fps', [
       [false, 'Hide'],
@@ -313,6 +335,18 @@ export function settings() {
     ]),
     'Shown while you ride, to compare settings on this phone',
   );
-  v.querySelector('.btn').onclick = () => v.remove();
+  const shut = () => {
+    document.activeElement?.blur?.(); // a name being typed counts
+    v.remove();
+  };
+  v.querySelector('.btn').onclick = shut;
+  // A tap beside the panel closes it too. It has to start and end out there, so a slider dragged past the edge doesn't count
+  let out = false;
+  v.onpointerdown = e => {
+    out = e.target === v;
+  };
+  v.onclick = e => {
+    if (out && e.target === v) shut();
+  };
   ui.append(v);
 }

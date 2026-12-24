@@ -76,13 +76,6 @@ body {
 #hud {
   pointer-events: none;
 }
-#hud::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 92px;
-  background: linear-gradient(180deg, rgba(8, 9, 11, 0.24), rgba(8, 9, 11, 0));
-}
 #hud[hidden] {
   display: none;
 }
@@ -616,19 +609,42 @@ input:focus-visible {
 }
 .set label {
   display: grid;
-  gap: 5px;
+  grid-template-columns: 24px 1fr;
+  align-items: center;
+  align-content: start;
+  gap: 5px 9px;
   color: var(--dim);
   font-size: 15px;
 }
 .set h3 {
   grid-column: 1/-1;
-  margin: 10px 0 -4px;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--dim);
+  margin: 14px 0 -2px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(243, 241, 236, 0.14);
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--ink);
 }
 .set h3:first-child {
   margin-top: 0;
+}
+.set label > span {
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.15;
+}
+.set label > :nth-child(3) {
+  grid-column: 1/-1;
+}
+.sign {
+  width: 22px;
+  height: 22px;
+  align-self: start;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .set label small {
   display: block;
@@ -1007,8 +1023,10 @@ input[type='range'] {
 }
 .flag {
   position: absolute;
-  left: calc(18px + var(--sl));
-  top: 66px;
+  left: 50%;
+  top: 76px;
+  transform: translateX(-50%);
+  white-space: nowrap;
   padding: 4px 11px 5px;
   border-radius: 6px;
   background: #f4c330;
@@ -1031,8 +1049,8 @@ input[type='range'] {
 }
 .tow {
   position: absolute;
-  left: calc(100% + 50px);
-  bottom: 2px;
+  left: calc(100% + 14px);
+  bottom: 0;
   font-size: 15px;
   color: var(--good);
   opacity: 0;
@@ -1090,121 +1108,54 @@ input[type='range'] {
   padding: 12px 0 4px;
   margin-bottom: -8px;
 }
-#hud .tl {
-  position: absolute;
-  left: calc(18px + var(--sl));
-  top: 12px;
-  display: flex;
-  gap: 18px;
-  align-items: flex-start;
-}
-#hud .pos {
-  font-weight: 700;
-  font-style: italic;
-  font-size: 44px;
-  line-height: 0.86;
-}
-#hud .pos sup {
-  font-size: 20px;
-  vertical-align: top;
-  position: relative;
-  top: 2px;
-  opacity: 0.75;
-  margin-left: 2px;
-}
-#hud .k {
-  color: var(--dim);
-  font-size: 14px;
-  line-height: 1.1;
-}
-#hud .v {
-  font-weight: 600;
-  font-size: 21px;
-  line-height: 1.05;
-}
 #hud .tc {
   position: absolute;
-  top: 10px;
+  top: 11px;
   left: 50%;
   transform: translateX(-50%);
   text-align: center;
 }
-#hud .lt {
+#hud .row {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 14px;
+  white-space: nowrap;
+  font-size: 19px;
   font-weight: 600;
-  font-size: 27px;
-  line-height: 1;
+  color: rgba(243, 241, 236, 0.88);
+}
+#hud .row > :empty {
+  display: none;
+}
+#hud .pos,
+#hud .lt {
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 38px;
+  line-height: 0.9;
+}
+#hud .pos {
+  font-style: italic;
+}
+#hud .pos sup {
+  font-size: 18px;
+  vertical-align: baseline;
+  opacity: 0.75;
+  margin-left: 1px;
+}
+#hud .lt {
+  font-size: 30px;
+}
+#hud.duel .lt,
+#hud:not(.duel) .pos {
+  display: none;
 }
 #hud .dl {
   font-weight: 600;
-  font-size: 18px;
+  font-size: 19px;
   min-height: 22px;
-}
-/* the speed guide */
-.aim {
-  position: relative;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 8px;
-  width: 168px;
-  height: 34px;
-  margin: 0 auto;
-  padding-bottom: 7px;
-  border-radius: 9px;
-  background: rgba(14, 16, 20, 0.5);
-  transition:
-    opacity 0.3s,
-    background 0.12s;
-}
-.aim:not([data-s]),
-.aim[data-s=''] {
-  opacity: 0;
-}
-.aim b {
-  font-weight: 700;
-  font-size: 23px;
-  line-height: 1;
-}
-.aim b:empty::before {
-  content: 'Flat out';
-  font-size: 17px;
-  font-weight: 600;
-}
-/* arrows either side of the number, pointing down: slower */
-.aim u {
-  width: 12px;
-  height: 12px;
-  background: var(--ink);
-  clip-path: polygon(0 20%, 50% 70%, 100% 20%, 100% 50%, 50% 100%, 0 50%);
-  opacity: 0;
-}
-.aim i {
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  bottom: 4px;
-  height: 5px;
-  border-radius: 3px;
-  background: rgba(243, 241, 236, 0.22);
-  overflow: hidden;
-}
-.aim s {
-  display: block;
-  height: 100%;
-  border-radius: 3px;
-  background: #58e07a;
-}
-.aim[data-s='soon'] s {
-  background: #ffc02e;
-}
-.aim[data-s='stop'] {
-  background: #d81f14;
-}
-.aim[data-s='stop'] u {
-  opacity: 1;
-}
-.aim[data-s='stop'] s {
-  background: var(--ink);
+  margin-top: 3px;
 }
 #hud .good {
   color: var(--good);
@@ -1218,13 +1169,6 @@ input[type='range'] {
 #hud,
 #hud * {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
-}
-#map {
-  position: absolute;
-  right: calc(64px + var(--sr));
-  top: 8px;
-  width: 104px;
-  height: 84px;
 }
 #pauseb {
   position: absolute;
@@ -1242,41 +1186,32 @@ input[type='range'] {
 #hud .bc {
   position: absolute;
   left: 50%;
-  bottom: calc(8px + var(--sb));
+  bottom: calc(9px + var(--sb));
   transform: translateX(-50%);
   display: grid;
-  grid-template-columns: auto auto auto;
+  grid-template-columns: 34px 78px;
   align-items: end;
-  column-gap: 14px;
-  text-align: center;
+  gap: 8px 10px;
 }
-#hud .sp {
-  font-weight: 700;
-  font-style: italic;
-  font-size: 42px;
-  line-height: 0.8;
-  min-width: 78px;
-  text-align: right;
-}
-#hud .un {
-  font-size: 14px;
-  color: var(--dim);
-  text-align: left;
-  line-height: 1.1;
-}
+#hud .sp,
 #hud .gr {
   font-weight: 700;
   font-style: italic;
+}
+#hud .sp {
+  font-size: 44px;
+  line-height: 0.76;
+}
+#hud .gr {
   font-size: 32px;
-  line-height: 0.82;
-  min-width: 22px;
+  line-height: 0.78;
+  text-align: right;
+  color: var(--dim);
 }
 #hud .rev {
   grid-column: 1/-1;
   height: 4px;
-  width: 200px;
   background: rgba(0, 0, 0, 0.38);
-  margin-bottom: 8px;
   border-radius: 3px;
   overflow: hidden;
 }
@@ -1290,13 +1225,6 @@ input[type='range'] {
 }
 #hud .rev.hi i {
   background: var(--hot);
-}
-.lean {
-  position: absolute;
-  left: 50%;
-  bottom: calc(50px + var(--sb));
-  transform: translateX(-50%);
-  opacity: 0.9;
 }
 .lights {
   position: absolute;
@@ -1399,7 +1327,10 @@ input[type='range'] {
   display: none;
 }
 .pad.rest.on {
-  opacity: 0.5;
+  opacity: 0.75;
+}
+.pad.rest .kn {
+  opacity: 0.55;
 }
 .pad .kn {
   position: absolute;
@@ -1413,89 +1344,6 @@ input[type='range'] {
     outline-color 0.12s,
     border-color 0.12s;
 }
-/* a gauge next to each thumb, clear of the hand: beside the right one, above the left */
-.pad .ga {
-  position: absolute;
-  background: rgba(8, 9, 11, 0.46);
-  box-shadow: 0 0 0 1px rgba(243, 241, 236, 0.28);
-  border-radius: 6px;
-  overflow: hidden;
-}
-.pad.gb .ga {
-  left: -72px;
-  top: calc(var(--ty) * -1);
-  width: 11px;
-  height: calc(var(--ty) * 2);
-}
-.pad.gb.flip .ga {
-  left: 61px;
-}
-.pad.st .ga {
-  left: calc(var(--tx) * -1);
-  top: -70px;
-  width: calc(var(--tx) * 2);
-  height: 9px;
-}
-.pad .ga i,
-.pad .ga b,
-.pad .ga u {
-  position: absolute;
-}
-.pad.gb .ga i,
-.pad.gb .ga b {
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 50%;
-  transform-origin: 0 0;
-  background: var(--gas);
-}
-.pad.gb[data-c='k'] .ga i,
-.pad.gb[data-c='k'] .ga b {
-  background: var(--brk);
-}
-.pad .ga i {
-  opacity: 0.42;
-}
-.pad.gb .ga u {
-  left: 0;
-  right: 0;
-  top: calc(50% - 1px);
-  height: 2px;
-  background: var(--ink);
-}
-.pad.st .ga i {
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  width: 50%;
-  transform-origin: 0 0;
-  background: var(--ink);
-}
-.pad.st.held .ga i {
-  background: var(--aid);
-  opacity: 0.7;
-}
-.pad.st .ga b {
-  top: 0;
-  bottom: 0;
-  left: calc(50% - 2px);
-  width: 4px;
-  border-radius: 2px;
-  background: var(--ink);
-}
-.pad.st .ga u {
-  top: 0;
-  bottom: 0;
-  left: calc(50% - 0.5px);
-  width: 1px;
-  background: rgba(243, 241, 236, 0.5);
-}
-.bare .pad .ga,
-.bare .ped,
-.bare .lean .ask {
-  display: none;
-}
 /* how much grip is left shows as a ring round the thumb: a thin one near the limit, a thick one past it */
 .pad.near .kn {
   border-color: var(--warn);
@@ -1507,7 +1355,92 @@ input[type='range'] {
   outline: 7px solid rgba(244, 183, 64, 0.95);
   outline-offset: 20px;
 }
-/* brake and gas beside the speed. The bar is what the bike gets, the notch what the thumb asks for */
+/* the gauges: an arc over the left thumb for lean, one beside the right thumb with gas going up and brake going down */
+.pad svg {
+  position: absolute;
+  left: -85px;
+  top: -85px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-linecap: round;
+}
+.pad.gb.flip svg {
+  transform: scaleX(-1);
+}
+.pad .tr {
+  stroke: rgba(14, 16, 20, 0.5);
+  stroke-width: 10;
+}
+.pad .v {
+  stroke-width: 6;
+  stroke-linecap: butt;
+}
+.pad .a {
+  stroke-width: 6;
+  stroke-linecap: butt;
+  opacity: 0.4;
+}
+.pad.st .v {
+  stroke-width: 4;
+  opacity: 0.7;
+}
+.pad.st circle {
+  fill: var(--ink);
+  stroke: none;
+}
+.pad .g {
+  stroke: var(--gas);
+}
+.pad .k {
+  stroke: var(--brk);
+}
+.pad .tick,
+.pad .mid {
+  stroke-width: 2.4;
+}
+.pad .mid {
+  opacity: 0.7;
+}
+/* the most gas or brake the tyres can use right now; past it the arc turns amber */
+.pad .lim {
+  stroke: var(--ink);
+  stroke-width: 3.4;
+  opacity: 0;
+}
+[data-brake='on'] .lim.k,
+[data-brake='over'] .lim.k,
+[data-gas='on'] .lim.g,
+[data-gas='over'] .lim.g {
+  opacity: 1;
+}
+[data-brake='over'] .pad .k:not(.lim),
+[data-gas='over'] .pad .g:not(.lim) {
+  stroke: var(--warn);
+}
+/* blue: a riding aid is holding back, or helping */
+.pad.heldg .v.g,
+.pad.heldk .v.k,
+.pad.st.held .v {
+  stroke: var(--aid);
+}
+/* on the grid: the gas that gets this bike away best */
+.pad .zone {
+  stroke-width: 16;
+  stroke-linecap: butt;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+[data-zone='on'] .zone {
+  opacity: 0.7;
+}
+[data-zone='in'] .zone {
+  opacity: 1;
+}
+.bare .pad svg,
+.teach .pad.rest {
+  display: none;
+}
+/* brake and gas in a replay's readout */
 .ped {
   position: absolute;
   left: calc(100% + 14px);
@@ -1532,97 +1465,6 @@ input[type='range'] {
 }
 .ped .k b {
   background: var(--brk);
-}
-.ped s {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 4px;
-  background: var(--ink);
-}
-.ped em {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(var(--za) * 100%);
-  height: calc((var(--zb) - var(--za)) * 100%);
-}
-.pad.gb .ga em {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(50% + var(--za) * 50%);
-  height: calc((var(--zb) - var(--za)) * 50%);
-}
-.ped em,
-.pad.gb .ga em {
-  border: solid var(--ink);
-  border-width: 1.5px 0;
-  background: rgba(243, 241, 236, 0.3);
-  opacity: 0;
-  transition: opacity 0.3s;
-}
-[data-zone='on'] .ped em,
-[data-zone='in'] .ped em,
-[data-zone='on'] .pad.gb .ga em,
-[data-zone='in'] .pad.gb .ga em {
-  opacity: 1;
-}
-[data-zone='in'] .ped em,
-[data-zone='in'] .pad.gb .ga em {
-  background: rgba(243, 241, 236, 0.75);
-}
-/* the most brake the front tyre can use right now; past it the bar turns amber */
-.ped var,
-.pad.gb .ga var {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 3px;
-  margin: -1px 0;
-  background: var(--ink);
-  opacity: 0;
-}
-.ped var {
-  bottom: 0;
-}
-.pad.gb .ga var {
-  top: 50%;
-}
-[data-brake='on'] .ped .k var,
-[data-brake='on'] .pad.gb .ga var:not(.g),
-[data-brake='over'] .ped .k var,
-[data-brake='over'] .pad.gb .ga var:not(.g) {
-  opacity: 1;
-}
-[data-brake='over'] .ped .k b,
-[data-brake='over'] .pad.gb[data-c='k'] .ga i,
-[data-brake='over'] .pad.gb[data-c='k'] .ga b {
-  background: var(--warn);
-}
-/* the same for the gas and the rear tyre */
-.ped .g var {
-  bottom: 0;
-}
-.pad.gb .ga var.g {
-  top: auto;
-  bottom: 50%;
-}
-[data-gas='on'] .ped .g var,
-[data-gas='on'] .pad.gb .ga var.g,
-[data-gas='over'] .ped .g var,
-[data-gas='over'] .pad.gb .ga var.g {
-  opacity: 1;
-}
-[data-gas='over'] .ped .g b,
-[data-gas='over'] .pad.gb[data-c='g'] .ga i,
-[data-gas='over'] .pad.gb[data-c='g'] .ga b {
-  background: var(--warn);
-}
-.ped .held {
-  box-shadow: 0 0 0 2px var(--aid);
-  overflow: hidden;
 }
 .coach {
   position: absolute;
@@ -1736,6 +1578,12 @@ input[type='range'] {
 .tyres .rhot {
   --r: var(--hot);
 }
+.tyres {
+  transition: opacity 0.6s;
+}
+.tyres.quiet {
+  opacity: 0;
+}
 .tyres[hidden] {
   display: none;
 }
@@ -1782,13 +1630,9 @@ input[type='range'] {
 /* helmet view: the bike's own display takes over */
 .cockpit .rev,
 .cockpit .gr,
-.cockpit .un,
 .cockpit .sp,
 .cockpit .tyres {
   visibility: hidden;
-}
-.cockpit .lean {
-  bottom: calc(10px + var(--sb));
 }
 
 /* records */
@@ -1895,11 +1739,6 @@ input[type='range'] {
 .flag.good2 {
   background: var(--good);
   color: #08170f;
-}
-@media (max-width: 780px) {
-  .gapbox.b2 {
-    display: none;
-  }
 }
 .rep .drag {
   position: absolute;

@@ -1,0 +1,162 @@
+// The road ahead as a drone sees it, high up behind the bike: one white ribbon at the left of the picture that thins out into the distance. It is
+// drawn with the rest of the picture, in two small strips of triangles, so it costs next to nothing.
+import * as T from '../../vendor/three.min.js';
+
+const N = 90, // steps along the road
+  BACK = 26, // metres shown behind the bike
+  REACH = 480, // and ahead of it
+  WIDE = 10, // half the width of the ribbon, wider than the road so that it reads at a glance
+  UP = 150, // where the drone flies: metres above the bike
+  BEHIND = 95, // and behind it
+  // On the screen, in shares of its height: where the bike stands (from the left edge and at most this far down), where the far end lands, how far the ribbon
+  // may stray to the sides, and how far the held-back band reaches past it
+  X = 0.34,
+  Y = 0.475,
+  TOP = 0.045, // where its far end is
+  SIDE = 0.36,
+  BAND = 0.1;
+const TILT = Math.atan2(UP, BEHIND + REACH * 0.3),
+  CT = Math.cos(TILT),
+  ST = Math.sin(TILT),
+  deep = z => (z + BEHIND) * CT + UP * ST, // how far from the drone a point on the ground is
+  high = z => (z + BEHIND) * ST - UP * CT, // and how far up its picture
+  Y0 = high(0) / deep(0),
+  RISE = high(REACH) / deep(REACH) - Y0;
+// each strip: across and up the screen, how much shows, and -1 to 1 from edge to edge
+const strip = (rows, across) => {
+  const g = new T.BufferGeometry(),
+    a = new T.BufferAttribute(new Float32Array(rows * across * 4), 4).setUsage(T.DynamicDrawUsage),
+    ix = [];
+  g.setAttribute('aM', a);
+  for (let i = 0; i < rows - 1; i++)
+    for (let j = 0; j < across - 1; j++) {
+      const k = i * across + j;
+      ix.push(k, k + 1, k + across, k + 1, k + across + 1, k + across);
+    }
+  g.setIndex(ix);
+  return [g, a];
+};
+const FLAT = { transparent: true, depthTest: false, depthWrite: false, side: T.DoubleSide },
+  VERT = 'attribute vec4 aM; varying vec2 v; void main(){ v=aM.zw; gl_Position=vec4(aM.xy,0.,1.); }';
+export class RoadMap {
+  constructor(track) {
+    this.t = track;
+    const [road, a] = strip(N, 2),
+      [band, b] = strip(N, 3);
+    this.a = a;
+    this.b = b;
+    // Behind the ribbon bright sky is held back a little, close to it only, so that white can be read. This sets a ceiling and leaves alone
+    // whatever is darker than that, so it goes unseen over trees and road, and doesn't add up where the ribbon doubles back
+    const dim = new T.ShaderMaterial({
+        ...FLAT,
+        blending: 5,
+        blendEquation: 103, // the darker of the two
+        blendSrc: 201,
+        blendDst: 201,
+        vertexShader: VERT,
+        fragmentShader:
+          'precision mediump float; varying vec2 v; void main(){ float r=1.-abs(v.y); r*=r*(3.-2.*r); gl_FragColor=vec4(mix(vec3(1.),vec3(.59,.52,.43),v.x*r),1.); }',
+      }),
+      white = new T.ShaderMaterial({
+        ...FLAT,
+        vertexShader: VERT,
+        fragmentShader:
+          'precision highp float; varying vec2 v; void main(){ float e=1.-abs(v.y); gl_FragColor=vec4(1.,1.,1.,smoothstep(0.,fwidth(v.y)*1.2,e)*v.x*.95); }',
+      }),
+      // which way you point
+      me = new T.ShaderMaterial({
+        ...FLAT,
+        uniforms: { uB: { value: new T.Vector4() }, uA: { value: 1 } },
+        vertexShader:
+          'uniform vec4 uB; uniform float uA; void main(){ vec2 p=position.xy; p=vec2(p.x*uB.z+p.y*uB.w,p.y*uB.z-p.x*uB.w)*.044; gl_Position=vec4(uB.x+p.x/uA,uB.y+p.y,0.,1.); }',
+        fragmentShader: 'void main(){ gl_FragColor=vec4(.08,.075,.08,1.); }',
+      }),
+      arrow = new T.BufferGeometry()
+        .setAttribute('position', new T.Float32BufferAttribute([0, 1.25, 0, -0.85, -0.95, 0, 0, -0.45, 0, 0.85, -0.95, 0], 3))
+        .setIndex([0, 1, 2, 0, 2, 3]);
+    this.u = me.uniforms;
+    this.g = new T.Group();
+    [
+      [band, dim],
+      [road, white],
+      [arrow, me],
+    ].forEach(([g, m], i) => {
+      const o = new T.Mesh(g, m);
+      o.frustumCulled = false;
+      o.renderOrder = 200 + i;
+      this.g.add(o);
+    });
+    this.yaw = null;
+    this.floor = 1e9; // the lowest the arrow may stand, in pixels from the top: the gauge of the thumb below it needs its room
+  }
+  // w, h: the size of the screen
+  update(b, w, h, dt) {
+    const { t } = this,
+      p = this.a.array,
+      asp = w / h,
+      n = t.n,
+      s = b.p.s,
+      y0 = Math.min(Y, this.floor / h),
+      size = (y0 - TOP) / RISE;
+    // the drone looks where the bike is going, so the arrow points up and the road bends away from it
+    const i0 = Math.floor(t.wrap(s) / t.ds) % n,
+      i1 = Math.floor(t.wrap(s + 14) / t.ds) % n,
+      want = Math.atan2(t.tz[i0] + t.tz[i1], t.tx[i0] + t.tx[i1]);
+    if (this.yaw === null) this.yaw = want;
+    const off = Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw));
+    this.yaw += Math.abs(off) > 1 ? off : off * Math.min(1, dt * 5);
+    const c = Math.cos(this.yaw),
+      sn = Math.sin(this.yaw);
+    for (let i = 0; i < N; i++) {
+      const d = -BACK + (REACH + BACK) * (i / (N - 1)) ** 1.25, // finer steps close by
+        u = t.wrap(s + d) / t.ds,
+        k = Math.floor(u) % n,
+        f = u - Math.floor(u),
+        l = (k + 1) % n,
+        tx = t.tx[k] + (t.tx[l] - t.tx[k]) * f,
+        tz = t.tz[k] + (t.tz[l] - t.tz[k]) * f,
+        x = t.x[k] + (t.x[l] - t.x[k]) * f - b.x,
+        z = t.z[k] + (t.z[l] - t.z[k]) * f - b.z,
+        show = Math.min(1, (d + BACK) / (BACK * 0.8)) * Math.min(1, ((REACH - d) / (REACH * 0.5)) ** 1.2);
+      for (let e = -1; e < 2; e += 2) {
+        const px = x - tz * WIDE * e,
+          pz = z + tx * WIDE * e,
+          ahead = px * c + pz * sn,
+          q = (i * 2 + (e > 0 ? 1 : 0)) * 4,
+          far = deep(ahead),
+          at = far < 8 ? 9 : ((-px * sn + pz * c) / far) * size;
+        p[q] = ((X + at) / asp) * 2 - 1;
+        p[q + 1] = 1 - (y0 - (far < 8 ? 0 : high(ahead) / far - Y0) * size) * 2;
+        p[q + 2] = show * Math.min(1, Math.max(0, (SIDE - Math.abs(at)) / (SIDE * 0.45)));
+        p[q + 3] = e;
+      }
+    }
+    this.hug(asp);
+    this.a.needsUpdate = this.b.needsUpdate = true;
+    const a = b.psi - this.yaw;
+    this.u.uB.value.set((X / asp) * 2 - 1, 1 - y0 * 2, Math.cos(a), Math.sin(a));
+    this.u.uA.value = asp;
+  }
+  // the held-back band follows the ribbon on the screen, a set distance wider
+  hug(asp) {
+    const p = this.a.array,
+      q = this.b.array;
+    for (let i = 0; i < N; i++) {
+      const a = Math.max(0, i - 2) * 8,
+        b = Math.min(N - 1, i + 2) * 8,
+        k = i * 8,
+        x = (p[k] + p[k + 4]) / 2,
+        y = (p[k + 1] + p[k + 5]) / 2,
+        dx = (p[b] + p[b + 4] - p[a] - p[a + 4]) * asp,
+        dy = p[b + 1] + p[b + 5] - p[a + 1] - p[a + 5],
+        w = (BAND + Math.hypot((p[k] - p[k + 4]) * asp, p[k + 1] - p[k + 5]) / 2) / (Math.hypot(dx, dy) || 1);
+      for (let j = 0; j < 3; j++) {
+        const m = (i * 3 + j) * 4;
+        q[m] = x - (dy * w * (j - 1)) / asp;
+        q[m + 1] = y + dx * w * (j - 1);
+        q[m + 2] = Math.min(p[k + 2], p[k + 6]);
+        q[m + 3] = j - 1;
+      }
+    }
+  }
+}

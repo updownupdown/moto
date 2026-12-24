@@ -1,7 +1,9 @@
 // Two thumbs: left slides sideways to lean, right slides up for gas and down for brake. The neutral point is wherever the thumb
-// lands (or fixed, if chosen in Settings), and it follows a thumb that runs past the end of travel, so changing your mind is always immediate.
+// lands (or fixed near the corner, if chosen in Settings), and it follows a thumb that runs past the end of travel, so changing your mind is always immediate.
 import { store } from './store.js';
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+// from the side and the bottom of the screen to a thumb at rest
+const HOLD = { low: [92, 112], mid: [98, 146], high: [104, 181] };
 export class Input {
   constructor(el) {
     this.el = el;
@@ -14,6 +16,7 @@ export class Input {
     this.shift = 0;
     this.on = false;
     this.used = 'touch';
+    this.inset = { l: 0, r: 0, b: 0 }; // what a camera hole or a bar of the phone takes from the screen
     const o = { passive: false };
     el.addEventListener('pointerdown', e => this.down(e), o);
     el.addEventListener('pointermove', e => this.move(e), o);
@@ -57,25 +60,29 @@ export class Input {
       this.L = this.R = null;
     });
   }
+  // how far each thumb slides from its neutral point to everything there is
   get travel() {
-    return { x: 66 / store.set.sens, y: store.set.slider ? 92 : 66 / Math.sqrt(store.set.sens) };
+    return { x: 66 / store.set.sens, y: store.set.slider ? 74 : 66 / Math.sqrt(store.set.sens) };
   }
-  // where the lean gauge sits while the phone itself does the steering
-  get level() {
-    return { x0: innerWidth * (store.set.swap ? 0.83 : 0.17), y0: innerHeight * 0.86 };
+  // Where a thumb rests, close to the corner: `side` is 0 for steering, 1 for gas and brake. Full brake still has to fit under it, clear of the
+  // strip along the edge that belongs to the phone
+  rest(side) {
+    const [dx, dy] = HOLD[store.set.reach] || HOLD.low,
+      { l, r, b } = this.inset,
+      y0 = Math.round(innerHeight - b - dy);
+    return !side !== store.set.swap ? { x0: l + dx, y0 } : { x0: innerWidth - r - dx, y0 };
   }
   // the fixed slider for gas and brake: always in the same place, so the thumb learns it like a real grip
   get slot() {
-    return { x0: store.set.swap ? 104 : innerWidth - 104, y0: Math.round(innerHeight * 0.56), fixed: 1 };
+    return { ...this.rest(1), fixed: 1 };
   }
   // a demonstration: the thumbs on screen follow the controls given
   play(o) {
     const t = this.travel,
-      x0 = innerWidth * (store.set.swap ? 0.83 : 0.17),
-      y = innerHeight * 0.66,
-      { y0 } = this.slot;
-    this.L = { id: -1, x0, y0: y, x: x0 + o.steer * t.x, y };
-    this.R = { id: -1, ...this.slot, x: 0, y: y0 + (o.brk - o.thr) * t.y };
+      a = this.rest(0),
+      { x0, y0 } = this.slot;
+    this.L = { id: -1, ...a, x: a.x0 + o.steer * t.x, y: a.y0 };
+    this.R = { id: -1, x0, y0, fixed: 1, x: 0, y: y0 + (o.brk - o.thr) * t.y };
     this.o = o;
     return o;
   }
@@ -89,8 +96,17 @@ export class Input {
     try {
       this.el.setPointerCapture(e.pointerId);
     } catch {}
-    if (left) this.L = p;
-    else this.R = store.set.slider ? Object.assign(p, this.slot) : p;
+    const t = this.travel,
+      { l, r, b } = this.inset;
+    // A thumb that lands close to an edge has less room to slide, so there it takes less of a slide to get everything. Steering stays the
+    // same both ways.
+    if (left) {
+      p.tx = clamp(Math.min(e.clientX - l, innerWidth - r - e.clientX) - 10, 36, t.x);
+      this.L = p;
+    } else {
+      p.dn = clamp(innerHeight - b - 12 - e.clientY, 34, t.y);
+      this.R = store.set.slider ? Object.assign(p, this.slot, { dn: t.y }) : p;
+    }
   }
   move(e) {
     const p = this.L?.id === e.pointerId ? this.L : this.R?.id === e.pointerId ? this.R : null;
@@ -100,10 +116,10 @@ export class Input {
     p.y = e.clientY;
     const t = this.travel;
     if (p === this.L) {
-      if (p.x - p.x0 > t.x) p.x0 = p.x - t.x;
-      if (p.x0 - p.x > t.x) p.x0 = p.x + t.x;
+      if (p.x - p.x0 > p.tx) p.x0 = p.x - p.tx;
+      if (p.x0 - p.x > p.tx) p.x0 = p.x + p.tx;
     } else if (!p.fixed) {
-      if (p.y - p.y0 > t.y) p.y0 = p.y - t.y;
+      if (p.y - p.y0 > p.dn) p.y0 = p.y - p.dn;
       if (p.y0 - p.y > t.y) p.y0 = p.y + t.y;
     }
   }
@@ -118,13 +134,14 @@ export class Input {
       th = 0,
       br = 0;
     if (this.L) {
-      const u = clamp((this.L.x - this.L.x0) / t.x, -1, 1),
+      const u = clamp((this.L.x - this.L.x0) / (this.L.tx || t.x), -1, 1),
         a = Math.abs(u),
         z = 0.04;
       s = a < z ? 0 : Math.sign(u) * Math.pow((a - z) / (1 - z), 1.3);
     }
     if (this.R) {
-      const u = clamp((this.R.y0 - this.R.y) / t.y, -1, 1);
+      const q = this.R.y0 - this.R.y,
+        u = clamp(q / (q < 0 ? this.R.dn || t.y : t.y), -1, 1);
       if (u > 0.08) th = Math.pow((u - 0.08) / 0.92, 1.12);
       else if (u < -0.08) br = Math.pow((-u - 0.08) / 0.92, 1.15);
     }
