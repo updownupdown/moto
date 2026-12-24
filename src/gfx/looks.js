@@ -109,12 +109,17 @@ void main(){ float h=max(vD.y,0.), sd=dot(normalize(vD),uNight>.5?uMoon:uSun), s
   gl_FragColor=vec4(mix(c,vF.rgb,vF.a),1.); ${OUT} }`;
 
 // --- bikes and riders
-export const bikes = /* glsl */ `${HEAD} uniform sampler2D uLiv; uniform vec3 uPal[7]; uniform float uHeat,uBrakeL,uCock,uShade,uMet; uniform vec3 uBand; varying vec4 vC; varying vec2 vM,vU,vA; varying vec3 vN,vP; varying float vY;
+export const bikes = /* glsl */ `${HEAD} uniform sampler2D uLiv; uniform vec3 uPal[7]; uniform float uHeat,uBrakeL,uCock,uShade,uMet,uSolid,uReach; uniform vec3 uBand; varying vec4 vC; varying vec2 vM,vU,vA; varying vec3 vN,vP; varying float vY;
 void main(){
 #ifdef GHOST
  vec2 gq=floor(gl_FragCoord.xy); if(mod(gq.x+gq.y,2.)<.5||mod(gq.x+floor(gq.y*.5),2.)<.5) discard;
 #endif
- vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; float ro=vM.x,me=vM.y; bool inside=!gl_FrontFacing&&vC.a>8.5&&ro<.4;
+ vec3 t=vW-cameraPosition; float D=length(t); t/=D;
+#ifdef CLOSE
+ // what comes nearly up against the eye, or hides the road ahead, dissolves instead of vanishing
+ if(min(smoothstep(uReach*.4,uReach,D),uSolid)<fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))))) discard;
+#endif
+ vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; float ro=vM.x,me=vM.y; bool inside=!gl_FrontFacing&&vC.a>8.5&&ro<.4;
  vec3 a=inside?vec3(.016):vC.a>8.5?texture2D(uLiv,vU).rgb:vC.a>.5?uPal[int(vC.a+.5)]:vC.rgb; if(uCock>.5&&vC.a>8.5&&ro<.4&&vP.x>.28&&vP.x<.63&&vP.y>.93) a=vec3(.014);
  float L=lamps(vW), nv=max(dot(n,-t),0.), ao=mix(.55,1.,smoothstep(.0,.75,vY))*vA.x; vec3 h=normalize(uSun-t), c; float nh=max(dot(n,h),0.), sun=(uNight>.5?.3+.7*max(dot(n,uSun),0.):max(dot(n,uSun),0.))*vA.y*(1.-.82*uShade);
  // colours grow calmer with distance, and the sun behind a bike draws a glowing edge round it

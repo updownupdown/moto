@@ -24,7 +24,7 @@ const mainMat = () =>
         'HEAD',
         'if(uNoHead>.5){ if(abs(aB.x-5.)<1.5) b0*=0.; if(abs(aB.y-5.)<1.5) b1*=0.; }',
       ) +
-      `vA=vec2(1.); if(uFar<.5) occl(q,normalize(n)); vP=position; vC=aC; vM=aM; vU=uv; vN=mat3(modelMatrix)*n; vW=(modelMatrix*vec4(q,1.)).xyz; ${look.AIR_AT} gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
+      `vA=vec2(1.); if(uFar<1.){ occl(q,normalize(n)); vA=mix(vA,vec2(1.),uFar); } vP=position; vC=aC; vM=aM; vU=uv; vN=mat3(modelMatrix)*n; vW=(modelMatrix*vec4(q,1.)).xyz; ${look.AIR_AT} gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
     fragmentShader: look.bikes,
   });
 const shadowMat = () =>
@@ -95,6 +95,8 @@ export class BikeView {
       uShade: { value: 0 },
       uPl: { value: new T.Vector4(0, 1, 0, 0) },
       uSh: { value: 0.5 },
+      uSolid: { value: 1 },
+      uReach: { value: 1 },
       uFar: { value: 0 }, // too far off for the shadows of its own parts to show
       uOc: { value: Array.from({ length: NO }, () => new T.Vector4(0, -9, 0, 0.01)) },
       uSB: { value: new T.Vector3(0, 1, 0) },
@@ -107,6 +109,12 @@ export class BikeView {
     sm.vertexShader = 'uniform vec4 uPl; uniform vec3 uSun; varying float vK;\n' + sm.vertexShader;
     sm.uniforms = u;
     this.mesh = new T.Mesh(geometry(hero ? 1 : 0.5, this.wings, this.make), mm);
+    if (!hero && !ghost) {
+      // a rival next to the camera has a paint of its own that can dissolve; see near()
+      this.mats = [mm, mainMat()];
+      this.mats[1].defines = { CLOSE: 1 };
+      this.mats[1].uniforms = u;
+    }
     this.mesh.renderOrder = -2; // first of all, so that the road behind the bikes is never worked out
     this.sh = new T.Mesh(geometry(0.25, this.wings, this.make), sm);
     this.sh.renderOrder = 8;
@@ -222,7 +230,7 @@ export class BikeView {
     // how finely the bike and its shadow are built, by distance in metres
     const [q, k] = d < 3 ? [near, 0.25] : d < 7 ? [0.5, 0.25] : d < 18 ? [0.25, 0.08] : [0.08, 0.08],
       g = this.shape(q);
-    this.u.uFar.value = d < 7 ? 0 : 1;
+    this.u.uFar.value = Math.max(0, Math.min(1, d * 0.5 - 2.5)); // fades out from 5 to 7 metres
     if (this.mesh.geometry !== g) {
       this.mesh.geometry = g;
       this.sh.geometry = geometry(k, this.wings, this.make);
@@ -238,8 +246,18 @@ export class BikeView {
       ? geometry(0.5, this.wings, this.make)
       : geometry(q, this.wings, this.make);
   }
+  // d: distance from the camera; solid: 1 for a whole bike, less where it would hide the road ahead
+  near(d, solid, reach = 1) {
+    this.mesh.material = this.mats[d < 4.5 ? 1 : 0];
+    this.u.uSolid.value = solid;
+    this.u.uReach.value = reach;
+  }
   // the height to draw a bike at: riding onto a kerb takes the springs a moment, not a single picture
-  ride(b, dt) {
+  ride(b, dt, fresh) {
+    if (fresh) {
+      this.up = this.v0 = 0;
+      this.y0 = b.y - b.vx * (b.slope || 0) * dt;
+    }
     const v = (b.y - (this.y0 ?? b.y)) / dt,
       jump = Math.abs(v - (this.v0 || 0)) > 0.7 && Math.abs(v) < 12;
     if (jump) this.up = (this.up || 0) - (v - (this.v0 || 0)) * dt;

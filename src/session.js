@@ -128,7 +128,7 @@ export async function start(intro = 0, show = false) {
       hud.say('Tip the phone away for gas', 'Towards you to brake', 4, true);
     }
     if (quali) hud.say('Qualifying', 'One flying lap sets your place on the grid', 4.5);
-    world.r.compile(world.scene, world.cam);
+    world.compile();
     G.hold = G.race.gamble;
     if (G.hold) gamble();
   });

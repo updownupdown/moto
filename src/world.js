@@ -209,7 +209,7 @@ export class World {
     this.setPodium(null);
     for (const v of this.views) {
       this.scene.remove(v.g);
-      for (const m of v.g.children) retire(m.material, this.r);
+      for (const m of new Set([...v.g.children.map(m => m.material), ...(v.mats || [])])) retire(m, this.r);
     }
     this.views = race.riders.map(r => {
       const v = new BikeView(r.team, { hero: r.me, spec: race.spec });
@@ -296,19 +296,17 @@ export class World {
       const q = r.b,
         v = r.view;
       const d = hypot(q.x - this.cam.position.x, q.z - this.cam.position.z);
-      v.g.visible =
-        r.me ||
-        (d < 900 &&
-          (mode !== 'ride' || d > 2.3) &&
-          (mode !== 'replay' || d > 1.2) &&
-          (!seen || seen.intersectsSphere(this.ball.set(q, 9))));
+      const was = v.g.visible;
+      v.g.visible = r.me || (d < 900 && (!seen || seen.intersectsSphere(this.ball.set(q, 9))));
       if (!v.g.visible) continue;
+      const fresh = !was && !r.me; // back in the picture: straight into the right pose, not on the way to it
+      if (!r.me) v.near(d, close < 1 && d < 4.5 ? this.solid(q, me) : 1, close < 1 ? 1.05 : 0.6);
       v.lod(d * near, close);
-      v.update(q, dt, r.me || mode !== 'ride' ? q.y : v.ride(q, dt));
+      v.update(q, fresh ? 1 : dt, r.me || mode !== 'ride' ? q.y : v.ride(q, dt, fresh));
       {
         const s = v.u.uShade,
           k = d < 160 ? shadeAt(this.track, q) * (1 - this.rainAmt * 0.8) : 0;
-        s.value += (k - s.value) * Math.min(1, dt * 34);
+        s.value += (k - s.value) * (fresh ? 1 : Math.min(1, dt * 34));
       }
       if (d * near < 60 && !q.crashed) this.contacts.bike(q);
       if (d < 90) this.effects(r, dt);
@@ -385,6 +383,25 @@ export class World {
     }
   }
   // what the camera had in view a moment ago
+  // builds every program ahead of the start, the one for a rival close by included
+  compile() {
+    const v = this.views.find(v => v.mats);
+    v?.near(1, 1);
+    this.r.compile(this.scene, this.cam);
+    v?.near(99, 1);
+  }
+  // How solid a rival between the camera and your own bike is drawn: right behind you it would hide the road,
+  // so it is thinned out there, and fills in as it moves aside or draws level. Only its place counts, so nothing pops
+  solid(q, me) {
+    const c = this.cam.position,
+      ax = me.x - c.x,
+      az = me.z - c.z,
+      l = hypot(ax, az) || 1,
+      along = ((q.x - c.x) * ax + (q.z - c.z) * az) / l,
+      off = abs((q.x - c.x) * az - (q.z - c.z) * ax) / l,
+      s = (a, b, v) => ((v = clamp((v - a) / (b - a), 0, 1)), v * v * (3 - 2 * v));
+    return max(0.22, s(0.55, 1.15, off), s(l - 1.3, l - 0.3, along));
+  }
   sees() {
     this.ball ||= new T.Sphere();
     this.fr ||= new T.Frustum();
