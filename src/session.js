@@ -57,7 +57,8 @@ export async function start(intro = 0, show = false) {
     await settled(); // the menu may still be changing its picture
     const tr = await world.load(X ? X.track : where(), X ? X.wet || 0 : wx() === 'wet' ? 1 : 0, hour()),
       D = X || (S.mode === 'dare' ? dare() : null),
-      trial = S.mode === 'trial' || (!!D && !D.race),
+      free = (G.free = S.mode === 'free' && !D),
+      trial = S.mode === 'trial' || free || (!!D && !D.race),
       sea = G.champ ? store.season : null,
       quali = !!(sea && S.quali && !sea.grid),
       solo = trial || quali;
@@ -94,13 +95,17 @@ export async function start(intro = 0, show = false) {
     G.show = show && G.race.stretch ? new Show(G.race) : null;
     input.L = input.R = null;
     input.tap = G.show ? () => start() : null;
-    G.race.coach = trial && !D ? new Coach(G.race) : null;
+    G.race.coach = trial && !D && !free ? new Coach(G.race) : null;
     G.race.study = !solo && !D ? new Coach(G.race) : null; // says nothing during a race, only afterwards
     G.race.me.b.manual = S.gears === 'manual' && !G.show;
     G.tape = new Tape(G.race);
-    G.back = G.race.mode === 'race' && !D ? new Rewind(G.race, LEVELS[S.level].back) : null;
+    G.back = free
+      ? new Rewind(G.race, Infinity, 60)
+      : G.race.mode === 'race' && !D
+        ? new Rewind(G.race, LEVELS[S.level].back)
+        : null;
     world.setRace(G.race);
-    const gh = solo && !D ? chase() : null;
+    const gh = solo && !D && !free ? chase() : null;
     if (solo) world.setGhost(gh);
     ui.innerHTML = '';
     G.mode = 'ride';
@@ -173,7 +178,7 @@ export function pause(p) {
     snd.pause(true);
     const item = (i, t, hot) => `<button class="btn${hot ? ' hot' : ''}">${sign(i)}${t}</button>`,
       v = el(
-        `<div class="veil"><div class="sheet pause"><h2>Paused</h2>${item('play', 'Resume', 1)}${G.race.quali ? item('skip', 'Skip to the race') : item('again', 'Restart')}${item('back', `Rewind${G.back ? ` <small>${G.back.left} left</small>` : ''}`)}${item('film', 'Replay')}${item('study', 'Study the lap')}${item('eye', 'Show me how')}${S.pitch ? item('flat', 'Level the tilt') : ''}${item('sliders', 'Settings')}${item('door', 'Quit to menu')}</div></div>`,
+        `<div class="veil"><div class="sheet pause"><h2>Paused</h2>${item('play', 'Resume', 1)}${G.race.quali ? item('skip', 'Skip to the race') : item('again', 'Restart')}${item('back', `Rewind${G.back && !G.free ? ` <small>${G.back.left} left</small>` : ''}`)}${item('film', 'Replay')}${item('study', 'Study the lap')}${item('eye', 'Show me how')}${S.pitch ? item('flat', 'Level the tilt') : ''}${item('sliders', 'Settings')}${item('door', 'Quit to menu')}</div></div>`,
       ),
       b = v.querySelectorAll('button');
     b[0].onclick = () => {
@@ -260,6 +265,11 @@ export function rewind() {
 
 export function lapDone({ t, n, clean, rec: tr, again }) {
   if (G.race.stretch) return;
+  if (G.free) {
+    // a free ride keeps nothing, so it says only how long the lap took
+    hud.say(fmt(t, 3), '', 2.4, true);
+    return;
+  }
   if (G.race.mode === 'trial' && tr?.a.length > 50) G.race.lastLap = { a: tr.a, t };
   store.km = (store.km || 0) + G.race.track.len / 1000;
   const chased = G.race.mode === 'trial' && clean && store.best[G.race.key()]?.t > t;

@@ -61,7 +61,7 @@ function events() {
       buzz(60);
     } else if (t === 'lap') lapDone(d);
     else if (t === 'sector') {
-      if (d.d != null && !G.race.stretch && !G.race.coach) hud.delta(d.d, `Sector ${d.i}`);
+      if (d.d != null && !G.free && !G.race.stretch && !G.race.coach) hud.delta(d.d, `Sector ${d.i}`);
     } else if (t === 'sky')
       hud.say(
         d ? 'Rain is starting' : 'The rain is stopping',
@@ -85,7 +85,7 @@ function events() {
         hud.say('3 second penalty', 'Too many times over the track limits', 3.2);
         buzz(60);
       }
-    } else if (t === 'dirty') G.race.stretch || hud.say('', 'Off track, this lap won’t count', 1.8);
+    } else if (t === 'dirty') G.race.stretch || G.free || hud.say('', 'Off track, this lap won’t count', 1.8);
     else if (t === 'dived')
       teach('door', 3, 'Inside pass', 'Cover the inside before the corner, or let them run wide and cut back', 3);
     else if (t === 'touch') {
@@ -312,7 +312,7 @@ function tick(now) {
         G.tape?.cut(G.race.t);
         G.slow = 0.3;
         const n = G.back.left;
-        hud.say('', n ? `${n} rewind${n > 1 ? 's' : ''} left` : 'That was the last rewind', 1.6);
+        if (!G.free) hud.say('', n ? `${n} rewind${n > 1 ? 's' : ''} left` : 'That was the last rewind', 1.6);
       }
       world.frame(dt, G.race, G.mode);
       hud.update(dt, G.race, input);
@@ -323,7 +323,7 @@ function tick(now) {
     if (G.mode === 'ride') {
       G.tape?.push();
       G.back?.push();
-      hud.offer(G.back?.offered ? G.back.left : 0);
+      hud.offer(G.back?.offered ? G.back.left : 0, G.free && !!G.back?.ready);
     }
     if (G.race.events.length) events();
     if (G.mode === 'ride') {
@@ -352,6 +352,7 @@ function tick(now) {
         if (h && !G.show) hud.say(h[1], h[2], 2.8);
       }
       sounds(dt);
+      world.lag = snd.lag;
       hud.update(dt, G.race, input);
     }
   }
@@ -383,7 +384,7 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('keydown', e => {
   if (e.code === 'Escape' || e.code === 'KeyP') G.paused ? pause(false) : pause(true);
   if (e.code === 'KeyC' && G.mode === 'ride') hud.camB.click();
-  if (e.code === 'KeyR' && G.back?.offered) rewind();
+  if (e.code === 'KeyR' && (G.free || G.back?.offered)) rewind();
   if (e.code === 'Enter' && G.mode === 'orbit') $('.go')?.click();
 });
 addEventListener('popstate', () => {

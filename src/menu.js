@@ -21,6 +21,7 @@ import { scene, backdrop, settled, where, on } from './scene.js';
 const KINDS = {
     race: ['flag', 'Race'],
     trial: ['watch', 'Time trial'],
+    free: ['road', 'Free ride'],
     season: ['cup', 'Season'],
     dare: ['aim', 'Challenges'],
     school: ['cap', 'Riding school'],
@@ -129,6 +130,7 @@ function home(open = true) {
     say = {
       race: `Up to 11 rivals on any of ${TRACKS.length} circuits`,
       trial: gold ? `Medals on ${gold} of ${TRACKS.length} circuits` : 'You against the clock and a ghost',
+      free: 'No clock to beat, and rewinds without end',
       season:
         under() && s.cal
           ? `Round ${s.round + 1} of ${s.cal.length}${standing(s) ? `, ${standing(s).split(',')[0]}` : ''}`
@@ -155,8 +157,8 @@ function choose(k) {
   if (S.mode === 'dare') last[S.dare >= 100 ? 'school' : 'dare'] = S.dare;
   S.mode = k === 'school' ? 'dare' : k;
   if (last[k] !== undefined) S.dare = last[k];
-  // a time trial needs the same road for everyone, so no changing weather there
-  if (k === 'trial' && S.weather === 'mixed') S.weather = 'dry';
+  // riding alone there are no tyres to gamble on, so no changing weather
+  if ((k === 'trial' || k === 'free') && S.weather === 'mixed') S.weather = 'dry';
   save();
   details();
   backdrop();
@@ -241,7 +243,7 @@ function plan(st, k) {
       ),
     );
   if (k === 'trial') rows.append(line('Medals', goals));
-  else {
+  else if (k !== 'free') {
     const laps = step(
         () => S.laps,
         d => {
@@ -310,7 +312,7 @@ function plan(st, k) {
         b = store.best[`${t.id}.${rank(S.level, machine())}${{ wet: '.wet', mixed: '.mix' }[wx()] || ''}`],
         sky = sea && SKIES.find(s => s[0] === sea.wx[i])[2],
         c = el(
-          `<button class="tk ${t.id === id ? 'on info' : ''} ${sea && i < sea.round ? 'past' : ''}">${outline(t)}<span><b>${t.name}</b><small>${sea ? `Round ${i + 1}` : `${t.place.split(',').pop().trim()}, ${(t.len / 1000).toFixed(1)} km`}</small><small class="num">${sea ? (i < sea.round ? 'Ridden' : sky) : b ? (b.m ? medal(b.m) : '') + fmt(b.t, 2) : 'No time yet'}</small></span></button>`,
+          `<button class="tk ${t.id === id ? 'on info' : ''} ${sea && i < sea.round ? 'past' : ''}">${outline(t)}<span><b>${t.name}</b><small>${sea ? `Round ${i + 1}` : `${t.place.split(',').pop().trim()}, ${(t.len / 1000).toFixed(1)} km`}</small><small class="num">${sea ? (i < sea.round ? 'Ridden' : sky) : b && k !== 'free' ? (b.m ? medal(b.m) : '') + fmt(b.t, 2) : k === 'free' ? '' : 'No time yet'}</small></span></button>`,
         );
       // the chosen circuit opens its own page
       c.onclick = async () => {

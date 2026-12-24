@@ -259,6 +259,11 @@ export class Sound {
   }
   // The sound clock falls behind the real one whenever the phone couldn't make the sound in time, and each time is a gap you hear. After a few
   // of them the field around you gets fewer voices of its own, which is the first thing to go unnoticed.
+  // seconds from a call to update() to the sound leaving the phone, where it says so
+  get lag() {
+    const l = this.ctx?.outputLatency || this.ctx?.baseLatency || 0.06;
+    return clamp(l, 0.03, 0.14);
+  }
   watch() {
     const c = this.ctx,
       now = performance.now() / 1000;

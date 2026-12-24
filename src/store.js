@@ -9,7 +9,8 @@ const KEY = 'moto.v1',
       rounds: 8,
       rivals: 11,
       tyre: 'medium',
-      sens: 1,
+      sens: 1, // steering with a thumb
+      gsens: 1, // gas and brake with a thumb
       vol: 0.9,
       vib: true,
       swap: false,
@@ -59,6 +60,8 @@ try {
   const r = JSON.parse(localStorage.getItem(KEY) || '{}');
   d = { ...structuredClone(def), ...r, set: { ...def.set, ...(r.set || {}) } };
   if (r.set?.lean && r.set.tsens === undefined) d.set.tsens = d.set.sens;
+  // one setting used to serve both thumbs: gas and brake keep the feel they had
+  if (r.set?.sens && r.set.gsens === undefined) d.set.gsens = r.set.slider ? 1 : Math.sqrt(r.set.sens);
   // there used to be other looks: a phone that comes from one of them finds its sharpness anew, and what they saved is forgotten
   if (r.set && r.set.look !== 'dust') d.scale = 1;
   for (const k of ['look', 'gfx', 'tell', 'guide', 'touch']) delete d.set[k];

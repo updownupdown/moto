@@ -64,7 +64,7 @@ export class Input {
   }
   // how far each thumb slides from its neutral point to everything there is
   get travel() {
-    return { x: 66 / store.set.sens, y: store.set.slider ? 74 : 66 / Math.sqrt(store.set.sens) };
+    return { x: 66 / store.set.sens, y: (store.set.slider ? 74 : 66) / store.set.gsens };
   }
   // Where a thumb rests, close to the corner: `side` is 0 for steering, 1 for gas and brake. Full brake still has to fit under it, clear of the
   // strip along the edge that belongs to the phone
@@ -108,10 +108,10 @@ export class Input {
     // A thumb that lands close to an edge has less room to slide, so there it takes less of a slide to get everything. Steering stays the
     // same both ways.
     if (left) {
-      p.tx = clamp(Math.min(e.clientX - l, innerWidth - r - e.clientX) - 10, 36, t.x);
+      p.tx = Math.min(t.x, Math.max(36, Math.min(e.clientX - l, innerWidth - r - e.clientX) - 10));
       this.L = p;
     } else {
-      p.dn = clamp(this.h - b - 12 - e.clientY, 34, t.y);
+      p.dn = Math.min(t.y, Math.max(34, this.h - b - 12 - e.clientY));
       this.R = store.set.slider ? Object.assign(p, this.slot, { dn: t.y }) : p;
     }
   }

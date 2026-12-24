@@ -1,7 +1,6 @@
 // A second chance: the last few seconds of a race are kept in memory, so a fall can be undone. The race runs backwards on screen,
 // then carries on from a moment before the mistake. Every rider goes back, not only the player.
 const EVERY = 0.2, // seconds of race between two kept moments
-  KEEP = 45, // moments kept, nine seconds
   SHOW = 0.95, // seconds the picture takes to run backwards
   BACK = 4, // how long before the fall to start again
   { atan2, cos, floor, hypot, max, min, sin } = Math;
@@ -10,7 +9,9 @@ const HELD = new Set(['pacing', 'rider', 'stat', 'pilot', 'auto', 'rec', 'mp']);
 const names = o => Object.keys(o).filter(k => !HELD.has(k) && (o[k] === null || !/object|function/.test(typeof o[k])));
 
 export class Rewind {
-  constructor(race, left) {
+  // left: how often it may be used, keep: how many seconds are remembered
+  constructor(race, left, keep = 9) {
+    this.keep = keep / EVERY;
     this.race = race;
     this.left = left;
     this.used = 0;
@@ -28,7 +29,7 @@ export class Rewind {
     if (!this.left || race.phase !== 'go' || race.auto || race.t < 0.5) return;
     if (me.b.crashed && me.b.crashT < 0.1) this.at = race.t;
     if (f.length && race.t - f[f.length - 1].t < EVERY) return;
-    const m = this.spare.pop() || (f.length >= KEEP ? f.shift() : { v: [] });
+    const m = this.spare.pop() || (f.length >= this.keep ? f.shift() : { v: [] });
     m.t = race.t;
     let i = 0;
     for (const [o, k] of this.groups) for (const n of k) m.v[i++] = o[n];

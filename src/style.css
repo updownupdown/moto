@@ -234,14 +234,14 @@ input:focus-visible {
 .kinds {
   align-self: center;
   display: grid;
-  gap: 7px;
+  gap: 6px;
 }
 .kinds button {
   display: grid;
   grid-template-columns: 30px 1fr;
   align-items: center;
   gap: 15px;
-  height: 58px;
+  height: 50px;
   padding: 0 16px;
   border-radius: 11px;
   text-align: left;
@@ -1814,7 +1814,24 @@ input[type='range'] {
 #backb:active {
   background: rgba(243, 241, 236, 0.3);
 }
-/* messages: a slim plate above the road while riding, large and in the middle when there is nothing to watch */
+/* on a free ride a small one waits under the camera button */
+#backb.mini {
+  top: 108px;
+  left: auto;
+  right: calc(10px + var(--sr));
+  transform: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(14, 16, 20, 0.3);
+}
+#backb.mini span,
+#backb.mini small {
+  display: none;
+}
+/* messages: a line of plain text above the road while riding, large and in the middle when there is nothing to watch */
 .note {
   position: absolute;
   top: 50px;
@@ -1826,8 +1843,6 @@ input[type='range'] {
   max-width: 420px;
   width: max-content;
   padding: 5px 13px 6px;
-  border-radius: 9px;
-  background: rgba(14, 16, 20, 0.5);
   line-height: 1.1;
   opacity: 0;
   transition: opacity 0.2s;
@@ -1845,19 +1860,19 @@ input[type='range'] {
   font-size: 17px;
   font-weight: 600;
 }
-.note.good2 {
-  background: var(--good);
-  color: #08170f;
-  text-shadow: none;
+#hud .note * {
+  /* no plate behind it, so a close dark edge keeps it readable against a bright sky */
+  text-shadow:
+    0 0 2px rgba(10, 12, 16, 0.85),
+    0 1px 6px rgba(10, 12, 16, 0.6);
 }
-.note.good2 small {
-  text-shadow: none;
+.note.good2 {
+  color: #d6f7e2;
 }
 .still .note {
   top: 25%;
   display: block;
   max-width: 560px;
-  background: none;
   color: var(--ink);
   text-align: center;
 }
@@ -2081,6 +2096,20 @@ input[type='range'] {
   opacity: 0;
   box-shadow: inset 0 0 120px 30px rgba(0, 0, 0, 0.55);
 }
+@media (max-height: 396px) {
+  .kinds {
+    gap: 5px;
+  }
+  .kinds button {
+    height: 44px;
+  }
+  .kinds b {
+    font-size: 20px;
+  }
+  .blurb {
+    display: none;
+  }
+}
 @media (max-height: 350px) {
   .top .mark {
     font-size: 28px;
@@ -2092,7 +2121,14 @@ input[type='range'] {
     gap: 4px;
   }
   .kinds button {
-    height: 48px;
+    height: 41px;
+  }
+  .kinds b {
+    font-size: 19px;
+  }
+  .kinds small,
+  .kinds .new small {
+    font-size: 14px;
   }
   .blurb {
     display: none;

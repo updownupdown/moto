@@ -16,6 +16,7 @@ export const G = {
   paused: false,
   busy: false, // a screen is changing
   champ: false, // this race counts for the season
+  free: false, // a free ride: nothing is kept, and rewinds never run out
   drill: null, // the one corner being practised
   show: null, // a demonstration is being ridden
   hold: false, // the grid waits while tyres are chosen

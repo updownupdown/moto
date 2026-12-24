@@ -92,6 +92,7 @@ export class World {
     this.cam = new T.PerspectiveCamera(62, 2, 0.18, 9000);
     this.q = { scale: clamp(store.scale || 1, 0.7, 1), n: 0, hz: 16.9, good: 0, slow: 0, hold: 0, top: 1 };
     this.views = [];
+    this.lag = 0.06; // seconds from picture to sound, as the phone reports it
     this.sm = { x: 0, y: 0, z: 0, yaw: 0, roll: 0, fov: 60, shake: 0, h: 0 };
     this.orbit = 0;
     this.aside = this.side = 0; // 1 moves the bike over to the right, beside a page
@@ -692,12 +693,18 @@ export class World {
           : (b.snap || 0) * 1.6 + clamp(max(b.usedR - 1.2, b.usedF - 1.2, 0) * 0.25, 0, 0.35) + abs(b.bumpV || 0) * 0.3),
       k(12),
     );
-    // a gear change is a nudge, not a shake; air torn up by the bike ahead comes in slow heaves
+    // A gear change is felt as a soft nudge of the view, two centimetres that build up over several pictures. It waits for the sound,
+    // which a phone plays a moment after the picture
     if (b.gear !== m.gear) {
-      if (m.gear && !b.crashed) m.nudge = b.gear > m.gear ? -0.9 : 0.55;
+      if (m.gear && !b.crashed) {
+        m.gearUp = b.gear > m.gear;
+        m.gearIn = this.lag;
+      }
       m.gear = b.gear;
     }
-    m.nudge = lerp(m.nudge || 0, 0, k(9));
+    if (m.gearIn > 0 && (m.gearIn -= dt) <= 0) m.push = m.gearUp ? -0.15 : 0.12;
+    m.push = lerp(m.push || 0, 0, k(9));
+    m.nudge = lerp(m.nudge || 0, m.push, k(16));
     const tow = clamp((1 - (b.drag ?? 1)) * 3.2, 0, 1) * w;
     const sh = m.shake * 0.035 + w * w * 0.007 + tow * 0.004,
       t = U.uTime.value,

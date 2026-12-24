@@ -111,10 +111,11 @@ function controls(g) {
     far.classList.add('dim'); // it keeps its place, so nothing moves when tilt goes on
     far.querySelector('input').disabled = true;
   }
-  line(g, 'thumb', 'Thumb sensitivity', range('sens', 0.6, 1.6), 'More means a shorter slide');
+  line(g, 'thumb', 'Steering sensitivity', range('sens', 0.6, 1.6), 'For the thumb: more means a shorter slide');
+  line(g, 'pedals', 'Gas sensitivity', range('gsens', 0.6, 3), 'For the thumb, and for braking too');
   line(
     g,
-    'pedals',
+    'aim',
     'Gas thumb starts',
     seg('slider', [
       [false, 'Anywhere'],

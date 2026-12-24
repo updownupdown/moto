@@ -277,12 +277,14 @@ export class Hud {
     this.mail = this.mail.filter(m => m.till > now);
     if (this.mail.length) this.tell(this.mail.shift());
   }
-  // show the rewind button with the number left, or hide it with 0
-  offer(n) {
-    if (this.offered === n) return;
-    this.offered = n;
-    this.backB.hidden = !n;
-    if (n) this.backB.lastChild.textContent = `${n} left`;
+  // show the rewind button with the number left, or hide it with 0. On a free ride a small one stays in the corner
+  offer(n, stay = false) {
+    const k = `${n}${stay}`;
+    if (this.offered === k) return;
+    this.offered = k;
+    this.backB.hidden = !n && !stay;
+    this.backB.classList.toggle('mini', !n);
+    this.backB.lastChild.textContent = n && n < 99 ? `${n} left` : '';
   }
   delta(d, pre = '') {
     this.dl._h = '';
