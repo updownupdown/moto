@@ -238,6 +238,16 @@ export class BikeView {
       ? geometry(0.5, this.wings, this.make)
       : geometry(q, this.wings, this.make);
   }
+  // the height to draw a bike at: riding onto a kerb takes the springs a moment, not a single picture
+  ride(b, dt) {
+    const v = (b.y - (this.y0 ?? b.y)) / dt,
+      jump = Math.abs(v - (this.v0 || 0)) > 0.7 && Math.abs(v) < 12;
+    if (jump) this.up = (this.up || 0) - (v - (this.v0 || 0)) * dt;
+    else this.v0 = v;
+    this.y0 = b.y;
+    this.up = Math.max(-0.12, Math.min(0.12, (this.up || 0) * Math.exp(-dt * 13)));
+    return b.y + this.up;
+  }
   // b: physics state (Bike or anything with the same fields); gy: ground height, n: ground tilt
   update(b, dt, gy = b.y) {
     const s = this.sm,

@@ -155,6 +155,11 @@ export class Race {
         run: 0, // seconds of drifting wide after a move that carried too much speed
         out: 0, // and on which side
         slip: 0, // seconds of too much gas on the way out
+        kick: 0, // seconds left of the tail stepping out
+        px: 0, // the push of the bikes around, now and as it has built up, in metres a second
+        pz: 0,
+        sx: 0,
+        sz: 0,
         off: 0,
         pen: 0,
         gum: 'same', // tyres for changing weather
@@ -364,7 +369,8 @@ export class Race {
     for (const r of this.riders) {
       this.book(r);
       if (r.b.crashed) this.recover(r, dt);
-      r.safe = max(0, r.safe - dt);
+      // a rival who is back from a fall can't be run into until up to speed
+      if (r.me || r.b.vx > this.track.lerp(this.refLap, r.b.p.s) * r.fast * 0.7) r.safe = max(0, r.safe - dt);
     }
     this.order.sort((a, c) => (a.done && c.done ? a.time - c.time : a.done ? -1 : c.done ? 1 : c.prog - a.prog));
     this.order.forEach((r, i) => {
@@ -561,7 +567,11 @@ export class Race {
   }
   recover(r, dt) {
     const q = r.b;
-    if (q.crashT > (r.me ? 3.1 : 3.4) && (q.cv < 6 || q.crashT > 4.5)) {
+    // a rival gets going again once you have gone by, not in front of your eyes
+    const me = this.me,
+      ahead = r.prog - me.prog,
+      watched = !r.me && !me.done && !this.auto && ahead > -6 && ahead < 320 && q.crashT < 14;
+    if (!watched && q.crashT > (r.me ? 3.1 : 3.4) && (q.cv < 6 || q.crashT > 4.5)) {
       const s = q.p.s,
         k = this.track.lerp(this.track.kl, s + 10);
       let d = this.track.lerp(this.track.off, s + 6);
@@ -644,9 +654,15 @@ export class Race {
       r.slip -= dt;
       if (r.slip > 1 && q.thr > 0.25 && abs(q.phi) > 0.45 && q.vx > 16 && q.brk < 0.05) {
         r.slip = 1;
-        if (!q.crashed) q.vy += sign(q.phi) * 0.07 * q.vx * (q.a.slide ?? 1);
+        r.kick = 0.25;
       }
       if (r.slip <= 1) p.pace *= 0.94;
+      if (r.kick > 0 && !q.crashed) {
+        // over a quarter of a second, as a tyre lets go
+        const h = min(dt, r.kick);
+        r.kick -= h;
+        q.vy += sign(q.phi) * 0.4 * h * q.vx * (q.a.slide ?? 1);
+      }
     }
     if (r.fall > 0) {
       r.fall -= dt;
@@ -795,8 +811,13 @@ export class Race {
       a.b.drag += (d - a.b.drag) * 0.12;
     }
   }
+  // Bikes that come too close lean on each other. It is a push that builds up and dies away, never a jump: nobody changes speed or
+  // direction faster than a real shove could make them, whatever the frame rate.
   contacts(dt) {
-    const R = this.riders;
+    const R = this.riders,
+      W = 0.72, // handlebar to handlebar
+      AIR = 1.02; // from here on they feel each other coming
+    for (const r of R) r.px = r.pz = 0;
     for (let i = 0; i < R.length; i++)
       for (let j = i + 1; j < R.length; j++) {
         const A = R[i],
@@ -805,49 +826,60 @@ export class Race {
           b = B.b,
           dx = b.x - a.x,
           dz = b.z - a.z;
-        if (dx * dx + dz * dz > 5 || a.crashed || b.crashed || A.safe > 0 || B.safe > 0) continue;
+        if (dx * dx + dz * dz > 9 || a.crashed || b.crashed || A.safe > 0 || B.safe > 0) continue;
         const c = cos(a.psi),
           s = sin(a.psi),
           f = dx * c + dz * s,
           l = -dx * s + dz * c,
-          W = 0.72;
-        if (abs(f) > 1.95 || abs(l) > W) continue;
-        const pen = W - abs(l),
-          sg = sign(l) || 1,
+          al = abs(l),
+          af = abs(f);
+        if (af > 2.5 || al > AIR) continue;
+        const sg = sign(l) || 1,
           rel = abs(a.vx - b.vx),
-          push = min(pen, 0.12) * 0.5;
-        // whoever comes from behind has to live with it: the bike in front is hardly moved
-        const mine = A.me ? -f : B.me ? f : 0, // how far in front of the other one the player is
-          spare = mine > 0.7 ? 0.25 : 1;
-        const ma = A.me ? 0.35 * spare : B.me ? 1 - 0.35 * spare : 0.65;
-        a.x += s * sg * push * 2 * ma;
-        a.z -= c * sg * push * 2 * ma;
-        b.x -= s * sg * push * 2 * (1 - ma);
-        b.z += c * sg * push * 2 * (1 - ma);
-        const imp = min(1.2, 0.35 + pen * 2);
-        a.vy -= sg * imp * 0.35 * (A.me ? 0.6 * spare : 1);
-        b.vy += sg * imp * 0.35 * (B.me ? 0.6 * spare : 1);
-        // a shoulder in the ribs stands one bike up and tips the other
-        if (abs(f) < 1.3) {
-          a.dphi -= sg * imp * dt * 14 * (A.me ? spare : 1);
-          b.dphi += sg * imp * dt * 14 * (B.me ? spare : 1);
+          // whoever comes from behind has to live with it: the bike in front is hardly moved
+          mine = A.me ? -f : B.me ? f : 0, // how far in front of the other one the player is
+          spare = mine > 0.7 ? 0.25 : 1,
+          ma = A.me ? 0.35 * spare : B.me ? 1 - 0.35 * spare : 0.5,
+          touch = al < W && af < 1.95;
+        if (af < 2.1) {
+          // apart, metres a second between the two, less where only a wheel overlaps
+          const u = min(4, (AIR - al) * 8) * min(1, (2.1 - af) / 0.5) * sg;
+          A.px += s * u * ma;
+          A.pz -= c * u * ma;
+          B.px -= s * u * (1 - ma);
+          B.pz += c * u * (1 - ma);
         }
-        if (abs(f) > 1.1 && rel > 1.5) {
+        // a shoulder in the ribs stands one bike up and tips the other
+        if (touch && af < 1.3) {
+          const imp = min(1.2, 0.35 + (W - al) * 2) * sg * dt * 6;
+          a.dphi -= imp * (A.me ? spare * 0.5 : 1);
+          b.dphi += imp * (B.me ? spare * 0.5 : 1);
+        }
+        // into the back of somebody: the one behind is held up, the one in front gets a little of it
+        if (al < 0.8 && af > 1.1) {
           const F = f > 0 ? [A, B] : [B, A],
             hit = F[0].b.vx - F[1].b.vx;
           if (hit > 0) {
-            F[0].b.vx -= hit * 0.55;
-            F[1].b.vx += hit * 0.25;
-            if (hit > 9 && this.level !== 'rookie') F[0].b.crash('tangle');
+            F[0].b.vx -= min(hit, min(hit * 7, 13) * dt);
+            F[1].b.vx += min(hit * 3, 6) * dt;
+            if (hit > 9 && touch && this.level !== 'rookie') F[0].b.crash('tangle');
           }
         }
         const me = A.me ? A : B.me ? B : null;
-        if (me && this.t - me.contact > 0.35) {
+        if (me && touch && this.t - me.contact > 0.35) {
           me.contact = this.t;
           // how hard, and on which side of you
           this.emit('touch', { k: min(1, rel * 0.12 + 0.3), x: (me === A ? 1 : -1) * sg * 0.6 });
         }
       }
+    const k = 1 - Math.exp(-dt * 11);
+    for (const r of R) {
+      r.sx += (r.px - r.sx) * k;
+      r.sz += (r.pz - r.sz) * k;
+      if (r.b.crashed) r.sx = r.sz = 0;
+      r.b.x += r.sx * dt;
+      r.b.z += r.sz * dt;
+    }
   }
   record(dt) {
     const r = this.rec;

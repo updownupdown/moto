@@ -304,7 +304,7 @@ export class World {
           (!seen || seen.intersectsSphere(this.ball.set(q, 9))));
       if (!v.g.visible) continue;
       v.lod(d * near, close);
-      v.update(q, dt, q.y);
+      v.update(q, dt, r.me || mode !== 'ride' ? q.y : v.ride(q, dt));
       {
         const s = v.u.uShade,
           k = d < 160 ? shadeAt(this.track, q) * (1 - this.rainAmt * 0.8) : 0;
