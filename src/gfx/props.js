@@ -1,9 +1,9 @@
 // Trackside: barriers, tyre walls, fences, boards, stands, pit building, gantries, trees and their shadows.
 import * as T from '../../vendor/three.min.js';
-import { Casts, SHADE, DARKEN } from './casts.js';
+import { Casts, DARKEN } from './casts.js';
 import { Pack } from './pack.js';
 import * as look from './looks.js';
-import { U, LIGHT, HEAT, DRIFT, OUT, lin, rng, fbm2 } from './common.js';
+import { U, LIGHT, DRIFT, OUT, lin, rng, fbm2 } from './common.js';
 // Invented sponsors only.
 export const BRANDS = [
   ['NORVANE', '#0e2a5c', '#ffffff'],
@@ -322,14 +322,9 @@ export const propMaterial = atlas =>
   new T.ShaderMaterial({
     uniforms: { ...U, uMap: { value: atlas } },
     side: T.DoubleSide,
-    vertexShader: `precision highp float; uniform sampler2D uNoi; uniform float uTime,uCloud,uNight,uRain; varying float vCl; ${look.AIR_IN} ${look.dust ? 'uniform vec3 uSun;' : ''} ${DRIFT} ${HEAT}
-attribute vec4 aC; varying vec4 vC; varying vec2 vU; varying vec3 vN,vW; void main(){ vC=aC; vU=uv; vN=normal; vW=(modelMatrix*vec4(position,1.)).xyz; vCl=drift(vW.xz); ${look.AIR_AT} gl_Position=hot(projectionMatrix*viewMatrix*vec4(vW,1.),vW); }`,
-    fragmentShader: !look.real
-      ? look.props
-      : `precision highp float; ${LIGHT} varying float vCl; uniform sampler2D uMap; varying vec4 vC; varying vec2 vU; varying vec3 vN,vW; void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 n=normalize(vN); bool bk=dot(n,t)>0.; if(bk) n=-n; vec2 U2=vU, gx=dFdx(vU), gy=dFdy(vU); vec3 fl=vec3(0.);
- if(!bk&&vU.x<.5&&vU.y<.414&&vU.y>.023&&abs(n.y)<.35){ // the crowd: people shift about, and a camera goes off here and there
-  vec2 id=floor(vec2(vU.x*104.,vW.y*1.9)); U2.y+=(sin(uTime*(4.+fract(id.x*.37)*3.)+id.x*2.3+id.y)*.5+.5)*.0022; float h=fract(sin(dot(vec3(id.x+floor(vW.x*.09)*7.,floor(vW.z*.09),id.y+floor(uTime*7.)*.31),vec3(12.99,78.23,37.72)))*43758.5); fl=vec3(1.,1.,1.05)*step(.9982,h)*(1.-smoothstep(.10,.5,length(vec2(fract(vU.x*104.),fract(vW.y*1.9))-.5)))*(1.+3.*uNight)*(1.-smoothstep(40.,400.,D)); }
- vec3 a=textureGrad(uMap,U2,gx,gy).rgb*vC.rgb; if(bk&&vU.y>.586&&vU.y<.961) a=vec3(.30,.31,.33); if(bk&&vU.x>.8755&&vU.y>.445&&vU.y<.570) a=vec3(.34,.35,.36); float L=lamps(vW), nl=lit(n,L)*vCl; vec3 c=a*(uSunCol*nl+ambient(n)*dim(L))+a*vC.a+fl; c=haze(c,t,D); gl_FragColor=vec4(c,1.); ${OUT} }`,
+    vertexShader: `precision highp float; uniform sampler2D uNoi; uniform float uTime,uCloud,uNight,uRain; varying float vCl; ${look.AIR_IN} uniform vec3 uSun; ${DRIFT}
+attribute vec4 aC; varying vec4 vC; varying vec2 vU; varying vec3 vN,vW; void main(){ vC=aC; vU=uv; vN=normal; vW=(modelMatrix*vec4(position,1.)).xyz; vCl=drift(vW.xz); ${look.AIR_AT} gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
+    fragmentShader: look.props,
   });
 export const fenceMaterial = () =>
   new T.ShaderMaterial({
@@ -1589,7 +1584,7 @@ function buildTrees(t, th, land, tex, taken, R) {
         : { blending: 5, blendSrc: 201, blendDst: 200, blendSrcAlpha: 200, blendDstAlpha: 201 }), // soft edges must not make the picture itself see-through
       defines: sh ? { SH: 1 } : {},
       vertexShader: `precision highp float; attribute vec4 iA; attribute vec4 iB; uniform sampler2D uNoi; uniform float uCloud,uNight,uRain; varying float vCl;
-varying vec2 vU,vL; varying float vT,vH,vC,vSh; varying vec3 vW; uniform vec3 uSun; uniform float uTime; ${look.AIR_IN} ${DRIFT} ${HEAT}
+varying vec2 vU,vL; varying float vT,vH,vC,vSh; varying vec3 vW; uniform vec3 uSun; uniform float uTime; ${look.AIR_IN} ${DRIFT}
 void main(){ vec3 p; vCl=drift(iA.xz); vec2 q=position.xy; if(iB.x>11.5) q.y*=.52; else if(iB.x>8.5&&iB.x<10.5) q.y*=.5; vH=q.y;
 #ifdef SH
  vec2 sd=-normalize(uSun.xz), sr=vec2(-sd.y,sd.x); float L=iA.w/max(.35,uSun.y)*length(uSun.xz); p=vec3(iA.x+sr.x*q.x*iA.w+sd.x*q.y*L,position.z,iA.z+sr.y*q.x*iA.w+sd.y*q.y*L);
@@ -1597,18 +1592,12 @@ void main(){ vec3 p; vCl=drift(iA.xz); vec2 q=position.xy; if(iB.x>11.5) q.y*=.5
  vec2 v=normalize(cameraPosition.xz-iA.xz); vec2 r=vec2(v.y,-v.x); float sw=iB.x>11.5?0.:sin(uTime*1.3+iA.x*.3)*.012*q.y*q.y; p=vec3(iA.x+r.x*(q.x+sw)*iA.w,iA.y+q.y*iA.w,iA.z+r.y*(q.x+sw)*iA.w);
  vec2 sh=normalize(uSun.xz+1e-4); vL=iB.x>11.5||uNight>.5?vec2(0.):vec2(dot(sh,r)*q.x*2.6,dot(sh,v)); // which side of the crown the sun is on
 #endif
- float c=iB.x; vC=c; vec2 u=vec2((q.x*iB.z+.5)*.984+.008,q.y*.984+.008); vU=vec2((mod(c,4.)+u.x)/4.,1.-(floor(c/4.)+1.-u.y)/4.); vT=iB.y; vW=p; vSh=1.; ${look.dust && sh ? '{ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float g=max(dot(vec3(t.x,-t.y,t.z),uSun),0.); g*=g*g; vSh=1.-(.42+.24*g*g*(1.-smoothstep(.45,.8,uCloud)))*(1.-.85*uRain)*(1.-smoothstep(180.,310.,D)); }' : ''} ${look.AIR_AT} gl_Position=hot(projectionMatrix*viewMatrix*vec4(p,1.),p); }`,
-      fragmentShader:
-        !look.real && !sh
-          ? look.trees
-          : `precision highp float; ${LIGHT} uniform float uCloud; ${SHADE} uniform sampler2D uMap; uniform vec3 uLeaf; varying vec2 vU,vL; varying float vT,vH,vC,vCl,vSh; varying vec3 vW; void main(){ vec4 x=texture2D(uMap,vU); vec3 t=vW-cameraPosition; float D=length(t); t/=D;
-#ifdef SH
+ float c=iB.x; vC=c; vec2 u=vec2((q.x*iB.z+.5)*.984+.008,q.y*.984+.008); vU=vec2((mod(c,4.)+u.x)/4.,1.-(floor(c/4.)+1.-u.y)/4.); vT=iB.y; vW=p; vSh=1.; ${sh ? '{ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float g=max(dot(vec3(t.x,-t.y,t.z),uSun),0.); g*=g*g; vSh=1.-(.42+.24*g*g*(1.-smoothstep(.45,.8,uCloud)))*(1.-.85*uRain)*(1.-smoothstep(180.,310.,D)); }' : ''} ${look.AIR_AT} gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+      fragmentShader: sh
+        ? `precision highp float; uniform sampler2D uMap; varying vec2 vU; varying float vH,vSh; void main(){
  // the higher the branch, the softer its shadow. Coverage counts each sample once, so shadows that overlap don't add up
- ${look.dust ? 'x.a=texture2D(uMap,vU,.5+vH*2.6).a;' : 'x.a=mix(x.a,texture2D(uMap,vU,1.+vH*3.).a,smoothstep(.1,.5,vH));'} float w=.10+.55*vH, k=clamp((x.a-.45)/max(fwidth(x.a),w)+.5,0.,1.); k+=(fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))))-.5)*.22*step(.02,k)*step(k,.98); if(k<.12) discard; gl_FragColor=vec4(vec3(${look.dust ? 'vSh' : 'shade(t,D)'}),k);
-#else
- float a=x.a; a=clamp((a-.42)/max(fwidth(a),.0001)+.5,0.,1.); if(a<.02) discard; float back=max(dot(t,uSun),0.); float sun=clamp(.60+.55*vL.x+.16*vL.y+.34*(vH-.55),.10,1.15); vec3 c=x.rgb*(vC>11.5?vec3(1.):vec3(.93,.87,.84)*mix(vec3(1.),uLeaf,clamp((vT-.76)*3.2,0.,1.)))*vT*(uSunCol*vCl*lamps(vW)*(vC>11.5||uNight>.5?.52:.86*sun+.30*back*sun)*mix(.72,1.,vH)+uSky*dim(lamps(vW))*.78*mix(.55,1.,vH)); c=haze(c,t,D); gl_FragColor=vec4(c,a); ${OUT}
-#endif
- }`,
+ float a=texture2D(uMap,vU,.5+vH*2.6).a, w=.10+.55*vH, k=clamp((a-.45)/max(fwidth(a),w)+.5,0.,1.); k+=(fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))))-.5)*.22*step(.02,k)*step(k,.98); if(k<.12) discard; gl_FragColor=vec4(vec3(vSh),k); }`
+        : look.trees,
     });
   const mt = mk(false),
     ms = mk(true);

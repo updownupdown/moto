@@ -1,6 +1,6 @@
 // The ground: road, kerbs, run-off, verges and the land beyond, built from track data as chunked meshes with one shader.
 import * as T from '../../vendor/three.min.js';
-import { U, LIGHT, HEAT, DRIFT, PICTURE, OUT, lin, smooth, fbm2 } from './common.js';
+import { U, LIGHT, DRIFT, OUT, lin, smooth, fbm2 } from './common.js';
 import { Pack } from './pack.js';
 import * as look from './looks.js';
 import { Track } from '../track.js';
@@ -20,112 +20,15 @@ export function groundMaterial(theme, track) {
     uS2: { value: lin(theme.stripe ? theme.stripe[1] : theme.runoff) },
     uStr: { value: theme.stripe ? 1 : 0 },
     uTrap: { value: track.gravel ? 1 : 0 },
-    uRough: { value: track.rough || 0 }, // see bike.js: bumps
     uLand: { value: lin(theme.ground2 || theme.grass[1]) },
     uLandM: { value: theme.ground2 ? 1 : 0 },
   };
   return new T.ShaderMaterial({
     uniforms: u,
     vertexShader: /* glsl */ `precision highp float;
-attribute vec4 aG; attribute vec4 aH; attribute vec2 aK; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN,vS; uniform sampler2D uNoi; uniform float uTime,uCloud,uNight,uRain; ${look.AIR_IN} ${look.dust ? 'uniform vec3 uSun,uSunCol,uSky,uGnd; varying vec3 vI;' : ''} ${DRIFT} ${HEAT}
-void main(){ vS=vec3(textureLod(uNoi,position.xz*.0023+.4,1.).rg,drift(position.xz)); vG=aG; vH=aH; vK=aK; vW=position; vN=normal; ${look.AIR_AT} ${look.dust ? 'vI=mix(uGnd,uSky,normal.y*.5+.5)*1.25; if(uNight<.5) vI+=uFogCol*.3+uSunCol*max(dot(normal,uSun),0.)*vS.z;' : ''} gl_Position=hot(projectionMatrix*viewMatrix*vec4(position,1.),position); }`,
-    fragmentShader: !look.real
-      ? look.ground
-      : /* glsl */ `precision highp float; ${LIGHT} ${PICTURE}
-uniform sampler2D uDet,uNoi,uTurf; uniform vec4 uMast[6]; uniform float uHW,uStr,uTrap,uLandM,uCloud,uRough; uniform vec3 uAsph,uG1,uG2,uGrav,uRun,uK1,uK2,uS1,uS2,uLand; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN,vS;
-float band(float x,float a,float b,float w){ return smoothstep(a-w,a+w,x)*(1.-smoothstep(b-w,b+w,x)); }
-// vS: slow variation of the ground, and the shadows of clouds
-// close-up grain. At speed it smears into streaks along the way you ride, which a plain blur would wipe out altogether
-vec3 grain(vec2 q,vec2 gx,vec2 gy,vec2 hx,vec2 hy,float mb){ vec3 a=vec3(.5,.5,.8); if(mb<.98) a=textureGrad(uTurf,q,gx,gy).rgb; if(mb>.02){ vec2 k=vec2(1.,.045); a=mix(a,vec3(.5,.5,.8)+(textureGrad(uTurf,q*k,hx*k,hy*k).rgb-vec3(.5,.5,.8))*.62,mb); } return a; }
-float glint(float x){ return x/(1.+.34*x); }
-void main(){
-  vec3 toP=vW-cameraPosition; float dist=length(toP); toP/=dist; vec3 n=normalize(vN);
-  float d=vG.x,s=vG.y,kind=vK.x; bool land=kind>2.5;
-  // speed smears the surface along the direction of travel
-  vec2 uv=land?vW.xz:vec2(d,s); vec2 gx=dFdx(uv),gy=dFdy(uv),hx=gx,hy=gy; float mb=0.; if(!land){ float sm=uMove*.011/(1.+dist*.02); mb=smoothstep(4.,18.,sm/(abs(gx.x)+abs(gy.x)+1e-4)); gy.y+=(gy.y<0.?-1.:1.)*sm; }
-  // far off, the grain has averaged out anyway
-  vec3 det=vec3(.5),det2=vec3(.5); if(dist<170.){ float q=smoothstep(170.,110.,dist); det2=mix(det2,textureGrad(uDet,uv*.071+.3,gx*.071,gy*.071).rgb,q);  }
-  vec4 mac=texture2D(uNoi,vW.xz*.011); vec2 mac2=vS.xy;
-  float fd=abs(dFdx(d))+abs(dFdy(d))+1e-4, ad=abs(d), e=ad-uHW, gloss=0., polish=0.; vec3 a;
-  float gm=clamp(mac.r*.75+mac2.g*.85-.3,0.,1.);
-  float hb=1.-smoothstep(60.,95.,dist); vec3 tf=vec3(.5,.5,.8);
-  if(hb>0.){ float q=kind>.5&&kind<2.5?.5:ad>uHW+.05||land?.62:1.35; tf=mix(tf,grain(uv*q,gx*q,gy*q,hx*q,hy*q,mb),hb); if(ad<uHW+.6||kind>.5&&kind<2.5) det=vec3(tf.g,.5,tf.r); }
-  // turf: lighter tips, dark gaps, and patches that the sun has dried
-  float dry=smoothstep(.42,.74,mac.g*.7+mac2.r*.35+(det2.r-.5)*.5);
-  vec3 grass=mix(uG1,uG2,gm)*(.28+.98*tf.r+.42*det2.g)*mix(vec3(.90,.97,.92),vec3(1.24,1.06,.70),dry*.75+(tf.r-.5)*.5);
-  if(land){ if(uLandM>.5) grass=uLand*(.6+.45*det2.b+.35*mac.r); a=grass; }
-  else if(kind>1.5){ a=vec3(.72)*(.72+.45*det.r)*mix(.55,1.,smoothstep(.25,.6,mac.g+det2.r*.4)); gloss=.5; }
-  else if(kind>.5){ // kerb
-    float fs=abs(dFdx(s))+abs(dFdy(s))+uMove*.006; float q=sin(s*3.14159/1.25); float w=smoothstep(-fs*2.6,fs*2.6,q); a=mix(uK1,uK2,mix(w,.5,clamp(fs*.55,0.,1.)));
-    a=mix(a,vec3(dot(a,vec3(.3,.55,.15))),.12)*(.62+.36*det.r)*(.8+.3*mac.g);
-    // paint worn through to the concrete, and black streaks where tyres run over it
-    a=mix(vec3(.17,.16,.145)*(.6+.8*tf.g),a,smoothstep(.12,.62,tf.b+.10));
-    { float sk=textureGrad(uNoi,vec2(d*.9,s*.006),gx*vec2(.9,.006),gy*vec2(.9,.006)).b, sk2=textureGrad(uTurf,vec2(d*1.7,s*.013),hx*vec2(1.7,.013),hy*vec2(1.7,.013)).r;
-      a=mix(a,vec3(.028),clamp((1.15*smoothstep(.40,.72,sk)+.75*smoothstep(.55,.85,sk2))*(1.-.75*smoothstep(.15,1.05,vK.y))*(.25+.75*vG.w),0.,.82)); } gloss=.6;
-    // cast concrete: sawtooth ridges across the kerb, worn bright on top and dirty in the grooves
-    { vec3 p1=dFdx(vW),p2=dFdy(vW); float s1=dFdx(s),s2=dFdy(s); vec3 tg=s1*cross(p2,n)+s2*cross(n,p1); float tl=length(tg); float rd=fract(s*1.6), k=1.-smoothstep(.10,.34,(abs(s1)+abs(s2)+uMove*.006)*1.6);
-      if(tl>1e-9&&k>.01){ tg/=tl; float up=smoothstep(.0,.72,rd)*(1.-smoothstep(.80,1.,rd)); float sl=rd<.76?-.22:.9; n=normalize(n+tg*sl*k*sign(dot(cross(p1,p2),n))); a*=mix(1.,.66+.42*up,k); }
-      a=mix(a,a*vec3(.72,.68,.62),(1.-smoothstep(.25,.6,mac2.r+det2.g*.3))*.5); } }
-  else {
-    float str=.5,str2=.5; if(e<.6){ str=textureGrad(uNoi,vec2(d*.33,s*.006),gx*vec2(.33,.006),gy*vec2(.33,.006)).b; if(e<.1) str2=textureGrad(uNoi,vec2(d*.09+.37,s*.0021),gx*vec2(.09,.0021),gy*vec2(.09,.0021)).b; }
-    float dl=d-vG.z, line=exp(-dl*dl/2.4025), wide=exp(-dl*dl/11.56);
-    vec3 road=uAsph*(.52+.58*tf.g+.20*det.r+.20*det2.r)*(.80+.34*mac.g+.12*str2);
-    // resurfaced in sections: each has its own shade of grey, and only some show the paver's joint
-    float sg=s*.0043+.37, si=floor(sg), sh=fract(sin(si*12.9898+4.1)*437.5453), sj=fract(sh*17.31), fs=(abs(dFdx(s))+abs(dFdy(s)))*.0043;
-    float sp1=fract(sin((si+1.)*12.9898+4.1)*437.5453); road*=mix(.90+.17*sh,.90+.17*sp1,smoothstep(1.-fs-.0002,1.,fract(sg)));
-    road*=1.-band(abs(d+(sj-.5)*uHW*1.1),.0,.035,fd)*.20*step(.42,sh);
-    // worn patches, the same ones the riding model feels: polished crests, dirty hollows
-    if(uRough>0.){ float pt=clamp(.35+.65*sin(s*.0137+1.7*sin(s*.0041)),0.,1.)*uRough; float rp=.62*sin(s*.71+1.9*sin(s*.093))+.38*sin(s*1.83+.7); road*=1.+pt*(.15*rp*(.55+.45*wide)-.07)+pt*.10*(det2.g-.5); }
-    // The racing line: rubber laid lap after lap. A broad grey band everywhere, black and glossy where bikes brake, lean and drive out,
-    // drawn out into the narrow streaks that single tyres leave.
-    float fs1=1.-smoothstep(.05,.22,fd), tyre=.5; if(fs1>.01&&ad<uHW){ vec2 tv=vec2(d*1.9+.11,s*.0034), tx=gx*vec2(1.9,.0034), ty=gy*vec2(1.9,.0034); tyre=mix(.5,textureGrad(uNoi,tv,tx,ty).b,fs1); }
-    float hard=smoothstep(.30,.85,vG.w), rub=(line*mix(.62,.90,hard)+wide*mix(.24,.27,hard))*(.62+.55*str+(tyre-.5)*1.15*(.5+hard));
-    road=mix(road,vec3(.012,.012,.014),clamp(rub,0.,.80)); gloss=1.; polish=clamp(rub*1.15,0.,1.);
-    // nobody sweeps the rest: crumbs of rubber lie off the line in corners, and the wind leaves a film of earth along the edges
-    float crumb=smoothstep(2.0,4.2,abs(dl))*hard*smoothstep(.50,.72,det2.b*.55+tf.r*.45)*step(-6.,dl*sign(vG.z+.001)); road*=1.-.42*crumb;
-    float dust=smoothstep(-1.9,-.15,e)*smoothstep(.34,.66,mac.g*.55+det2.r*.45)*(1.-min(rub*1.4,1.))*(1.-uWet); road=mix(road,mix(uGrav*.40,vec3(.13,.115,.09),.5)*(.55+.8*tf.g),dust*.38);
-    float wl=band(ad,uHW-.34,uHW-.18,fd*.7); road=mix(road,vec3(.66)*(.75+.35*det.r)*(.78+.3*str),wl*(1.-.35*line));
-    a=road;
-    if(e>-.6){
-      float side=step(0.,d), ro=mix(vH.x,vH.y,side), tr=smoothstep(.35,.65,mix(vH.z,vH.w,side)+(mac.g-.5)*.3); float wob=(mac.r-.5)*1.6+(det2.g-.5)*.5;
-      // mown verge
-      float mow=smoothstep(-.25,.25,sin(d*1.35+.6)); vec3 g=grass*mix(.90,1.10,mow);
-      // where bikes run wide, wheels have cut brown lines through the turf
-      float hs=smoothstep(.45,.9,vG.w)*(1.-smoothstep(3.5,10.,e)); if(hs>.02&&dist<150.){ vec2 cv=vec2(d*.85+s*.021,s*.0052); vec2 cx=gx*vec2(.85,.0052)+gx.yx*vec2(.021,0.), cy=gy*vec2(.85,.0052)+gy.yx*vec2(.021,0.); float cut=textureGrad(uNoi,cv,cx,cy).b;
-        g=mix(g,vec3(.115,.082,.05)*(.45+tf.g),smoothstep(.60,.76,cut)*hs*.8); }
-      float w1=smoothstep(-fd,fd,e-.32); vec3 o=mix(a,g,smoothstep(-.12-fd,.12+fd,e-.75+wob*.25));
-      vec3 run=uRun*(.62+.4*tf.g+.2*det.r+.18*det2.r)*(.82+.3*mac.g);
-      if(uTrap>.5){ float ru=1.-smoothstep(-fd,fd,e-3.2); o=mix(o,mix(run,o,1.-ru),tr); float gv=smoothstep(-.35-fd,.35+fd,e-6.+wob)*(1.-smoothstep(-.4-fd,.4+fd,e-(ro-2.2)+wob)); vec3 gr=uGrav*(.30+.78*tf.g+.42*det2.b)*(.85+.3*mac.g); gr*=.9+.16*sin(e*5.+mac.g*3.); o=mix(o,gr,gv*tr); }
-      else { float ru=1.-smoothstep(-fd,fd,e-(ro-5.)); vec3 r2=run; if(uStr>.5){ float ph=fract((e+s*.0)/9.); r2=mix(r2,uS1*(.7+.4*det.r),band(ph,.12,.42,fd/9.)*step(4.,e)); r2=mix(r2,uS2*(.7+.4*det.r),band(ph,.55,.85,fd/9.)*step(4.,e)); } o=mix(o,r2,ru*tr); }
-      { float x=e-ro+(mac.r-.5)*.5; float sv=band(x,1.5,4.3,.16+fd); if(sv>.001){ vec3 q=mix(uRun*.95,uGrav*.55,smoothstep(.35,.75,mac.g+det2.r*.3))*(.62+.5*tf.g); q*=1.-.22*band(abs(x-2.9),.55,.95,.2); o=mix(o,q,sv*.92); } }
-      a=mix(a,o,w1); gloss=mix(1.,.15,w1);
-    }
-    // earth laid bare just behind the kerbs, where wheels drop off
-    if(e>1.2&&e<3.4){ float ea=band(e+(mac.r-.5)*.9+(tf.r-.5)*.5,1.35,2.15,.35)*smoothstep(.45,.8,vG.w)*smoothstep(.35,.6,det2.r*.5+mac.g*.5); a=mix(a,vec3(.115,.082,.05)*(.5+tf.g),ea*.75); }
-  }
-  // after rain the racing line dries first, with ragged edges
-  float wet=uWet; if(uDry>.01&&kind<.5){ float q=(d-vG.z)/1.9, l=exp(-q*q)*smoothstep(-.35,.45,mac.r+.6*det2.r)*(1.-smoothstep(-.3,.1,e)), k=min(1.,uDry*1.5)*smoothstep(0.,.35,uWet); wet*=1.-uDry*l; a=mix(a*(1.-.6*k*gloss),uAsph*(1.12+.45*det.r),k*l*.9); }
-  float puddle=0.; if(wet>.01&&gloss>.05){ puddle=smoothstep(.62-.25*wet,.80,mac.g*.6+mac2.r*.5)*wet; a*=mix(1.,.55,wet*min(1.,gloss*1.5)); }
-  float L=lamps(vW), cs=vS.z, nl=lit(n,L)*cs; vec3 c=a*(uSunCol*nl+ambient(n)*dim(L));
-  if(gloss<.4) c+=a*uSunCol*nl*pow(max(dot(toP,uSun),0.),3.)*(.7+.6*det.g); // blades of grass glow with the sun behind them
-  // Sun on tarmac: stone chips polished by tyres throw it back at a low angle, so the road ahead lights up when you ride towards it.
-  // The racing line, coated in rubber, is smoother than the rest. Single chips twinkle close by.
-  float nv=max(dot(n,-toP),0.), fr=pow(max(1.-nv,0.),5.); vec3 r=reflect(toP,n);
-  if(gloss>.02){ float near=1.-smoothstep(6.,38.,dist); vec3 m=normalize(n+vec3(det.r-.5,0.,det.b-.5)*(.16+.30*near)), h=normalize(uSun-toP);
-    float al=mix(.34,.23,polish), a2=al*al, nh=max(dot(m,h),0.), q=nh*nh*(a2-1.)+1., s1=max(nl,.02), v1=max(nv,.012);
-    float lobe=a2/(q*q)*.5/(s1*(v1*(1.-al)+al)+v1*(s1*(1.-al)+al)), F=.04+.96*pow(1.-max(dot(uSun,h),0.),5.);
-    float tw=.80; if(near>.01) tw+=near*(.75*smoothstep(.56,.94,tf.g)+.25*smoothstep(.5,.85,det.b)-.22);
-    c+=gloss*(1.-wet*.7)*(1.-.68*polish*smoothstep(.12,.5,uSun.y))*(fr*.20*uHor+uSunCol*L*cs*cs*glint(lobe*F*nl*tw)*mix(.8,.36,smoothstep(.45,.8,uCloud))); }
-  // hot air over the far road bends the sky into it: a mirage that shivers and stays ahead of you
-  if(gloss>.9&&uWet<.05&&uNight<.5&&dist>70.){ float q=nv+.0016*sin(uTime*7.+vW.x*.13+vW.z*.17)+.0011*sin(uTime*11.3-vW.x*.21+vW.z*.09), mg=(1.-smoothstep(.0045,.0150,q))*smoothstep(60.,150.,dist)*(1.-smoothstep(.45,.9,uCloud));
-    c=mix(c,skyRefl(normalize(vec3(r.x,abs(r.y)+.015,r.z)))*.92,mg*.72); }
-  if(wet>.01){ vec3 rn=normalize(vec3(r.x+(det.r-.5)*.12*(1.-puddle),abs(r.y)+.02,r.z)); float f2=(.09+.85*fr)*wet*min(1.,gloss*1.5); c=mix(c,mirror(rn)*(.75+.25*puddle),clamp(f2*(.55+.45*puddle),0.,.9)); c+=uSunCol*pow(max(dot(rn,uSun),0.),180.)*.5*wet*gloss*(1.-.95*uRain*(1.-uNight)); }
-  // the nearest floodlights stand in the road as long streaks
-  if(uNight>.5&&gloss>.05){ float al=mix(mix(.36,.24,polish),mix(.17,.08,puddle),wet), a2=al*al, m=0.; vec3 k=normalize(n+vec3(det.r-.5,0.,det.b-.5)*mix(.14,.05,wet));
-    for(int i=0;i<6;i++){ vec3 l=uMast[i].xyz-vW; float ll=dot(l,l); l*=inversesqrt(ll); vec3 h=normalize(l-toP); float nh=max(dot(k,h),0.), q=nh*nh*(a2-1.)+1., s1=max(dot(n,l),.02), v1=max(nv,.012);
-      m+=uMast[i].w/(1.+ll*.0012)*a2/(q*q)*.5/(s1*(v1*(1.-al)+al)+v1*(s1*(1.-al)+al))*(.04+.96*pow(1.-max(dot(l,h),0.),5.))*s1; }
-    c+=uSunCol*gloss*min(m*.55,2.)*(.7+.6*det.g); }
-  c=haze(c,toP,dist); gl_FragColor=vec4(c,1.); ${OUT} }`,
+attribute vec4 aG; attribute vec4 aH; attribute vec2 aK; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN,vS; uniform sampler2D uNoi; uniform float uTime,uCloud,uNight,uRain; ${look.AIR_IN} uniform vec3 uSun,uSunCol,uSky,uGnd; varying vec3 vI; ${DRIFT}
+void main(){ vS=vec3(textureLod(uNoi,position.xz*.0023+.4,1.).rg,drift(position.xz)); vG=aG; vH=aH; vK=aK; vW=position; vN=normal; ${look.AIR_AT} vI=mix(uGnd,uSky,normal.y*.5+.5)*1.25; if(uNight<.5) vI+=uFogCol*.3+uSunCol*max(dot(normal,uSun),0.)*vS.z; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
+    fragmentShader: look.ground,
   });
 }
 

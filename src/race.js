@@ -191,7 +191,7 @@ export class Race {
     }
     this.rec = null;
     this.line = store.set.line === 'auto' ? A.line : store.set.line === 'on' ? 2 : 0;
-    this.tell = store.set.tell === 'auto' ? A.line > 0 : store.set.tell === 'on'; // the speed guide
+    this.tell = store.set.guide; // the speed guide
     this.advice = new Advice(this);
   }
   emit(t, d) {

@@ -1,5 +1,5 @@
 import * as T from '../../vendor/three.min.js';
-import { U, LIGHT, PICTURE, OUT, lin, fbm2 } from './common.js';
+import { U, LIGHT, OUT, lin, fbm2 } from './common.js';
 import * as look from './looks.js';
 const mixHex = (a, b, k) =>
   '#' +
@@ -125,27 +125,16 @@ export function applyTheme(th0, hour, track) {
   }
   U.uNight.value = th.night ? 1 : 0;
 }
-// Far hills. With relief on, gullies run down from the crest, lit on the side the sun is on, with woods low down and bare ground above.
-const ridgeMat = (relief = false) =>
+// Far hills, and a city's skyline by day
+const ridgeMat = () =>
   new T.ShaderMaterial({
     uniforms: U,
     side: T.DoubleSide,
     depthWrite: false,
     vertexColors: true,
-    vertexShader: `${relief ? 'attribute vec4 aM; varying vec4 vM;' : ''} varying vec3 vC,vD; void main(){ ${relief ? 'vM=aM;' : ''} vC=color; vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*(position-vec3(0.,cameraPosition.y*.9,0.)),1.); gl_Position=p.xyww; }`,
-    fragmentShader: `precision highp float; ${LIGHT} uniform vec3 uTint; uniform sampler2D uNoi; ${relief ? 'varying vec4 vM;' : ''} varying vec3 vC,vD; float spur(vec2 p){ return 1.-abs(clamp((texture2D(uNoi,p).r-.5)*1.7,-.5,.5)*2.); } void main(){ float s=pow(max(dot(normalize(vD),uSun),0.),4.); vec3 k=vC; ${
-      relief
-        ? `{ // vM: metres along the ridge, height, height of the crest here, how much shows through the haze
-        // spurs run down from the crest and split as they go; between them lie gullies that the sun reaches late
-        float dn=(vM.z-vM.y)/vM.w; vec2 q=vec2(vM.x,vM.y/vM.w*.55); float bend=texture2D(uNoi,vec2(vM.x*.5,dn*.30)).r-.5;
-        vec2 g=vec2(vM.x*.72+bend*.09*dn+bend*.04,dn*.25), e=vec2(.006,0.);
-        float h=spur(g)*.64+spur(g*2.3+.31)*.27+spur(g*5.3+.67)*.09, h2=spur(g+e)*.64+spur((g+e)*2.3+.31)*.27+spur((g+e)*5.3+.67)*.09;
-        vec3 o=normalize(vec3(vD.x,0.,vD.z)); float side=dot(uSun,vec3(-o.z,0.,o.x)), rel=(h-h2)*9.*(side*1.5+(side<0.?-.35:.35)); rel=rel/(1.+abs(rel));
-        float wood=smoothstep(.40,.62,texture2D(uNoi,vec2(q.x*2.3,q.y*3.1)).g+.35*(.5-vM.y/max(vM.z,1.))), far=clamp(vM.w/420.,.5,1.);
-        vec3 lit=k*(1.+.40*rel*far)*mix(.80,1.06,smoothstep(.15,.85,h)); lit=mix(lit,lit*vec3(1.10,1.03,.88),max(rel,0.)*.8); lit=mix(lit,lit*vec3(.80,.88,.98),max(-rel,0.)*.7);
-        k=mix(k,lit*(1.-.16*wood),VIS); }`.replaceAll('VIS', 'smoothstep(-.05,.42,vM.y/max(vM.z,1.))')
-        : ''
-    } vec3 c=mix(k*uTint,uFogSun,s*.45); c=mix(c,uFogCol*.62,uRain*.7); if(uMist.x>0.) c=mix(c,uFogCol,.85*mist(normalize(vD),2600.)); gl_FragColor=vec4(c,1.); ${OUT} }`,
+    vertexShader:
+      'varying vec3 vC,vD; void main(){ vC=color; vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*(position-vec3(0.,cameraPosition.y*.9,0.)),1.); gl_Position=p.xyww; }',
+    fragmentShader: `precision highp float; ${LIGHT} uniform vec3 uTint; varying vec3 vC,vD; void main(){ float s=pow(max(dot(normalize(vD),uSun),0.),4.); vec3 c=mix(vC*uTint,uFogSun,s*.45); c=mix(c,uFogCol*.62,uRain*.7); if(uMist.x>0.) c=mix(c,uFogCol,.85*mist(normalize(vD),2600.)); gl_FragColor=vec4(c,1.); ${OUT} }`,
   });
 // what kind of clouds stand over a place. Towers: [km east, km south, how wide, how tall]
 export function cloudscape(th, id, storm) {
@@ -169,7 +158,7 @@ export function cloudscape(th, id, storm) {
     ],
   };
 }
-export function buildSky(th, relief = true) {
+export function buildSky(th) {
   const g = new T.Group(),
     geo = new T.BufferGeometry(),
     P = [],
@@ -201,36 +190,7 @@ export function buildSky(th, relief = true) {
       side: T.DoubleSide,
       depthWrite: false,
       vertexShader: `varying vec3 vD; varying vec2 vU; void main(){ vD=position; vU=uv; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position*100.,1.); gl_Position=p.xyww; }`,
-      fragmentShader: !look.real
-        ? look.sky
-        : /* glsl */ `precision highp float; ${LIGHT} ${PICTURE} uniform sampler2D uNoi; uniform float uCloud; uniform vec3 uTint,uMoon; varying vec3 vD; varying vec2 vU;
-void main(){ vec3 d=normalize(vD); float h=max(d.y,0.), sd=max(dot(d,uSun),0.), low=(1.-smoothstep(.16,.36,uSun.y))*(1.-uNight);
-  vec2 f=normalize(d.xz+1e-4); float toward=.5+.5*dot(f,normalize(uSun.xz+1e-4));
-  vec3 c=mix(mix(uHor,uMid,smoothstep(0.,.26,h)),uZen,smoothstep(.10,.82,h));
-  c=mix(c,c*vec3(.72,.80,1.02),low*(1.-toward)*.75*(1.-h)); // the side the light has left turns cool
-  c+=vec3(.20,.07,.10)*low*(1.-toward)*smoothstep(.02,.12,h)*(1.-smoothstep(.12,.34,h))*(1.-uRain); // and the shadow of the earth has a rosy edge
-  c=mix(c,uFogCol,exp(-h*17.)*.75);
-  // the clouds, from the picture made for this place
-  vec4 k=pictureAt(vU);
-  #ifdef PLAIN
-  { vec2 q=d.xz/(d.y+.16); float n=texture2D(uNoi,q*.075).r*.62+texture2D(uNoi,q*.21).g*.38; k=vec4(.8,.8,1.,smoothstep(1.-uCloud*.92-.12,1.-uCloud*.92+.20,n+.12)*smoothstep(.015,.16,d.y)*.86); }
-  #endif
-  float shaft=mix(1.,.30+.95*k.b,exp(-h*2.2));
-  if(uNight<.5){ float g=1.-uRain*.92;
-    c+=uFogSun*g*shaft*((pow(sd,7.)*.17+pow(sd,60.)*.40)+low*(pow(toward,3.)*.28*exp(-h*5.)+pow(sd,18.)*.26));
-    c+=uSunCol*g*smoothstep(.99972,.99994,sd)*6.*(1.-k.a)*(1.-k.a); }
-  else { vec3 e=vec3(d.x,abs(d.y),d.z)*190., id=floor(e); float q=fract(sin(dot(id,vec3(12.9,78.2,37.7)))*43758.5), r=length(fract(e)-.5), clear=smoothstep(.06,.45,d.y)*(1.-uRain);
-    c+=mix(vec3(.62,.78,1.),vec3(1.,.86,.66),fract(q*917.))*step(.990,q)*(1.-smoothstep(.0,.34,r))*(.5+1.8*pow(fract(q*331.),5.))*clear;
-    float bd=dot(d,vec3(.52,.42,-.744)), mw=exp(-bd*bd*13.); vec2 w=vec2(dot(d,vec3(.82,0.,.572)),bd); float n=texture2D(uNoi,w*.55).r*.6+texture2D(uNoi,w*1.7+.3).g*.4; // the milky way, with dust across it
-    c+=vec3(.075,.085,.125)*mw*(.25+1.7*n*n)*(1.-.75*smoothstep(.50,.66,texture2D(uNoi,w*vec2(.8,1.9)+.6).r)*exp(-bd*bd*60.))*clear;
-    float md=dot(d,uMoon); c+=(vec3(.86,.9,1.)*(smoothstep(.99990,.99994,md)*(1.1+.5*(texture2D(uNoi,(d.xy-uMoon.xy)*9.).r-.5))+pow(max(md,0.),1400.)*.30+pow(max(md,0.),60.)*.045))*(1.-uRain)*(1.-k.a*.9);
-    c+=vec3(.075,.054,.040)*exp(-h*8.); }
-  k.a*=1.-uRain*.85*exp(-h*11.); // rain hides the far end of the storm
-  if(k.a>.003){ vec3 warm=mix(vec3(1.),vec3(1.06,.70,.47),low*(1.-smoothstep(.05,.62,h))*(.45+.55*toward));
-    vec3 l=uNight>.5?vec3(.115,.13,.175)*k.r+(uMid*1.1+vec3(.020,.018,.018))*k.g+vec3(.10,.074,.052)*exp(-h*7.)*k.g:uSunCol*warm*k.r*mix(.60,.56,low)+(uSky*mix(.60,.40,low)+uMid*.12+uFogSun*low*.07)*k.g; l=mix(l,vec3(dot(l,vec3(.3,.5,.2)))*vec3(1.02,1.03,1.06)*1.6,uRain*.7*(1.-uNight));
-    c=mix(c,l,k.a); }
-  if(uMist.x>0.) c=mix(c,mix(uFogCol,uFogSun,pow(sd,6.)*.6),.6*mist(d,1500.));
-  gl_FragColor=vec4(c,1.); ${OUT} }`,
+      fragmentShader: look.sky,
     }),
   );
   m.frustumCulled = false;
@@ -352,7 +312,6 @@ void main(){ vec3 d=normalize(vD); float h=max(d.y,0.), sd=max(dot(d,uSun),0.), 
       p = [],
       c = [],
       ix = [],
-      M = [],
       base = lin(col),
       hz = lin(th.fogC),
       S = 3;
@@ -371,7 +330,6 @@ void main(){ vec3 d=normalize(vD); float h=max(d.y,0.), sd=max(dot(d,uSun),0.), 
       for (let j = 0; j <= S; j++) {
         const v = j / S;
         p.push(Math.cos(a) * R, h * Math.pow(v, 0.8) - (j ? 0 : 160), Math.sin(a) * R);
-        M.push((a * R) / 1000 / Math.max(0.75, H / 260), h * Math.pow(v, 0.8) - (j ? 0 : 160), h, H);
         const l = 0.86 + 0.2 * sl * v,
           f = (1 - v) * 0.36 + 0.24 + k * 0.14;
         let r = base.clone().multiplyScalar(l);
@@ -390,9 +348,8 @@ void main(){ vec3 d=normalize(vD); float h=max(d.y,0.), sd=max(dot(d,uSun),0.), 
     const geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.Float32BufferAttribute(p, 3));
     geo.setAttribute('color', new T.Float32BufferAttribute(c, 3));
-    geo.setAttribute('aM', new T.Float32BufferAttribute(M, 4));
     geo.setIndex(ix);
-    const m = new T.Mesh(geo, ridgeMat(relief));
+    const m = new T.Mesh(geo, ridgeMat());
     m.frustumCulled = false;
     m.renderOrder = 60 - k;
     g.add(m);

@@ -55,6 +55,26 @@ const ok = (what, pass, more = '') => {
   ok('no shader code lost behind a comment', !lost.length, lost.join(' '));
 }
 
+// whatever one file takes from another has to be there
+{
+  const miss = [],
+    files = [...walkJs('src'), ...walkJs('src/gfx'), ...walkJs('src/audio')];
+  for (const f of files)
+    for (const [, names, from] of read(f).matchAll(/import \{([^}]*)\} from '(\.[^']+)'/g)) {
+      const to = path.join(path.dirname(f), from);
+      if (to.includes('vendor')) continue;
+      const there = read(to);
+      for (const n of names.split(',').map(x => x.trim().split(' as ')[0])) {
+        const word = `(?<![\\w$])${n.replace('$', '\\$')}(?![\\w$])`;
+        if (
+          n &&
+          !new RegExp(`export (?:const|let|class|function|async function)\\s[^;]*?${word}|export \\{[^}]*${word}`).test(there)
+        )
+          miss.push(`${f}: ${n}`);
+      }
+    }
+  ok('every import is exported', !miss.length, miss.join(', '));
+}
 const { Track } = await import('../src/track.js'),
   { Bike, LEVELS, STEP } = await import('../src/bike.js'),
   { CLASSES } = await import('../src/classes.js'),

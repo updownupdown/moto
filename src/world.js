@@ -8,13 +8,11 @@ import { Land, buildLand } from './gfx/land.js';
 import { applyTheme, buildSky, cloudscape, dress, night } from './gfx/sky.js';
 import { buildProps, shadeAt } from './gfx/props.js';
 import { Clouds } from './gfx/clouds.js';
-import { Grass } from './gfx/grass.js';
 import { BikeView, NEAR, geometry } from './gfx/bikeview.js';
 import { SHAPES } from './gfx/bikemesh.js';
 import { Particles, Skids, Guide, Rain, Drops, Contacts, Flags, PitBoard } from './gfx/fx.js';
 import { TEAMS } from './gfx/teams.js';
 import { Meter } from './meter.js';
-import * as look from './gfx/looks.js';
 import { store, save, fmt } from './store.js';
 const { sin, cos, abs, max, min, atan2, hypot, exp, sign, PI } = Math,
   clamp = (x, a, b) => (x < a ? a : x > b ? b : x),
@@ -85,7 +83,7 @@ export class World {
     this.scene = new T.Scene();
     this.scene.matrixWorldAutoUpdate = true;
     this.cam = new T.PerspectiveCamera(62, 2, 0.18, 9000);
-    this.q = { scale: clamp(store.scale || 1, 0.5, 1), n: 0, hz: 16.9, good: 0, slow: 0, hold: 0, top: 1 };
+    this.q = { scale: clamp(store.scale || 1, 0.7, 1), n: 0, hz: 16.9, good: 0, slow: 0, hold: 0, top: 1 };
     this.views = [];
     this.sm = { x: 0, y: 0, z: 0, yaw: 0, roll: 0, fov: 60, shake: 0, h: 0 };
     this.orbit = 0;
@@ -95,28 +93,19 @@ export class World {
   }
   async init() {
     this.tex = await loadTextures();
-    if (look.dust) [U.uTurf.value.anisotropy, U.uNoi.value.anisotropy] = [3, 2]; // soft air hides what more would bring out
     this.resize();
   }
   resize() {
     const w = innerWidth,
       h = innerHeight,
       c = this.q,
-      // soft air has no fine detail to lose, so golden haze is drawn at less than half the pixels, with smoothed edges
-      cap = look.dust ? 1.25 : { auto: 2, high: 2.625, medium: 1.6, low: 1.15 }[store.set.gfx] || 2;
-    this.dpr = min(devicePixelRatio || 1, cap) * (this.adapts() ? c.scale : 1);
+      cap = 1.25; // soft air has no fine detail to lose, so it is drawn at less than half the pixels, with smoothed edges
+    this.dpr = min(devicePixelRatio || 1, cap) * c.scale;
     this.r.setPixelRatio(this.dpr);
     this.r.setSize(w, h, false);
     this.cam.aspect = w / h;
     this.cam.updateProjectionMatrix();
     this.px = h * this.dpr;
-    if (this.tex) {
-      const a = store.set.gfx === 'high' ? 8 : this.lean() ? 2 : 4;
-      if (this.tex.detail.anisotropy !== a) {
-        this.tex.detail.anisotropy = a;
-        this.tex.detail.needsUpdate = true;
-      }
-    }
   }
   async load(id, wet = 0, hour = 'day') {
     if (this.id === id && this.hour === hour) {
@@ -141,8 +130,7 @@ export class World {
     const props = buildProps(tr, th, land, this.tex);
     g.add(props);
     this.lamps = props.userData.lamps || null;
-    this.near = null;
-    this.sky = buildSky(dress(th, hour), store.set.gfx !== 'low' && !PLAIN && look.real);
+    this.sky = buildSky(dress(th, hour));
     g.add(this.sky);
     this.fx = new Particles();
     this.skids = new Skids();
@@ -153,9 +141,7 @@ export class World {
     this.contacts = new Contacts();
     this.flags = new Flags();
     this.board = new PitBoard(tr.board);
-    this.grass = new Grass(tr, th);
     g.add(
-      this.grass.mesh,
       this.board.mesh,
       this.flags.mesh,
       this.contacts.mesh,
@@ -173,7 +159,7 @@ export class World {
   // the clouds over this circuit, worked out piece by piece: a fair sky, a stormy one, or both when the weather will change
   heavens(fair, storm) {
     if (PLAIN) return;
-    const w = globalThis.SKY_W || (look.dust || store.set.gfx === 'low' ? 1536 : store.set.gfx === 'high' ? 4096 : 3072),
+    const w = globalThis.SKY_W || 1536,
       k = `${this.id} ${this.hour}`,
       th = dress(this.theme, this.hour),
       sun = th.night ? U.uMoon.value : U.uSun.value,
@@ -236,9 +222,8 @@ export class World {
       this.scene.remove(v.g);
       for (const m of v.g.children) retire(m.material, this.r);
     }
-    const fine = !this.lean() && store.set.gfx !== 'medium'; // paint that stays crisp when a bike is right beside you
     this.views = race.riders.map(r => {
-      const v = new BikeView(r.team, { hero: r.me, spec: race.spec, fine });
+      const v = new BikeView(r.team, { hero: r.me, spec: race.spec });
       v.shoe(race.wet || r.gum === 'rain' ? 'wet' : r.tyre);
       this.scene.add(v.g);
       r.view = v;
@@ -304,7 +289,6 @@ export class World {
     const me = race.me.b,
       tr = this.track;
     U.uTime.value += dt;
-    U.uSwim.value = !look.real || U.uNight.value > 0.5 ? 0 : clamp(1.15 - U.uCloud.value, 0, 1) * (1 - min(1, this.wet * 4));
     if (!PLAIN) {
       this.clouds.step(mode === 'ride' ? 2 : 4);
       const k = U.uSkyK.value,
@@ -315,7 +299,6 @@ export class World {
       k.y = b ? min(1, this.rainAmt * 1.5) : 0;
       k.z = U.uTime.value * 0.00003;
     }
-    U.uLean.value = this.lean() ? 1 : 0;
     if (this.lamps) this.mast(me);
     this.px2 = this.px / (2 * Math.tan((this.cam.fov * PI) / 360));
     this.fx.mesh.material.uniforms.uPx.value = this.px2;
@@ -350,8 +333,6 @@ export class World {
       if (d < 90) this.effects(r, dt);
     }
     this.contacts.end();
-    this.grass.mesh.visible = look.real && !PLAIN && store.set.gfx !== 'low' && !this.lean() && me.p.s !== undefined;
-    if (this.grass.mesh.visible) this.grass.update(me.p.s, me.x, me.y, me.z);
     this.flags.update(this.track, race.riders);
     if (race.order) this.board.update(race, this.track);
     const hide = mode === 'ride' && store.set.cam >= 2 && !me.crashed;
@@ -359,14 +340,14 @@ export class World {
       const v = race.me.view;
       v.u.uNoHead.value = hide ? 1 : 0;
       v.sh.visible = true;
-      v.sh.geometry = geometry(look.dust ? 0.25 : hide ? 1 : 0.5, v.wings, v.make); // the shadow is right in front of the camera
+      v.sh.geometry = geometry(0.25, v.wings, v.make); // the shadow is right in front of the camera
       if (!hide) v.plain();
     }
     if (this.ghostV && this.ghost && race.mode === 'trial') this.playGhost(race, dt);
     this.fx.update(dt);
     if (mode === 'ride' && race.advice && (race.line || race.tell)) {
       race.advice.update(me, dt);
-      this.guide.update(race.advice, race.auto ? 0 : race.line);
+      this.guide.update(race.advice, race.auto ? 0 : race.line, store.set.glow);
       this.guide.through.visible &&= !hide; // from the saddle nothing is in the way
     } else this.guide.mesh.visible = false;
     if (mode === 'ride') this.ride(dt, me, race);
@@ -443,21 +424,6 @@ export class World {
     }
     const l = hypot(x, z);
     if (l > 1e-6) U.uSun.value.set((x / l) * 0.58, 0.8146, (z / l) * 0.58);
-    // the six nearest to the eye, fading out before another takes their place
-    const c = this.cam.position,
-      d = p => (p[0] - c.x) ** 2 + (p[2] - c.z) ** 2;
-    if (!this.near || this.nearN++ > 9) {
-      this.nearN = 0;
-      this.near = [...this.lamps].sort((a, b) => d(a) - d(b)).slice(0, 7);
-    }
-    let far = 1;
-    for (const p of this.near) far = max(far, d(p));
-    const L = U.uMast.value;
-    for (let i = 0; i < 6; i++) {
-      const p = this.near[i];
-      if (p) L[i].set(p[0], p[1] + 0.5, p[2], 1 - (d(p) / far) ** 2);
-      else L[i].w = 0;
-    }
   }
   // where the ghost was at this point of the lap: seconds ahead (+) or behind (-)
   ghostGap(race) {
@@ -614,12 +580,7 @@ export class World {
       this.dust(rx, y, rz, b, clamp(v / 30, 0.2, 1));
       this.clod(rx, y, rz, b.psi, v * 0.5, b.surf === 4);
     }
-    if (
-      this.wet > 0.15 &&
-      road &&
-      v > 14 &&
-      Math.random() < dt * (r.me ? 45 : store.set.gfx === 'high' ? 70 : this.lean() ? 22 : 44) * this.wet * (1 - U.uDry.value)
-    ) {
+    if (this.wet > 0.15 && road && v > 14 && Math.random() < dt * (r.me ? 45 : 22) * this.wet * (1 - U.uDry.value)) {
       // a plume off the back wheel: it climbs, spreads and hangs in the air for whoever is behind
       const k = clamp((v - 14) / 50, 0, 1),
         own = r.me && this.riding, // your own must not hide the road from you
@@ -949,19 +910,12 @@ export class World {
       this.resize();
     });
   }
-  // on automatic, a phone that has trouble keeping up goes without grass, dense spray and detailed reflections
-  lean() {
-    return look.dust || store.set.gfx === 'low' || (store.set.gfx === 'auto' && !!store.lite);
-  }
-  adapts() {
-    return look.dust || store.set.gfx === 'auto';
-  }
   // Keeps the picture smooth: sharpness steps down when frames are missed, creeps back up when there is room, and remembers what
   // this phone can hold. Works from missed frames, not averages, so a 90 Hz screen gets even pacing too.
   // `cap` is the time between pictures when their number is limited, or 0.
   pace(ms, cap = 0) {
     const q = this.q;
-    if (!this.adapts() || ms > 90) return;
+    if (ms > 90) return;
     const N = 60,
       b = q.buf || (q.buf = new Float32Array(N));
     b[q.n++] = ms;
@@ -986,20 +940,12 @@ export class World {
     // it, so sharpness only goes up while there is plenty of room.
     const busy = this.meter.gpu / Math.max(q.hz, a);
     q.hold = Math.max(0, q.hold - 1);
-    const fast = q.hz < 14,
-      floor = look.dust ? 0.7 : a > Math.max(19.5, cap * 1.12) ? 0.5 : fast ? 0.75 : 0.5;
+    const floor = 0.7;
     if ((miss > 0.12 || a > Math.max(19.5, cap * 1.12) || busy > 0.9) && s > floor) {
       if (++q.slow > 1 || a > Math.max(24, cap * 1.4)) {
         q.top = s * 0.97;
         q.hold = 60;
         s = Math.max(floor, s * (a > Math.max(26, cap * 1.5) ? 0.82 : 0.9));
-        // already well below full sharpness: leave out the finer touches before the picture gets any softer
-        if (s < 0.72 && !store.lite) {
-          store.lite = true;
-          s = q.scale;
-          save();
-          this.resize();
-        }
         q.good = q.slow = 0;
       }
     } else {
@@ -1009,7 +955,7 @@ export class World {
         if (!q.hold || s * 1.06 < q.top) s *= 1.06;
       }
     }
-    s = clamp(s, 0.5, 1);
+    s = clamp(s, floor, 1);
     if (abs(s - q.scale) > 0.02) {
       q.scale = s;
       store.scale = s;

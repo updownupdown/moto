@@ -1,12 +1,6 @@
 // Golden haze, the look of the game: the last warm light of the day, where soft air swallows whatever is far, and trees and stands stand in it as
-// dark shapes. It asks a fraction of what the full picture asks of a phone, as the surfaces are worked out with a few sums where the full picture
-// reads a dozen textures. The full picture ('real') can still be chosen in Settings.
-import { store } from '../store.js';
-import { LIGHT, PICTURE, OUT as FULL } from './common.js';
-export const LOOKS = ['dust', 'real'];
-export const LOOK = LOOKS.includes(store.set.look) ? store.set.look : 'dust';
-export const real = LOOK === 'real',
-  dust = !real;
+// dark shapes. The style is also what keeps a phone cool: surfaces are worked out with a few sums and one or two texture reads for each pixel.
+import { LIGHT, PICTURE, OUT } from './common.js';
 const mix = (a, b, k) =>
   '#' +
   [1, 3, 5]
@@ -26,7 +20,6 @@ const AIR = {
 };
 // a theme in the colours of the look
 export function restyle(th) {
-  if (real) return th;
   const [zen, mid, hor, fogC, fogS, sunCol, sky, up] = AIR[hourOf(th)];
   return {
     ...th,
@@ -46,19 +39,11 @@ export function restyle(th) {
     hills: th.hills.map(([c, ...r], i) => [mix(c, fogC, 0.45 + 0.2 * i), ...r]),
   };
 }
-// The last step for every pixel. The full picture's version takes three powers for the screen's colour curve; this one follows it to within a few
-// steps in 255 with a square root
-const OUT = dust
-  ? /* glsl */ `{ vec3 g=gl_FragColor.rgb*toneMappingExposure; float m=min(g.r,min(g.g,g.b)); g-=m<.08?m-6.25*m*m:.04; g=mix(g,1.-.0576/(max(g,vec3(.76))-.52),step(.76,g)); g=sqrt(max(g,vec3(0.))); g*=1.1214-g*(.0754+.0504*g);
-  g=mix(g,g*g*(3.-2.*g),.28*(1.-uRain)*(1.-.7*uNight)); gl_FragColor.rgb=mix(vec3(dot(g,vec3(.25,.65,.10))),g,1.07); }`
-  : FULL;
 const HEAD = /* glsl */ `precision highp float; ${LIGHT} varying vec3 vW; uniform sampler2D uNoi; varying vec4 vF;`;
 // Golden haze works out the soft air at the corners of each triangle, not at every pixel: it changes slowly, and three powers and an exponential
 // for each pixel of the screen are a good part of what warms a phone. The first piece goes before main() in a vertex shader, the second inside it
-export const AIR_IN = dust ? /* glsl */ `varying vec4 vF; uniform vec3 uFogCol,uFogSun; uniform float uFogD;` : '';
-export const AIR_AT = dust
-  ? /* glsl */ `{ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float s=max(dot(t,uSun),0.); s*=s*s; vF=vec4(mix(uFogCol,uFogSun,s*.8),1.-exp(-pow(D*uFogD,1.15))); }`
-  : '';
+export const AIR_IN = /* glsl */ `varying vec4 vF; uniform vec3 uFogCol,uFogSun; uniform float uFogD;`;
+export const AIR_AT = /* glsl */ `{ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float s=max(dot(t,uSun),0.); s*=s*s; vF=vec4(mix(uFogCol,uFogSun,s*.8),1.-exp(-pow(D*uFogD,1.15))); }`;
 
 // --- the ground. vG: metres from the middle and round the lap, where the racing line lies, how hard bikes work here
 export const ground = /* glsl */ `${HEAD} varying vec3 vI; uniform sampler2D uTurf;

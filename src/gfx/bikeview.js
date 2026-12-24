@@ -1,7 +1,7 @@
 // Draws a bike and rider: team colours, painted panels, sky reflections and a projected shadow.
 import { MAKES } from '../makes.js';
 import * as T from '../../vendor/three.min.js';
-import { U, LIGHT, HEAT, DRIFT, PICTURE, OUT, lin } from './common.js';
+import { U, lin } from './common.js';
 import { buildBike, buildGlass, NB } from './bikemesh.js';
 import { VISOR } from './ridermesh.js';
 import { makePose, poseBike, poseLoose } from './pose.js';
@@ -21,78 +21,12 @@ const mainMat = () =>
     vertexShader:
       OCC +
       // seen from the helmet, head and torso are left out of the picture but keep their shadow
-      ('uniform float uNoHead,uFar,uTime; ' + look.AIR_IN + (look.dust ? 'uniform vec3 uSun;' : '') + HEAT + VERT).replace(
+      ('uniform float uNoHead,uFar,uTime; ' + look.AIR_IN + 'uniform vec3 uSun;' + VERT).replace(
         'HEAD',
         'if(uNoHead>.5){ if(abs(aB.x-5.)<1.5) b0*=0.; if(abs(aB.y-5.)<1.5) b1*=0.; }',
       ) +
-      `vA=vec2(1.); if(uFar<.5) occl(q,normalize(n)); vP=position; vC=aC; vM=aM; vU=uv; vN=mat3(modelMatrix)*n; vW=(modelMatrix*vec4(q,1.)).xyz; ${look.AIR_AT} gl_Position=hot(projectionMatrix*viewMatrix*vec4(vW,1.),vW); }`,
-    fragmentShader: !look.real
-      ? look.bikes
-      : /* glsl */ `precision highp float; ${LIGHT} uniform sampler2D uLiv; uniform vec3 uPal[7]; uniform float uTread,uHeat,uBrakeL,uCock,uShade,uMet,uFoot; uniform vec3 uBand; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW,vP; varying vec2 vA; varying float vY; uniform sampler2D uNoi,uTurf; uniform float uCloud,uLean; uniform vec4 uMast[6]; ${DRIFT} ${PICTURE}
-// what polished paint reflects: clouds above, a ragged line of trees and stands around, and the road running by underneath
-vec3 world(vec3 r,float ro,float D){ vec3 c=skyRefl(r);
-#ifdef PLAIN
-  return c;
-#else
-  if(ro>.6||D>24.||uLean>.5) return c; vec3 w=c;
-  if(r.y>0.) w=mirror(r);
-  float az=atan(r.z,r.x), sl=dot(vW.xz,vec2(-r.z,r.x))*.006, th=.05+.24*textureLod(uNoi,vec2(az*.62+sl,.31),2.).g*(.5+textureLod(uNoi,vec2(az*2.7+sl*3.,.77),1.).r);
-  float e=.02+ro*.12; w=mix((uGnd*.55+vec3(.012,.02,.01)),w,smoothstep(th-e,th+e,r.y));
-  if(r.y<.05){ float h=max(vW.y-uFoot,.05), k=min(h/max(-r.y,.02),14.); vec2 g=vW.xz+r.xz*k; float q=textureLod(uNoi,g*.09,1.5).g; w=mix(w,(uSunCol*max(uSun.y,.1)*.8+uSky)*(.055+.09*q),smoothstep(.05,-.05,r.y)); }
-  return mix(w,c,smoothstep(12.,24.,D));
-#endif
-}
-// creases of leather, by formula: any stored picture shows its pixels once light runs across the slopes
-float creases(vec3 p){ float a=sin(p.x*41.+p.z*19.+1.5*sin(p.y*27.+p.z*21.)), b=sin(p.y*67.-p.x*23.+1.3*sin(p.z*47.+p.x*33.)), c=sin(p.z*88.+p.y*52.+1.1*sin(p.x*71.+p.y*39.)); a=.5+.5*a; b=.5+.5*b; c=.5+.5*c; return .46*a*a+.34*b*b+.20*c; }
-void main(){
-#ifdef GHOST
- vec2 gq=floor(gl_FragCoord.xy); if(mod(gq.x+gq.y,2.)<.5||mod(gq.x+floor(gq.y*.5),2.)<.5) discard;
-#endif
- vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; vec3 a=vC.rgb; float cloth=0.; float rub=0.; bool inside=!gl_FrontFacing&&vC.a>8.5&&vM.x<.4; float ro=vM.x,me=vM.y;
-  if(inside){ a=vec3(.016); ro=.8; me=0.; } else if(vC.a>8.5){ vec4 L=texture2D(uLiv,vU); a=L.rgb; if(ro<.4&&vP.x>.66){ vec2 q=vec2(-vP.z/.1,(vP.y-.85)/.062); float e=dot(q,q); if(e<1.1) a=mix(a,textureLod(uLiv,vec2((192.+q.x*40.)/1024.,1.-(294.-q.y*36.)/512.),0.).rgb,1.-smoothstep(.94,1.02,e)); } if(ro<.4&&vP.x>.56){ float k=(1.-smoothstep(-.005,.005,vP.y-.70-max(0.,vP.x-.7)*.42))*smoothstep(.56,.60,vP.x-max(0.,.74-vP.y)); a=mix(a,vec3(.022),k); me*=1.-k; ro=mix(ro,.32,k); } if(uCock>.5&&ro<.4&&vP.x>.28&&vP.y>.93){ float b=1.-smoothstep(.62,.63,vP.x); a=mix(a,vec3(.014),b); ro=mix(ro,.85,b); } if(ro<.4){ me=max(me,uMet*.85); ro=mix(ro,.24,uMet); } } else if(vC.a>.5) a=uPal[int(vC.a+.5)];
-  if(vC.a<3.5&&vP.y<.67&&(abs(vC.r-.0151)<.0036&&abs(ro-.76)<.05||vC.a>2.5)){ // tyres: a coloured band and lettering for the compound, a polished crown, shoulders torn grey by the road
-    bool fr=vP.x>0.; vec2 q=vP.xy-(fr?vec2(.735,.3):vec2(-.715,.325)); float R=fr?.3:.325, w=fr?.058:.097, r=length(q), z=abs(vP.z)/w, inn=R-w;
-    float fast=clamp(uSpeed*.05,0.,1.), th=atan(q.y,q.x)/6.28318;
-    if(vC.a>2.5){ if(abs(r-inn)<.05) a=uBand; }
-    else if(r<inn+w*.17){ float u=fract((vP.z>0.?-th:th)*4.)*3.-1., v=(r-.219)/(fr?.027:.022), tx=0.;
-      if(u>0.&&u<1.&&v>0.&&v<1.) tx=textureLod(uLiv,vec2((54.-v*46.)/1024.,(8.+u*240.)/512.),clamp(log2(D*.55),0.,4.)).r;
-      a=mix(a,uBand*.9,mix(tx,.10,fast)); }
-    else { rub=1.; float sh=smoothstep(.30,.62,z)*(1.-smoothstep(.93,1.,z)), g1=texture2D(uNoi,vec2(z*1.7,abs(th)*mix(3.,.02,fast))).b, g2=texture2D(uNoi,vec2(z*5.,abs(th)*mix(21.,.05,fast))).r;
-      float g3=texture2D(uTurf,vec2(z*1.3,abs(th)*mix(9.,.03,fast))).g, tear=smoothstep(.52,.62,z+(g2-.5)*.16)*(1.-smoothstep(.70,.82,z+(g1-.5)*.12)); a=mix(vec3(.035,.0348,.036)*(.6+.8*g3),vec3(.076,.074,.074),sh*(.35+.8*g1)*(.45+.4*g2+.45*g3)); a+=vec3(.026,.025,.024)*tear*(.4+g3); ro=mix(.50,.88,sh); rub=1.+1.6*(1.-smoothstep(.1,.42,z));
-      if(uTread>.5){ float zz=z*1.05, q=abs(fract(th*24.-zz*1.6)-.5)*2., fq=fwidth(th*24.-zz*1.6)*2., bar=smoothstep(.76-min(fq,.4),.8+min(fq,.4),q)*step(.08,z), ring=max(1.-smoothstep(.035,.06+fwidth(z),abs(z-.26)),1.-smoothstep(.035,.06+fwidth(z),abs(z-.62)));
-        float cut=max(mix(bar,.22,fast),ring*.8)*(1.-smoothstep(.93,1.,z)); a*=1.-.8*cut; ro=mix(ro,.95,cut); rub*=1.-.7*cut; } } }
-  if(uCock>.5&&vC.a<.5&&vP.x>.16&&vP.x<.72&&vP.y<.915&&abs(vP.z)<.17){ a*=.22; me*=.3; ro=max(ro,.7); }
-  if(vC.a<.5&&abs(vC.r-.10)<.002){ // carbon brake discs: dark, polished in rings by the pads, with a row of holes that blurs as they spin
-    bool fr=vP.x>0.; vec2 q=vP.xy-(fr?vec2(.735,.3):vec2(-.715,.325)); float r=length(q), R=fr?.165:.112, f=(r-(fr?.105:.07))/(R-(fr?.105:.07)), fast=clamp(uSpeed*.05,0.,1.);
-    float ring=textureLod(uNoi,vec2(r*9.,.37),0.).r, h=abs(fract(atan(q.y,q.x)/6.28318*(fr?22.:16.))-.5)*2.; a=vec3(.047,.047,.05)*(.65+.8*ring);
-    float hole=(1.-smoothstep(.2,.3,length(vec2((1.-h)*(fr?.6:.55),(f-.17)*1.6)))); a*=1.-mix(hole,.3*step(f,.36),fast)*.85; ro=mix(.34,.5,ring); me=.25; }
-  float rib=0.; if(vU.x>1.5&&vC.a>3.5&&vC.a<8.5){ // sleeves and legs: side stripe, ribbed stretch panels, stitched seams. vU = along the limb, around it (outer side .25)
-    bool leg=vU.x>3.5; float f=vU.x-(leg?4.:2.), v=vU.y, wf=fwidth(f)*1.2+.002, wv=fwidth(v)*1.2+.004, o=abs(v-.25), in1=abs(v-.75), bk=leg?abs(v-.5):min(v,1.-v);
-    #define BND(x,a) (1.-smoothstep((a)-wv,(a)+wv,x))
-    #define RNG(a,b) (smoothstep((a)-wf,(a)+wf,f)*(1.-smoothstep((b)-wf,(b)+wf,f)))
-    float st=leg?BND(o,.035+.05*smoothstep(.10,.44,f))*RNG(.05,.45):BND(o,.05-.03*smoothstep(.3,.9,f))*RNG(.33,.90);
-    float s2=max(leg?BND(bk,.12)*RNG(.40,.60):BND(bk,.13)*RNG(.40,.62),BND(in1,.10)*RNG(leg?.02:.0,.40)); float fade=1.-smoothstep(.25,.8,fwidth(f)*(leg?46.:58.)); rib=s2*fade*sin(f*(leg?289.:364.));
-    float sm=max(max(BND(abs(v-.42),.004),BND(abs(v-.08),.004)),max(BND(abs(o-(leg?.035+.05*smoothstep(.10,.44,f):.05-.03*smoothstep(.3,.9,f))),.003)*st,0.));
-    a=mix(a,uPal[3],st); a=mix(a,mix(uPal[5]*.45,vec3(.02),.6),s2); a*=1.-.45*sm*(1.-s2)*smoothstep(7.,3.,D); a*=1.+.35*rib; ro=mix(ro,.7,s2); }
-  if((vC.a>3.5&&vC.a<8.5)||(vC.a>8.5&&ro>.4&&uCock<.5)){ cloth=1.; // leather: soft creases and seams
-    float h=creases(vP); vec3 dx=dFdx(vW),dy=dFdy(vW); vec3 r1=cross(dy,n),r2=cross(n,dx); float dt=dot(dx,r1); vec3 gr=(dFdx(h)*r1+dFdy(h)*r2)*sign(dt); n=normalize((abs(dt)+1e-9)*n-gr*.011*smoothstep(.013,.004,length(fwidth(vP)))); float gn=texture2D(uTurf,vec2(vP.x+vP.z,vP.y+vP.z*.6)*7.).g; a*=(.78+.30*smoothstep(.05,.7,h))*(.90+.20*gn); ro=clamp(ro+(gn-.5)*.10-.08*smoothstep(.55,.9,h),.12,1.); }
-  if(uCock>.5&&vC.a>3.5&&vC.a<8.5) ro=max(ro,.82);
-  // rain soaks the leather darker and leaves a wet shine on whatever faces the sky
-  if(uWet>.01){ float up=uWet*(.35+.65*smoothstep(-.2,.7,n.y)); if(cloth>.5){ a*=1.-.22*uWet; ro=mix(ro,ro*.42+.03,up); } else if(ro>.3&&rub<.5&&!inside) ro=mix(ro,ro*.6,up); }
-  if(vC.a<.5&&me<.6&&!inside&&uCock<.5) a+=vec3(.022,.022,.0235)*(1.-smoothstep(.0,.06,a.g)); // black plastic, carbon and rubber are really a dark grey
-  float ao=mix(.50,1.,smoothstep(.0,.75,vY))*mix(.72,1.,smoothstep(-1.,.35,n.y))*vA.x; float L=lamps(vW), nl=(uNight>.5?.3+.7*max(dot(n,uSun),0.):max(dot(n,uSun),0.))*L*vA.y*(1.-.82*uShade)*drift(vW.xz), nv=max(dot(n,-t),0.001); vec3 r=reflect(t,n);
-  // sunlight thrown up by the road reaches the belly of the bike, the forks and the inside of a knee
-  vec3 bounce=uSunCol*max(uSun.y,.08)*(.5-.5*n.y)*(1.15-.75*smoothstep(.1,1.3,vY))*mix(.30,.16,min(1.,uWet))*(uNight>.5?.5*L:1.-.7*uShade)*(.5+.5*vA.x);
-  vec3 F0=mix(vec3(vC.a>8.5&&ro<.4?.17:.04+.03*rub),a,me); float gl=1.-ro; vec3 F=F0+(max(vec3(gl),F0)-F0)*pow(max(1.-nv,0.),5.); vec3 h=normalize(uSun-t); float al=ro*ro+.003, nh=max(dot(n,h),0.), dd=nh*nh*(al*al-1.)+1.; float sp=al*al/(3.14159*dd*dd)*.25/max(.12,nv*.7+.3);
-  vec3 env=mix(world(r,ro,D),ambient(r)*.8,smoothstep(.15,.75,ro)); env=mix(env,vec3(dot(env,vec3(.25,.6,.15)))*vec3(.96,1.,1.05),min(rub,1.)*.85); vec3 c=a*(1.-me)*(uSunCol*nl*.95+ambient(n)*ao*dim(L)+bounce)+env*F*ao+uSunCol*nl*min(sp,14.)*F;
-  // at night every lamp overhead runs along the tank and the visor as a hard bright spot
-  if(uNight>.5&&ro<.6&&D<40.) for(int i=0;i<4;i++){ vec3 l=uMast[i].xyz-vW; float ll=dot(l,l); l*=inversesqrt(ll); float q=max(dot(normalize(l-t),n),0.); float g=mix(900.,60.,smoothstep(.1,.6,ro)); c+=uSunCol*F*uMast[i].w*vA.y*(pow(q,g)*mix(26.,3.,smoothstep(.1,.6,ro))+pow(q,g*.08)*.5)/(1.+ll*.0006); }
-  if(uHeat>.01&&vC.a<.5&&abs(vC.r-.10)<.002) c+=vec3(3.2,.55,.06)*uHeat*uHeat*(.035+.9*uNight); if(vC.a<.5&&vC.r>.88&&vC.g<.06) c+=vec3(1.6,.05,.02)*uBrakeL;
-  c=haze(c,t,D);
-#ifdef GLASS
- float f5=pow(max(1.-nv,0.),3.); c=vec3(.012)+env*(.05+.5*f5)+uSunCol*nl*min(sp,14.)*.06; gl_FragColor=vec4(c,mix(.30,.80,f5)*(1.-.78*uCock)); ${OUT} return;
-#endif
- gl_FragColor=vec4(c,1.); ${OUT} }`,
+      `vA=vec2(1.); if(uFar<.5) occl(q,normalize(n)); vP=position; vC=aC; vM=aM; vU=uv; vN=mat3(modelMatrix)*n; vW=(modelMatrix*vec4(q,1.)).xyz; ${look.AIR_AT} gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
+    fragmentShader: look.bikes,
   });
 const shadowMat = () =>
   new T.ShaderMaterial({
@@ -113,7 +47,7 @@ const shadowMat = () =>
   });
 // Detail of a bike right in front of you while riding. In golden haze it covers so few pixels that a quarter of its triangles can go unnoticed;
 // replays, the podium, the front page and the helmet view still get all of it
-export const NEAR = look.dust ? 0.71 : 1;
+export const NEAR = 0.71;
 const GLASS = {};
 let GEO = {};
 export const geometry = (q, wings = true, make = 'felsina') => {
@@ -572,7 +506,7 @@ export function liveryTexture(team, size = 1024) {
 // the marking on the sidewall tells the compound
 const BAND = { soft: '#d8202a', medium: '#f0c21c', hard: '#e9e9e4', wet: '#2f7fe0' };
 export class BikeView {
-  constructor(team, { hero = false, ghost = false, spec = TOP, fine = false } = {}) {
+  constructor(team, { hero = false, ghost = false, spec = TOP } = {}) {
     this.spec = spec;
     this.wings = spec === TOP;
     this.make = MAKES[team.make] ? team.make : 'felsina';
@@ -586,7 +520,7 @@ export class BikeView {
     const u = {
       ...U,
       uB: { value: this.pose.m },
-      uLiv: { value: liveryTexture(team, (hero ? 1024 : 512) * (fine ? 2 : 1)) },
+      uLiv: { value: liveryTexture(team, hero ? 1024 : 512) },
       uPal: {
         value: [
           new T.Vector3(1, 1, 1),
@@ -600,11 +534,9 @@ export class BikeView {
       },
       uHeat: { value: 0 },
       uBand: { value: lin(BAND.medium) },
-      uTread: { value: 0 }, // rain tyres are cut with grooves
       uBrakeL: { value: 0 },
       uCock: { value: 0 },
       uMet: { value: team.metal || 0 },
-      uFoot: { value: 0 }, // height of the road under the bike
       uNoHead: { value: 0 },
       uShade: { value: 0 },
       uPl: { value: new T.Vector4(0, 1, 0, 0) },
@@ -622,7 +554,7 @@ export class BikeView {
     sm.uniforms = u;
     this.mesh = new T.Mesh(geometry(hero ? 1 : 0.5, this.wings, this.make), mm);
     this.mesh.renderOrder = -2; // first of all, so that the road behind the bikes is never worked out
-    this.sh = new T.Mesh(geometry(hero && !look.dust ? 0.5 : 0.25, this.wings, this.make), sm);
+    this.sh = new T.Mesh(geometry(0.25, this.wings, this.make), sm);
     this.sh.renderOrder = 8;
     this.hero = hero;
     const L = [this.mesh, this.sh];
@@ -734,17 +666,9 @@ export class BikeView {
       return;
     }
     // how finely the bike and its shadow are built, by distance in metres
-    const [q, k] = look.dust
-        ? d < 3
-          ? [near, 0.25]
-          : d < 7
-            ? [0.5, 0.25]
-            : d < 18
-              ? [0.25, 0.08]
-              : [0.08, 0.08]
-        : [d < (store.set.gfx === 'high' ? 6 : 3.6) ? near : d < 26 ? 0.5 : 0.25, d < 16 ? 0.5 : 0.25],
+    const [q, k] = d < 3 ? [near, 0.25] : d < 7 ? [0.5, 0.25] : d < 18 ? [0.25, 0.08] : [0.08, 0.08],
       g = this.shape(q);
-    if (look.dust) this.u.uFar.value = d < 7 ? 0 : 1;
+    this.u.uFar.value = d < 7 ? 0 : 1;
     if (this.mesh.geometry !== g) {
       this.mesh.geometry = g;
       this.sh.geometry = geometry(k, this.wings, this.make);
@@ -753,7 +677,6 @@ export class BikeView {
   }
   shoe(kind) {
     this.u.uBand.value = lin(BAND[kind] || BAND.medium);
-    this.u.uTread.value = kind === 'wet' ? 1 : 0;
   }
   // full detail for a rival close by is built ahead of time; until then the simpler one does
   shape(q) {
@@ -924,7 +847,6 @@ export class BikeView {
     const nx = -sl * c - bank * sn,
       nz = -sl * sn + bank * c,
       l = Math.hypot(nx, 1, nz);
-    this.u.uFoot.value = gy;
     this.u.uPl.value.set(nx / l, 1 / l, nz / l, (nx * b.x + gy + nz * b.z) / l);
     this.u.uSh.value = U.uNight.value
       ? 0.42

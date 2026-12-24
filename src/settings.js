@@ -7,7 +7,6 @@ import { el, seg, step } from './ui.js';
 import { PAINTS, lineup } from './gfx/teams.js';
 import { askTilt } from './input.js';
 import { chase } from './session.js';
-import { LOOK } from './gfx/looks.js';
 import { BUILD, label, newest, update, look } from './version.js';
 
 // riding help chosen by hand wins over the level's own
@@ -186,19 +185,27 @@ export function settings() {
     ),
   );
   add(
+    'Line strength',
+    seg('glow', [
+      ['faint', 'Faint'],
+      ['normal', 'Normal'],
+      ['bright', 'Bright'],
+    ]),
+    'How clearly the racing line shows. It turns red where you should brake',
+  );
+  add(
     'Speed guide',
     seg(
-      'tell',
+      'guide',
       [
-        ['auto', 'By level'],
-        ['on', 'On'],
-        ['off', 'Off'],
+        [false, 'Off'],
+        [true, 'On'],
       ],
       () => {
-        if (G.race) G.race.tell = S.tell === 'auto' ? LEVELS[G.race.level].line > 0 : S.tell === 'on';
+        if (G.race) G.race.tell = S.guide;
       },
     ),
-    'At the top: the speed for the next corner, and red when it is time to brake',
+    'At the top: the speed for the next corner',
   );
   add(
     'Your number',
@@ -288,40 +295,6 @@ export function settings() {
       ['kmh', 'km/h'],
       ['mph', 'mph'],
     ]),
-  );
-  if (LOOK !== 'dust')
-    add(
-      'Picture detail',
-      seg(
-        'gfx',
-        [
-          ['auto', 'Auto'],
-          ['high', 'High'],
-          ['medium', 'Medium'],
-          ['low', 'Low'],
-        ],
-        () => {
-          store.lite = false; // choosing again gives every touch another chance
-          world.resize();
-        },
-      ),
-    );
-  add(
-    'Look',
-    seg(
-      'look',
-      [
-        ['dust', 'Golden haze'],
-        ['real', 'Full detail'],
-      ],
-      () => {
-        // the front page loads the game again in the new look; a ride keeps the one it started with
-        if (G.mode === 'orbit' && S.look !== LOOK) setTimeout(() => location.reload(), 250);
-      },
-    ),
-    G.mode === 'orbit'
-      ? 'Golden haze is the standard. Full detail asks several times more of the phone'
-      : 'Changes on the front page',
   );
   add(
     'Pictures a second',

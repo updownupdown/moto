@@ -39,7 +39,6 @@ export const U = {
   uSpeed: f(0),
   uMove: f(0), // how fast the eye itself passes over the ground
   uNight: f(0),
-  uDet: f(null),
   uNoi: f(null),
   uTurf: f(null), // close up: blades of grass, stones in the tarmac, worn paint
   uZen: v3(0.1, 0.25, 0.6),
@@ -50,22 +49,14 @@ export const U = {
   uSkyA: f(null), // the clouds worked out for this place and hour
   uSkyB: f(null), // and the same place in the rain
   uSkyK: v3(0, 0, 0), // how far each of them shows, and how far the clouds have drifted
-  uSwim: f(0), // how much the air over the hot road shivers
-  uExp: f(1),
-  uHead: v3(1, 0, 0),
   uRain: f(0),
-  uLean: f(0), // 1 leaves out costly touches
   uTint: v3(1, 1, 1),
   uLamp: f(null), // light from the masts on the ground, seen from above (night only)
   uLampB: { value: new T.Vector4(0, 0, 1, 1) }, // where that picture lies: corner, and one over its size
-  uMast: { value: Array.from({ length: 6 }, () => new T.Vector4()) }, // the lamps nearest the eye, and how strongly each shows
   uMist: v3(0, 0, 1), // ground mist: density, the height it lies at, how quickly it thins above that
 };
-// Hot air bends the light that skims over the road, so things far off swim a little, more the longer the lens. Wraps the final position of a vertex; needs uTime declared before it.
-export const HEAT = /* glsl */ `uniform float uSwim; vec4 hot(vec4 p,vec3 w){ if(uSwim>0.){ vec3 t=w-cameraPosition; float d=length(t), k=uSwim*smoothstep(70.,420.,d)*exp(-abs(t.y)/d*26.);
- p.xy+=k*.0011*p.w*projectionMatrix[1][1]*vec2(sin(uTime*7.3+w.y*4.1+w.x*.09)+.6*sin(uTime*12.1-w.y*7.3+w.z*.11),.9*sin(uTime*9.1+w.x*.21+w.z*.17)); } return p; }`;
-export const LIGHT = /* glsl */ `${PLAIN ? '\n#define PLAIN\n#define textureGrad(s,u,x,y) texture2D(s,u)' : ''}
-uniform vec3 uSun,uSunCol,uSky,uGnd,uFogCol,uFogSun,uZen,uMid,uHor,uHead,uMist; uniform float uFogD,uTime,uWet,uDry,uSpeed,uMove,uNight,uExp,uRain;
+export const LIGHT = /* glsl */ `${PLAIN ? '\n#define PLAIN' : ''}
+uniform vec3 uSun,uSunCol,uSky,uGnd,uFogCol,uFogSun,uZen,uMid,uHor,uMist; uniform float uFogD,uTime,uWet,uDry,uSpeed,uMove,uNight,uRain;
 uniform sampler2D uLamp; uniform vec4 uLampB;
 // strength of the floodlights at a point: 1 is well lit, 0 is out in the dark
 float lamps(vec3 w){ if(uNight<.5) return 1.; float v=texture2D(uLamp,(w.xz-uLampB.xy)*uLampB.zw).r*2.; return v*1.08/(1.+.3*v); } // the eye doesn't let the brightest spots run away
@@ -83,19 +74,14 @@ export const PICTURE = /* glsl */ `
 uniform sampler2D uSkyA,uSkyB; uniform vec3 uSkyK;
 vec4 pictureAt(vec2 u){ u.x+=uSkyK.z; vec4 k=vec4(0.,0.,1.,0.);
   if(uSkyK.x>0.){ vec4 a=textureLod(uSkyA,u,0.); a.rg*=a.rg; k=mix(k,a,uSkyK.x); }
-  if(uSkyK.y>0.){ vec4 b=textureLod(uSkyB,u,0.); b.rg*=b.rg; k=mix(k,b,uSkyK.y); } return k; }
-vec4 picture(vec3 d){ return pictureAt(vec2(atan(d.z,d.x)*.15915494+.5,pow(clamp(d.y,0.,1.),.71428571))); }
-// the sky with its clouds, simplified for reflections
-vec3 mirror(vec3 d){ vec3 c=skyRefl(d); if(d.y<=0.) return c; vec4 k=picture(d); k.a*=1.-uRain*.85*exp(-d.y*11.); vec3 l=uNight>.5?vec3(.115,.13,.175)*k.r+uMid*1.1*k.g:uSunCol*k.r*.56+(uSky*.5+uMid*.1)*k.g; if(uRain>0.&&uNight<.5) l=mix(l,vec3(dot(l,vec3(.3,.5,.2)))*vec3(1.02,1.03,1.06)*1.6,uRain*.7); return mix(c,l,k.a*smoothstep(0.,.08,d.y)); }`;
+  if(uSkyK.y>0.){ vec4 b=textureLod(uSkyB,u,0.); b.rg*=b.rg; k=mix(k,b,uSkyK.y); } return k; }`;
 // Shadows of clouds drifting over the land: 1 in the sun, less under a cloud. Goes after uNoi and uCloud in a shader.
 export const DRIFT = /* glsl */ `
 float drift(vec2 p){ float k=4.*uCloud*(1.-uCloud)*(1.-uNight)*(1.-uRain); return 1.-.46*k*smoothstep(.50,.60,textureLod(uNoi,p*.0003+uTime*vec2(.0013,.0007),1.).r); }`;
-export const OUT = /* glsl */ `
-#include <tonemapping_fragment>
-#include <colorspace_fragment>
-{ // the grade: a gentle curve for deeper shadows, and slightly richer colour
-  vec3 g=clamp(gl_FragColor.rgb,0.,1.); g=mix(g,g*g*(3.-2.*g),.28*(1.-uRain)*(1.-.7*uNight)); g=mix(vec3(dot(g,vec3(.25,.65,.10))),g,1.07); gl_FragColor.rgb=g; }
-`;
+// The last step for every pixel: brightness, the screen's colour curve and a gentle grade for deeper shadows. The exact curve takes three powers;
+// this one follows it to within a few steps in 255 with a square root
+export const OUT = /* glsl */ `{ vec3 g=gl_FragColor.rgb*toneMappingExposure; float m=min(g.r,min(g.g,g.b)); g-=m<.08?m-6.25*m*m:.04; g=mix(g,1.-.0576/(max(g,vec3(.76))-.52),step(.76,g)); g=sqrt(max(g,vec3(0.))); g*=1.1214-g*(.0754+.0504*g);
+  g=mix(g,g*g*(3.-2.*g),.28*(1.-uRain)*(1.-.7*uNight)); gl_FragColor.rgb=mix(vec3(dot(g,vec3(.25,.65,.10))),g,1.07); }`;
 export function loadTextures() {
   const L = new T.TextureLoader(),
     g = (n, srgb, rep, an = 4) =>
@@ -108,16 +94,14 @@ export function loadTextures() {
         return t;
       });
   return Promise.all([
-    g('detail.webp', 0, 1, 8),
-    g('noise.webp', 0, 1, 4),
-    g('turf.webp', 0, 1, 8),
+    g('noise.webp', 0, 1, 2),
+    g('turf.webp', 0, 1, 3),
     g('trees.webp', 1, 0, 2),
     g('crowd.webp', 1, 1, 4),
-  ]).then(([detail, noise, turf, trees, crowd]) => {
-    U.uDet.value = detail;
+  ]).then(([noise, turf, trees, crowd]) => {
     U.uNoi.value = noise;
     U.uTurf.value = turf;
-    return { detail, noise, trees, crowd };
+    return { noise, trees, crowd };
   });
 }
 export const rng = seed => {

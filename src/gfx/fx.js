@@ -1,7 +1,6 @@
 // Smoke, dust, sparks, rubber marks and the braking line.
 import * as T from '../../vendor/three.min.js';
 import { U, LIGHT, OUT } from './common.js';
-import { dust } from './looks.js';
 import { MARKS, STEP } from '../advice.js';
 export class Particles {
   constructor(n = 1100) {
@@ -24,16 +23,11 @@ export class Particles {
         uniforms: { ...U, uPx: { value: 400 } },
         transparent: true,
         depthWrite: false,
-        vertexShader: `attribute vec4 aP,aC; varying vec4 vC; varying vec3 vR,vL; uniform vec3 uSun; uniform float uPx; void main(){ vC=aC; vR=vec3(cos(position.x*6.28),sin(position.x*6.28),position.y*7.+position.z); vL=mat3(viewMatrix)*uSun; vec4 p=viewMatrix*vec4(aP.xyz,1.); gl_Position=projectionMatrix*p; gl_PointSize=min(uPx*aP.w/max(.4,-p.z),220.); if(aC.a<.99) vC.a*=smoothstep(1.,5.,-p.z); if(aC.a<=0.) gl_Position=vec4(2.,2.,2.,1.); }`,
-        // sparks, flames, stones and confetti are the same everywhere; smoke and spray are soft round breaths in golden haze, lit once for the whole
-        // puff, where the full picture tears them and lights them pixel by pixel. They overlap a lot, so each pixel counts many times over
-        fragmentShader: dust
-          ? `precision highp float; ${LIGHT} varying vec4 vC; varying vec3 vR,vL; void main(){ vec2 q=gl_PointCoord-.5; float r=dot(q,q)*4.; if(r>1.) discard; if(vC.a>.985){ r=sqrt(r); if(vC.a>2.5){ float s=pow(1.-r,1.6); gl_FragColor=vec4(mix(vec3(3.2,.95,.18),vec3(2.4,2.5,3.2),smoothstep(.40,.95,s)),min(1.,s*1.3)); } else if(vC.a>1.5) gl_FragColor=vec4(vec3(1.,.62,.22)*2.5,smoothstep(1.,.0,r)); else gl_FragColor=vec4(vC.rgb*(uSunCol*.34+uSky*.75),vC.a*smoothstep(1.,.15,r)); }
- else { float s=1.-r; gl_FragColor=vec4(vC.rgb*(uSunCol*(.24+.16*(q.x*vL.x-q.y*vL.y))+uSky*.6),vC.a*s*s*1.15); } ${OUT} }`
-          : `precision highp float; ${LIGHT} varying vec4 vC; varying vec3 vR,vL; uniform sampler2D uNoi; void main(){ vec2 q=gl_PointCoord-.5; float r=length(q)*2.; if(vC.a>2.5){ float s=pow(max(0.,1.-r),1.6); gl_FragColor=vec4(mix(vec3(3.2,.95,.18),vec3(2.4,2.5,3.2),smoothstep(.40,.95,s)),min(1.,s*1.3)); } else if(vC.a>1.5){ float s=smoothstep(1.,.0,r); gl_FragColor=vec4(vec3(1.,.62,.22)*2.5,s); } else if(vC.a>.985) { vec3 c=vC.rgb*(uSunCol*.34+uSky*.75); gl_FragColor=vec4(c,vC.a*smoothstep(1.,.15,r)); }
- // a puff of smoke or spray: torn at the edges, thick in places, bright on the side the sun is on, and lit through when the sun is behind it
- else { vec2 p=vec2(q.x*vR.x-q.y*vR.y,q.x*vR.y+q.y*vR.x); vec4 k=texture2D(uNoi,p*.16+vR.z*.37); float b=k.r*.6+k.b*.4, s=smoothstep(1.,.25,r+(b-.5)*1.1)*(1.-r*r)*(1.-r*r)*(.55+1.2*b);
- float l=uNight>.5?.5:clamp(.5+.9*(q.x*vL.x-q.y*vL.y)+.35*vL.y+(b-.5)*.5,0.,1.), t=uNight>.5?0.:pow(max(-vL.z,0.),4.)*.6; vec3 c=vC.rgb*(uSunCol*(.10+.42*l+t)+uSky*(.55+.3*b)); gl_FragColor=vec4(c,vC.a*s); } ${OUT} }`,
+        vertexShader: `attribute vec4 aP,aC; varying vec4 vC; varying vec3 vL; uniform vec3 uSun; uniform float uPx; void main(){ vC=aC; vL=mat3(viewMatrix)*uSun; vec4 p=viewMatrix*vec4(aP.xyz,1.); gl_Position=projectionMatrix*p; gl_PointSize=min(uPx*aP.w/max(.4,-p.z),220.); if(aC.a<.99) vC.a*=smoothstep(1.,5.,-p.z); if(aC.a<=0.) gl_Position=vec4(2.,2.,2.,1.); }`,
+        // sparks, flames, stones and confetti are the same everywhere; smoke and spray are soft round breaths, lit once for the whole
+        // puff. They overlap a lot, so each of their pixels counts many times over
+        fragmentShader: `precision highp float; ${LIGHT} varying vec4 vC; varying vec3 vL; void main(){ vec2 q=gl_PointCoord-.5; float r=dot(q,q)*4.; if(r>1.) discard; if(vC.a>.985){ r=sqrt(r); if(vC.a>2.5){ float s=pow(1.-r,1.6); gl_FragColor=vec4(mix(vec3(3.2,.95,.18),vec3(2.4,2.5,3.2),smoothstep(.40,.95,s)),min(1.,s*1.3)); } else if(vC.a>1.5) gl_FragColor=vec4(vec3(1.,.62,.22)*2.5,smoothstep(1.,.0,r)); else gl_FragColor=vec4(vC.rgb*(uSunCol*.34+uSky*.75),vC.a*smoothstep(1.,.15,r)); }
+ else { float s=1.-r; gl_FragColor=vec4(vC.rgb*(uSunCol*(.24+.16*(q.x*vL.x-q.y*vL.y))+uSky*.6),vC.a*s*s*1.15); } ${OUT} }`,
       }),
     );
     this.mesh.frustumCulled = false;
@@ -268,8 +262,8 @@ export class Guide {
         polygonOffsetFactor: -5,
         polygonOffsetUnits: -16,
         vertexShader: `attribute vec4 aC; attribute vec3 aQ; varying vec4 v; varying vec3 q; void main(){ v=aC; q=aQ; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
-        // bright paint with a dark edge, so that it stands out on pale road, dark rubber and in haze alike
-        fragmentShader: `precision mediump float; varying vec4 v; varying vec3 q; void main(){ gl_FragColor=vec4(mix(vec3(.03,.03,.04),v.rgb,q.z),v.a*mix(.6,1.,q.z)); }`,
+        // paint with a soft dark edge, so that it can be told from pale road, dark rubber and haze alike
+        fragmentShader: `precision mediump float; varying vec4 v; varying vec3 q; void main(){ gl_FragColor=vec4(mix(vec3(.03,.03,.04),v.rgb,q.z),v.a*mix(.45,1.,q.z)); }`,
       }),
     );
     this.mesh.frustumCulled = false;
@@ -277,28 +271,31 @@ export class Guide {
     // where a bike is in the way the line shows through it, faintly
     const m = this.mesh.material.clone();
     m.depthFunc = 6; // GreaterDepth
-    m.fragmentShader = m.fragmentShader.replace('v.a*mix(.6,1.,q.z)', 'v.a*.42*q.z');
+    m.fragmentShader = m.fragmentShader.replace('v.a*mix(.45,1.,q.z)', 'v.a*.42*q.z');
     this.through = new T.Mesh(g, m);
     this.through.frustumCulled = false;
     this.through.renderOrder = 109;
     this.mesh.add(this.through);
   }
-  // mode: 0 no line, 1 only where to brake, 2 all of it
-  update(advice, mode) {
+  // mode: 0 no line, 1 only where to brake, 2 all of it. While your speed is right the line keeps to the background; it grows stronger with the
+  // need to brake
+  update(advice, mode, glow) {
     this.mesh.visible = this.through.visible = mode > 0;
     if (!mode) return;
     const t = this.t,
-      o = (this.o ||= {});
+      o = (this.o ||= {}),
+      calm = { faint: 0.22, bright: 0.86 }[glow] || 0.42,
+      loud = { faint: 0.5, bright: 0.95 }[glow] || 0.7;
     let k = 0;
     for (let i = 0; i < this.N; i++) {
       const s = advice.s0 + i * STEP,
         x = advice.x[i],
         // green, through amber, to red; and the redder, the wider the arrow
         h = Math.max(0, Math.min(1, x * 3)),
-        r = x > 0 ? 1 : 0.2,
-        gr = x > 0 ? 0.76 - 0.66 * h : 1,
-        B = x > 0 ? 0.06 : 0.42,
-        al = (mode === 1 && x <= 0 ? 0 : 0.92) * Math.min(1, (this.N - i) / 14),
+        r = x > 0 ? 0.96 : 0.36,
+        gr = x > 0 ? 0.7 - 0.58 * h : 0.86,
+        B = x > 0 ? 0.1 : 0.48,
+        al = (mode === 1 && x <= 0 ? 0 : calm + (loud - calm) * h) * Math.min(1, (this.N - i) / 14),
         wide = 0.165 + 0.24 * h,
         tip = 0.35 + 0.75 * h;
       for (let n = 0; n < 2; n++) {
@@ -360,7 +357,7 @@ export class Drops {
 }
 export class Rain {
   // streaks in a box that travels with the camera
-  constructor(n = dust ? 260 : 520) {
+  constructor(n = 260) {
     const p = new Float32Array(n * 12),
       q = new Float32Array(n * 8),
       ix = [];
@@ -385,7 +382,7 @@ export class Rain {
         transparent: true,
         depthWrite: false,
         side: T.DoubleSide,
-        vertexShader: `attribute vec2 aQ; uniform vec3 uV,uO; varying float vA; void main(){ vec3 B=vec3(22.,12.,22.); float zoom=max(1.,projectionMatrix[1][1]/1.7); vec3 rel=(mod(position*B-uO,B)-B*.5)*zoom, p=rel+cameraPosition; /* seen through a long lens, the drops are further off */ vec3 d=normalize(uV); vec3 e=p-d*aQ.y*(.30+length(uV)*.014); vec3 s=normalize(cross(d,p-cameraPosition)); float D=length(rel)/zoom; e+=s*aQ.x*(.004+D*.0009)*${dust ? '1.7' : '1.'}; vA=(1.-aQ.y*.8)*smoothstep(.8,2.5,D)*(1.-smoothstep(8.,12.,D)); gl_Position=projectionMatrix*viewMatrix*vec4(e,1.); }`,
+        vertexShader: `attribute vec2 aQ; uniform vec3 uV,uO; varying float vA; void main(){ vec3 B=vec3(22.,12.,22.); float zoom=max(1.,projectionMatrix[1][1]/1.7); vec3 rel=(mod(position*B-uO,B)-B*.5)*zoom, p=rel+cameraPosition; /* seen through a long lens, the drops are further off */ vec3 d=normalize(uV); vec3 e=p-d*aQ.y*(.30+length(uV)*.014); vec3 s=normalize(cross(d,p-cameraPosition)); float D=length(rel)/zoom; e+=s*aQ.x*(.004+D*.0009)*1.7; vA=(1.-aQ.y*.8)*smoothstep(.8,2.5,D)*(1.-smoothstep(8.,12.,D)); gl_Position=projectionMatrix*viewMatrix*vec4(e,1.); }`,
         fragmentShader: `precision highp float; ${LIGHT} varying float vA; void main(){ gl_FragColor=vec4(uHor*1.15+.08,vA*.34*uRain); ${OUT} }`,
       }),
     );
