@@ -1674,6 +1674,7 @@ input[type='range'] {
   font-size: 19px;
   min-height: 22px;
   margin-top: 3px;
+  transition: visibility 0s 0.2s; /* it comes back once a message has faded */
 }
 #hud .good {
   color: var(--good);
@@ -1889,6 +1890,7 @@ input[type='range'] {
 /* one thing at a time: a message takes the place of the gap below the clock */
 .told .dl {
   visibility: hidden;
+  transition: none;
 }
 .pad {
   position: absolute;

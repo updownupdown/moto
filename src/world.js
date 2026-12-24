@@ -358,8 +358,9 @@ export class World {
         oy = mode === 'ride' ? (store.set.cam < 2 ? h * 0.085 : 0) : mode === 'orbit' ? h * 0.05 : 0;
       this.cam.setViewOffset(w, h, ox, oy, w, h);
     }
-    this.drops.mesh.visible = hide && this.rainAmt > 0.05;
+    this.drops.mesh.visible = mode === 'ride' && !me.crashed && this.rainAmt > 0.05;
     this.drops.asp.value = this.cam.aspect;
+    this.drops.tan.value = Math.tan((this.cam.fov * PI) / 360);
     this.motes.mesh.visible = this.rainAmt < 0.05 && (mode === 'ride' || mode === 'orbit');
     if (dt > 0) {
       // what hangs or falls in the air stays where it is while the camera moves through it

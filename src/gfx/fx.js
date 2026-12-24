@@ -319,8 +319,10 @@ export class Guide {
 }
 
 export class Drops {
-  // rain on the visor: beads that land, sit, then get pushed outwards by the wind
-  constructor(n = 64) {
+  // Rain on the glass, a visor or the camera's lens: most are specks that sit still, a few are beads that the wind pushes off to the side.
+  // The middle, where you look, stays clear. A real lens would need a copy of the whole picture, which costs a phone dearly. So each bead works
+  // out for itself what it would show: the sky and the road around it, upside down
+  constructor(n = 150) {
     const p = new Float32Array(n * 12),
       q = new Float32Array(n * 8),
       ix = [];
@@ -337,17 +339,27 @@ export class Drops {
     g.setAttribute('aQ', new T.BufferAttribute(q, 2));
     g.setIndex(ix);
     this.asp = { value: 2 };
+    this.tan = { value: 0.6 }; // how wide the view is
     this.mesh = new T.Mesh(
       g,
       new T.ShaderMaterial({
-        uniforms: { ...U, uAsp: this.asp },
+        uniforms: { ...U, uAsp: this.asp, uTan: this.tan },
         transparent: true,
         depthWrite: false,
         depthTest: false,
         side: T.DoubleSide,
-        vertexShader: `attribute vec2 aQ; uniform float uTime,uSpeed,uRain,uAsp; varying vec2 vQ; varying float vA,vS; float h(float x){ return fract(sin(x*127.1)*43758.5); }
-      void main(){ float rate=.16+position.z*.22, t=uTime*rate+position.x*7., c=floor(t), f=t-c; vec2 o=vec2(h(c+position.x*91.),h(c*1.7+position.y*57.))*2.-1.; float run=smoothstep(.45,1.,f); run*=run*(.15+uSpeed*.011); vec2 dir=normalize(o*vec2(1.,.8)+vec2(0.,.25)); vec2 q=o+dir*run*1.3; float sz=(.010+.024*pow(h(c+position.z*33.),2.6))*(1.-run*.4)*step(position.z*1.1,uRain+.12)*smoothstep(0.,.04,f); vec2 ax=dir, ay=vec2(-dir.y,dir.x); vec2 e=(ax*aQ.y*(1.+run*3.5)+ay*aQ.x)*sz; vQ=aQ; vS=position.x; vA=(1.-smoothstep(.85,1.,f))*smoothstep(.12,.5,length(o)); gl_Position=vec4(q+e*vec2(1./uAsp*2.,2.),0.,1.); }`,
-        fragmentShader: `precision highp float; ${LIGHT} varying vec2 vQ; varying float vA,vS; void main(){ float an=atan(vQ.y,vQ.x), r=dot(vQ,vQ)*(1.12+.13*sin(an*2.+vS*40.)+.09*sin(an*3.+vS*91.)); if(r>1.) discard; float y=vQ.y; vec3 c=mix(uHor*1.05,uGnd*.22,smoothstep(-.5,.55,y)); c+=uHor*.7*(1.-smoothstep(.0,.32,length(vQ-vec2(-.3,.35)))); float a=mix(.16,.62,smoothstep(.30,1.,r))*(1.-smoothstep(.82,1.,r)); gl_FragColor=vec4(c,a*vA); ${OUT} }`,
+        vertexShader: `attribute vec2 aQ; uniform float uTime,uSpeed,uRain,uAsp; varying vec2 vQ,vP; varying float vA,vS; float h(float x){ return fract(sin(x*127.1)*43758.5); }
+      void main(){ float big=step(.86,position.z), mid=step(.52,position.z)*(1.-big), rate=mix(.10,.24,position.x), t=uTime*rate+position.x*7., c=floor(t), f=t-c;
+      vec2 o=vec2(h(c+position.x*91.),h(c*1.7+position.y*57.))*2.-1.; float r=length(o*vec2(.95,1.15)-vec2(0.,.06));
+      float sz=mix(mix(.0045,.0085,h(c+position.z*33.)),mix(.011,.019,h(c+position.z*33.)),mid); sz=mix(sz,mix(.019,.027,h(c+position.y*9.)),big);
+      float run=smoothstep(.55,1.,f)*(mid+big); run*=run*(.1+uSpeed*.008); vec2 dir=normalize(o*vec2(1.,.8)+vec2(0.,.12)); vec2 q=o+dir*run;
+      sz*=smoothstep(0.,.02,f)*(1.-smoothstep(.93,1.,f))*step(h(position.x*51.+position.y*13.),uRain*1.05); float len=1.+min(run*1.6,.7);
+      vec2 e=(dir*aQ.y*len+vec2(-dir.y,dir.x)*aQ.x)*sz; vQ=dir*aQ.y+vec2(-dir.y,dir.x)*aQ.x; vS=position.x*40.; vP=q; vA=smoothstep(mix(.30,.62,max(mid,big)),mix(.55,.95,max(mid,big)),r)*mix(.75,1.,max(mid,big)); gl_Position=vec4(q+e*vec2(2./uAsp,2.),0.,1.); }`,
+        fragmentShader: `precision highp float; ${LIGHT} uniform float uAsp,uTan; varying vec2 vQ,vP; varying float vA,vS;
+      void main(){ float an=atan(vQ.y,vQ.x), r=dot(vQ,vQ)*(1.18+.17*sin(an*2.+vS)+.10*sin(an*3.+vS*2.3)); if(r>1.) discard;
+      vec3 d=normalize(vec3((vP.x-vQ.x*1.5)*uTan*uAsp,(vP.y-vQ.y*1.5)*uTan,-1.)); d=(vec4(d,0.)*viewMatrix).xyz; float s=max(dot(d,uSun),0.); s*=s;
+      vec3 c=d.y>0.?mix(mix(uHor,uFogSun,s*.8),uMid,smoothstep(0.,.35,d.y)):mix(mix(uHor,uFogSun,s)*.72,uGnd*.6+uMid*.30,smoothstep(0.,-.22,d.y));
+      float rim=smoothstep(.45,1.,r), hi=1.-smoothstep(.0,.10,dot(vQ-vec2(-.32,.42),vQ-vec2(-.32,.42))); c=c*(1.08-.34*rim)+uHor*hi*.55; float a=mix(.40,.66,rim)*(1.-smoothstep(.80,1.,r)); gl_FragColor=vec4(c,a*vA); ${OUT} }`,
       }),
     );
     this.mesh.frustumCulled = false;
@@ -357,7 +369,7 @@ export class Drops {
 }
 export class Rain {
   // streaks in a box that travels with the camera
-  constructor(n = 260) {
+  constructor(n = 520) {
     const p = new Float32Array(n * 12),
       q = new Float32Array(n * 8),
       ix = [];
@@ -382,8 +394,8 @@ export class Rain {
         transparent: true,
         depthWrite: false,
         side: T.DoubleSide,
-        vertexShader: `attribute vec2 aQ; uniform vec3 uV,uO; varying float vA; void main(){ vec3 B=vec3(22.,12.,22.); float zoom=max(1.,projectionMatrix[1][1]/1.7); vec3 rel=(mod(position*B-uO,B)-B*.5)*zoom, p=rel+cameraPosition; /* seen through a long lens, the drops are further off */ vec3 d=normalize(uV); vec3 e=p-d*aQ.y*(.30+length(uV)*.014); vec3 s=normalize(cross(d,p-cameraPosition)); float D=length(rel)/zoom; e+=s*aQ.x*(.004+D*.0009)*1.7; vA=(1.-aQ.y*.8)*smoothstep(.8,2.5,D)*(1.-smoothstep(8.,12.,D)); gl_Position=projectionMatrix*viewMatrix*vec4(e,1.); }`,
-        fragmentShader: `precision highp float; ${LIGHT} varying float vA; void main(){ gl_FragColor=vec4(uHor*1.15+.08,vA*.34*uRain); ${OUT} }`,
+        vertexShader: `attribute vec2 aQ; uniform vec3 uV,uO,uSun,uHor,uFogSun; varying float vA; varying vec2 vQ; varying vec3 vC; void main(){ vec3 B=vec3(22.,12.,22.); float zoom=max(1.,projectionMatrix[1][1]/1.7); vec3 rel=(mod(position*B-uO,B)-B*.5)*zoom, p=rel+cameraPosition; /* seen through a long lens, the drops are further off */ vec3 d=normalize(uV); vec3 e=p-d*aQ.y*(.30+length(uV)*.011); vec3 s=normalize(cross(d,p-cameraPosition)); float D=length(rel)/zoom; e+=s*aQ.x*(.0022+D*.00135)*1.5; vQ=aQ; vA=smoothstep(1.8,4.2,D)*(1.-smoothstep(8.5,12.,D)); float lit=max(dot(rel/(D*zoom),uSun),0.); vC=mix(uHor*1.3+.10,uFogSun*1.25,lit*lit); gl_Position=projectionMatrix*viewMatrix*vec4(e,1.); }`,
+        fragmentShader: `precision highp float; ${LIGHT} varying float vA; varying vec2 vQ; varying vec3 vC; void main(){ gl_FragColor=vec4(vC,vA*.62*uRain*(1.-vQ.x*vQ.x)*smoothstep(0.,.18,vQ.y)*(1.-vQ.y)*1.3); ${OUT} }`,
       }),
     );
     this.mesh.frustumCulled = false;
@@ -399,7 +411,7 @@ export class Rain {
 
 // Dust and pollen in the low light. It hangs in the air when you stand still and streaks past when you ride: the wind made visible.
 export class Motes {
-  constructor(n = 110) {
+  constructor(n = 150) {
     const p = new Float32Array(n * 12),
       q = new Float32Array(n * 8),
       ix = [];
@@ -424,8 +436,8 @@ export class Motes {
         transparent: true,
         depthWrite: false,
         side: T.DoubleSide,
-        vertexShader: `attribute vec2 aQ; uniform vec3 uV,uO,uSun; uniform float uNight; varying float vA,vX; void main(){ vec3 B=vec3(26.,7.,26.), rel=mod(position*B-uO,B)-vec3(13.,2.2,13.); float D=length(rel), v=length(uV), l=.03+v*.011; vec3 d=v>.5?uV/v:vec3(0.,1.,0.); vec3 s=normalize(cross(d,rel+vec3(.001))); float w=.005+D*.0015;
-      vec3 e=rel+cameraPosition-d*(aQ.y-.5)*l+s*aQ.x*w; vX=aQ.x; float sun=max(dot(rel/D,uSun),0.); vA=smoothstep(1.2,3.,D)*(1.-smoothstep(9.,12.5,D))*(.34+.6*sun*sun*(1.-uNight))*(.35+.65*smoothstep(15.,75.,v)); gl_Position=projectionMatrix*viewMatrix*vec4(e,1.); }`,
+        vertexShader: `attribute vec2 aQ; uniform vec3 uV,uO,uSun; uniform float uNight; varying float vA,vX; void main(){ vec3 B=vec3(26.,4.2,26.), rel=mod(position*B-uO,B)-vec3(13.,1.25,13.); float D=length(rel), v=length(uV), l=.03+v*.0085; vec3 d=v>.5?uV/v:vec3(0.,1.,0.); vec3 s=normalize(cross(d,rel+vec3(.001))); float w=.005+D*.0015;
+      vec3 e=rel+cameraPosition-d*(aQ.y-.5)*l+s*aQ.x*w; vX=aQ.x; float sun=max(dot(rel/D,uSun),0.); vA=smoothstep(1.2,3.,D)*(1.-smoothstep(9.,12.5,D))*(.55+.45*sun*sun*(1.-uNight))*(.35+.65*smoothstep(15.,75.,v)); gl_Position=projectionMatrix*viewMatrix*vec4(e,1.); }`,
         fragmentShader: `precision highp float; ${LIGHT} varying float vA,vX; void main(){ gl_FragColor=vec4(mix(uFogSun,uSunCol*.5,.3)*(1.-.6*uNight)*1.25,vA*(1.-vX*vX)); ${OUT} }`,
       }),
     );
