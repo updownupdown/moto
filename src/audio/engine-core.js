@@ -104,6 +104,23 @@ export class EngineCore {
   constructor(sr, lite = false) {
     this.sr = sr;
     this.lite = lite;
+    // Every filter below was tuned by ear and by measurement at 48 kHz. An engine has nothing to say above some 8 kHz, so it runs at half that
+    // rate, and these turn each setting into the one that sounds the same there.
+    const r = (this.r = 48000 / sr),
+      at = a => 1 - (1 - a) ** r;
+    this.nq = 1 / Math.sqrt(r);
+    this.q = {
+      n1: at(0.3),
+      n2: at(0.75),
+      n3: at(0.25),
+      jet: at(0.02),
+      end: at(0.42),
+      hx: at(0.012),
+      wide: at(0.6),
+      slide: at(0.02),
+    };
+    this.at = [0, 0, 0, 0];
+    this.g0 = this.g1 = 0.0022 * sr;
     this.ph = Math.random() * 720;
     this.rpm = this.trpm = 4000;
     this.load = this.tload = 0;
@@ -239,10 +256,17 @@ export class EngineCore {
       k = 1 - Math.exp(-1 / (sr * 0.007)),
       kc = 1 - Math.exp(-1 / (sr * 0.002)),
       { fire, bank } = K,
-      { x, amp, fwd, back, tf, tb, end, was, dp, dt, share } = this;
+      { x, amp, fwd, back, tf, tb, end, was, dp, dt, share, at: here, r, q: Q } = this,
+      r1 = r - 1;
+    // the road under the bike sends a copy back a moment later, and that moment keeps changing
+    this.sway += (0.9 * n) / sr;
+    const w1 = Math.sin(this.sway),
+      w2 = Math.sin(this.sway * 2.7),
+      g0 = (sr * (0.0021 + 0.00035 * w1 + 0.0002 * w2) - this.g0) / n,
+      g1 = (sr * (0.00245 - 0.0003 * w1 + 0.0002 * w2) - this.g1) / n;
     for (let i = 0; i < n; i++) {
       // between gears the crank slides down to its new speed, a little slower than the gearbox changes
-      this.slide += ((this.tcut > 0.95 ? 1 : 0) - this.slide) * (this.tcut > 0.95 ? 0.02 : 1 / (sr * 0.09));
+      this.slide += ((this.tcut > 0.95 ? 1 : 0) - this.slide) * (this.tcut > 0.95 ? Q.slide : 1 / (sr * 0.09));
       this.rpm += (this.trpm - this.rpm) * (this.slide > 0.05 && this.trpm < this.rpm ? 1 / (sr * 0.05) : k);
       this.load += (this.tload - this.load) * k;
       if (this.tload < 0.1 && this.load > 0.3) this.crackle = 1; // just closed: the pipe is still full
@@ -254,12 +278,12 @@ export class EngineCore {
       this.cut += (this.tcut - this.cut) * kc;
       this.pitch += (this.tp - this.pitch) * k;
       this.face += (this.tface - this.face) * k * 0.3;
-      const nz = this.rnd();
+      const nz = this.rnd() * this.nq;
       // the crank never turns quite steadily
-      this.wv += (nz * 0.02 - this.wv * 0.012 - this.wob * 0.00012) * 1;
-      this.wob += this.wv * 0.01;
+      this.wv += (nz * 0.02 - this.wv * 0.012 - this.wob * 0.00012) * r;
+      this.wob += this.wv * 0.01 * r;
       // and the bike pulls against bumps and a squirming tyre, which bends the note and its strength a little
-      this.tug += (nz * 0.055 - this.tug * 0.0016) * 1;
+      this.tug += (nz * 0.055 - this.tug * 0.0016) * r;
       const strain = Math.max(-1, Math.min(1, this.tug * 0.75)),
         rpm = this.rpm * this.pitch * (1 + 0.11 * this.blip) * (1 + 0.0035 * strain * (0.3 + 0.7 * this.load)),
         hi = Math.min(1, rpm / this.top),
@@ -293,8 +317,7 @@ export class EngineCore {
         const up = tap(back[c], dp[c]);
         put(fwd[c], p + up * 0.7);
         const at = tap(fwd[c], dp[c]);
-        this.at ||= [0, 0, 0, 0];
-        this.at[c] = at;
+        here[c] = at;
         if (bank[c]) s1 += at;
         else s0 += at;
       }
@@ -319,13 +342,13 @@ export class EngineCore {
       for (let b = 0; b < (this.two ? 2 : 1); b++) {
         const home = tap(tb[b], dt[b]),
           J = share[b] * ((b ? s1 : s0) + home);
-        for (let c = 0; c < N1; c++) if (bank[c] === b) put(back[c], (J - this.at[c]) * 0.86);
+        for (let c = 0; c < N1; c++) if (bank[c] === b) put(back[c], (J - here[c]) * 0.86);
         put(tf[b], J - home + pop * (b ? 0.7 : 1));
         const o = tap(tf[b], dt[b]);
         // the open end sends low notes back upside down and lets high ones go
-        end[b] += (o - end[b]) * 0.42;
+        end[b] += (o - end[b]) * Q.end;
         put(tb[b], end[b] * -0.62);
-        const e = (o - was[b]) * 1.5 + o * 0.62;
+        const e = ((o - was[b]) * 1.5) / r + o * 0.62;
         ex += e;
         wd += b ? -e : e;
         was[b] = o;
@@ -333,14 +356,14 @@ export class EngineCore {
       // strong pulses pile up into something close to a shock wave
       ex = Math.tanh(ex * (0.5 + 0.55 * Math.max(ld, 0.8 * this.coast)) + 0.1 * ex * ex) * 1.32;
       // --- airbox: gulps of air through a big resonator
-      this.n1 += (nz - this.n1) * 0.3;
-      this.n4 += (nz - this.n4) * 0.25;
-      this.n3 += (this.n4 * 2.2 - this.n3) * 0.25;
+      this.n1 += (nz - this.n1) * Q.n1;
+      this.n4 += (nz - this.n4) * Q.n3;
+      this.n3 += (this.n4 * 2.2 - this.n3) * Q.n3;
       const gulp = (flow * 0.34 + this.n1 * (0.5 + flow) * 0.55) * ld * (0.35 + 0.65 * hi);
       this.bx += this.bw * this.by;
       this.by += this.bw * (gulp - this.bx - this.by * 0.55);
       // gas tears itself apart as it leaves the pipes: a roar that follows the flow
-      this.jet += (Math.abs(ex) - this.jet) * 0.02;
+      this.jet += (Math.abs(ex) - this.jet) * Q.jet;
       ex += this.n3 * this.jet * 0.65;
       const fc = this.face;
       let y = ex * (0.62 + 0.2 * ld) * (1 - 0.34 * fc) + (this.bx * 0.34 + this.n1 * ld * hi * 0.05) * (1 + 0.9 * fc);
@@ -350,36 +373,35 @@ export class EngineCore {
         this.w1 -= this.w1 | 0;
         this.w2 += (this.gearw * (1 + this.wob * 0.0007)) / sr;
         this.w2 -= this.w2 | 0;
-        this.n2 += (nz - this.n2) * 0.75;
-        const tick = Math.max(0, Math.sin((this.ph / 720) * TAU * N1 * 2)) ** 12;
+        this.n2 += (nz - this.n2) * Q.n2;
+        const t2 = Math.max(0, Math.sin((this.ph / 720) * TAU * N1 * 2)) ** 2,
+          t4 = t2 * t2,
+          tick = t4 * t4 * t4;
         y +=
           (Math.sin(this.w1 * TAU) * 0.007 * hi + Math.sin(this.w2 * TAU) * 0.011 * (0.4 + 0.6 * ld + 0.9 * this.coast)) *
             (0.3 + 0.7 * hi) +
           (nz - this.n2) * (0.014 + 0.07 * tick) * (0.55 + 0.45 * hi);
       }
-      // the road under the bike sends a copy back a moment later, and that moment keeps changing
-      this.sway += 0.9 / sr;
       put(this.gnd, y);
-      const w1 = Math.sin(this.sway),
-        w2 = Math.sin(this.sway * 2.7),
-        slow = Math.max(0, 1 - hi * 2.4),
+      this.g0 += g0;
+      this.g1 += g1;
+      const slow = Math.max(0, 1 - hi * 2.4),
         shut = (1 - Math.min(1, ld * 1.6)) * (1 - slow) * (1 - this.blip) * (1 - this.snap), // gas closed with the revs up; a pop or a blip cuts through
-        dull = (0.32 + 0.32 * (0.5 * Math.max(ld, slow) + 0.5 * hi)) * (1 - 0.22 * fc) * (1 - 0.75 * shut),
-        soft = 0.045 - 0.018 * shut + 0.085 * Math.max(ld, this.snap, this.blip) + 0.32 * slow + 0.1 * Math.max(0, fc + 0.5),
+        dl = (0.32 + 0.32 * (0.5 * Math.max(ld, slow) + 0.5 * hi)) * (1 - 0.22 * fc) * (1 - 0.75 * shut),
+        sf = 0.045 - 0.018 * shut + 0.085 * Math.max(ld, this.snap, this.blip) + 0.32 * slow + 0.1 * Math.max(0, fc + 0.5),
         loud =
           (1.12 + 5 * slow + 0.33 * hi + 0.5 * this.blip) *
           (1 + 0.35 * shut) *
           (1 + 0.75 * Math.min(1, ld * 1.4) * (1 - slow)) *
           (1 - 0.5 * Math.min(1, this.slide * 1.6)) *
           K.gain *
-          (1 + 0.09 * strain);
+          (1 + 0.09 * strain),
+        dull = dl * (r - r1 * dl),
+        soft = sf * (r - r1 * sf);
       // two ears: each tailpipe leans to its own side, and the copy off the road reaches one ear before the other
-      this.wide += ((this.two ? wd : 0) * 0.2 - this.wide) * 0.6;
+      this.wide += ((this.two ? wd : 0) * 0.2 - this.wide) * Q.wide;
       for (let q = 0; q < (right ? 2 : 1); q++) {
-        let z =
-          y +
-          (right ? (q ? -this.wide : this.wide) : 0) +
-          tap(this.gnd, sr * (q ? 0.00245 - 0.0003 * w1 + 0.0002 * w2 : 0.0021 + 0.00035 * w1 + 0.0002 * w2)) * 0.42;
+        let z = y + (right ? (q ? -this.wide : this.wide) : 0) + tap(this.gnd, q ? this.g1 : this.g0) * 0.42;
         for (const b of this.eq[q]) {
           const o = b.b0 * z + b.z1;
           b.z1 = b.b1 * z - b.a1 * o + b.z2;
@@ -387,7 +409,7 @@ export class EngineCore {
           z = o;
           if (lite && b === this.eq[q][1]) break;
         }
-        this.hx[q] += (z - this.hx[q]) * 0.012;
+        this.hx[q] += (z - this.hx[q]) * Q.hx;
         this.lp[q] += (z - this.hx[q] - this.lp[q]) * dull;
         this.lq[q] += (this.lp[q] - this.lq[q]) * soft;
         const o = this.lq[q] * loud * 0.74 + this.n1 * shut * 0.03;
@@ -396,5 +418,40 @@ export class EngineCore {
         (q ? right : out)[i] = m < 0.5 ? o : (o < 0 ? -1 : 1) * (0.5 + 0.5 * Math.tanh((m - 0.5) * 2));
       }
     }
+  }
+}
+
+// Runs an engine at half the rate of the sound card and draws straight lines between its samples.
+export class Doubled {
+  constructor(core) {
+    this.core = core;
+    this.a = new Float32Array(64);
+    this.b = new Float32Array(64);
+    this.la = this.lb = 0;
+  }
+  render(L, R, extra) {
+    const n = L.length >> 1;
+    if (this.a.length !== n) {
+      this.a = new Float32Array(n);
+      this.b = new Float32Array(n);
+    }
+    const { a, b } = this;
+    this.core.render(a, n, R ? b : undefined);
+    if (extra) extra.render(a, n, this.core.pitch);
+    let l = this.la;
+    for (let i = 0; i < n; i++) {
+      const x = a[i];
+      L[2 * i] = (l + x) * 0.5;
+      L[2 * i + 1] = l = x;
+    }
+    this.la = l;
+    if (!R) return;
+    l = this.lb;
+    for (let i = 0; i < n; i++) {
+      const x = b[i];
+      R[2 * i] = (l + x) * 0.5;
+      R[2 * i + 1] = l = x;
+    }
+    this.lb = l;
   }
 }

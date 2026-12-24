@@ -95,12 +95,17 @@ export class RideCore {
     this.road = [B(820, 0.8), B(900, 0.8)];
     this.thud = B(105, 3.5);
     this.rattle = [B(620, 5), B(1340, 6)];
-    this.ridge = 0;
+    this.ridge = this.blow = this.push = 0;
+    this.blowK = Math.exp(-1 / (sr * 0.0028));
+    this.blowA = 1 - Math.exp(-1 / (sr * 0.0007));
     this.stone = [B(1500, 2.2), B(3300, 2.5)];
     this.grass = B(900, 0.5);
     this.body = [B(870, 4), B(2140, 7), B(3720, 9)];
     this.spray = B(4200, 0.5);
-    this.tap = [B(1700, 5), B(3400, 6)];
+    this.tap = [B(1500, 1.6), B(3300, 1.4)];
+    this.pat = this.patS = 0;
+    this.patK = Math.exp(-1 / (sr * 0.0022));
+    this.patA = 1 - Math.exp(-1 / (sr * 0.0006));
     this.knock = this.clack = 0;
     this.was = 0;
   }
@@ -247,7 +252,10 @@ export class RideCore {
           hit = 0.8 + 0.3 * rnd();
         }
         this.hit = (this.hit || 0) * 0.993 + hit;
-        const x = hit * 26 + this.hit * nz * 0.8;
+        // a tyre rolls up and over each ridge, so the blow is round and not a spike
+        this.blow = this.blow * this.blowK + hit;
+        this.push += (this.blow - this.push) * this.blowA;
+        const x = this.push + this.hit * nz * 0.8;
         low += this.thud.run(x) * 1.2;
         mid += (this.rattle[0].run(x) + this.rattle[1].run(x) * 0.8) * 1.3;
       }
@@ -271,10 +279,14 @@ export class RideCore {
         mid += this.clack * (this.rattle[1].run(nz * 2.4) * 0.35 + nz * 0.05);
         this.clack *= 0.9978;
       }
-      // --- rain on the helmet and the screen: single drops, each with a tap of its own
+      // --- rain on the helmet and the screen: a patter of soft taps, close enough together to run into one another. Each one swells and fades over
+      // a millisecond or two; a bare spike would sound like a loose cable.
       if (this.drops > 0.02) {
-        const x = Math.abs(n2) > 1 - 0.0011 * this.drops ? n2 * 22 * Math.abs(nz) : 0;
-        mid += (this.tap[0].run(x) + this.tap[1].run(x * nz)) * 0.5;
+        if (n2 > 1 - 0.011 * this.drops) this.pat += 0.35 + 0.65 * Math.abs(nz);
+        this.pat *= this.patK;
+        this.patS += (Math.min(this.pat, 2) - this.patS) * this.patA;
+        const x = this.patS * nz;
+        mid += (this.tap[0].run(x) + this.tap[1].run(x) * 0.8) * 0.16;
       }
       // --- air and road, different in each ear
       const A = this.air;
@@ -296,6 +308,7 @@ export class PassCore {
   constructor(sr) {
     this.sr = sr;
     this.v = this.tv = this.brk = this.tbrk = this.turn = this.slur = 0;
+    this.nq = Math.sqrt(sr / 48000); // noise is packed tighter at a lower rate
     this.s = (Math.random() * 1e9) | 1;
     this.air = new Band(sr, 900, 0.6);
     this.tyre = new Band(sr, 1500, 1.1);
@@ -318,7 +331,7 @@ export class PassCore {
       s ^= s >>> 17;
       s ^= s << 5;
       this.s = s;
-      const nz = s / 2147483648;
+      const nz = (s / 2147483648) * this.nq;
       let y = this.air.run(nz) * w * w * 0.34 + this.tyre.run(nz) * w * 0.12;
       if (q > 0.02) {
         this.turn += rot / this.sr;

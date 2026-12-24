@@ -6,15 +6,18 @@ export class Sound {
     this.ok = false;
     this.vol = 1;
     this.riv = [];
+    this.voices = 3; // how many bikes around you have an engine of their own
+    this.gaps = this.late = 0;
   }
   async init(ctx) {
     if (this.ctx) {
-      this.ctx.resume();
+      this.pause(false);
       return;
     }
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C && !ctx) return;
-    const c = (this.ctx = ctx || new C({ latencyHint: 'interactive' }));
+    // A twentieth of a second of slack: too short to notice, and long enough for a busy phone to keep up without gaps
+    const c = (this.ctx = ctx || new C({ latencyHint: 0.05 }));
     try {
       await Promise.all(['engine', 'ride'].map(n => c.audioWorklet.addModule(new URL(`./${n}-worklet.js`, import.meta.url))));
     } catch (e) {
@@ -86,7 +89,7 @@ export class Sound {
     // open-air reverb: a few hard slaps off barriers and stands, then a soft dark tail
     {
       const sr = c.sampleRate,
-        n = (sr * 0.95) | 0,
+        n = (sr * 0.6) | 0,
         ir = c.createBuffer(2, n, sr);
       for (let ch = 0; ch < 2; ch++) {
         const d = ir.getChannelData(ch);
@@ -95,7 +98,7 @@ export class Sound {
           const t = i / sr,
             k = 0.42 * Math.exp(-t * 3) + 0.05;
           lp += (Math.random() * 2 - 1 - lp) * k;
-          d[i] = t < 0.018 ? 0 : lp * Math.exp(-t * 6.2) * 0.5;
+          d[i] = t < 0.018 ? 0 : lp * Math.exp(-t * 6.2) * 0.5 * Math.min(1, (0.6 - t) * 8);
         }
         for (const [t, a] of [
           [0.031, 0.5],
@@ -149,7 +152,7 @@ export class Sound {
         p.connect(this.bus);
         p.connect(this.verbIn);
       } else g.connect(this.bus);
-      this.riv.push({ e, g, p, f, id: -1 });
+      this.riv.push({ e, g, p, f, id: -1, free: 0 });
     }
     // The rest of the field: one engine heard as many, by way of copies that drift in pitch and time
     {
@@ -207,6 +210,15 @@ export class Sound {
           }
       }
     }
+    // tone controls that move once a block and not once a sample cost far less and sound the same
+    for (const n of [this.engLP, this.crowd.b, ...this.riv.map(q => q.f)])
+      for (const k of ['frequency', 'Q', 'gain', 'detune'])
+        try {
+          n[k].automationRate = 'k-rate';
+        } catch {
+          // an older browser keeps doing it the slow way
+        }
+    this.offline = !!ctx;
     this.ok = true;
     this.setVolume(this.vol);
     if (!ctx && c.state !== 'running') c.resume();
@@ -241,16 +253,65 @@ export class Sound {
   }
   pause(p) {
     if (!this.ctx) return;
-    p ? this.ctx.suspend() : this.ctx.resume();
+    // out in a breath and not in a click
+    clearTimeout(this.hush);
+    this.mark = null;
+    if (p) {
+      this.master?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.012);
+      this.hush = setTimeout(() => this.ctx.suspend(), 90);
+    } else {
+      this.ctx.resume();
+      if (this.master) this.setVolume(this.vol);
+    }
   }
+  // Glides to a value, unless it is all but there already: every glide costs a little, and there are some forty of them a frame.
   set(par, v, t = 0.03) {
-    if (Number.isFinite(v)) par.setTargetAtTime(v, this.ctx.currentTime, t);
+    if (!Number.isFinite(v)) return;
+    const was = par.to;
+    if (was !== undefined && Math.abs(v - was) <= Math.abs(was) * 0.004) return;
+    par.to = v;
+    par.setTargetAtTime(v, this.ctx.currentTime, t);
+  }
+  // The sound clock falls behind the real one whenever the phone couldn't make the sound in time, and each time is a gap you hear. After a few
+  // of them the field around you gets fewer voices of its own, which is the first thing to go unnoticed.
+  watch() {
+    const c = this.ctx,
+      now = performance.now() / 1000;
+    if (c.state !== 'running') {
+      // a phone call or another app can take the sound away without telling the game to stop
+      if (now > (this.again || 0)) {
+        this.again = now + 1;
+        c.resume().catch(() => {});
+      }
+      this.mark = null;
+      return;
+    }
+    const lag = now - c.currentTime,
+      m = this.mark;
+    if (!m || now - m.at > 1.5) {
+      this.mark = { at: now, from: now, low: lag, base: null };
+      return;
+    }
+    m.at = now;
+    m.low = Math.min(m.low, lag); // the clock moves in steps, so go by the least it was behind
+    if (now - m.from < 1) return;
+    if (m.base !== null && m.low - m.base > 0.012) {
+      this.gaps++;
+      if (++this.late >= 3 && this.voices > 1) {
+        this.voices--;
+        this.late = 0;
+      }
+    }
+    m.base = m.low;
+    m.low = Infinity;
+    m.from = now;
   }
   // b: player's bike; env: {rivals:[{dx,dz,vr,rpm,thr,id}], crowd, onboard, rain}
   update(b, env) {
     if (!this.ok) return;
     const S = this.set.bind(this),
       q = params(b, env);
+    if (!this.offline) this.watch();
     this.eng.port.postMessage(q.engine);
     this.ride.port.postMessage(q.ride);
     const gear = b.shiftT > 0 ? b.shiftDir : 0;
@@ -271,18 +332,35 @@ export class Sound {
     S(this.crowd.g.gain, near * (0.24 + 0.08 * Math.sin(this.crowdLfo * 1.7) + this.joy * 0.5), 0.3);
     S(this.crowd.b.frequency, 640 + this.joy * 420, 0.4);
     if (near > 0.35 && Math.random() < 0.0022 + this.joy * 0.012) this.horn(near);
-    // The three nearest get a voice each, and keep it for as long as they stay near, or every pass would swap one engine for another.
-    const R = (env.rivals || []).slice(0, 3),
-      free = this.riv.filter(q => !R.some(r => r.id === q.id)),
-      mine = new Map();
-    for (const r of R) mine.set(this.riv.find(q => q.id === r.id) || free.shift(), r);
-    for (const q of this.riv) {
-      const r = mine.get(q);
-      q.id = r ? r.id : -1;
-      if (!r) {
-        S(q.g.gain, 0);
-        continue;
+    // The nearest get a voice each, and keep it until they are well out of it, or every pass would swap one engine for another. A voice that
+    // changes bikes goes quiet first: an engine that jumps to another's revs is a click.
+    const near3 = env.rivals || [],
+      nv = this.voices,
+      t = this.ctx.currentTime,
+      keep = new Set();
+    for (const [i, q] of this.riv.entries()) {
+      const at = q.id < 0 ? -1 : near3.findIndex(r => r.id === q.id);
+      q.r = null;
+      if (i < nv && at >= 0 && at < nv + 2) keep.add((q.r = near3[at]).id);
+      else if (q.id >= 0) {
+        q.id = -1;
+        q.free = t + 0.16;
+        S(q.g.gain, 0, 0.03);
+        q.e.port.postMessage('rest');
       }
+    }
+    const open = this.riv.slice(0, nv).filter(q => q.id < 0 && t >= q.free);
+    for (const r of near3.slice(0, nv)) {
+      if (keep.has(r.id) || !open.length) continue;
+      const q = open.shift();
+      q.id = r.id;
+      q.r = r;
+      q.fresh = 1;
+      keep.add(r.id);
+    }
+    for (const q of this.riv) {
+      const r = q.r;
+      if (!r) continue;
       const d = Math.hypot(r.dx, r.dz);
       q.e.port.postMessage([
         r.rpm,
@@ -295,7 +373,9 @@ export class Sound {
         r.blip || 0,
         r.v || 0,
         r.brk || 0,
+        q.fresh || 0,
       ]);
+      q.fresh = 0;
       // pipes point backwards, so a bike gets louder the moment it has gone by
       const face = r.face || 0;
       const far = clamp(1 - d / (env.engine === false ? 225 : 132), 0, 1) ** 0.7;
@@ -305,7 +385,7 @@ export class Sound {
     }
     // everyone else is one crowd of engines behind them
     {
-      const L = (env.rivals || []).slice(3),
+      const L = near3.filter(r => !keep.has(r.id)),
         q = this.pack;
       let k = 0,
         x = 0,
@@ -318,7 +398,12 @@ export class Sound {
         rpm += g * r.rpm;
         thr += g * r.thr;
       }
-      if (k > 0) q.e.port.postMessage([rpm / k, thr / k, 0, 300, 1, L[0].kind || 0, -0.3]);
+      // one kind of engine stands for all of them, and only changes while nobody hears it
+      if (k > 0) {
+        if (!q.on) q.kind = L[0].kind || 0;
+        q.e.port.postMessage([rpm / k, thr / k, 0, 300, 1, q.kind, -0.3]);
+      } else if (q.on) q.e.port.postMessage('rest');
+      q.on = k > 0;
       S(q.g.gain, Math.min(0.5, k * 0.75) * (env.engine === false ? 1.5 : 1), 0.12);
       if (q.p && k > 0) S(q.p.pan, clamp(x / k, -0.7, 0.7), 0.2);
     }
@@ -326,6 +411,9 @@ export class Sound {
   quiet() {
     if (!this.ok) return;
     for (const n of [this.engG, this.rideG, this.crowd.g, this.pack.g, ...this.riv.map(r => r.g)]) this.set(n.gain, 0, 0.08);
+    for (const n of [this.eng, this.ride, this.pack.e, ...this.riv.map(r => r.e)]) n.port.postMessage('rest');
+    for (const q of this.riv) q.id = -1;
+    this.pack.on = false;
   }
   // the crowd reacts: a win, a podium, a crash in front of the stands
   cheer(k = 1) {

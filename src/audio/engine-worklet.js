@@ -1,20 +1,30 @@
-import { EngineCore } from './engine-core.js';
+import { EngineCore, Doubled } from './engine-core.js';
 import { PassCore } from './ride-core.js';
 registerProcessor(
   'moto-engine',
   class extends AudioWorkletProcessor {
     constructor(o) {
       super();
-      this.e = new EngineCore(sampleRate, !!(o.processorOptions && o.processorOptions.lite));
-      if (this.e.lite) this.p = new PassCore(sampleRate);
-      this.on = true;
+      const lite = !!(o.processorOptions && o.processorOptions.lite);
+      this.e = new EngineCore(sampleRate / 2, lite);
+      this.d = new Doubled(this.e);
+      if (lite) this.p = new PassCore(sampleRate / 2);
+      this.left = 0; // how much longer to run once nobody listens
       this.port.onmessage = m => {
         const d = m.data,
           e = this.e;
-        if (d !== 'stop' && !d.every(Number.isFinite)) return; // one bad number would echo in the pipes for ever
-        if (d === 'stop') {
-          this.on = false;
+        if (d === 'rest') {
+          this.rest = true;
           return;
+        }
+        if (!d.every(Number.isFinite)) return; // one bad number would echo in the pipes for ever
+        this.rest = false;
+        this.left = sampleRate * 0.4;
+        // a voice that starts on another bike starts at that bike's revs
+        if (d[10]) {
+          e.rpm = d[0];
+          e.load = d[1];
+          e.pitch = d[4];
         }
         e.trpm = d[0];
         e.tload = d[1];
@@ -32,10 +42,10 @@ registerProcessor(
     }
     process(_, outs) {
       const o = outs[0];
-      if (!o || !o[0]) return this.on;
-      this.e.render(o[0], o[0].length, o[1]);
-      if (this.p) this.p.render(o[0], o[0].length, this.e.pitch);
-      return this.on;
+      if (!o?.[0]) return true;
+      if (this.rest) this.left -= o[0].length;
+      if (this.left > 0) this.d.render(o[0], o[1], this.p);
+      return true;
     }
   },
 );

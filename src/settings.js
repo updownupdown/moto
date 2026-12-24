@@ -136,6 +136,10 @@ export function settings() {
   add(
     'Sound volume',
     range('vol', 0, 1, () => snd.setVolume(S.vol)),
+    // says so when the phone couldn't keep up, which is easy to mistake for a bad sound
+    snd.gaps
+      ? `The phone fell behind ${snd.gaps === 1 ? 'once' : `${snd.gaps} times`} since you opened the game, heard as short gaps`
+      : '',
   );
   add(
     'Camera',

@@ -5,15 +5,22 @@ registerProcessor(
     constructor() {
       super();
       this.r = new RideCore(sampleRate);
+      this.left = 0; // how much longer to run once nobody listens
       this.port.onmessage = m => {
         const d = m.data;
+        this.rest = d === 'rest';
         if (d === 'shift') this.r.shift();
-        else RIDE.forEach((k, i) => (this.r.t[k] = d[i] || 0));
+        else if (!this.rest) {
+          this.left = sampleRate * 0.4;
+          RIDE.forEach((k, i) => (this.r.t[k] = Number.isFinite(d[i]) ? d[i] : 0));
+        }
       };
     }
     process(_, outs) {
       const o = outs[0];
-      if (o?.[1]) this.r.render(o[0], o[1], o[0].length);
+      if (!o?.[1]) return true;
+      if (this.rest) this.left -= o[0].length;
+      if (this.left > 0) this.r.render(o[0], o[1], o[0].length);
       return true;
     }
   },
