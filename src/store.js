@@ -24,7 +24,6 @@ const KEY = 'moto.v1',
       lean: false, // steer by tilting the phone
       pitch: false, // gas and brake by tipping it away and back
       tsens: 1, // how much either tilt does
-      touch: 'even', // what the gas thumb's slide does: even, soft, trim or press
       slider: false, // gas and brake on a slider that stays in one place
       reach: 'low', // how high above the corner a thumb rests
       gauge: true, // bars that show gas, brake and lean
@@ -46,7 +45,6 @@ const KEY = 'moto.v1',
     seasons: [], // finished ones, newest last
     days: null,
     seen: {},
-    press: null, // what a light and a firm thumb measure on this phone, and by which reading
     team: 0,
     make: '', // which factory built your bike
     miles: {},
@@ -63,8 +61,9 @@ try {
   if (r.set?.lean && r.set.tsens === undefined) d.set.tsens = d.set.sens;
   // there used to be other looks: a phone that comes from one of them finds its sharpness anew, and what they saved is forgotten
   if (r.set && r.set.look !== 'dust') d.scale = 1;
-  for (const k of ['look', 'gfx', 'tell', 'guide']) delete d.set[k];
+  for (const k of ['look', 'gfx', 'tell', 'guide', 'touch']) delete d.set[k];
   delete d.lite;
+  delete d.press;
   delete d.lookV;
 } catch {
   d = structuredClone(def);

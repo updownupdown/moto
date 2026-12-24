@@ -87,6 +87,7 @@ export class World {
     this.views = [];
     this.sm = { x: 0, y: 0, z: 0, yaw: 0, roll: 0, fov: 60, shake: 0, h: 0 };
     this.orbit = 0;
+    this.aside = this.side = 0; // 1 moves the bike over to the right, beside a page
     this.cache = new Map();
     this.resize();
   }
@@ -111,7 +112,9 @@ export class World {
       this.setWet(wet);
       return this.track;
     }
-    const d = await (await fetch(new URL(`./data/tracks/${id}.json`, import.meta.url))).json();
+    const d = await (await fetch(new URL(`./data/tracks/${id}.json`, import.meta.url))).json(),
+      breathe = () => new Promise(r => setTimeout(r)); // taps get in between the parts
+    this.loading = true; // nothing is drawn from a half built circuit
     if (this.env) {
       this.scene.remove(this.env);
       dispose(this.env, this.r);
@@ -126,10 +129,11 @@ export class World {
     const g = (this.env = new T.Group()),
       land = (this.land = new Land(tr, th));
     g.add(buildLand(tr, th, land));
-    await 0;
+    await breathe();
     const props = buildProps(tr, th, land, this.tex);
     g.add(props);
     this.lamps = props.userData.lamps || null;
+    await breathe();
     this.sky = buildSky(dress(th, hour));
     g.add(this.sky);
     this.fx = new Particles();
@@ -156,6 +160,7 @@ export class World {
     this.scene.add(g);
     g.updateMatrixWorld(true);
     this.setWet(wet);
+    this.loading = false;
     return tr;
   }
   // w: how wet the road is, rain: how hard it falls (both 0 to 1)
@@ -336,7 +341,7 @@ export class World {
     {
       const w = innerWidth,
         h = innerHeight,
-        ox = mode === 'orbit' ? -w * 0.19 : 0,
+        ox = mode === 'orbit' ? -w * (0.19 + 0.14 * (this.side += (this.aside - this.side) * min(1, dt * 5))) : 0,
         oy = mode === 'ride' ? (store.set.cam < 2 ? h * 0.085 : 0) : mode === 'orbit' ? h * 0.05 : 0;
       this.cam.setViewOffset(w, h, ox, oy, w, h);
     }

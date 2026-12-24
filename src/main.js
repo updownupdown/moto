@@ -5,7 +5,7 @@ import { G, world, input, snd, hud, awake, boot, S } from './game.js';
 import { buzz } from './input.js';
 import { store, fmt, save } from './store.js';
 import { cornerAt } from './corners.js';
-import { $, ord } from './ui.js';
+import { $, ord, back } from './ui.js';
 import { menu } from './menu.js';
 import { start, pause, rewind, lapDone } from './session.js';
 import { gridSheet, results, dareDone } from './results.js';
@@ -266,7 +266,7 @@ function tick(now) {
   const ms = G.last ? now - G.last : 16.7;
   G.last = now;
   const dt = Math.min(0.05, Math.max(0.001, ms / 1000));
-  if (!G.race || (G.busy && G.mode !== 'ride')) return;
+  if (!G.race || world.loading || (G.busy && G.mode !== 'ride')) return;
   if (G.paused) return;
   if (!(wait > 30)) world.pace(ms, wait);
   world.meter.start(performance.now());
@@ -373,9 +373,12 @@ addEventListener('keydown', e => {
   if (e.code === 'Enter' && G.mode === 'orbit') $('.go')?.click();
 });
 addEventListener('popstate', () => {
+  if (back()) return;
   if (G.mode === 'ride' && !G.paused && G.race.phase !== 'end') pause(true);
   else if (G.mode === 'replay') $('.rep .hot')?.click();
   else if ((G.mode === 'tv' || G.mode === 'podium') && !G.busy) ($('.pod') || $('.res .btn'))?.click();
+  // nothing left to close: go on to whatever was open before the game
+  else if (G.mode === 'orbit' && !G.busy) history.back();
 });
 await world.init();
 await menu();

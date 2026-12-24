@@ -1,354 +1,426 @@
-// The front page: what to race, where, on which bike, with the chosen circuit turning behind it.
+// The front page, in two steps: what kind of ride, then its details. Ride starts the last choice from either one.
 import { waiting } from './version.js';
-import { G, ui, S, world, input, snd, hud, guard, immersive, fade } from './game.js';
-import { Race, targets } from './race.js';
+import { G, ui, S, world, input, snd, hud, guard, immersive } from './game.js';
+import { targets } from './race.js';
 import { LEVELS, TYRES } from './bike.js';
-import { CLASSES } from './classes.js';
-import { Pilot } from './pilot.js';
 import { ICON } from './hud.js';
 import { store, save, fmt, rank } from './store.js';
 import { SCHOOL, score, marks } from './school.js';
 import { DARES, today, dareKey, dareGoals } from './dares.js';
-import { owned, price } from './miles.js';
-import { TRACKS, season, dare, wx, hour, machine, SKY } from './calendar.js';
+import { TRACKS, season, dare, wx, machine, SKY } from './calendar.js';
 import { records } from './records.js';
 import { circuit } from './circuit.js';
 import { garage, setup } from './garage.js';
 import { MAKES, mine } from './makes.js';
-import { el, seg, step, ord, MEDALS, medal, outline } from './ui.js';
-import { PAINTS, lineup } from './gfx/teams.js';
+import { sign } from './icons.js';
+import { el, seg, step, ord, MEDALS, medal, outline, lay } from './ui.js';
 import { start } from './session.js';
 import { settings } from './settings.js';
+import { scene, backdrop, settled, where, on } from './scene.js';
+
+const KINDS = {
+    race: ['flag', 'Race'],
+    trial: ['watch', 'Time trial'],
+    season: ['cup', 'Season'],
+    dare: ['aim', 'Challenges'],
+    school: ['cap', 'Riding school'],
+  },
+  SKIES = [
+    ['dry', 'sun', 'Dry'],
+    ['dawn', 'mist', 'Morning'],
+    ['late', 'dusk', 'Sunset'],
+    ['night', 'moon', 'Night'],
+    ['wet', 'rain', 'Rain'],
+    ['mixed', 'mixed', 'Changing'],
+  ];
+// lessons are kept as challenges numbered from 100
+const kind = () => (S.mode === 'dare' && S.dare >= 100 ? 'school' : S.mode),
+  mph = () => S.units === 'mph',
+  track = id => TRACKS.find(t => t.id === id),
+  many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`,
+  won = (L, n = 1) => L.filter(d => store.dares[dareKey(d, S.level)]?.m >= n).length,
+  under = () => !!store.season && (store.season.round > 0 || !!store.season.grid),
+  bare = d => d.name.replace(/^Lesson \d+: /, '').replace(/^./, c => c.toUpperCase());
+let last = { dare: DARES.length, school: 100 }, // the challenge and the lesson to come back to
+  front = true, // the first step is showing
+  m = null;
 
 export async function menu() {
   G.champ = false;
   G.drill = null;
-  // whoever has never tried a challenge starts at the first lesson
-  if (!S.dare && S.mode !== 'dare' && !Object.keys(store.dares).length) S.dare = 100;
   G.paused = false;
   input.on = false;
   hud.show(false);
   snd.quiet();
-  await show(S.track);
+  await settled();
+  await scene();
   if (waiting()) return new Promise(() => location.reload()); // a new version came in during the ride
   G.mode = 'orbit';
   ui.innerHTML = '';
-  const m = el(
-      `<div class="menu"><div class="top"><div class="mark">Moto</div><div class="icons"><button class="ic" id="rec" aria-label="Records">${ICON.cup}</button><button class="ic" id="fs" aria-label="Full screen">${ICON.full}</button><button class="ic" id="cfg" aria-label="Settings">${ICON.gear}</button></div></div><div class="opts"></div><div class="paint bike"><button aria-label="Smaller bike">‹</button><button class="shop"></button><button aria-label="Bigger bike">›</button></div><div class="paint colour"><button aria-label="Previous colours">‹</button><span></span><button aria-label="Next colours">›</button></div><div class="foot"><div class="tracks"></div><button class="go">Ride<small></small></button></div></div>`,
-    ),
-    o = m.querySelector('.opts'),
-    blurb = el('<div class="blurb"></div>'),
-    rowA = el('<div class="row"></div>'),
-    goals = el('<div class="goals"></div>');
-  const bikes = m.querySelector('.bike'),
-    swap = d => {
-      const L = Object.keys(CLASSES),
-        c = L[(L.indexOf(machine()) + d + L.length) % L.length];
-      if (S.mode === 'season') season().cls = c;
-      else S.cls = c;
-      save();
-      sub();
-      blurb.textContent = CLASSES[c].blurb;
-    };
-  // the name of the bike opens the garage, except in challenges, where every bike is standard
-  bikes.children[1].onclick = () =>
-    garage(machine(), () => {
-      sub();
-      G.race.riders[0].team = lineup(store.team || 0, store.num)[0];
-      world.setRace(G.race);
-    });
-  bikes.children[0].onclick = () => swap(-1);
-  bikes.children[2].onclick = () => swap(1);
-  const aims = () => {
-    if (S.mode === 'dare') {
-      if (!G.race || G.race.track.id !== dare().track) return;
-      const d = dare(),
-        r = Object.assign(Object.create(G.race), { level: S.level }),
-        T = d.lesson ? marks(d, r) : dareGoals(d, r);
-      goals.innerHTML = [3, 2, 1]
-        .map(
-          n =>
-            `<span>${medal(n)}<em class="num">${d.race ? (T[n - 1] === 1 ? 'Win' : `Top ${T[n - 1]}`) : d.lesson ? score(d, T[n - 1], S.units === 'mph') : T[n - 1].toFixed(1)}</em></span>`,
-        )
-        .join('');
-      return;
-    }
-    if (S.mode === 'season') {
-      const L = Object.entries(season().pts).sort((a, b) => b[1] - a[1]),
-        i = L.findIndex(x => x[0] === 'You');
-      goals.hidden = i < 0;
-      goals.innerHTML =
-        i < 0
-          ? ''
-          : `<span>You are ${ord(i + 1)} with ${L[i][1]} points${L.length < 2 ? '' : i ? `, ${L[0][1] - L[i][1]} behind ${L[0][0]}` : `, ${L[0][1] - L[1][1]} ahead of ${L[1][0]}`}</span>`;
-      return;
-    }
-    if (S.mode !== 'trial' || !G.race) return;
-    const T = targets(G.race.track, S.level, wx() === 'wet', machine());
-    goals.innerHTML = [3, 2, 1].map(n => `<span>${medal(n)}<em class="num">${fmt(T[n - 1], 1)}</em></span>`).join('');
-  };
-  const sub = () => {
-    // a time trial needs the same road for everyone, so no changing weather there
-    const mixed = o.lastChild?.querySelector('[data-v=mixed]');
-    if (mixed) {
-      const tr = S.mode === 'trial';
-      mixed.hidden = tr;
-      if (tr && S.weather === 'mixed') o.lastChild.children[0].click();
-    }
-    {
-      const c = [0, 0, 0, 0];
-      for (const t of TRACKS) c[store.best[`${t.id}.${rank(S.level, machine())}`]?.m || 0]++;
-      const got = [3, 2, 1].filter(n => c[n]).map(n => `${c[n]} ${MEDALS[n].toLowerCase()}`);
-      wxs.hidden = S.mode === 'season' || S.mode === 'dare';
-      blurb.textContent =
-        S.mode === 'dare'
-          ? dare().about
-          : S.mode === 'season'
-            ? `Forecast for round ${season().round + 1}: ${SKY[wx()]}`
-            : S.mode === 'trial' && got.length
-              ? `${LEVELS[S.level].name} medals: ${got.join(', ')}`
-              : store.miles.first || SCHOOL.some(d => store.dares[dareKey(d, S.level)])
-                ? LEVELS[S.level].blurb
-                : 'New here? Six short lessons wait under Challenges';
-    }
-    const tk = TRACKS.find(t => t.id === S.track);
-    m.querySelector('.go small').textContent =
-      S.mode === 'season'
-        ? `Round ${season().round + 1} of ${season().cal.length}`
-        : S.mode === 'dare'
-          ? dare().name.split(':')[0]
-          : tk.name;
-    if (G.race?.demo && G.race.spec.id !== machine()) stage(G.race.track);
-    bikes.hidden = S.mode === 'dare';
-    // a season is ridden on one class of bike
-    bikes.children[0].disabled = bikes.children[2].disabled = S.mode === 'season' && (season().round > 0 || !!season().grid);
-    bikes.children[1].innerHTML = `${MAKES[mine()].name} ${machine()}<small>${Object.values(setup(machine())).some(x => x) ? 'Your setup' : 'Garage'}</small>`;
-    rowA.hidden = S.mode === 'trial' || S.mode === 'dare';
-    rowA.children[1].hidden = S.mode === 'season';
-    rowA.children[2].hidden = S.mode !== 'season' || season().round > 0 || !!season().grid;
-    rowA.children[3].dataset.t = S.tyre;
-    rowA.children[3].hidden = S.level === 'rookie' || wx() === 'wet' || wx() === 'mixed';
-    goals.hidden = S.mode === 'race';
-    aims();
-    m.querySelector('.tracks').style.opacity = S.mode === 'season' ? 0.45 : 1;
-    cards();
-  };
-  o.append(
-    seg(
-      'mode',
-      [
-        ['race', 'Race'],
-        ['trial', 'Time trial'],
-        ['season', 'Season'],
-        ['dare', 'Challenges'],
-      ],
-      async () => {
-        sub();
-        const id = S.mode === 'dare' ? dare().track : S.mode === 'season' ? season().cal[season().round] : S.track;
-        if (id !== S.track) pick(id);
-        else sky();
-      },
-    ),
-    seg(
-      'level',
-      Object.entries(LEVELS).map(([k, l]) => [k, l.name]),
-      sub,
-    ),
-    blurb,
-    rowA,
-    goals,
+  m = el(
+    `<div class="menu"><div class="top"><div class="lead"></div><div class="pills"><button id="shop">${sign('bike')}Garage</button><button id="rec">${sign('cup')}Records</button><button id="cfg">${sign('sliders')}Settings</button><button id="fs" class="ic" aria-label="Full screen">${ICON.full}</button></div></div><div class="stage"></div></div>`,
   );
-  rowA.append(
-    step(
-      () => S.laps,
-      d => {
-        S.laps = Math.max(1, Math.min(12, S.laps + d));
-      },
-      v => `${v} lap${v > 1 ? 's' : ''}`,
-    ),
-    step(
-      () => S.rivals,
-      d => {
-        S.rivals = Math.max(1, Math.min(11, S.rivals + d));
-      },
-      v => `${v} rival${v > 1 ? 's' : ''}`,
-    ),
-  );
-  rowA.append(
-    step(
-      () => S.rounds,
-      d => {
-        S.rounds = Math.max(4, Math.min(TRACKS.length, S.rounds + d * 4));
-        store.season = null;
-        save();
-        sub();
-        toRound();
-      },
-      v => `${v} rounds`,
-    ),
-    step(
-      () => S.tyre,
-      d => {
-        const L = Object.keys(TYRES);
-        S.tyre = L[(L.indexOf(S.tyre) + d + 3) % 3];
-        blurb.textContent = TYRES[S.tyre].blurb;
-        rowA.children[3].dataset.t = S.tyre;
-      },
-      v => `${TYRES[v].name} tyres`,
-    ),
-  );
-  const toRound = async () => {
-    while (G.busy) await new Promise(r => setTimeout(r, 60));
-    if (S.mode !== 'season' || !m.isConnected) return;
-    const id = season().cal[season().round];
-    if (id !== S.track) pick(id);
-    else sky();
-  };
-  const sky = async () => {
-      const v = wx();
-      aims();
-      if (hour() !== world.hour) {
-        if (!G.busy) await fade(async () => show(S.track));
-      } else world.setWet(v === 'wet' ? 1 : 0);
-    },
-    wxs = seg(
-      'weather',
-      [
-        ['dry', 'Dry'],
-        ['dawn', 'Morning'],
-        ['late', 'Sunset'],
-        ['night', 'Night'],
-        ['wet', 'Rain'],
-        ['mixed', 'Changing'],
-      ],
-      () => {
-        sub();
-        sky();
-      },
-    );
-  o.append(wxs);
-  {
-    // earned paint can be tried on here before it's won; riding needs the real thing
-    const p = m.querySelector('.colour'),
-      N = PAINTS.length;
-    let look = store.team || 0;
-    const sw = () => {
-        const t = PAINTS[look],
-          ok = owned(t);
-        p.classList.toggle('locked', !ok);
-        p.children[1].innerHTML = `<i style="background:${t.main}"></i><i style="background:${t.second}"></i><i style="background:${t.accent}"></i>`;
-        return t;
-      },
-      ch = d => {
-        look = (look + d + N) % N;
-        const t = sw();
-        if (owned(t)) {
-          store.team = look;
-          save();
-        }
-        if (t.need) {
-          const w = price(t);
-          blurb.textContent = owned(t)
-            ? `${t.title} paint, earned`
-            : `${t.title} paint. To earn it: ${w[0].toLowerCase()}${w.slice(1)}`;
-        } else sub();
-        G.race.riders[0].team = lineup(look, store.num)[0];
-        world.setRace(G.race);
-      };
-    p.children[0].onclick = () => ch(-1);
-    p.children[2].onclick = () => ch(1);
-    sw();
-  }
-  const strip = m.querySelector('.tracks'),
-    cards = () => {
-      strip.innerHTML = '';
-      if (S.mode === 'dare') {
-        // the school first until it has been tried, then today's race
-        const school = SCHOOL.map((d, i) => [d, 100 + i]),
-          all = [[today(TRACKS.map(t => t.id)), DARES.length], ...DARES.map((d, i) => [d, i])];
-        all.splice(SCHOOL.some(d => store.dares[dareKey(d, S.level)]) ? all.length : 1, 0, ...school);
-        all.forEach(([d, i]) => {
-          const t = TRACKS.find(t => t.id === d.track),
-            b = store.dares[dareKey(d, S.level)],
-            c = el(
-              `<button class="tk ${i === S.dare ? 'on' : ''}">${outline(t)}<span><b>${d.name}</b><small>${t.name}${d.race && !d.daily ? ', race' : ''}</small><small class="num">${b ? (b.m ? medal(b.m) : '') + (d.race ? ord(b.x) : score(d, b.x, S.units === 'mph')) : 'Not tried yet'}</small></span></button>`,
-            );
-          c.onclick = async () => {
-            if (G.busy || i === S.dare) return;
-            S.dare = i;
-            save();
-            sub();
-            const id = d.track;
-            if (id !== S.track) await pick(id);
-            else await sky();
-            aims();
-          };
-          strip.append(c);
-          if (i === S.dare)
-            requestAnimationFrame(() => {
-              strip.scrollLeft = c.offsetLeft - strip.offsetLeft - 60;
-            });
-        });
-        return;
-      }
-      const sea = S.mode === 'season' ? season() : null;
-      for (const t of sea ? TRACKS.filter(t => sea.cal.includes(t.id)) : TRACKS) {
-        const b = store.best[`${t.id}.${rank(S.level, machine())}${{ wet: '.wet', mixed: '.mix' }[wx()] || ''}`],
-          c = el(
-            `<button class="tk ${t.id === S.track ? 'on info' : ''}">${outline(t)}<span><b>${t.name}</b><small>${t.place.split(',').pop().trim()}, ${(t.len / 1000).toFixed(1)} km</small><small class="num">${b ? (b.m ? medal(b.m) : '') + fmt(b.t, 2) : 'No time yet'}</small></span></button>`,
-          );
-        // the chosen circuit opens its own page
-        c.onclick = () => {
-          if (t.id === S.track && !G.busy && G.race?.track.id === t.id)
-            circuit(G.race.track, machine(), () => m.querySelector('.go').click());
-          else if (S.mode !== 'season') pick(t.id);
-        };
-        strip.append(c);
-        if (t.id === S.track)
-          requestAnimationFrame(() => {
-            strip.scrollLeft = c.offsetLeft - strip.offsetLeft - 60;
-          });
-      }
-    };
-  const pick = async id => {
-    if (G.busy || id === S.track) return;
-    S.track = id;
-    save();
-    sub();
-    await fade(async () => show(id));
-    aims();
-  };
-  m.querySelector('.go').onclick = () => {
-    snd.init();
-    guard();
-    immersive();
-    start(1.6);
-  };
+  m.querySelector('#shop').onclick = shop;
   m.querySelector('#cfg').onclick = () => settings();
   m.querySelector('#rec').onclick = () => records();
   m.querySelector('#fs').onclick = () => immersive(true);
   if (!document.documentElement.requestFullscreen) m.querySelector('#fs').remove();
   ui.append(m);
-  sub();
+  if (front) home();
+  else details();
 }
 
-async function show(id) {
-  stage(await world.load(id, wx() === 'wet' ? 1 : 0, hour()));
+function shop() {
+  const own = () => (S.mode === 'season' && store.season ? store.season.cls || '1000' : S.cls);
+  m.classList.add('away');
+  world.aside = 1;
+  backdrop(0, { cls: own() });
+  garage(
+    look => backdrop(60, { cls: own(), look: look ?? store.team ?? 0 }),
+    () => {
+      m.classList.remove('away');
+      world.aside = 0;
+      backdrop(0);
+      if (front) home(false);
+      else details(false);
+    },
+  );
 }
 
-// park the chosen bike by the start line for the menu
-function stage(tr) {
-  G.race = new Race(tr, {
-    mode: 'trial',
-    level: 'club',
-    cls: machine(),
-    teams: lineup(store.team || 0, store.num),
-    wet: world.wet,
-  });
-  G.race.auto = new Pilot(G.race.me.b, { profile: G.race.refLap, pace: 0.9 });
-  const s = tr.len - 6;
-  G.race.me.b.reset(s, tr.hw * 0.3, 0);
-  world.setRace(G.race);
-  world.setGhost(null);
-  G.race.demo = true;
+function ride() {
+  snd.init();
+  guard();
+  immersive();
+  front = false; // the menu comes back to the details of this ride
+  start(1.6);
+}
+const goBtn = (what, why) => {
+  const b = el(`<button class="go"><b>Ride</b><small>${what}</small><small>${why}</small></button>`);
+  b.onclick = ride;
+  return b;
+};
+// the ride that is selected, in two short lines
+const summary = () => {
+  const k = kind(),
+    lv = LEVELS[S.level].name,
+    sky = SKIES.find(s => s[0] === wx())[2].toLowerCase();
+  if (k === 'season') return [`Round ${season().round + 1}, ${track(where()).name}`, `${lv}, ${sky}`];
+  if (k === 'dare' || k === 'school') return [bare(dare()), `${lv}, ${track(where()).name}`];
+  return [`${KINDS[k][1]}, ${track(S.track).name}`, `${lv}, ${k === 'race' ? `${many(S.laps, 'lap')}, ` : ''}${sky}`];
+};
+// how you stand in the season
+function standing(s) {
+  const L = Object.entries(s.pts).sort((a, b) => b[1] - a[1]),
+    i = L.findIndex(x => x[0] === 'You');
+  if (i < 0) return '';
+  const gap = i ? `, ${L[0][1] - L[i][1]} behind ${L[0][0]}` : L[1] ? `, ${L[0][1] - L[1][1]} ahead of ${L[1][0]}` : '';
+  return `${ord(i + 1)} with ${many(L[i][1], 'point')}${gap}`;
+}
+
+// --- the first step
+function home(open = true) {
+  front = true;
+  const all = [...DARES, today(TRACKS.map(t => t.id))],
+    s = store.season,
+    gold = TRACKS.reduce((n, t) => n + !!store.best[`${t.id}.${rank(S.level, S.cls)}`]?.m, 0),
+    fresh = !store.miles.first && !SCHOOL.some(d => store.dares[dareKey(d, S.level)]),
+    say = {
+      race: `Up to 11 rivals on any of ${TRACKS.length} circuits`,
+      trial: gold ? `Medals on ${gold} of ${TRACKS.length} circuits` : 'You against the clock and a ghost',
+      season:
+        under() && s.cal
+          ? `Round ${s.round + 1} of ${s.cal.length}${standing(s) ? `, ${standing(s).split(',')[0]}` : ''}`
+          : 'Points over 4 to 24 rounds',
+      dare: `${won(all)} of ${all.length} won, and a new race every day`,
+      school: fresh ? 'New here? Start with these six' : `${won(SCHOOL)} of ${SCHOOL.length} lessons passed`,
+    };
+  m.querySelector('.lead').innerHTML = '<div class="mark">Moto</div>';
+  const st = m.querySelector('.stage'),
+    list = el('<div class="kinds"></div>');
+  st.className = 'stage home';
+  st.innerHTML = '';
+  for (const k in KINDS) {
+    const b = el(
+      `<button class="${k === 'school' && fresh ? 'new' : ''}">${sign(KINDS[k][0])}<span><b>${KINDS[k][1]}</b><small>${say[k]}</small></span></button>`,
+    );
+    b.onclick = () => choose(k);
+    list.append(b);
+  }
+  st.append(list, goBtn(...summary()));
+  if (open) st.classList.add('in');
+}
+function choose(k) {
+  if (S.mode === 'dare') last[S.dare >= 100 ? 'school' : 'dare'] = S.dare;
+  S.mode = k === 'school' ? 'dare' : k;
+  if (last[k] !== undefined) S.dare = last[k];
+  // a time trial needs the same road for everyone, so no changing weather there
+  if (k === 'trial' && S.weather === 'mixed') S.weather = 'dry';
+  save();
+  details();
+  backdrop();
+}
+
+// --- the second step
+const line = (name, ...x) => {
+  const r = el(`<div class="opt"><span>${name}</span><div></div></div>`);
+  r.lastChild.append(...x);
+  return r;
+};
+const levels = then =>
+  seg(
+    'level',
+    Object.entries(LEVELS).map(([k, l]) => [k, l.name]),
+    then,
+  );
+function details(open = true) {
+  front = false;
+  const k = kind(),
+    st = m.querySelector('.stage'),
+    lead = m.querySelector('.lead'),
+    out = () => home();
+  lead.innerHTML = `<button class="back" aria-label="Back">${sign('prev')}<b>${KINDS[k][1]}</b></button>`;
+  lead.firstChild.onclick = out;
+  st.innerHTML = '';
+  st.className = `stage ${k}${open ? ' in' : ''}`;
+  // the back gesture leaves this step too
+  const mark = el('<i hidden></i>');
+  st.append(mark);
+  lay(mark, out, st);
+  (k === 'dare' || k === 'school' ? tasks : plan)(st, k);
+}
+
+// race, time trial and season: rows of choices, and the circuits along the bottom
+function plan(st, k) {
+  const sea = k === 'season' ? season() : null,
+    rows = el('<div class="opts"></div>'),
+    blurb = el('<p class="blurb"></p>'),
+    strip = el('<div class="tracks"></div>'),
+    goals = el('<div class="goals"></div>'),
+    go = goBtn('', ''),
+    note = t => {
+      blurb.textContent = t || LEVELS[S.level].blurb;
+    };
+  let tyre = null;
+  const fresh = () => {
+    const [a, b] = summary();
+    go.children[1].textContent = a.split(', ').pop();
+    go.children[2].textContent = b;
+    if (tyre) tyre.hidden = S.level === 'rookie' || wx() === 'wet' || wx() === 'mixed';
+    aims();
+    cards();
+  };
+  const aims = () => {
+    if (k !== 'trial') return;
+    const T = world.id === S.track && G.race?.demo ? targets(G.race.track, S.level, wx() === 'wet', machine()) : null;
+    goals.innerHTML = [3, 2, 1].map(n => `<span>${medal(n)}<em class="num">${T ? fmt(T[n - 1], 1) : '–'}</em></span>`).join('');
+  };
+  on.scene = () => st.contains(goals) && aims();
+  rows.append(
+    line(
+      'Level',
+      levels(() => {
+        note();
+        fresh();
+      }),
+    ),
+  );
+  if (k !== 'season')
+    rows.append(
+      line(
+        'Weather',
+        seg(
+          'weather',
+          SKIES.filter(s => k === 'race' || s[0] !== 'mixed').map(([v, i, t]) => [v, `${sign(i)}<small>${t}</small>`]),
+          () => {
+            fresh();
+            backdrop();
+          },
+        ),
+      ),
+    );
+  if (k === 'trial') rows.append(line('Medals', goals));
+  else {
+    const laps = step(
+        () => S.laps,
+        d => {
+          S.laps = Math.max(1, Math.min(12, S.laps + d));
+          queueMicrotask(fresh);
+        },
+        v => many(v, 'lap'),
+      ),
+      set = [laps];
+    if (k === 'race') {
+      set.push(
+        step(
+          () => S.rivals,
+          d => {
+            S.rivals = Math.max(1, Math.min(11, S.rivals + d));
+          },
+          v => many(v, 'rival'),
+        ),
+      );
+    } else if (!under())
+      set.push(
+        step(
+          () => S.rounds,
+          d => {
+            S.rounds = Math.max(4, Math.min(TRACKS.length, S.rounds + d * 4));
+            store.season = null;
+            queueMicrotask(() => {
+              details(false);
+              backdrop();
+            });
+          },
+          v => many(v, 'round'),
+        ),
+      );
+    const ty = step(
+      () => S.tyre,
+      d => {
+        const L = Object.keys(TYRES);
+        S.tyre = L[(L.indexOf(S.tyre) + d + 3) % 3];
+        ty.dataset.t = S.tyre;
+        note(TYRES[S.tyre].blurb);
+      },
+      v => TYRES[v].name,
+    );
+    ty.dataset.t = S.tyre;
+    rows.append(line(k === 'race' ? 'Race' : 'Length', ...set));
+    tyre = ty;
+  }
+  const own = Object.values(setup(machine())).some(x => x),
+    b = el(
+      `<button class="ride"><b>${MAKES[mine()].name} ${machine()}</b><small>${own ? 'Your setup' : ''}</small>${sign('prev')}</button>`,
+    );
+  b.onclick = shop;
+  rows.append(line('Bike', b, ...(tyre ? [tyre] : [])), blurb);
+  if (sea) note([`Forecast: ${SKY[wx()]}`, standing(sea)].filter(Boolean).join('. '));
+  else note();
+
+  const cards = () => {
+    const list = sea ? sea.cal.map(track) : TRACKS,
+      at = strip.scrollLeft,
+      first = !strip.firstChild;
+    strip.innerHTML = '';
+    let now = null;
+    list.forEach((t, i) => {
+      const id = sea ? where() : S.track,
+        b = store.best[`${t.id}.${rank(S.level, machine())}${{ wet: '.wet', mixed: '.mix' }[wx()] || ''}`],
+        sky = sea && SKIES.find(s => s[0] === sea.wx[i])[2],
+        c = el(
+          `<button class="tk ${t.id === id ? 'on info' : ''} ${sea && i < sea.round ? 'past' : ''}">${outline(t)}<span><b>${t.name}</b><small>${sea ? `Round ${i + 1}` : `${t.place.split(',').pop().trim()}, ${(t.len / 1000).toFixed(1)} km`}</small><small class="num">${sea ? (i < sea.round ? 'Ridden' : sky) : b ? (b.m ? medal(b.m) : '') + fmt(b.t, 2) : 'No time yet'}</small></span></button>`,
+        );
+      // the chosen circuit opens its own page
+      c.onclick = async () => {
+        if (t.id === id) {
+          await settled(true);
+          if (c.isConnected && world.id === id) circuit(world.track, machine(), ride);
+        } else if (!sea) {
+          S.track = t.id;
+          save();
+          fresh();
+          backdrop();
+        }
+      };
+      strip.append(c);
+      if (t.id === id) now = c;
+    });
+    if (first)
+      requestAnimationFrame(() => {
+        if (now) strip.scrollLeft = now.offsetLeft - strip.offsetLeft - 60;
+      });
+    else strip.scrollLeft = at;
+  };
+  const foot = el('<div class="foot"></div>');
+  foot.append(strip, go);
+  st.append(rows, foot);
+  fresh();
+}
+
+// challenges and lessons: a list on the left, and what the chosen one asks on the right
+function tasks(st, k) {
+  const sch = k === 'school',
+    list = el('<div class="tasks"></div>'),
+    card = el('<div class="task"></div>'),
+    fill = () => {
+      const at = list.scrollTop,
+        first = !list.firstChild;
+      list.innerHTML = '';
+      let now = null;
+      const put = (d, i) => {
+        const b = store.dares[dareKey(d, S.level)],
+          t = track(d.track),
+          c = el(
+            `<button class="${i === S.dare ? 'on' : ''}">${sch ? `<i class="n num">${i - 99}</i>` : outline(t)}<span><b>${bare(d)}</b><small>${t.name}${d.cls ? `, on the ${d.cls}` : ''}</small></span><em class="num">${b ? (d.race ? ord(b.x) : score(d, b.x, mph())) : ''}</em>${b?.m ? medal(b.m) : '<i></i>'}</button>`,
+          );
+        c.onclick = () => {
+          if (i === S.dare) return;
+          S.dare = i;
+          save();
+          fill();
+          show();
+          backdrop();
+        };
+        if (i === S.dare) now = c;
+        list.append(c);
+      };
+      const head = t => list.append(el(`<h4>${t}</h4>`));
+      if (sch) SCHOOL.forEach((d, i) => put(d, 100 + i));
+      else {
+        head('Today');
+        put(today(TRACKS.map(t => t.id)), DARES.length);
+        head('One famous stretch');
+        DARES.forEach((d, i) => d.race || put(d, i));
+        head('Short races');
+        DARES.forEach((d, i) => d.race && put(d, i));
+      }
+      if (first)
+        requestAnimationFrame(() => {
+          if (now) list.scrollTop = now.offsetTop - list.offsetTop - 70;
+        });
+      else list.scrollTop = at;
+    };
+  const show = () => {
+      const d = dare();
+      card.innerHTML = '';
+      const go = goBtn('', '');
+      go.children[1].textContent = track(d.track).name;
+      go.children[2].textContent = [SKIES.find(s => s[0] === wx())[2], d.race ? many(d.laps || S.laps, 'lap') : '']
+        .filter(Boolean)
+        .join(', ');
+      card.append(
+        el(`<div><b>${bare(d)}</b><p>${d.about}</p></div>`),
+        el('<div class="goals"></div>'),
+        levels(() => {
+          fill();
+          aims();
+        }),
+        go,
+      );
+      aims();
+    },
+    aims = () => {
+      const d = dare(),
+        ok = d.race || (world.id === d.track && G.race?.demo),
+        r = ok && Object.assign(Object.create(G.race), { level: S.level }),
+        T = ok && (d.lesson ? marks(d, r) : dareGoals(d, r));
+      card.querySelector('.goals').innerHTML = [3, 2, 1]
+        .map(n => {
+          const x = !T
+            ? '–'
+            : d.race
+              ? T[n - 1] === 1
+                ? 'Win'
+                : `Top ${T[n - 1]}`
+              : d.lesson
+                ? score(d, T[n - 1], mph())
+                : `${T[n - 1].toFixed(1)} s`;
+          return `<span aria-label="${MEDALS[n]}">${medal(n)}<em class="num">${x}</em></span>`;
+        })
+        .join('');
+    };
+  on.scene = () => card.isConnected && aims();
+  st.append(list, card);
+  fill();
+  show();
 }

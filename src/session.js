@@ -15,10 +15,11 @@ import { Show } from './show.js';
 import { compare, rivals } from './laps.js';
 import { check } from './miles.js';
 import { cornerAt, turns } from './corners.js';
-import { TRACKS, season, dare, wx, hour, machine } from './calendar.js';
+import { TRACKS, dare, wx, hour, machine } from './calendar.js';
 import { el, ord, MEDALS, medal } from './ui.js';
 import { lineup } from './gfx/teams.js';
 import { menu } from './menu.js';
+import { settled, where } from './scene.js';
 import { help, settings } from './settings.js';
 import { gridSheet } from './results.js';
 import { replay } from './theatre.js';
@@ -52,17 +53,8 @@ export async function start(intro = 0, show = false) {
   await fade(async () => {
     const X = G.drill;
     G.champ = S.mode === 'season' && !X;
-    if (S.mode === 'dare' && !X) {
-      S.track = dare().track;
-      save();
-    }
-    if (S.mode === 'season' && !X) {
-      G.champ = true;
-      season();
-      S.track = store.season.cal[store.season.round];
-      save();
-    }
-    const tr = await world.load(X ? X.track : S.track, X ? X.wet || 0 : wx() === 'wet' ? 1 : 0, hour()),
+    await settled(); // the menu may still be changing its picture
+    const tr = await world.load(X ? X.track : where(), X ? X.wet || 0 : wx() === 'wet' ? 1 : 0, hour()),
       D = X || (S.mode === 'dare' ? dare() : null),
       trial = S.mode === 'trial' || (!!D && !D.race),
       sea = G.champ ? store.season : null,

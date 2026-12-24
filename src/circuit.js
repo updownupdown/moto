@@ -6,7 +6,7 @@ import { LEVELS } from './bike.js';
 import { cornerAt } from './corners.js';
 import { drill } from './session.js';
 import { compare, parked, rivals } from './laps.js';
-import { $, el, medal } from './ui.js';
+import { el, medal, lay, beside } from './ui.js';
 const ABOUT = {
   mugello: 'Folded into a Tuscan valley, with a straight long enough for 350 km/h and hardly a flat metre anywhere else.',
   catalunya:
@@ -133,9 +133,10 @@ export function circuit(track, cls, ride) {
     };
   const [done, go] = v.querySelectorAll('.btn');
   done.onclick = () => v.remove();
+  beside(v, () => v.remove());
   go.onclick = () => {
     v.remove();
     ride();
   };
-  $('#ui').append(v);
+  lay(v, () => v.remove());
 }

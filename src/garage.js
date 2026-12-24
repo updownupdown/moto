@@ -3,7 +3,10 @@ import { Bike, LEVELS, STEP } from './bike.js';
 import { CLASSES } from './classes.js';
 import { store, save } from './store.js';
 import { MAKES, mine } from './makes.js';
-import { $, el, step } from './ui.js';
+import { owned, price } from './miles.js';
+import { PAINTS } from './gfx/teams.js';
+import { sign } from './icons.js';
+import { el, seg, step, line, page } from './ui.js';
 
 // Every adjustment has five settings, from -2 to 2, and 0 is how the bike arrives.
 export const PARTS = [
@@ -54,6 +57,7 @@ export const PARTS = [
     fit: (s, k) => ({ drag: s.drag * (1 + 0.28 * k), clutch: 1 + 0.28 * k }),
   },
 ];
+const SIGN = { gears: 'gears', wing: 'slide', ride: 'reach', bias: 'half', ebrake: 'brake' };
 export const setup = cls => store.setup[cls] || {};
 export const tuned = (spec, set, make) => {
   let s = make ? { ...spec, ...MAKES[make].fit(spec) } : spec;
@@ -112,94 +116,195 @@ export function figures(spec) {
   const flip = run(keep, () => b.phi < -0.75);
   return { top: top / 3.6, lo, hi, pull, stop, roll, flip };
 }
-export function garage(cls, done) {
-  const base = CLASSES[cls],
-    set = (store.setup[cls] = { ...setup(cls) }),
-    std = figures(base),
-    mph = store.set.units === 'mph',
-    v = el(
-      `<div class="veil"><div class="sheet garage"><h2></h2><div class="seg makes" role="group"></div><p class="what"></p><div class="figs"></div><div class="parts"></div><div class="acts"><button class="btn">Back to standard</button><button class="btn hot">Done</button></div></div></div>`,
-    ),
-    list = v.querySelector('.parts');
-  const show = () => {
-    const f = figures(tuned(base, set, mine())),
-      cell = (name, a, b, dec, unit, up) => {
-        const d = +(a - b).toFixed(dec);
-        return `<div><small>${name}</small><b class="num">${a.toFixed(dec)} <i>${unit}</i></b><em class="num ${d && up !== null ? (d > 0 === up ? 'up' : 'dn') : ''}">${d ? (d > 0 ? '+' : '−') + Math.abs(d).toFixed(dec) : 'standard'}</em></div>`;
-      },
-      k = mph ? 2.23694 : 3.6,
-      n = x => (mph ? Math.round((x * 0.6214) / 5) * 5 : x);
-    v.querySelector('.figs').innerHTML =
-      cell('Top speed', f.top * k, std.top * k, 0, mph ? 'mph' : 'km/h', true) +
-      cell(`${n(f.lo)} to ${n(f.hi)}`, f.pull, std.pull, 2, 's', false) +
-      cell('Off the gas', f.roll, std.roll, 1, 's', null) +
-      cell(
-        `Brakes, ${n(f.hi)} to ${n(f.lo)}`,
-        f.stop * (mph ? 3.281 : 1),
-        std.stop * (mph ? 3.281 : 1),
-        0,
-        mph ? 'ft' : 'm',
-        false,
-      ) +
-      cell('Side to side', f.flip, std.flip, 2, 's', false);
-    v.querySelector('.btn').disabled = !PARTS.some(p => set[p.id]);
+// whose class is being chosen: a season keeps its own, which is fixed once it is under way
+const own = () => (store.set.mode === 'season' && store.season) || store.set,
+  fixed = () => own() !== store.set && (store.season.round > 0 || !!store.season.grid);
+
+// `now` puts a change on the bike in the picture beside the page
+export function garage(now, done) {
+  const mph = store.set.units === 'mph';
+  let std,
+    set,
+    base,
+    late = 0;
+  const load = () => {
+    base = CLASSES[own().cls || '1000'];
+    set = store.setup[base.id] = { ...setup(base.id) };
+    std = figures(base);
   };
-  const draw = () => {
-    list.innerHTML = '';
+  load();
+  // what the bike can do, against the standard one of its class
+  const figs = el('<div class="figs"></div>'),
+    count = () => {
+      const f = figures(tuned(base, set, mine())),
+        cell = (name, a, b, dec, unit, up) => {
+          const d = +(a - b).toFixed(dec);
+          return `<div><small>${name}</small><b class="num">${a.toFixed(dec)}<i> ${unit}</i></b><em class="num ${d && up !== null ? (d > 0 === up ? 'up' : 'dn') : ''}">${d ? (d > 0 ? '+' : '−') + Math.abs(d).toFixed(dec) : ''}</em></div>`;
+        },
+        k = mph ? 2.23694 : 3.6,
+        m = mph ? 3.281 : 1,
+        n = x => (mph ? Math.round((x * 0.6214) / 5) * 5 : x);
+      figs.innerHTML =
+        cell('Top speed', f.top * k, std.top * k, 0, mph ? 'mph' : 'km/h', true) +
+        cell(`${n(f.lo)} to ${n(f.hi)}`, f.pull, std.pull, 2, 's', false) +
+        cell('Braking', f.stop * m, std.stop * m, 0, mph ? 'ft' : 'm', false) +
+        cell('Off the gas', f.roll, std.roll, 1, 's', null) +
+        cell('Side to side', f.flip, std.flip, 2, 's', false);
+    };
+  const bike = g => {
+    const cl = seg(
+        '_cl',
+        Object.values(CLASSES).map(c => [c.id, c.id]),
+        x => {
+          own().cls = x;
+          save();
+          load();
+          count();
+          why();
+          now();
+        },
+        base.id,
+      ),
+      row = line(g, 'speed', 'Class', cl, ' '),
+      why = () => {
+        row.querySelector('small').textContent = fixed() ? 'A season is ridden on one class' : CLASSES[base.id].blurb;
+      };
+    why();
+    cl.classList.toggle('off', fixed());
+    const list = el('<div class="picks"></div>'),
+      mark = () =>
+        [...list.children].forEach(b => {
+          b.classList.toggle('on', b.dataset.k === mine());
+          b.setAttribute('aria-pressed', b.dataset.k === mine());
+        });
+    for (const k in MAKES) {
+      const M = MAKES[k],
+        b = el(`<button data-k="${k}"><b>${M.name}</b><i>${M.from}</i><small>${M.what}</small></button>`);
+      b.onclick = () => {
+        store.make = k;
+        save();
+        mark();
+        count();
+        now();
+      };
+      list.append(b);
+    }
+    mark();
+    count();
+    g.append(figs, list);
+  };
+  const parts = g => {
+    g.append(figs);
+    const reset = el('<button class="btn">Back to standard</button>'),
+      tidy = () => {
+        reset.disabled = !PARTS.some(p => set[p.id]);
+      };
     for (const p of PARTS) {
       if (p.only && !p.only(base)) continue;
-      const r = el(`<div><b>${p.name}</b><p></p></div>`),
-        say = () => {
+      const say = () => {
           const k = set[p.id] || 0;
-          r.querySelector('p').textContent = k < 0 ? p.less : k > 0 ? p.more : p.what;
-        };
-      r.insertBefore(
-        step(
-          () => set[p.id] || 0,
-          d => {
-            set[p.id] = Math.max(-2, Math.min(2, (set[p.id] || 0) + d));
-            say();
-            show();
-          },
-          k => p.say[k + 2],
-        ),
-        r.lastChild,
-      );
+          r.querySelector('small').textContent = k < 0 ? p.less : k > 0 ? p.more : p.what;
+        },
+        r = line(
+          g,
+          SIGN[p.id],
+          p.name,
+          step(
+            () => set[p.id] || 0,
+            d => {
+              set[p.id] = Math.max(-2, Math.min(2, (set[p.id] || 0) + d));
+              say();
+              count();
+              tidy();
+            },
+            k => p.say[k + 2],
+          ),
+          ' ',
+        );
       say();
-      list.append(r);
     }
-    show();
-  };
-  const makes = v.querySelector('.makes'),
-    brand = () => {
-      const M = MAKES[mine()];
-      v.querySelector('h2').innerHTML = `${M.name} ${cls}<small>${M.from}</small>`;
-      v.querySelector('.what').textContent = `${cls === '1000' ? `${M.engine}. ` : ''}${M.what}`;
-      [...makes.children].forEach(
-        b => (b.classList.toggle('on', b.dataset.k === mine()), b.setAttribute('aria-pressed', b.dataset.k === mine())),
-      );
-    };
-  for (const k in MAKES) {
-    const b = el(`<button data-k="${k}">${MAKES[k].name}</button>`);
-    b.onclick = () => {
-      store.make = k;
+    reset.onclick = () => {
+      for (const k in set) delete set[k];
       save();
-      brand();
-      show();
+      show(1);
     };
-    makes.append(b);
-  }
-  brand();
-  const [reset, ok] = v.querySelectorAll('.acts .btn');
-  reset.onclick = () => {
-    for (const k in set) delete set[k];
-    save();
-    draw();
+    g.append(reset);
+    tidy();
+    count();
   };
-  ok.onclick = () => {
-    v.remove();
-    done?.();
+  // earned paint can be tried on here before it's won; riding needs the real thing
+  const rider = g => {
+    let look = store.team || 0;
+    const list = el('<div class="paints"></div>'),
+      told = el('<p class="told"></p>'),
+      pick = i => {
+        look = i;
+        const t = PAINTS[i],
+          w = t.need && price(t);
+        [...list.children].forEach((b, k) => b.classList.toggle('on', k === i));
+        if (owned(t)) {
+          store.team = i;
+          save();
+        }
+        told.textContent = !t.need
+          ? ''
+          : owned(t)
+            ? `${t.title} paint, earned`
+            : `${t.title} paint. To earn it: ${w[0].toLowerCase()}${w.slice(1)}`;
+        now(look);
+      };
+    PAINTS.forEach((t, i) => {
+      const ok = owned(t),
+        b = el(
+          `<button aria-label="${t.title || `Colours ${i + 1}`}" class="${ok ? '' : 'locked'}">${[t.main, t.second, t.accent].map(c => `<i style="background:${c}"></i>`).join('')}${ok ? '' : sign('lock')}</button>`,
+        );
+      b.onclick = () => pick(i);
+      list.append(b);
+    });
+    g.append(list, told);
+    pick(look);
+    line(
+      g,
+      'number',
+      'Your number',
+      step(
+        () => store.num || PAINTS[store.team || 0].num,
+        d => {
+          store.num = (((store.num || PAINTS[store.team || 0].num) + d + 98) % 99) + 1;
+          clearTimeout(late);
+          late = setTimeout(now, 350, look);
+        },
+        v => String(v),
+      ),
+    );
+    const f = el(
+      '<input class="tag" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="You" aria-label="Name on your leathers">',
+    );
+    f.value = store.tag || '';
+    f.onchange = () => {
+      store.tag = f.value.trim().slice(0, 12);
+      save();
+      now(look);
+    };
+    f.onkeydown = e => {
+      e.stopPropagation();
+      if (e.key === 'Enter') f.blur();
+    };
+    line(g, 'tag', 'Name on your leathers', f);
   };
-  draw();
-  $('#ui').append(v);
+  const { show } = page(
+    'Garage',
+    [
+      ['bike', 'Bike', bike, 'Who built it, and how big'],
+      ['spanner', 'Setup', parts, 'Each change is a trade'],
+      ['person', 'Rider', rider, 'Colours, number and name'],
+    ],
+    {
+      cls: 'garage',
+      done: () => {
+        clearTimeout(late);
+        done?.();
+      },
+    },
+  );
 }

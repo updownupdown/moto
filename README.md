@@ -8,12 +8,13 @@ Realistic motorcycle racing in the browser, made for a phone held sideways. **[P
 | --- | --- | --- |
 | ![The pack on a misty morning](docs/morning.webp) | ![Rain](docs/rain.webp) | ![The pack under floodlights](docs/night.webp) |
 
-- **Controls:** left thumb slides sideways to lean, right thumb slides up for gas and down for brake. Settings can steer by tilting the phone instead, work gas and brake by tipping it away and back, and change how the gas thumb's slide feels. A thumb readout shows what the phone can tell about how hard a thumb presses. Keyboard (arrows) and gamepad work too.
+- **Controls:** left thumb slides sideways to lean, right thumb slides up for gas and down for brake. Settings can steer by tilting the phone instead, and work gas and brake by tipping it away and back. Keyboard (arrows) and gamepad work too.
 - **Riding model:** lean angle, load transfer, combined-slip tyres, wheelspin, slides, highsides, tyre temperature and wear, wheelies and stoppies are simulated 480 times a second. Brake into a corner and the loaded front turns in quicker, open the gas and it goes light. Each shoulder of a tyre has its own warmth, so the first left after a run of rights asks for care, and a start is won by holding just enough gas. The 1000 reaches 100 km/h in 2.5 seconds, 200 in 5.4 and 300 in 9.6, within about a tenth of published Grand Prix figures. Rivals ride the same model you do.
 - **Braking and gas:** the weight moves through the springs, so grip arrives a moment after you ask for it. White marks on the gauges show the most brake the front tyre and the most gas the rear tyre can use right now. Ride to the marks and you beat a thumb that only knows on and off by about a second a lap on Club, and by far more on Elite.
 - **Circuits:** twenty-four, from public centreline data with hand-written elevation.
 - **Makes:** five invented factories, each with its own shape, engine note, strength and price. Felsina has power, Hamana turns, Mattig brakes, Veneta is slippery, Akatsuki has no weakness.
 - **Bikes:** three classes with their own weight, power, gearing, sound and records: a 250 single (60 hp), a 765 triple (140 hp) and the 1000 prototype (290 hp).
+- **Menus:** pick what to ride, then only the choices that matter for it. Ride repeats the last one in a tap. Behind it, one circuit melts into the next.
 - **Garage:** gearing, wings, ride height and engine braking for each bike, with top speed, acceleration and braking measured on the spot by the same riding model.
 - **Tyres:** soft, medium or hard for dry races. Soft is quickest early and fades, hard comes good late, and rivals make their own choice.
 - **Time trial:** ghosts to chase, a coach, and after every corner your time through it against your best.

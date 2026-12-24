@@ -13,6 +13,7 @@ import { check } from './miles.js';
 import { TRACKS } from './calendar.js';
 import { Podium } from './gfx/podium.js';
 import { el, ord, MEDALS, medal } from './ui.js';
+import { sign } from './icons.js';
 import { lineup } from './gfx/teams.js';
 import { menu } from './menu.js';
 import { start, drill, lesson } from './session.js';
@@ -48,7 +49,7 @@ export function gridSheet(t) {
   s.grid = null;
   if (!P) check({ race: G.race, me: G.race.me, pole: 1 });
   const v = el(
-      `<div class="veil" style="background:linear-gradient(90deg,rgba(8,9,11,.78),rgba(8,9,11,.25))"><div class="sheet res" style="background:rgba(18,21,26,.90)"><div class="big"><b>${ord(P + 1)}</b><span>on the grid at ${G.race.track.name}</span></div><div class="scroll"><table>${L.map((x, i) => `<tr class="${x.me ? 'me' : ''}"><td class="num">${i + 1}</td><td><i style="background:${T.find(q => q.name === x.name)?.main}"></i>${x.name}</td><td class="num">${i ? '+' + (x.t - L[0].t).toFixed(2) : fmt(x.t, 2)}</td></tr>`).join('')}</table></div><div class="acts"><button class="btn">Menu</button><button class="btn">Another lap</button><button class="btn hot">Race</button></div></div></div>`,
+      `<div class="veil end"><div class="sheet res two"><div class="big"><b>${ord(P + 1)}</b><span>on the grid at ${G.race.track.name}</span></div><div class="scroll"><table>${L.map((x, i) => `<tr class="${x.me ? 'me' : ''}"><td class="num">${i + 1}</td><td><i style="background:${T.find(q => q.name === x.name)?.main}"></i>${x.name}</td><td class="num">${i ? '+' + (x.t - L[0].t).toFixed(2) : fmt(x.t, 2)}</td></tr>`).join('')}</table></div><div class="acts"><button class="btn">${sign('door')}Menu</button><button class="btn">${sign('again')}Another lap</button><button class="btn hot">${sign('flag')}Race</button></div></div></div>`,
     ),
     b = v.querySelectorAll('.btn');
   b[0].onclick = () => fade(menu);
@@ -161,7 +162,7 @@ export function results() {
       ? `<br>${LEVELS[d].name} is more forgiving, and Settings has riding help`
       : from
         ? ''
-        : '. The lessons under Challenges can help';
+        : '. Riding school can help';
   }
   // alone at the back is no fun: point to the level where there is someone to race
   else if (!G.race.dare && P === o.length && o.length > 4 && G.race.level !== 'rookie' && proj(me) - proj(o[P - 2]) > 12) {
@@ -186,7 +187,7 @@ export function results() {
     next = s.round >= s.cal.length ? 'Final standings' : 'Next round';
   }
   const v = el(
-      `<div class="veil" style="background:linear-gradient(90deg,rgba(8,9,11,.78),rgba(8,9,11,.25))"><div class="sheet res" style="background:rgba(18,21,26,.90)"><div class="big"><b>${ord(P)}</b><span>${G.race.track.name}, best lap <em class="num">${fmt(me.best, 2)}</em>${stats}</span></div><div class="scroll"><table>${html}</table></div><div class="acts"><button class="btn">Menu</button><button class="btn">Replay</button><button class="btn hot">${next}</button></div></div></div>`,
+      `<div class="veil end"><div class="sheet res two"><div class="big"><b>${ord(P)}</b><span>${G.race.track.name}, best lap <em class="num">${fmt(me.best, 2)}</em>${stats}</span></div><div class="scroll"><table>${html}</table></div><div class="acts"><button class="btn">${sign('door')}Menu</button><button class="btn">${sign('film')}Replay</button><button class="btn hot">${sign(G.champ ? 'flag' : 'again')}${next}</button></div></div></div>`,
     ),
     b = v.querySelectorAll('.btn');
   b[0].onclick = () => (G.champ && store.season.round >= store.season.cal.length ? standings() : fade(menu));
@@ -270,7 +271,7 @@ export function dareDone(k) {
           ? `<br>Slowest point ${z[0]}, exit ${z[2]} ${S.units === 'mph' ? 'mph' : 'km/h'}. Gold is about ${z[1]} and ${z[3]}`
           : '';
       const v = el(
-          `<div class="veil" style="background:linear-gradient(90deg,rgba(8,9,11,.78),rgba(8,9,11,.25))"><div class="sheet res" style="background:rgba(18,21,26,.90)"><div class="big"><b>${ok ? say(x) : k === 'wide' ? 'Off track' : 'Down'}</b><span>${d.name}${ok ? `, ${m ? `${medal(m)}${MEDALS[m].toLowerCase()}` : 'no medal yet'}` : ''}<br>${ok ? (nx ? (les ? `${MEDALS[m + 1]} is ${say(nx)}${st.slow ? ', at a better pace' : ''}` : `${MEDALS[m + 1]} is ${nx.toFixed(2)}, ${Math.max(0.01, st.t - nx).toFixed(2)} to find`) : les ? 'You have this one' : `${(st.goals[2] - st.t).toFixed(2)} under gold`) : `Stay between the lines to ${les ? 'finish the lesson' : 'set a time'}`}${pace}${rec && b ? `<br><em>New best${les ? '' : ` by ${(b.x - st.t).toFixed(2)}`}</em>` : ''}</span></div><div class="acts"><button class="btn">Menu</button><button class="btn">Show me how</button><button class="btn">${G.drill ? (S.mode === 'trial' ? 'Full lap' : 'Race') : `Next ${les ? 'lesson' : 'challenge'}`}</button><button class="btn hot">Try again</button></div></div></div>`,
+          `<div class="veil end"><div class="sheet res"><div class="big"><b>${ok ? say(x) : k === 'wide' ? 'Off track' : 'Down'}</b><span>${d.name}${ok ? `, ${m ? `${medal(m)}${MEDALS[m].toLowerCase()}` : 'no medal yet'}` : ''}<br>${ok ? (nx ? (les ? `${MEDALS[m + 1]} is ${say(nx)}${st.slow ? ', at a better pace' : ''}` : `${MEDALS[m + 1]} is ${nx.toFixed(2)}, ${Math.max(0.01, st.t - nx).toFixed(2)} to find`) : les ? 'You have this one' : `${(st.goals[2] - st.t).toFixed(2)} under gold`) : `Stay between the lines to ${les ? 'finish the lesson' : 'set a time'}`}${pace}${rec && b ? `<br><em>New best${les ? '' : ` by ${(b.x - st.t).toFixed(2)}`}</em>` : ''}</span></div><div class="acts"><button class="btn">${sign('door')}Menu</button><button class="btn">${sign('eye')}Show me how</button><button class="btn">${sign('skip')}${G.drill ? (S.mode === 'trial' ? 'Full lap' : 'Race') : `Next ${les ? 'lesson' : 'challenge'}`}</button><button class="btn hot">${sign('again')}Try again</button></div></div></div>`,
         ),
         q = v.querySelectorAll('.btn');
       q[0].onclick = () => fade(menu);
@@ -312,7 +313,7 @@ function standings() {
     save();
   }
   const v = el(
-    `<div class="veil"><div class="sheet res"><div class="big"><b>${P === 1 ? 'Champion' : 'P' + P}</b><span>after ${store.season.cal.length} rounds on the ${now}${next ? `<br>A ${next} team wants you for next season` : ''}</span></div><div class="scroll"><table>${L.map(([n, p], i) => `<tr class="${n === 'You' ? 'me' : ''}"><td>${i + 1}</td><td><i style="background:${lineup(store.team || 0, store.num).find(t => t.name === n)?.main}"></i>${n}</td><td class="num">${p}</td></tr>`).join('')}</table></div><div class="acts"><button class="btn${next ? '' : ' hot'}">Done</button>${next ? `<button class="btn hot">Move up to the ${next}</button>` : ''}</div></div></div>`,
+    `<div class="veil"><div class="sheet res two"><div class="big"><b>${P === 1 ? 'Champion' : 'P' + P}</b><span>after ${store.season.cal.length} rounds on the ${now}${next ? `<br>A ${next} team wants you for next season` : ''}</span></div><div class="scroll"><table>${L.map(([n, p], i) => `<tr class="${n === 'You' ? 'me' : ''}"><td>${i + 1}</td><td><i style="background:${lineup(store.team || 0, store.num).find(t => t.name === n)?.main}"></i>${n}</td><td class="num">${p}</td></tr>`).join('')}</table></div><div class="acts"><button class="btn${next ? '' : ' hot'}">Done</button>${next ? `<button class="btn hot">Move up to the ${next}</button>` : ''}</div></div></div>`,
   );
   store.season = null;
   save();
