@@ -37,14 +37,14 @@ export class Advice {
       now = this.v < 0 || !dt ? 0 : Math.max(0, Math.min(14, (this.v - v) / dt));
     this.v = v;
     this.slow += (now - this.slow) * Math.min(1, dt * 9);
-    this.s0 = Math.ceil((b.p.s + 5) / STEP) * STEP;
+    this.s0 = Math.ceil((b.p.s - 3) / STEP) * STEP; // from under the bike, where the rider does not hide it
     let first = MARKS,
       need = 0;
     for (let i = 0; i < MARKS; i++) {
       const s = this.s0 + i * STEP,
-        d = s - b.p.s,
+        d = Math.max(v * 0.22, s - b.p.s), // marks already reached say what to do now
         there = Math.sqrt(Math.max(0, v * v - 2 * this.slow * d)),
-        x = Math.max(-1, Math.min(1, (there - t.lerp(this.safe, s) * k - 0.5) / 6));
+        x = Math.max(-1, Math.min(1, (there - t.lerp(this.safe, b.p.s + d) * k - 0.5) / 6));
       this.x[i] = x;
       if (x > LATE && first === MARKS) first = i;
       if (d < v * 0.9 + 6) need = Math.max(need, x);

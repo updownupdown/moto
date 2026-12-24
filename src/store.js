@@ -61,6 +61,7 @@ try {
   d = { ...structuredClone(def), ...r, set: { ...def.set, ...(r.set || {}) } };
   // golden haze became the standard on Christmas Eve 2026: phones that were set up before get it once, and keep whatever is chosen after
   if (!r.lookV) Object.assign(d, { scale: 1, lite: false }).set.look = def.set.look;
+  if (!['dust', 'real'].includes(d.set.look)) d.set.look = def.set.look; // two others came and went
 } catch {
   d = structuredClone(def);
 }

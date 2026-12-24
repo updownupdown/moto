@@ -236,7 +236,7 @@ void main(){ vec3 d=normalize(vD); float h=max(d.y,0.), sd=max(dot(d,uSun),0.), 
   m.frustumCulled = false;
   m.renderOrder = 50;
   g.add(m);
-  if (!th.night && (look.real || look.dust)) {
+  if (!th.night) {
     // glare: light from the sun spills over whatever stands in front of it
     const m = new T.Mesh(
       new T.PlaneGeometry(2, 2),

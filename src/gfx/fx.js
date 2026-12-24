@@ -26,7 +26,7 @@ export class Particles {
         vertexShader: `attribute vec4 aP,aC; varying vec4 vC; varying vec3 vR,vL; uniform vec3 uSun; uniform float uPx; void main(){ vC=aC; vR=vec3(cos(position.x*6.28),sin(position.x*6.28),position.y*7.+position.z); vL=mat3(viewMatrix)*uSun; vec4 p=viewMatrix*vec4(aP.xyz,1.); gl_Position=projectionMatrix*p; gl_PointSize=min(uPx*aP.w/max(.4,-p.z),220.); if(aC.a<.99) vC.a*=smoothstep(1.,5.,-p.z); if(aC.a<=0.) gl_Position=vec4(2.,2.,2.,1.); }`,
         fragmentShader: `precision highp float; ${LIGHT} varying vec4 vC; varying vec3 vR,vL; uniform sampler2D uNoi; void main(){ vec2 q=gl_PointCoord-.5; float r=length(q)*2.; if(vC.a>2.5){ float s=pow(max(0.,1.-r),1.6); gl_FragColor=vec4(mix(vec3(3.2,.95,.18),vec3(2.4,2.5,3.2),smoothstep(.40,.95,s)),min(1.,s*1.3)); } else if(vC.a>1.5){ float s=smoothstep(1.,.0,r); gl_FragColor=vec4(vec3(1.,.62,.22)*2.5,s); } else if(vC.a>.985) { vec3 c=vC.rgb*(uSunCol*.34+uSky*.75); gl_FragColor=vec4(c,vC.a*smoothstep(1.,.15,r)); }
  // a puff of smoke or spray: torn at the edges, thick in places, bright on the side the sun is on, and lit through when the sun is behind it
- else { vec2 p=vec2(q.x*vR.x-q.y*vR.y,q.x*vR.y+q.y*vR.x); vec4 k=texture2D(uNoi,p*.16+vR.z*.37); float b=k.r*.6+k.b*.4, s=smoothstep(1.,.25,r+(b-.5)*1.1)*smoothstep(1.,.86,r)*(.45+1.1*b);
+ else { vec2 p=vec2(q.x*vR.x-q.y*vR.y,q.x*vR.y+q.y*vR.x); vec4 k=texture2D(uNoi,p*.16+vR.z*.37); float b=k.r*.6+k.b*.4, s=smoothstep(1.,.25,r+(b-.5)*1.1)*(1.-r*r)*(1.-r*r)*(.55+1.2*b);
  float l=uNight>.5?.5:clamp(.5+.9*(q.x*vL.x-q.y*vL.y)+.35*vL.y+(b-.5)*.5,0.,1.), t=uNight>.5?0.:pow(max(-vL.z,0.),4.)*.6; vec3 c=vC.rgb*(uSunCol*(.10+.42*l+t)+uSky*(.55+.3*b)); gl_FragColor=vec4(c,vC.a*s); } ${OUT} }`,
       }),
     );
@@ -224,20 +224,26 @@ export class Guide {
   constructor(track) {
     this.t = track;
     const N = (this.N = MARKS);
-    this.p = new Float32Array(N * 12);
-    this.c = new Float32Array(N * 16);
+    this.p = new Float32Array(N * 12 * 3);
+    this.c = new Float32Array(N * 12 * 4);
     const g = new T.BufferGeometry(),
-      q = new Float32Array(N * 8);
+      q = new Float32Array(N * 12 * 3);
     this.pa = new T.BufferAttribute(this.p, 3).setUsage(T.DynamicDrawUsage);
     this.ca = new T.BufferAttribute(this.c, 4).setUsage(T.DynamicDrawUsage);
     g.setAttribute('position', this.pa);
     g.setAttribute('aC', this.ca);
     const ix = [];
-    for (let i = 0; i < N; i++) {
-      q.set([-1, -1, 1, -1, -1, 1, 1, 1], i * 8);
-      ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2);
+    // each mark is a dark arrow with a bright one inside it: left, middle and right, at its back and its front
+    for (let i = 0; i < N * 2; i++) {
+      const k = i * 6;
+      for (let j = 0; j < 6; j++) q[(k + j) * 3 + 2] = i & 1;
+      for (const [a, b] of [
+        [0, 1],
+        [1, 2],
+      ])
+        ix.push(k + a, k + b, k + a + 3, k + b, k + b + 3, k + a + 3);
     }
-    g.setAttribute('aQ', new T.BufferAttribute(q, 2));
+    g.setAttribute('aQ', new T.BufferAttribute(q, 3));
     g.setIndex(ix);
     this.mesh = new T.Mesh(
       g,
@@ -248,43 +254,54 @@ export class Guide {
         polygonOffset: true,
         polygonOffsetFactor: -5,
         polygonOffsetUnits: -16,
-        vertexShader: `attribute vec4 aC; attribute vec2 aQ; varying vec4 v; varying vec2 q; void main(){ v=aC; q=aQ; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
+        vertexShader: `attribute vec4 aC; attribute vec3 aQ; varying vec4 v; varying vec3 q; void main(){ v=aC; q=aQ; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
         // bright paint with a dark edge, so that it stands out on pale road, dark rubber and in haze alike
-        fragmentShader: `precision mediump float; varying vec4 v; varying vec2 q; void main(){ vec2 a=abs(q); float e=max(smoothstep(.66,.74,a.x),smoothstep(.93,.95,a.y)); gl_FragColor=vec4(mix(v.rgb,vec3(.03,.03,.04),e),v.a*mix(1.,.55,e)); }`,
+        fragmentShader: `precision mediump float; varying vec4 v; varying vec3 q; void main(){ gl_FragColor=vec4(mix(vec3(.03,.03,.04),v.rgb,q.z),v.a*mix(.6,1.,q.z)); }`,
       }),
     );
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 6;
+    // where a bike is in the way the line shows through it, faintly
+    const m = this.mesh.material.clone();
+    m.depthFunc = 6; // GreaterDepth
+    m.fragmentShader = m.fragmentShader.replace('v.a*mix(.6,1.,q.z)', 'v.a*.42*q.z');
+    this.through = new T.Mesh(g, m);
+    this.through.frustumCulled = false;
+    this.through.renderOrder = 109;
+    this.mesh.add(this.through);
   }
   // mode: 0 no line, 1 only where to brake, 2 all of it
   update(advice, mode) {
-    this.mesh.visible = mode > 0;
+    this.mesh.visible = this.through.visible = mode > 0;
     if (!mode) return;
     const t = this.t,
       o = (this.o ||= {});
+    let k = 0;
     for (let i = 0; i < this.N; i++) {
       const s = advice.s0 + i * STEP,
-        x = advice.x[i];
-      for (let q = 0; q < 4; q++) {
-        const far = q > 1 ? s + 3.2 : s,
-          k = i * 12 + q * 3;
-        t.at(far, t.lerp(t.off, far) + (q & 1 ? 0.235 : -0.235), o);
-        this.p[k] = o.x;
-        this.p[k + 1] = o.y + 0.02;
-        this.p[k + 2] = o.z;
-      }
-      // green, through amber, to red
-      const h = Math.max(0, x) * 2,
+        x = advice.x[i],
+        // green, through amber, to red; and the redder, the wider the arrow
+        h = Math.max(0, Math.min(1, x * 3)),
         r = x > 0 ? 1 : 0.2,
-        g = x > 0 ? Math.max(0.12, 0.78 - 0.66 * h) : 1,
-        B = x > 0 ? 0.08 : 0.42,
-        al = (mode === 1 && x <= 0 ? 0 : 0.88) * Math.min(1, (this.N - i) / 14);
-      for (let q = 0; q < 4; q++) {
-        const k = i * 16 + q * 4;
-        this.c[k] = r;
-        this.c[k + 1] = g;
-        this.c[k + 2] = B;
-        this.c[k + 3] = al;
+        gr = x > 0 ? 0.76 - 0.66 * h : 1,
+        B = x > 0 ? 0.06 : 0.42,
+        al = (mode === 1 && x <= 0 ? 0 : 0.92) * Math.min(1, (this.N - i) / 14),
+        wide = 0.165 + 0.24 * h,
+        tip = 0.35 + 0.75 * h;
+      for (let n = 0; n < 2; n++) {
+        const e = n ? 0 : 0.075; // the dark edge
+        for (let j = 0; j < 6; j++, k++) {
+          const side = (j % 3) - 1,
+            at = s + (j > 2 ? 2.2 + e : -e) + (side ? 0 : tip);
+          t.at(at, t.lerp(t.off, at) + side * (wide + e), o);
+          this.p[k * 3] = o.x;
+          this.p[k * 3 + 1] = o.y + 0.02 + n * 0.004;
+          this.p[k * 3 + 2] = o.z;
+          this.c[k * 4] = r;
+          this.c[k * 4 + 1] = gr;
+          this.c[k * 4 + 2] = B;
+          this.c[k * 4 + 3] = al;
+        }
       }
     }
     this.pa.needsUpdate = this.ca.needsUpdate = true;

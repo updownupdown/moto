@@ -21,11 +21,11 @@ const mainMat = () =>
     vertexShader:
       OCC +
       // seen from the helmet, head and torso are left out of the picture but keep their shadow
-      ('uniform float uNoHead,uTime; ' + HEAT + VERT).replace(
+      ('uniform float uNoHead,uTime; ' + look.AIR_IN + (look.dust ? 'uniform vec3 uSun;' : '') + HEAT + VERT).replace(
         'HEAD',
         'if(uNoHead>.5){ if(abs(aB.x-5.)<1.5) b0*=0.; if(abs(aB.y-5.)<1.5) b1*=0.; }',
       ) +
-      `occl(q,normalize(n)); vP=position; vC=aC; vM=aM; vU=uv; vN=mat3(modelMatrix)*n; vW=(modelMatrix*vec4(q,1.)).xyz; gl_Position=hot(projectionMatrix*viewMatrix*vec4(vW,1.),vW); }`,
+      `occl(q,normalize(n)); vP=position; vC=aC; vM=aM; vU=uv; vN=mat3(modelMatrix)*n; vW=(modelMatrix*vec4(q,1.)).xyz; ${look.AIR_AT} gl_Position=hot(projectionMatrix*viewMatrix*vec4(vW,1.),vW); }`,
     fragmentShader: !look.real
       ? look.bikes
       : /* glsl */ `precision highp float; ${LIGHT} uniform sampler2D uLiv; uniform vec3 uPal[7]; uniform float uTread,uHeat,uBrakeL,uCock,uShade,uMet,uFoot; uniform vec3 uBand; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW,vP; varying vec2 vA; varying float vY; uniform sampler2D uNoi,uTurf; uniform float uCloud,uLean; uniform vec4 uMast[6]; ${DRIFT} ${PICTURE}
@@ -111,29 +111,9 @@ const shadowMat = () =>
       `vec3 w=(modelMatrix*vec4(q,1.)).xyz; float k=(dot(w,uPl.xyz)-uPl.w)/max(.2,dot(uSun,uPl.xyz)); k=max(k,0.); vW=w-uSun*k; vK=k; gl_Position=projectionMatrix*viewMatrix*vec4(vW+uPl.xyz*.015,1.); gl_Position.z-=.075/max(gl_Position.w,.5); }`, // nudged towards the eye, so that it also falls across raised kerbs
     fragmentShader: `precision highp float; uniform float uSh; varying float vK; varying vec3 vW; void main(){ gl_FragColor=vec4(.01,.012,.02,uSh); }`,
   });
-// The bike seen in a wet road: every point is mirrored in the ground, then drawn where the line of sight meets the tarmac. A trace of the
-// true distance stays in the depth so that near parts cover far ones; a first pass writes only that depth.
-const mirrorMat = first =>
-  new T.ShaderMaterial({
-    transparent: true,
-    colorWrite: !first,
-    depthWrite: first,
-    side: T.DoubleSide,
-    polygonOffset: true,
-    polygonOffsetFactor: -4,
-    polygonOffsetUnits: -16,
-    vertexShader:
-      'uniform vec4 uPl; varying float vK;\n' +
-      VERT.replace('HEAD', '') +
-      `vec3 w=(modelMatrix*vec4(q,1.)).xyz; float h=max(dot(w,uPl.xyz)-uPl.w,.0); vec3 m=w-uPl.xyz*(2.*h), r=m-cameraPosition; float t=(uPl.w+.012-dot(cameraPosition,uPl.xyz))/min(-.02,dot(r,uPl.xyz)); t=clamp(t,0.,1.);
- vC=aC; vM=aM; vU=uv; vN=mat3(modelMatrix)*n; vK=h; vW=cameraPosition+r*t; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); gl_Position.z+=(clamp(length(r)-length(modelMatrix[3].xyz-cameraPosition),-3.,3.)-3.)*.008/max(gl_Position.w,.5); }`,
-    fragmentShader: /* glsl */ `precision highp float; ${LIGHT} uniform sampler2D uLiv,uNoi; uniform vec3 uPal[7]; uniform float uBrakeL; varying vec4 vC; varying vec2 vM,vU; varying vec3 vN,vW; varying float vY,vK;
-void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 n=normalize(vN); if(dot(n,t)>0.) n=-n; vec3 a=vC.a>8.5?texture2D(uLiv,vU,2.).rgb:vC.a>.5?uPal[int(vC.a+.5)]:vC.rgb;
- vec3 c=a*(uSunCol*max(dot(n,uSun),0.)*.6+ambient(n)); if(vC.a<.5&&vC.r>.88&&vC.g<.06) c+=vec3(2.4,.08,.03)*uBrakeL;
- float mac=texture2D(uNoi,vW.xz*.011).g*.6+textureLod(uNoi,vW.xz*.0023+.4,1.).r*.5, pud=smoothstep(.62-.25*uWet,.80,mac), rip=texture2D(uNoi,vW.xz*vec2(.31,.23)+uTime*.02).r;
- float g=1.-max(-t.y,0.), al=uWet*(1.-.85*uDry)*(.12+.30*g*g+.22*pud)*exp(-vK*.75)*(.65+.7*rip)*smoothstep(70.,30.,D);
- gl_FragColor=vec4(haze(c,t,D),clamp(al,0.,.75)); ${OUT} }`,
-  });
+// Detail of a bike right in front of you while riding. In golden haze it covers so few pixels that a quarter of its triangles can go unnoticed;
+// replays, the podium, the front page and the helmet view still get all of it
+export const NEAR = look.dust ? 0.71 : 1;
 const GLASS = {};
 let GEO = {};
 export const geometry = (q, wings = true, make = 'felsina') => {
@@ -643,16 +623,8 @@ export class BikeView {
     this.mesh.renderOrder = -2; // first of all, so that the road behind the bikes is never worked out
     this.sh = new T.Mesh(geometry(hero ? 0.5 : 0.25, this.wings, this.make), sm);
     this.sh.renderOrder = 8;
-    this.mir = [true, false].map(first => {
-      const rm = mirrorMat(first);
-      rm.uniforms = u;
-      const m = new T.Mesh(geometry(hero ? 0.5 : 0.25, this.wings, this.make), rm);
-      m.renderOrder = first ? 6 : 7;
-      m.visible = false;
-      return m;
-    });
     this.hero = hero;
-    const L = [this.mesh, this.sh, ...this.mir];
+    const L = [this.mesh, this.sh];
     if (hero) {
       const gm = mainMat();
       gm.defines = { GLASS: 1 };
@@ -755,10 +727,12 @@ export class BikeView {
       this.u.uCock.value = 0;
     }
   }
-  lod(d) {
-    for (const m of this.mir) m.visible = U.uWet.value > 0.12 && d < 70;
-    if (this.hero) return;
-    const q = d < (store.set.gfx === 'high' ? 6 : 3.6) ? 1 : d < 26 ? 0.5 : 0.25,
+  lod(d, near = 1) {
+    if (this.hero) {
+      this.mesh.geometry = this.shape(near);
+      return;
+    }
+    const q = d < (store.set.gfx === 'high' ? 6 : 3.6) ? near : d < 26 ? 0.5 : 0.25,
       g = this.shape(q);
     if (this.mesh.geometry !== g) {
       this.mesh.geometry = g;
@@ -772,7 +746,7 @@ export class BikeView {
   }
   // full detail for a rival close by is built ahead of time; until then the simpler one does
   shape(q) {
-    return q === 1 && !GEO[this.make + 1 + (this.wings ? '' : 'n')]
+    return q > 0.5 && !this.hero && !GEO[this.make + q + (this.wings ? '' : 'n')]
       ? geometry(0.5, this.wings, this.make)
       : geometry(q, this.wings, this.make);
   }
@@ -932,7 +906,6 @@ export class BikeView {
         e[8] * s0.x + e[9] * s0.y + e[10] * s0.z,
       );
     }
-    if ((b.surf || 0) > 2) for (const m of this.mir) m.visible = false; // grass and gravel don't shine
     this.g.matrix.copy(m);
     this.g.matrixWorldNeedsUpdate = true;
     const bank = b.bank || 0,

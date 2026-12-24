@@ -313,8 +313,6 @@ export function settings() {
       [
         ['dust', 'Golden haze'],
         ['real', 'Full detail'],
-        ['print', 'Poster'],
-        ['dark', 'After dark'],
       ],
       () => {
         // the front page loads the game again in the new look; a ride keeps the one it started with

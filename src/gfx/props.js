@@ -322,8 +322,8 @@ export const propMaterial = atlas =>
   new T.ShaderMaterial({
     uniforms: { ...U, uMap: { value: atlas } },
     side: T.DoubleSide,
-    vertexShader: `precision highp float; uniform sampler2D uNoi; uniform float uTime,uCloud,uNight,uRain; varying float vCl; ${DRIFT} ${HEAT}
-attribute vec4 aC; varying vec4 vC; varying vec2 vU; varying vec3 vN,vW; void main(){ vC=aC; vU=uv; vN=normal; vW=(modelMatrix*vec4(position,1.)).xyz; vCl=drift(vW.xz); gl_Position=hot(projectionMatrix*viewMatrix*vec4(vW,1.),vW); }`,
+    vertexShader: `precision highp float; uniform sampler2D uNoi; uniform float uTime,uCloud,uNight,uRain; varying float vCl; ${look.AIR_IN} ${look.dust ? 'uniform vec3 uSun;' : ''} ${DRIFT} ${HEAT}
+attribute vec4 aC; varying vec4 vC; varying vec2 vU; varying vec3 vN,vW; void main(){ vC=aC; vU=uv; vN=normal; vW=(modelMatrix*vec4(position,1.)).xyz; vCl=drift(vW.xz); ${look.AIR_AT} gl_Position=hot(projectionMatrix*viewMatrix*vec4(vW,1.),vW); }`,
     fragmentShader: !look.real
       ? look.props
       : `precision highp float; ${LIGHT} varying float vCl; uniform sampler2D uMap; varying vec4 vC; varying vec2 vU; varying vec3 vN,vW; void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 n=normalize(vN); bool bk=dot(n,t)>0.; if(bk) n=-n; vec2 U2=vU, gx=dFdx(vU), gy=dFdy(vU); vec3 fl=vec3(0.);
@@ -1589,7 +1589,7 @@ function buildTrees(t, th, land, tex, taken, R) {
         : { blending: 5, blendSrc: 201, blendDst: 200, blendSrcAlpha: 200, blendDstAlpha: 201 }), // soft edges must not make the picture itself see-through
       defines: sh ? { SH: 1 } : {},
       vertexShader: `precision highp float; attribute vec4 iA; attribute vec4 iB; uniform sampler2D uNoi; uniform float uCloud,uNight,uRain; varying float vCl;
-varying vec2 vU,vL; varying float vT,vH,vC; varying vec3 vW; uniform vec3 uSun; uniform float uTime; ${DRIFT} ${HEAT}
+varying vec2 vU,vL; varying float vT,vH,vC; varying vec3 vW; uniform vec3 uSun; uniform float uTime; ${look.AIR_IN} ${DRIFT} ${HEAT}
 void main(){ vec3 p; vCl=drift(iA.xz); vec2 q=position.xy; if(iB.x>11.5) q.y*=.52; else if(iB.x>8.5&&iB.x<10.5) q.y*=.5; vH=q.y;
 #ifdef SH
  vec2 sd=-normalize(uSun.xz), sr=vec2(-sd.y,sd.x); float L=iA.w/max(.35,uSun.y)*length(uSun.xz); p=vec3(iA.x+sr.x*q.x*iA.w+sd.x*q.y*L,position.z,iA.z+sr.y*q.x*iA.w+sd.y*q.y*L);
@@ -1597,14 +1597,14 @@ void main(){ vec3 p; vCl=drift(iA.xz); vec2 q=position.xy; if(iB.x>11.5) q.y*=.5
  vec2 v=normalize(cameraPosition.xz-iA.xz); vec2 r=vec2(v.y,-v.x); float sw=iB.x>11.5?0.:sin(uTime*1.3+iA.x*.3)*.012*q.y*q.y; p=vec3(iA.x+r.x*(q.x+sw)*iA.w,iA.y+q.y*iA.w,iA.z+r.y*(q.x+sw)*iA.w);
  vec2 sh=normalize(uSun.xz+1e-4); vL=iB.x>11.5||uNight>.5?vec2(0.):vec2(dot(sh,r)*q.x*2.6,dot(sh,v)); // which side of the crown the sun is on
 #endif
- float c=iB.x; vC=c; vec2 u=vec2((q.x*iB.z+.5)*.984+.008,q.y*.984+.008); vU=vec2((mod(c,4.)+u.x)/4.,1.-(floor(c/4.)+1.-u.y)/4.); vT=iB.y; vW=p; gl_Position=hot(projectionMatrix*viewMatrix*vec4(p,1.),p); }`,
+ float c=iB.x; vC=c; vec2 u=vec2((q.x*iB.z+.5)*.984+.008,q.y*.984+.008); vU=vec2((mod(c,4.)+u.x)/4.,1.-(floor(c/4.)+1.-u.y)/4.); vT=iB.y; vW=p; ${look.AIR_AT} gl_Position=hot(projectionMatrix*viewMatrix*vec4(p,1.),p); }`,
       fragmentShader:
         !look.real && !sh
           ? look.trees
           : `precision highp float; ${LIGHT} uniform float uCloud; ${SHADE} uniform sampler2D uMap; uniform vec3 uLeaf; varying vec2 vU,vL; varying float vT,vH,vC,vCl; varying vec3 vW; void main(){ vec4 x=texture2D(uMap,vU); vec3 t=vW-cameraPosition; float D=length(t); t/=D;
 #ifdef SH
  // the higher the branch, the softer its shadow. Coverage counts each sample once, so shadows that overlap don't add up
- x.a=mix(x.a,texture2D(uMap,vU,1.+vH*3.).a,smoothstep(.1,.5,vH)); float w=.10+.55*vH, k=clamp((x.a-.45)/max(fwidth(x.a),w)+.5,0.,1.); k+=(fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))))-.5)*.22*step(.02,k)*step(k,.98); if(k<.12) discard; gl_FragColor=vec4(vec3(shade(t,D)),k);
+ ${look.dust ? 'x.a=texture2D(uMap,vU,.5+vH*2.6).a;' : 'x.a=mix(x.a,texture2D(uMap,vU,1.+vH*3.).a,smoothstep(.1,.5,vH));'} float w=.10+.55*vH, k=clamp((x.a-.45)/max(fwidth(x.a),w)+.5,0.,1.); k+=(fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))))-.5)*.22*step(.02,k)*step(k,.98); if(k<.12) discard; gl_FragColor=vec4(vec3(shade(t,D)),k);
 #else
  float a=x.a; a=clamp((a-.42)/max(fwidth(a),.0001)+.5,0.,1.); if(a<.02) discard; float back=max(dot(t,uSun),0.); float sun=clamp(.60+.55*vL.x+.16*vL.y+.34*(vH-.55),.10,1.15); vec3 c=x.rgb*(vC>11.5?vec3(1.):vec3(.93,.87,.84)*mix(vec3(1.),uLeaf,clamp((vT-.76)*3.2,0.,1.)))*vT*(uSunCol*vCl*lamps(vW)*(vC>11.5||uNight>.5?.52:.86*sun+.30*back*sun)*mix(.72,1.,vH)+uSky*dim(lamps(vW))*.78*mix(.55,1.,vH)); c=haze(c,t,D); gl_FragColor=vec4(c,a); ${OUT}
 #endif
@@ -1676,6 +1676,12 @@ void main(){ vec3 p; vCl=drift(iA.xz); vec2 q=position.xy; if(iB.x>11.5) q.y*=.5
   if (shadows.length) {
     const s = new Pack(shadows, ms);
     s.renderOrder = 5;
+    s.reach = 320 ** 2; // where they have faded out
+    s.onBeforeRender = function (...a) {
+      // under a sky full of rain there is no sun to cast one
+      if (U.uRain.value > 0.97) this._multiDrawCount = 0;
+      else Pack.prototype.onBeforeRender.apply(this, a);
+    };
     g.add(s);
   }
   g.userData.count = made;

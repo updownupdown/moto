@@ -18,6 +18,7 @@ export class Pack extends T.Mesh {
       if (p.far) this.at[i].far = p.far.map(([m, ix]) => ({ d2: m * m, ...span(ix.length) }));
     });
     this.seen = [];
+    this.reach = 1e9; // pieces farther off than this are left out
     // three.js draws a list of ranges for anything that says it is a batch
     this.isBatchedMesh = true;
     this._matricesTexture = this._indirectTexture = this._colorsTexture = null;
@@ -33,7 +34,7 @@ export class Pack extends T.Mesh {
     for (const a of this.at)
       if (F.intersectsSphere(a.s)) {
         a.d = Math.max(0, a.s.center.distanceTo(c) - a.s.radius) ** 2;
-        L.push(a);
+        if (a.d < this.reach) L.push(a);
       }
     L.sort((a, b) => a.d - b.d);
     for (let i = 0; i < L.length; i++) {

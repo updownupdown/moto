@@ -5,8 +5,7 @@ import { Pack } from './pack.js';
 import * as look from './looks.js';
 import { Track } from '../track.js';
 
-export function groundMaterial(theme0, track) {
-  const theme = look.soil(theme0);
+export function groundMaterial(theme, track) {
   const u = {
     ...U,
     uHW: { value: track.hw },
@@ -28,8 +27,8 @@ export function groundMaterial(theme0, track) {
   return new T.ShaderMaterial({
     uniforms: u,
     vertexShader: /* glsl */ `precision highp float;
-attribute vec4 aG; attribute vec4 aH; attribute vec2 aK; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN,vS; uniform sampler2D uNoi; uniform float uTime,uCloud,uNight,uRain; ${DRIFT} ${HEAT}
-void main(){ vS=vec3(textureLod(uNoi,position.xz*.0023+.4,1.).rg,drift(position.xz)); vG=aG; vH=aH; vK=aK; vW=position; vN=normal; gl_Position=hot(projectionMatrix*viewMatrix*vec4(position,1.),position); }`,
+attribute vec4 aG; attribute vec4 aH; attribute vec2 aK; varying vec4 vG,vH; varying vec2 vK; varying vec3 vW,vN,vS; uniform sampler2D uNoi; uniform float uTime,uCloud,uNight,uRain; ${look.AIR_IN} ${look.dust ? 'uniform vec3 uSun,uSunCol,uSky,uGnd; varying vec3 vI;' : ''} ${DRIFT} ${HEAT}
+void main(){ vS=vec3(textureLod(uNoi,position.xz*.0023+.4,1.).rg,drift(position.xz)); vG=aG; vH=aH; vK=aK; vW=position; vN=normal; ${look.AIR_AT} ${look.dust ? 'vI=mix(uGnd,uSky,normal.y*.5+.5)*1.25; if(uNight<.5) vI+=uFogCol*.3+uSunCol*max(dot(normal,uSun),0.)*vS.z;' : ''} gl_Position=hot(projectionMatrix*viewMatrix*vec4(position,1.),position); }`,
     fragmentShader: !look.real
       ? look.ground
       : /* glsl */ `precision highp float; ${LIGHT} ${PICTURE}

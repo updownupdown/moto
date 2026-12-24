@@ -9,7 +9,7 @@ import { applyTheme, buildSky, cloudscape, dress, night } from './gfx/sky.js';
 import { buildProps, shadeAt } from './gfx/props.js';
 import { Clouds } from './gfx/clouds.js';
 import { Grass } from './gfx/grass.js';
-import { BikeView, geometry } from './gfx/bikeview.js';
+import { BikeView, NEAR, geometry } from './gfx/bikeview.js';
 import { SHAPES } from './gfx/bikemesh.js';
 import { Particles, Skids, Guide, Rain, Drops, Contacts, Flags, PitBoard } from './gfx/fx.js';
 import { TEAMS } from './gfx/teams.js';
@@ -171,7 +171,7 @@ export class World {
   }
   // the clouds over this circuit, worked out piece by piece: a fair sky, a stormy one, or both when the weather will change
   heavens(fair, storm) {
-    if (PLAIN || look.print || look.black) return;
+    if (PLAIN) return;
     const w = globalThis.SKY_W || (look.dust || store.set.gfx === 'low' ? 1536 : store.set.gfx === 'high' ? 4096 : 3072),
       k = `${this.id} ${this.hour}`,
       th = dress(this.theme, this.hour),
@@ -204,8 +204,7 @@ export class World {
     if (!rain) return;
     const mx = (u, x, y, z) => {
       const c = u.value;
-      const k = look.black ? 0.05 : 1;
-      c.set(lerp(c.x, x * k, rain), lerp(c.y, y * k, rain), lerp(c.z, z * k, rain));
+      c.set(lerp(c.x, x, rain), lerp(c.y, y, rain), lerp(c.z, z, rain));
     };
     U.uCloud.value = lerp(U.uCloud.value, 0.95, min(1, rain * 1.6));
     U.uSunCol.value.multiplyScalar(lerp(1, this.theme.night ? 0.82 : 0.28, rain));
@@ -246,10 +245,11 @@ export class World {
     });
     // one make at a time, while nothing much is moving
     clearTimeout(this.warm);
-    const todo = [...new Set(this.views.map(v => v.make))],
+    const todo = [...new Set(this.views.map(v => v.make))].flatMap(m => [[1, m], ...(NEAR < 1 ? [[NEAR, m]] : [])]),
       next = () => {
         if (!todo.length) return;
-        geometry(1, this.views[0].wings, todo.pop());
+        const [q, make] = todo.pop();
+        geometry(q, this.views[0].wings, make);
         this.warm = setTimeout(next, 220);
       };
     this.warm = setTimeout(next, 400);
@@ -296,7 +296,7 @@ export class World {
       tr = this.track;
     U.uTime.value += dt;
     U.uSwim.value = !look.real || U.uNight.value > 0.5 ? 0 : clamp(1.15 - U.uCloud.value, 0, 1) * (1 - min(1, this.wet * 4));
-    if (!PLAIN && !look.print && !look.black) {
+    if (!PLAIN) {
       this.clouds.step(mode === 'ride' ? 2 : 4);
       const k = U.uSkyK.value,
         a = this.skyA && !this.skyA.mat,
@@ -316,6 +316,7 @@ export class World {
     // a long lens brings a far bike close, so it needs the detail of a near one
     const near = mode === 'ride' ? 1 : min(1, Math.tan((this.cam.fov * PI) / 360) * 1.75);
     // riders behind your back are neither posed nor drawn; the margin leaves room for a long evening shadow
+    const close = mode === 'ride' && store.set.cam < 2 && !me.crashed ? NEAR : 1;
     const seen = mode === 'ride' && !this.snap && this.sees();
     this.contacts.begin();
     for (const r of race.riders) {
@@ -329,7 +330,7 @@ export class World {
           (mode !== 'replay' || d > 1.2) &&
           (!seen || seen.intersectsSphere(this.ball.set(q, 9))));
       if (!v.g.visible) continue;
-      v.lod(d * near);
+      v.lod(d * near, close);
       v.update(q, dt, q.y);
       {
         const s = v.u.uShade,
@@ -357,6 +358,7 @@ export class World {
     if (mode === 'ride' && race.advice && (race.line || race.tell)) {
       race.advice.update(me, dt);
       this.guide.update(race.advice, race.auto ? 0 : race.line);
+      this.guide.through.visible &&= !hide; // from the saddle nothing is in the way
     } else this.guide.mesh.visible = false;
     if (mode === 'ride') this.ride(dt, me, race);
     else if (mode === 'orbit') this.orbitCam(dt, me);
