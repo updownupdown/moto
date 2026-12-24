@@ -234,11 +234,11 @@ export function poseBike(P, st) {
   {
     const roll = -st.lean * 0.42,
       yaw = h * 0.42 + (st.look || 0),
-      pit = mix(mix(0.12, 0.3, tk), 0.1, br);
-    const f = norm(V(cos(yaw) * cos(pit * 0.3), -sin(pit * 0.35), sin(yaw)));
-    const u = norm(V(sin(pit) * 0.35, cos(roll), sin(roll)));
+      pit = mix(mix(0.24, 0.06, tk), 0.2, br); // chin down, except when peering ahead through the screen
+    const f = norm(V(cos(yaw) * cos(pit), -sin(pit), sin(yaw)));
+    const u = norm(V(sin(pit), cos(roll), sin(roll)));
     const hb = basis(u, f),
-      hx = V(neck[0] + ch.y[0] * 0.035 + 0.035, neck[1] + ch.y[1] * 0.02 - 0.005, neck[2] + ch.y[2] * 0.03);
+      hx = V(neck[0] + ch.y[0] * 0.07 + 0.04, neck[1] + ch.y[1] * 0.03 + 0.005, neck[2] + ch.y[2] * 0.085);
     put(o, B.head, hb.x, hb.y, hb.z, hx);
   }
   const loc = (b, v) =>

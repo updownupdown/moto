@@ -2,21 +2,21 @@
 import { BONE, DIM, REG, at } from './bikemesh.js';
 
 // Helmet shell, from the rim up to the crown: height, furthest point forward, furthest back, half the width.
-// The rows lie about 31 mm apart along the shell, so paint is hardly stretched. The jaw reaches further forward than the brow.
+// It is as tall as it is deep: the jaw reaches forward under the visor, the crown is highest towards the back, and the nape tucks in.
 const SHELL = [
-  [0.0, 0.142, -0.086, 0.092],
-  [0.03, 0.178, -0.112, 0.112],
-  [0.06, 0.187, -0.131, 0.1215],
-  [0.09, 0.183, -0.144, 0.127],
-  [0.12, 0.174, -0.151, 0.13],
-  [0.15, 0.164, -0.154, 0.13],
-  [0.18, 0.15, -0.151, 0.1255],
-  [0.207, 0.127, -0.14, 0.1145],
-  [0.228, 0.1, -0.12, 0.0965],
-  [0.243, 0.071, -0.094, 0.074],
-  [0.251, 0.045, -0.064, 0.05],
-  [0.2545, 0.02, -0.034, 0.025],
-  [0.255, -0.006, -0.006, 0.0005],
+  [0.0, 0.134, -0.074, 0.084],
+  [0.026, 0.166, -0.097, 0.105],
+  [0.056, 0.175, -0.114, 0.1165],
+  [0.088, 0.17, -0.127, 0.1225],
+  [0.12, 0.162, -0.136, 0.1255],
+  [0.152, 0.151, -0.142, 0.126],
+  [0.184, 0.135, -0.143, 0.122],
+  [0.213, 0.112, -0.137, 0.112],
+  [0.236, 0.084, -0.121, 0.0955],
+  [0.253, 0.055, -0.097, 0.074],
+  [0.263, 0.027, -0.069, 0.05],
+  [0.2675, 0.002, -0.042, 0.025],
+  [0.269, -0.02, -0.02, 0.0005],
 ];
 const TOP = SHELL.length - 1;
 const cr = (a, b, c, d, f) =>
@@ -32,21 +32,26 @@ function shell(th, v, d = 0) {
     s = Math.sin(th),
     m = 0.004,
     ax = c > 0 ? fr - m : m - bk,
-    taper = c > 0 ? 1 - 0.1 * c * c : 1; // the face is narrower than the back of the head
+    chin = Math.max(0, 1 - v / 0.34),
+    taper = c > 0 ? 1 - (0.1 + 0.1 * chin) * c * c : 1; // the face is narrower than the back of the head, the chin most of all
   const up = Math.max(0, v - 0.45) / 0.55; // which way is outwards: sideways on the walls, upwards at the crown
-  return [m + c * (ax + d * (1 - up)), Math.max(y, 0) + d * up, Math.sign(s) * Math.abs(s) ** 0.94 * (w * taper + d * (1 - up))];
+  return [
+    m + c * (ax + d * (1 - up)),
+    Math.max(y, 0) + d * up - 0.03 * c * chin,
+    Math.sign(s) * Math.abs(s) ** 0.94 * (w * taper + d * (1 - up)),
+  ];
 }
 // the visor, as painted and as built: half its angle around the head, and its lower and upper edge at angle t (-1 to 1)
 export const VISOR = {
-  half: 1.5,
-  low: t => 0.262 + 0.075 * t * t,
-  high: t => 0.54 - 0.055 * t * t,
+  half: 1.46,
+  low: t => 0.245 + 0.05 * t * t + 0.075 * t ** 10,
+  high: t => 0.56 - 0.03 * t * t - 0.085 * t ** 10,
 };
 
 export function helmet(b, n, hi) {
   b.bone = BONE.head;
-  const A = n(44),
-    B = n(26),
+  const A = Math.max(7, n(44)),
+    B = Math.max(6, n(26)),
     uv = (th, v) => at(REG.helm, 0.5 - th / 6.28319, v);
   // a sheet over the shell: f(i/nu, j/nv) gives [angle, height, distance]
   const sheet = (nu, nv, f, mat) => {
@@ -65,30 +70,27 @@ export function helmet(b, n, hi) {
       }
   };
   sheet(A, B, (u, v) => [(u - 0.5) * 6.28319, v, 0], { r: 0.13 });
-  // the padded rim around the neck, and darkness inside it
+  // the padded rim around the neck, and darkness inside it; the chin hangs lower than the nape
+  const rim = (y, x, r, w) => ({ c: [x, y, 0], a: [0, 0, w], b: [r, -r * 0.27, 0], e: 2.1 });
   b.rings(
-    [
-      { c: [0.03, 0.004, 0], a: [0, 0, 0.0935], b: [0.115, 0, 0], e: 2.1 },
-      { c: [0.03, -0.006, 0], a: [0, 0, 0.088], b: [0.108, 0, 0], e: 2.1 },
-      { c: [0.026, 0.0, 0], a: [0, 0, 0.074], b: [0.088, 0, 0], e: 2.1 },
-      { c: [0.02, 0.03, 0], a: [0, 0, 0.066], b: [0.076, 0, 0], e: 2.1 },
-    ],
+    [rim(0.004, 0.03, 0.106, 0.0855), rim(-0.006, 0.03, 0.1, 0.08), rim(0, 0.026, 0.082, 0.068), rim(0.03, 0.02, 0.07, 0.06)],
     n(24),
     'black',
   );
   b.rings(
     [
-      { c: [-0.022, -0.045, 0], a: [0, 0, 0.06], b: [0.056, 0, 0] },
-      { c: [0.0, 0.05, 0], a: [0, 0, 0.062], b: [0.062, 0, 0] },
+      { c: [-0.135, -0.1, 0], a: [0, 0, 0.066], b: [0.05, -0.03, 0] },
+      { c: [-0.06, -0.045, 0], a: [0, 0, 0.058], b: [0.057, -0.02, 0] },
+      { c: [-0.005, 0.05, 0], a: [0, 0, 0.06], b: [0.062, 0, 0] },
     ],
     n(14),
-    'black',
+    'glove',
   );
   // visor: a curved pane that stands proud of the shell and beds into its seal at the edges
   const V = VISOR,
     lift = x => 0.0065 * Math.min(1, (0.5 - Math.abs(x - 0.5)) * 9);
   sheet(
-    n(30),
+    Math.max(6, n(30)),
     Math.max(3, n(9)),
     (u, v) => {
       const t = u * 2 - 1,
@@ -114,13 +116,13 @@ export function helmet(b, n, hi) {
   }
   // a wing around the back of the head, where the shell ends the air's journey: rises off the crown and drops away under its edge
   const W = [
-    [0.74, 0.001],
-    [0.69, 0.006],
-    [0.64, 0.018],
-    [0.6, 0.031],
-    [0.585, 0.03],
-    [0.575, 0.013],
-    [0.56, 0.001],
+    [0.86, 0.001],
+    [0.8, 0.006],
+    [0.745, 0.019],
+    [0.7, 0.036],
+    [0.683, 0.035],
+    [0.672, 0.014],
+    [0.65, 0.001],
   ];
   sheet(
     n(22),
@@ -129,7 +131,7 @@ export function helmet(b, n, hi) {
       const t = u * 2 - 1,
         [h, d] = W[W.length - 1 - Math.round(v * (W.length - 1))],
         k = 1 - Math.abs(t) ** 3;
-      return [Math.PI + t * 1.0, h - 0.012 * t * t, Math.max(0.001, d * k)];
+      return [Math.PI + t * 0.95, h - 0.02 * t * t, Math.max(0.001, d * k)];
     },
     { r: 0.16 },
   );
@@ -139,13 +141,19 @@ export function helmet(b, n, hi) {
     3,
     (u, v) => {
       const t = u * 2 - 1;
-      return [t * 0.34, 0.105 + 0.1 * v, 0.001 + 0.006 * Math.sin(v * Math.PI) ** 0.6 * (1 - t ** 4)];
+      return [t * 0.36, 0.09 + 0.105 * v, 0.001 + 0.006 * Math.sin(v * Math.PI) ** 0.6 * (1 - t ** 4)];
     },
     { r: 0.2 },
   );
 }
 
 const LEATHER = { r: 0.46 };
+// the drawing of the back goes all the way round the body and meets on the chest; the back itself gets three quarters of it
+const wrapBack = (x, y, z) => {
+  const a = Math.atan2(z, 0.012 - x) / Math.PI,
+    k = Math.abs(a);
+  return at(REG.back, 0.5 + Math.sign(a) * (k < 0.5 ? 0.75 * k : 0.375 + (k - 0.5) * 0.25), (y + 0.12) / 0.66);
+};
 export function rider(b, n, hi, mid) {
   const sub = hi ? 3 : 1;
   // torso: bind space origin at the hips, +y along the spine, x towards the chest
@@ -171,7 +179,7 @@ export function rider(b, n, hi, mid) {
     {
       sub,
       weights: wT,
-      uv: (x, y, z) => at(REG.back, x < 0 ? 0.5 + (z / 0.42) * 0.9 : z > 0 ? 0.985 : 0.015, (y + 0.12) / 0.66),
+      uv: wrapBack,
     },
   );
   b.bone = BONE.chest;
@@ -183,19 +191,30 @@ export function rider(b, n, hi, mid) {
       uv: (x, y, z) => at(REG.chest, 0.5 - z / 0.22, (y - 0.35) / 0.105),
     });
   }
-  // the hump that carries the air on from the helmet, tapering down the spine
+  // the hump that carries the air on from the helmet: low and broad, and gone halfway down the spine
   b.rings(
     [
-      { c: [-0.1, 0.2, 0], a: [0, 0, 0.022], b: [0.008, 0, 0] },
-      { c: [-0.116, 0.29, 0], a: [0, 0, 0.06], b: [0.026, 0, 0] },
-      { c: [-0.122, 0.38, 0], a: [0, 0, 0.082], b: [0.045, 0, 0] },
-      { c: [-0.118, 0.47, 0], a: [0, 0, 0.082], b: [0.062, 0, 0] },
-      { c: [-0.104, 0.55, 0], a: [0, 0, 0.066], b: [0.056, 0, 0] },
-      { c: [-0.092, 0.595, 0], a: [0, 0, 0.034], b: [0.03, 0, 0] },
+      { c: [-0.1, 0.2, 0], a: [0, 0, 0.03], b: [0.008, 0, 0] },
+      { c: [-0.106, 0.29, 0], a: [0, 0, 0.074], b: [0.026, 0, 0] },
+      { c: [-0.106, 0.38, 0], a: [0, 0, 0.096], b: [0.042, 0, 0] },
+      { c: [-0.1, 0.46, 0], a: [0, 0, 0.098], b: [0.05, 0, 0] },
+      { c: [-0.086, 0.525, 0], a: [0, 0, 0.082], b: [0.044, 0, 0] },
+      { c: [-0.072, 0.565, 0], a: [0, 0, 0.05], b: [0.026, 0, 0] },
+    ],
+    n(18),
+    LEATHER,
+    { sub, uv: wrapBack },
+  );
+  // collar
+  b.rings(
+    [
+      { c: [0.0, 0.5, 0], a: [0, 0, 0.108], b: [0.1, 0.012, 0] },
+      { c: [0.008, 0.545, 0], a: [0, 0, 0.082], b: [0.083, 0.012, 0] },
+      { c: [0.01, 0.585, 0], a: [0, 0, 0.074], b: [0.074, 0.012, 0] },
+      { c: [0.01, 0.58, 0], a: [0, 0, 0.064], b: [0.064, 0.012, 0] },
     ],
     n(18),
     'suit2',
-    { sub },
   );
   helmet(b, n, hi);
   // limbs: bind space joint at origin, pointing down -y; the second segment follows the lower bone
@@ -208,7 +227,11 @@ export function rider(b, n, hi, mid) {
       mat,
       {
         sub,
-        uv: (x, y, z, f, v) => [tag - y / tot, s > 0 ? v : 1 - v],
+        uv: (x, y, z, f, v) => {
+          const u = -y / tot,
+            w = s > 0 ? v : 1 - v; // a quarter of the way round is the outside of the limb
+          return at(REG[tag + (s > 0 ? 'R' : 'L')], s > 0 ? u : 1 - u, tag === 'arm' ? w : 1 - w);
+        },
         weights: (f, q2) => {
           const w = Math.max(0, Math.min(1, (-q2[1] - L1 + blend) / (2 * blend)));
           return [bl, w * w * (3 - 2 * w)];
@@ -249,9 +272,9 @@ export function rider(b, n, hi, mid) {
         [0.82, 0.045, 0.043],
         [0.97, 0.036, 0.035],
       ],
-      f => (f < 0.36 ? 'suit2' : 'suit'),
+      LEATHER,
       0.06,
-      2,
+      'arm',
       s,
     );
     if (mid) {
@@ -278,9 +301,9 @@ export function rider(b, n, hi, mid) {
         [0.85, 0.051, 0.047, -0.006],
         [0.96, 0.042, 0.04],
       ],
-      f => (f > 0.47 && f < 0.6 ? 'suit2' : f > 0.79 ? 'boot' : 'suit'),
+      f => (f > 0.79 ? 'boot' : LEATHER),
       0.07,
-      4,
+      'leg',
       s,
     );
     b.bone = R ? BONE.shR : BONE.shL;
@@ -361,7 +384,7 @@ function hand(b, n, s, hi, mid) {
       [1.0, 0.037],
       [1.03, 0.028],
     ],
-    'glove',
+    'suit2',
   );
   if (mid)
     cuff(
@@ -418,7 +441,7 @@ function hand(b, n, s, hi, mid) {
       { c: [0.026, 0.034, 0], a: [0, 0.007, 0], b: [0, 0, 0.036], e: 2.6 },
     ],
     n(10),
-    'carbon',
+    'suit',
     { sub: hi ? 2 : 1 },
   );
   for (let i = 0; i < 4; i++) {
