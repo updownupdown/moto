@@ -38,6 +38,12 @@ export const season = () => {
   }
   return s;
 };
+// the points table, best first. Level on points, the better finishes decide: wins first, then second places, and so on
+export const ranking = s => {
+  const L = Object.entries(s.pts),
+    b = n => s.best?.[n] || 0;
+  return L.sort((a, c) => c[1] - a[1] || b(c[0]) - b(a[0]));
+};
 export const dare = () =>
   S.dare >= 100
     ? SCHOOL[S.dare - 100] || SCHOOL[0]

@@ -1,7 +1,7 @@
 // Everything shown when it is over: the grid after qualifying, race results, challenge results and the final standings.
 import { cornerAt } from './corners.js';
 import { G, ui, S, world, input, snd, hud, fade } from './game.js';
-import { POINTS, paceOf, lapAt } from './race.js';
+import { POINTS, paceOf, fieldPace, lapAt } from './race.js';
 import { LEVELS } from './bike.js';
 import { CLASSES } from './classes.js';
 import { Pilot } from './pilot.js';
@@ -10,7 +10,7 @@ import { store, save, fmt } from './store.js';
 import { SCHOOL, score } from './school.js';
 import { DARES, dareKey, dareMedal } from './dares.js';
 import { check } from './miles.js';
-import { TRACKS } from './calendar.js';
+import { TRACKS, ranking } from './calendar.js';
 import { Podium } from './gfx/podium.js';
 import { el, ord, MEDALS, medal } from './ui.js';
 import { sign } from './icons.js';
@@ -30,8 +30,8 @@ export function gridSheet(t) {
   hud.show(false);
   G.race.auto = new Pilot(G.race.me.b, { profile: G.race.refLap });
   snd.quiet();
-  const n = S.rivals,
-    sk = paceOf(G.race.level);
+  const n = 11,
+    sk = fieldPace(G.race.level, paceOf(G.race.level));
   s.qt =
     s.qt ||
     lineup(store.team || 0, store.num)
@@ -176,6 +176,7 @@ export function results() {
     const s = store.season;
     o.forEach((r, i) => {
       s.pts[r.team.name] = (s.pts[r.team.name] || 0) + (POINTS[i] || 0);
+      (s.best ||= {})[r.team.name] = (s.best[r.team.name] || 0) + 30 ** -i; // settles a tie: one win outweighs any number of seconds
     });
     s.round++;
     s.grid = null;
@@ -293,7 +294,7 @@ export function dareDone(k) {
 }
 
 function standings() {
-  const L = Object.entries(store.season.pts).sort((a, b) => b[1] - a[1]),
+  const L = ranking(store.season),
     P = L.findIndex(x => x[0] === 'You') + 1;
   if (P === 1) check({ champ: 1 });
   // the three classes work like a ladder: a good season on a smaller bike earns an offer from the next one

@@ -34,6 +34,28 @@ const NERVE = {
   pro: { move: 0.75, cover: 0.45, crack: 0.085, fight: 0.024 },
   elite: { move: 0.85, cover: 0.55, crack: 0.06, fight: 0.02 },
 };
+// How fast the field is, given how fast you are. Each level has a standard of its own. If you're slower, the field waits for you: nearly all
+// the way on Rookie, less on the levels above. If you're faster, it follows only part of the way, so that riding better wins more races.
+const FIELD = {
+  rookie: { par: 0.665, slower: 1, faster: 0.85, k: 0.996 },
+  club: { par: 0.782, slower: 0.96, faster: 0.8, k: 0.986 },
+  pro: { par: 0.883, slower: 0.9, faster: 0.76, k: 0.985 },
+  elite: { par: 0.945, slower: 0.88, faster: 0.7, k: 0.968 },
+};
+export const fieldPace = (level, you) => {
+  const f = FIELD[level];
+  return (f.par + (you - f.par) * (you > f.par ? f.faster : f.slower)) * f.k;
+};
+// Season pressure: whoever leads the points has the most to lose and rides a little within themselves, and those just behind have nothing
+// to lose. -1 for a rider far ahead of the front runners' average, 1 for one far behind. `table`: points so far, by name
+const chase = (table, name) => {
+  const L = Object.entries(table || {})
+      .filter(e => e[0] !== 'You')
+      .map(e => e[1])
+      .sort((a, b) => b - a),
+    top = (L[0] + L[1] + L[2] + L[3]) / 4;
+  return L.length < 5 ? 0 : clamp((top - (table[name] || 0)) / (10 + top * 0.18), -1, 1);
+};
 const astray = (t, b) => b.p.d - t.lerp(t.off, b.p.s); // metres off the racing line
 const EDGE = 1; // how far inside the white line rivals aim to keep their wheels, in metres
 export class Race {
@@ -52,6 +74,7 @@ export class Race {
       intro = 0,
       cls = '1000',
       tyre = null,
+      table = null, // the season's points so far
       stock = false, // ride the standard bike whatever the garage says
     } = {},
   ) {
@@ -95,7 +118,7 @@ export class Race {
     }
     const skill = paceOf(level);
     this.guess = store.skill[level] == null; // nothing known about the player here, so settle quicker
-    this.skill = skill * (level === 'club' || level === 'pro' ? 0.994 : 1); // they race harder than they lap
+    this.skill = fieldPace(level, skill);
     {
       const n = track.n,
         c = (this.refCum = new Float32Array(n + 1));
@@ -178,7 +201,7 @@ export class Race {
       r.prog = r.prog0;
       if (!me) {
         const u = nR > 1 ? (g < slot ? g / nR : (g - 1) / nR) : 0.5;
-        r.talent = 1.022 - 0.044 * clamp(u + (random() - 0.5) * 0.5, 0, 1) + r.way.talent;
+        r.talent = 1.022 - 0.044 * clamp(u + (random() - 0.5) * 0.5, 0, 1) + r.way.talent + 0.007 * chase(table, team.name);
         r.pilot = new Pilot(b, { profile: ref, pacing: this.pacing });
         r.pilot.loose = r.way.loose;
         b.a.paint *= 0.4; // they know where the paint is
@@ -554,7 +577,7 @@ export class Race {
     if (me.prog - m.p < 420) return;
     if (!m.bad && this.t > 14) {
       const [x, told] = this.pacing.judge(m.p, me.prog, ((this.t - m.t) * this.fast) / 1.03),
-        p = min(1, match(this.level, x)),
+        p = min(1, fieldPace(this.level, match(this.level, x))),
         k = { rookie: 0.2, club: 0.13, pro: 0.06, elite: 0.0 }[this.level] * (this.guess ? 1.8 : 1) * told;
       this.skill += (p - this.skill) * k;
     }

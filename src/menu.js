@@ -7,7 +7,7 @@ import { ICON } from './hud.js';
 import { store, save, fmt, rank } from './store.js';
 import { SCHOOL, score, marks } from './school.js';
 import { DARES, today, dareKey, dareGoals } from './dares.js';
-import { TRACKS, season, dare, wx, machine, SKY } from './calendar.js';
+import { TRACKS, ranking, season, dare, wx, machine, SKY } from './calendar.js';
 import { records } from './records.js';
 import { circuit } from './circuit.js';
 import { garage, setup } from './garage.js';
@@ -110,10 +110,12 @@ const summary = () => {
 };
 // how you stand in the season
 function standing(s) {
-  const L = Object.entries(s.pts).sort((a, b) => b[1] - a[1]),
+  const L = ranking(s),
     i = L.findIndex(x => x[0] === 'You');
   if (i < 0) return '';
-  const gap = i ? `, ${L[0][1] - L[i][1]} behind ${L[0][0]}` : L[1] ? `, ${L[0][1] - L[1][1]} ahead of ${L[1][0]}` : '';
+  const o = L[i ? 0 : 1],
+    d = o ? Math.abs(o[1] - L[i][1]) : 0,
+    gap = !o ? '' : d ? `, ${d} ${i ? 'behind' : 'ahead of'} ${o[0]}` : `, level with ${o[0]}`;
   return `${ord(i + 1)} with ${many(L[i][1], 'point')}${gap}`;
 }
 

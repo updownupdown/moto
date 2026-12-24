@@ -1,6 +1,6 @@
 // A race from start to finish: setting it up, pausing, tyre choice, rewinding, and what happens as each lap is done.
 import { G, ui, S, world, input, snd, hud, guard, immersive, fade, layout, hold } from './game.js';
-import { Race, paceFor, paceOf, targets, medalFor } from './race.js';
+import { Race, paceFor, paceOf, fieldPace, targets, medalFor } from './race.js';
 import { LEVELS } from './bike.js';
 import { sign } from './icons.js';
 import { buzz } from './input.js';
@@ -15,7 +15,7 @@ import { Show } from './show.js';
 import { compare, rivals } from './laps.js';
 import { check } from './miles.js';
 import { cornerAt, turns } from './corners.js';
-import { TRACKS, dare, wx, hour, machine } from './calendar.js';
+import { TRACKS, ranking, dare, wx, hour, machine } from './calendar.js';
 import { el, ord, MEDALS, medal } from './ui.js';
 import { lineup } from './gfx/teams.js';
 import { menu } from './menu.js';
@@ -37,14 +37,15 @@ export function chase() {
 }
 
 // what this round means for the season
-function stakes(pts) {
-  const L = Object.entries(pts).sort((a, b) => b[1] - a[1]),
+function stakes(sea) {
+  const L = ranking(sea),
     i = L.findIndex(x => x[0] === 'You'),
     n = x => `${x} point${x === 1 ? '' : 's'}`;
   if (i < 0) return '';
   if (i === 0)
     return L[1] ? (L[0][1] > L[1][1] ? `You lead ${L[1][0]} by ${n(L[0][1] - L[1][1])}` : `Level on points with ${L[1][0]}`) : '';
-  return `${ord(i + 1)} in the season, ${n(L[i - 1][1] - L[i][1])} behind ${L[i - 1][0]}`;
+  const d = L[i - 1][1] - L[i][1];
+  return `${ord(i + 1)} in the season, ${d ? `${n(d)} behind` : 'level on points with'} ${L[i - 1][0]}`;
 }
 
 // with show, an expert rides the challenge first
@@ -83,6 +84,7 @@ export async function start(intro = 0, show = false) {
       aids: { ...(show ? {} : help()), ...D?.aids },
       cls: X ? X.cls : machine(),
       tyre: D ? null : S.tyre,
+      table: sea?.pts,
       stock: !!D && !X, // challenges are the same for everyone
       intro: !solo && (sea || D) ? Math.max(intro, 1.2) : intro, // time to read what is at stake before the lights
     });
@@ -116,7 +118,7 @@ export async function start(intro = 0, show = false) {
     if (G.show) hud.say(S.lean || S.pitch ? 'Watch the phone' : 'Watch the thumbs', 'Tap the screen when you want to try', 4);
     else if (D) hud.say(D.name, D.about, G.race.lightAt ? G.race.lightAt - 0.3 : 3.2);
     if (sea && !quali && !G.race.gamble)
-      hud.say(`Round ${sea.round + 1} of ${sea.cal.length}`, stakes(sea.pts), G.race.lightAt - 0.3);
+      hud.say(`Round ${sea.round + 1} of ${sea.cal.length}`, stakes(sea), G.race.lightAt - 0.3);
     if (!solo && !sea && !D && store.km && intro > 1 && !G.race.gamble) {
       // meet whoever starts just ahead, or behind from pole
       const me = G.race.me.id,
@@ -328,7 +330,7 @@ export function lapDone({ t, n, clean, rec: tr, again }) {
     const p = paceFor(G.race, t),
       s = paceOf(G.race.level);
     store.skill[G.race.level] = s + (p - s) * 0.35;
-    G.race.skill += (p - G.race.skill) * 0.22;
+    G.race.skill += (fieldPace(G.race.level, p) - G.race.skill) * 0.22;
     save();
   }
 }
