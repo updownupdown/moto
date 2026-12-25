@@ -35,7 +35,10 @@ export function params(b, env = {}) {
       b.crashed ? 1 : 0,
       env.steel ? 1 : 0,
       env.rain || 0,
-      tow,
+      tow + (env.wash || 0),
+      clamp(b.phi || 0, -1.1, 1.1),
+      b.crashed ? 0 : b.thr,
+      env.mist || 0,
     ],
   };
 }

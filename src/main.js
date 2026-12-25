@@ -219,7 +219,7 @@ function feel(b, dt) {
     if (b.crashed) wild = 0;
   }
   if (b.wallHit > 2) {
-    snd.hit('wall', b.wallHit / 13);
+    snd.hit('wall', b.wallHit / 13, 0.55 * Math.sign(b.p.d));
     buzz(80);
   }
   const cr = !!b.crashed;

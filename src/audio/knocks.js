@@ -91,6 +91,12 @@ const MAKE = {
         clap(o, sr, t, 0.75 * a);
         if (Math.random() < 0.65) metal(o, sr, t + 0.01 * Math.random(), a);
       }
+      // the rider rolls along beside it: leather and pads, soft and low
+      for (let t = 0.12 + 0.1 * Math.random(); t < 1.1; t += 0.09 + 0.2 * Math.random()) {
+        const a = Math.exp(-t * 1.8) * (0.3 + 0.5 * Math.random());
+        ring(o, sr, t, near(78, 0.15), 32, 0.6 * a);
+        puff(o, sr, t, 0.02, 0.1, 1.3 * a);
+      }
     },
   ],
 };
@@ -106,4 +112,91 @@ export function knock(kind, sr) {
     n = o.length;
   for (let i = 0; i < n; i++) o[i] = Math.tanh(o[i] * g) * Math.min(1, (n - i) / 900);
   return o;
+}
+
+// A crowd is a lot of voices at once, none of which you can make out. Each is a throat that buzzes, shaped by a mouth that opens and closes,
+// calling out now and then and drawing breath in between. Made one voice at a time while nothing much is going on, into a loop.
+const VOWEL = [
+  [720, 1150],
+  [520, 920],
+  [430, 1750],
+  [600, 1000],
+  [360, 820],
+];
+export class Babble {
+  constructor(sr, long = 3.7, count = 34) {
+    this.sr = sr;
+    this.n = (sr * long) | 0;
+    this.ear = [new Float32Array(this.n), new Float32Array(this.n)];
+    this.left = count;
+  }
+  // a little more of it; false once the crowd is complete and evened out
+  more() {
+    return !(this.work ||= this.sing()).next().done;
+  }
+  *sing() {
+    const { sr, n, ear } = this;
+    while (this.left-- > 0) yield* this.voice();
+    {
+      let e = 0;
+      for (const x of ear[0]) e += x * x;
+      const g = 0.17 / Math.sqrt(e / n);
+      yield;
+      for (const o of ear) {
+        for (let i = 0; i < n; i++) o[i] = Math.tanh(o[i] * g);
+        yield;
+      }
+    }
+  }
+  *voice() {
+    const { sr, n, ear } = this;
+    const pitch = 105 + 190 * Math.random() ** 1.3,
+      far = 0.35 + 0.65 * Math.random(),
+      pan = Math.random(),
+      gl = far * Math.sqrt(1 - pan),
+      gr = far * Math.sqrt(pan);
+    // it works at a quarter of the rate, where the voice still fits, and is drawn out with straight lines
+    const st = 4,
+      r = sr / st;
+    let at = (Math.random() * n) | 0,
+      to = at + n; // round the loop once
+    while (at < to) {
+      const long = Math.min((to - at) / st, r * (0.18 + 0.75 * Math.random() ** 2)) | 0,
+        v = VOWEL[(Math.random() * VOWEL.length) | 0],
+        shift = 0.9 + 0.3 * (pitch / 300),
+        A = [0, 1].map(k => {
+          const w = (6.2832 * v[k] * shift) / r,
+            q = Math.exp((-3.1416 * (90 + 60 * k)) / r);
+          return { c: 2 * q * Math.cos(w), d: -q * q, a: 0, b: 0 };
+        }),
+        up = near(1.05, 0.15),
+        slide = rnd() * 0.18;
+      let ph = 0,
+        was = 0;
+      for (let i = 0; i < long; i++) {
+        const t = i / long,
+          f = pitch * (up + slide * t - 0.12 * t * t) * (1 + 0.012 * Math.sin(i * 0.0035)),
+          e = Math.sin(3.1416 * t) ** 0.7;
+        ph += f / r;
+        ph -= ph | 0;
+        const x = (ph - 0.5 + 0.35 * rnd()) * e * 0.1;
+        let y = 0;
+        for (const q of A) {
+          const o = x + q.c * q.a + q.d * q.b;
+          q.b = q.a;
+          q.a = o;
+          y += o;
+        }
+        for (let j = 0; j < st; j++) {
+          const k = (at + i * st + j) % n,
+            z = was + ((y - was) * (j + 1)) / st;
+          ear[0][k] += z * gl;
+          ear[1][k] += z * gr;
+        }
+        was = y;
+      }
+      at += long * st + ((r * (0.1 + 0.7 * Math.random() ** 2)) | 0) * st;
+      yield;
+    }
+  }
 }

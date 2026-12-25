@@ -1,6 +1,6 @@
 // All sound: engines, brakes, tyres, wind, surface, crashes and crowd. Nothing is sampled; no music.
 import { params } from './params.js';
-import { knock, KINDS } from './knocks.js';
+import { knock, KINDS, Babble } from './knocks.js';
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 export class Sound {
   constructor() {
@@ -137,6 +137,8 @@ export class Sound {
     this.rideG.connect(rv);
     rv.connect(this.verbIn);
     this.crowd = this.noise('bandpass', 640, 0.6);
+    // a hiss at first, until the voices are ready
+    const talk = new Babble(c.sampleRate);
     this.crowdLfo = 0;
     for (let i = 0; i < 3; i++) {
       const e = this.engine(true),
@@ -192,8 +194,16 @@ export class Sound {
           b = c.createBuffer(1, o.length, c.sampleRate);
         b.copyToChannel(o, 0);
         (this.knocks[k] ||= []).push(b);
-        if (todo.length) ctx ? make() : setTimeout(make, 40);
-      };
+        if (todo.length) next(make);
+        else next(voices);
+      },
+      voices = () => {
+        if (talk.more()) return next(voices);
+        const b = c.createBuffer(2, talk.n, c.sampleRate);
+        for (const ch of [0, 1]) b.copyToChannel(talk.ear[ch], ch);
+        this.crowd.swap(b);
+      },
+      next = f => (ctx ? f() : setTimeout(f, f === voices ? 25 : 40));
     make();
     // tone controls that move once a block and not once a sample cost far less and sound the same
     for (const n of [this.engLP, this.crowd.b, ...this.riv.map(q => q.f)])
@@ -226,11 +236,21 @@ export class Sound {
     b.Q.value = q;
     const g = c.createGain();
     g.gain.value = 0;
+    const p = c.createStereoPanner?.();
     s.connect(b);
     b.connect(g);
-    g.connect(this.bus);
+    if (p) g.connect(p);
+    (p || g).connect(this.bus);
     s.start(0, Math.random() * 2);
-    return { b, g, s };
+    const swap = to => {
+      const q = c.createBufferSource();
+      q.buffer = to;
+      q.loop = true;
+      q.connect(b);
+      q.start(0, Math.random() * 2);
+      s.stop();
+    };
+    return { b, g, s, p, swap };
   }
   setVolume(v) {
     this.vol = v;
@@ -321,6 +341,7 @@ export class Sound {
     const near = Math.max(env.crowd || 0, this.joy * 0.6);
     S(this.crowd.g.gain, near * (0.24 + 0.08 * Math.sin(this.crowdLfo * 1.7) + this.joy * 0.5), 0.3);
     S(this.crowd.b.frequency, 640 + this.joy * 420, 0.4);
+    if (this.crowd.p) S(this.crowd.p.pan, env.crowdAt || 0, 0.08);
     if (near > 0.35 && Math.random() < 0.0022 + this.joy * 0.012) this.horn(near);
     // The bikes around you change slowly, so half as many updates are enough for them, and each one wakes the sound thread
     if ((this.odd = !this.odd)) return;
@@ -366,6 +387,7 @@ export class Sound {
         r.v || 0,
         r.brk || 0,
         q.fresh || 0,
+        env.wet || 0,
       ]);
       q.fresh = 0;
       // pipes point backwards, so a bike gets louder the moment it has gone by
@@ -503,20 +525,5 @@ export class Sound {
     g.connect(this.bus);
     s.start(t);
     s.stop(t + d + 0.15);
-  }
-  tick(f = 880, d = 0.06, v = 0.1) {
-    if (!this.ok) return;
-    const c = this.ctx,
-      t = c.currentTime,
-      o = c.createOscillator(),
-      g = c.createGain();
-    o.type = 'sine';
-    o.frequency.value = f;
-    g.gain.setValueAtTime(v, t);
-    g.gain.exponentialRampToValueAtTime(0.0008, t + d);
-    o.connect(g);
-    g.connect(this.bus);
-    o.start(t);
-    o.stop(t + d + 0.02);
   }
 }
