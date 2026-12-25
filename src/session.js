@@ -110,6 +110,7 @@ export async function start(intro = 0, show = false) {
     ui.innerHTML = '';
     G.mode = 'ride';
     G.paused = false;
+    snd.enter();
     input.on = true;
     input.level();
     G.slow = 1;
@@ -156,7 +157,6 @@ export function drill(track, s, wet, cls) {
     wet: wet ? 1 : 0,
     cls,
   };
-  snd.pause(false);
   ui.innerHTML = '';
   start();
 }
@@ -164,7 +164,6 @@ export function drill(track, s, wet, cls) {
 // straight to a lesson, from the results of a race that asked for it
 export function lesson(id) {
   G.drill = SCHOOL.find(x => x.id === id);
-  snd.pause(false);
   ui.innerHTML = '';
   start();
 }
@@ -187,7 +186,6 @@ export function pause(p) {
       pause(false);
     };
     b[1].onclick = () => {
-      snd.pause(false);
       ui.innerHTML = '';
       if (G.race.quali) store.season.grid = { slot: null };
       start();
@@ -205,7 +203,6 @@ export function pause(p) {
       compare(G.race.track, laps.mine, laps.out, s => drill(G.race.track, s, G.race.wet > 0.5, G.race.spec.id));
     b[5].hidden = !G.race.stretch || !!G.show;
     b[5].onclick = () => {
-      snd.pause(false);
       ui.innerHTML = '';
       start(0, true);
     };
@@ -218,11 +215,7 @@ export function pause(p) {
         pause(false);
       };
     b[b.length - 2].onclick = () => settings();
-    b[b.length - 1].onclick = () => {
-      snd.pause(false);
-      snd.quiet();
-      fade(menu);
-    };
+    b[b.length - 1].onclick = () => fade(menu);
     ui.innerHTML = '';
     ui.append(v);
   } else {

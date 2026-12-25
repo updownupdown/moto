@@ -13,10 +13,10 @@ export function replay() {
   keep?.remove();
   G.rep = new Replay(G.tape);
   hud.show(false);
-  if (G.paused) {
-    G.paused = false;
-    snd.pause(false);
-  }
+  G.paused = false;
+  // nothing of the ride is left to hear when the replay begins
+  snd.leave();
+  snd.enter();
   world.skids.clear();
   world.dir = null;
   world.tvs = null;

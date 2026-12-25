@@ -1,4 +1,4 @@
-// Someone is beside you: two slim yellow chevrons on the road by your back wheel, pointing at them. From the saddle, where you can't see
+// Someone is beside you: two thick blue chevrons on the road by your back wheel, close enough to read as one arrow, pointing at them. From the saddle, where you can't see
 // that spot, the HUD shows the same shape at the edge of the screen.
 import * as T from '../../vendor/three.min.js';
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -24,8 +24,9 @@ export function beside(race, out) {
   }
   return out;
 }
-const LONG = 0.95, // out from the wheel, and along the road
-  WIDE = 0.72;
+const AHEAD = 0.1,
+  LONG = 0.54, // out from the wheel, and along the road
+  WIDE = 0.56;
 export class Beside {
   constructor(track) {
     this.t = track;
@@ -53,12 +54,14 @@ export class Beside {
         polygonOffsetUnits: -20,
         vertexShader:
           'attribute vec2 aQ; attribute float aA; varying vec2 q; varying float a; void main(){ q=aQ; a=aA; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
-        // each arm is as wide as a hand, with a thin dark rim that tells it from pale road
-        fragmentShader: `precision highp float; varying vec2 q; varying float a; void main(){ float y=abs(q.y), x=(q.x*1.05+y*.30-.36)/.40, n=clamp(floor(x+.5),0.,1.), d=abs(x-n)*.40, w=fwidth(d); d=max(d,(y-.93)*.4+.045); float in1=1.-smoothstep(.052-w*.5,.052+w*.5,d), rim=1.-smoothstep(.05,.085+w,d); vec3 c=mix(vec3(.03,.025,.01),vec3(1.,.80,.16),in1); gl_FragColor=vec4(c,a*max(in1,rim*.38)); }`,
+        // pale blue at the edge nearest to you, deeper at the far one, and a fine line between the two
+        fragmentShader: `precision highp float; varying vec2 q; varying float a; void main(){ float y=abs(q.y), u=q.x+y*.42, w=fwidth(u)+.004, e=fwidth(q.y)+.01;
+      float in1=smoothstep(.40-w,.40+w,u)*(1.-smoothstep(1.-2.*w,1.,u))*(1.-smoothstep(1.-2.*e,1.,y)), gap=1.-smoothstep(.012,.012+w*1.5,abs(u-.70));
+      vec3 c=mix(vec3(.47,.70,.95),vec3(.20,.31,.74),smoothstep(-.9,.9,q.y)); gl_FragColor=vec4(c*(1.-.32*gap),a*in1); }`,
       }),
     );
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 60; // over the shadows, or it would lie dark in them
+    this.mesh.renderOrder = 4.5; // the shadows fall on it as on the road
     this.mesh.visible = false;
   }
   update(race, dt, on) {
@@ -72,10 +75,10 @@ export class Beside {
     if (!this.mesh.visible) return;
     for (const i of [0, 1]) {
       const sg = i ? 1 : -1,
-        near = 0.5 + 0.75 * Math.max(0, Math.sin(b.phi) * sg); // out from under a bike that leans this way
+        near = 0.25 + 0.85 * Math.max(0, Math.sin(b.phi) * sg); // out from under a bike that leans this way
       for (let j = 0; j < 4; j++) {
         const n = i * 4 + j;
-        t.at(b.p.s - 0.3 + (j & 2 ? 0.5 : -0.5) * WIDE, b.p.d + sg * (near + (j & 1) * LONG), o);
+        t.at(b.p.s + AHEAD + (j & 2 ? 0.5 : -0.5) * WIDE, b.p.d + sg * (near + (j & 1) * LONG), o);
         p[n * 3] = o.x;
         p[n * 3 + 1] = o.y + 0.022;
         p[n * 3 + 2] = o.z;

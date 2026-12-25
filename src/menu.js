@@ -52,7 +52,7 @@ export async function menu() {
   G.paused = false;
   input.on = false;
   hud.show(false);
-  snd.quiet();
+  snd.pause(true, 1000); // nothing to hear here, so it sleeps
   await settled();
   await scene();
   if (waiting()) return new Promise(() => location.reload()); // a new version came in during the ride

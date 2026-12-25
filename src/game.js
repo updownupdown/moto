@@ -44,28 +44,8 @@ export const hud = new Hud($('#hud'), {
     save();
     hud.say('', CAMS[S.cam], 1);
   },
-  // the engine's tone, changed while riding, so that one can be heard right after another
-  ear: () => {
-    const i = (TONES.findIndex(t => t[0] === S.tone) + 1) % TONES.length;
-    S.tone = TONES[i][0];
-    voices();
-    save();
-    hud.say('', `Engine sound: ${TONES[i][1]}`, 1.4);
-  },
 });
 snd.vol = S.vol;
-export const TONES = [
-  ['deep', 'Deep', 0],
-  ['mid', 'Balanced', 0.5],
-  ['sharp', 'Sharp', 1],
-];
-// put the chosen sounds to work
-export const voices = () => {
-  snd.setTone((TONES.find(t => t[0] === S.tone) || TONES[1])[2]);
-  snd.rub = { low: 0.5, high: 1.8 }[S.rub] || 1;
-  hud.earB.hidden = !S.ears;
-};
-voices();
 hud.q = world;
 
 // The phone's back gesture pauses the ride. The entry has to be added on a tap, or Chrome skips it and leaves the game.
@@ -122,6 +102,7 @@ export const layout = () => {
 };
 export async function fade(fn) {
   G.busy = true;
+  snd.leave();
   hud.fade.classList.add('on');
   const v = $('#hud'),
     was = v.hidden;

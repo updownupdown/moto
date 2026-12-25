@@ -12,7 +12,7 @@ import { RoadMap } from './gfx/roadmap.js';
 import { BikeView, NEAR, geometry } from './gfx/bikeview.js';
 import { SHAPES } from './gfx/bikemesh.js';
 import { Beside } from './gfx/beside.js';
-import { Particles, Skids, Guide, Rain, Motes, Drops, Ghosts, Contacts, Flags, PitBoard } from './gfx/fx.js';
+import { Particles, Skids, Guide, Rain, Drops, Ghosts, Contacts, Flags, PitBoard } from './gfx/fx.js';
 import { TEAMS } from './gfx/teams.js';
 import { Meter } from './meter.js';
 import { store, save, fmt } from './store.js';
@@ -148,7 +148,6 @@ export class World {
     this.guide.mesh.visible = false;
     this.map = new RoadMap(tr);
     this.rain = new Rain();
-    this.motes = new Motes();
     this.drops = new Drops();
     this.ghosts = new Ghosts();
     this.contacts = new Contacts();
@@ -164,7 +163,6 @@ export class World {
       this.map.g,
       this.fx.mesh,
       this.rain.mesh,
-      this.motes.mesh,
       this.drops.mesh,
       this.ghosts.mesh,
     );
@@ -364,7 +362,6 @@ export class World {
     this.drops.mesh.visible = mode === 'ride' && !me.crashed && this.rainAmt > 0.05;
     this.drops.asp.value = this.cam.aspect;
     this.drops.tan.value = Math.tan((this.cam.fov * PI) / 360);
-    this.motes.mesh.visible = this.rainAmt < 0.05 && (mode === 'ride' || mode === 'orbit');
     if (dt > 0) {
       // what hangs or falls in the air stays where it is while the camera moves through it
       const c = this.cam.position,
@@ -375,7 +372,7 @@ export class World {
       l.copy(c);
       this.rvx = lerp(this.rvx || 0, dx / dt, 0.15);
       this.rvz = lerp(this.rvz || 0, dz / dt, 0.15);
-      (this.rainAmt > 0.02 ? this.rain : this.motes).update(dt, this.rvx, this.rvz, dx, dz);
+      if (this.rainAmt > 0.02) this.rain.update(dt, this.rvx, this.rvz, dx, dz);
     }
     U.uSpeed.value = lerp(U.uSpeed.value, mode === 'ride' ? me.vx : me.vx * 0.5, 0.2);
     {

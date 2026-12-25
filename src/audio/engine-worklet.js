@@ -17,10 +17,6 @@ registerProcessor(
           this.rest = true;
           return;
         }
-        if (d.tone !== undefined) {
-          e.voice(d.tone);
-          return;
-        }
         if (!d.every(Number.isFinite)) return; // one bad number would echo in the pipes for ever
         this.rest = false;
         this.left = sampleRate * 0.4;

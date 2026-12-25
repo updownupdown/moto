@@ -504,7 +504,7 @@ input:focus-visible {
   margin-bottom: 12px;
   padding: 12px;
   border-radius: var(--leaf);
-  background: rgba(12, 14, 18, 0.72);
+  background: rgba(17, 20, 25, 0.93); /* the bike stands right behind it */
 }
 .task > div > b {
   font-size: 20px;
@@ -1612,11 +1612,7 @@ input[type='range'] {
 }
 .side svg {
   display: block;
-  width: 27px;
-  fill: none;
-  stroke: #ffc42e;
-  stroke-width: 4;
-  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.75));
+  width: 46px;
 }
 .side.l {
   left: calc(12px + var(--sl));
@@ -1792,12 +1788,6 @@ input[type='range'] {
   position: absolute;
   right: calc(12px + var(--sr));
   top: 60px;
-  pointer-events: auto;
-}
-#earb {
-  position: absolute;
-  right: calc(12px + var(--sr));
-  top: 110px;
   pointer-events: auto;
 }
 /* gear, lean and speed on one line at the foot of the picture */

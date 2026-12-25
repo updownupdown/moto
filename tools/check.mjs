@@ -216,7 +216,7 @@ for (const { id } of JSON.parse(read('src/data/tracks/index.json'))) {
     }
     ok(
       `engine ${kind} and brakes sound right`,
-      sane && peak < 2 && loud[1] > loud[2] * 0.01 && loud[1] < loud[2] * 0.5,
+      sane && peak < 2 && loud[1] > loud[2] * 0.001 && loud[1] < loud[2] * 0.05,
       `peak ${peak.toFixed(2)}, brakes ${(10 * Math.log10(loud[1] / loud[2])).toFixed(0)} dB against full gas`,
     );
   }

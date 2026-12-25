@@ -2,7 +2,9 @@ import { LAUNCH } from './classes.js';
 import { store, fmt, gap } from './store.js';
 import { score } from './school.js';
 import { beside } from './gfx/beside.js';
-const CHEVRONS = '<svg viewBox="0 0 27 40"><path d="M4 4l8 16-8 16M15 4l8 16-8 16"/></svg>',
+// the arrow that lies on the road beside the back wheel, seen as flat as it is there
+const CHEVRONS =
+    '<svg viewBox="0 0 46 17"><defs><linearGradient id="near" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#3350bd"/><stop offset="1" stop-color="#78b3f2"/></linearGradient></defs><path fill="url(#near)" d="M0 1h13l9 7.5-9 7.500H0l9-7.500zM14.600 1H33l13 7.500L33 16H14.600l9-7.500z"/></svg>',
   NONE = [0, 0];
 const $ = h => {
   const t = document.createElement('template');
@@ -13,7 +15,6 @@ export const ICON = {
   cup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5.500a4 4 0 0 1-8 0zM8 5.500H4.500c0 3 1.200 4.700 3.700 5M16 5.500h3.500c0 3-1.200 4.700-3.700 5M12 13.500V17M8.500 20h7M9.500 17h5v3h-5z"/></svg>',
   play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.500v13l11-6.500z"/></svg>',
   gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>',
-  ear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500v5h3.500l5 4V5.500l-5 4zM16 9a4.200 4.200 0 0 1 0 6M18.500 6a8.500 8.500 0 0 1 0 12"/></svg>',
   pause:
     '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="3.6" height="14" rx="1"/><rect x="13.9" y="5" width="3.6" height="14" rx="1"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.500 12a7.500 7.500 0 1 0 2.400-5.500L4 9.200M4 4.500v4.700h4.700"/></svg>',
@@ -47,7 +48,6 @@ export class Hud {
 <div class="coach off"><div><svg viewBox="0 0 92 40" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"><circle cx="46" cy="20" r="11"/><path d="M27 20H7m6-6-6 6 6 6M65 20h20m-6-6 6 6-6 6"/></svg><span></span></div><div><svg viewBox="0 0 92 92" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" style="width:70px"><circle cx="46" cy="46" r="11"/><path d="M46 27V7m-6 6 6-6 6 6M46 65v20m-6-6 6 6 6-6"/></svg><span></span></div></div><div class="fade"></div>`;
     this.pauseB = $(`<button id="pauseb" class="ic" aria-label="Pause">${ICON.pause}</button>`);
     this.camB = $(`<button id="camb" class="ic" aria-label="Change camera">${ICON.cam}</button>`);
-    this.earB = $(`<button id="earb" class="ic" aria-label="Change engine sound" hidden>${ICON.ear}</button>`);
     this.shifters = $(
       '<div class="shifters"><button aria-label="Shift up">+</button><button aria-label="Shift down">−</button></div>',
     );
@@ -56,7 +56,7 @@ export class Hud {
       e.preventDefault();
       on.back();
     });
-    el.append(this.pauseB, this.camB, this.earB, this.shifters, this.backB);
+    el.append(this.pauseB, this.camB, this.shifters, this.backB);
     [1, -1].forEach((d, i) =>
       this.shifters.children[i].addEventListener('pointerdown', e => {
         e.preventDefault();
@@ -65,7 +65,6 @@ export class Hud {
     );
     this.pauseB.onclick = on.pause;
     this.camB.onclick = on.cam;
-    this.earB.onclick = on.ear;
     const q = s => el.querySelector(s);
     Object.assign(this, {
       pos: q('.pos'),

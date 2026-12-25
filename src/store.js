@@ -12,9 +12,6 @@ const KEY = 'moto.v1',
       sens: 1, // steering with a thumb
       gsens: 1, // gas and brake with a thumb
       vol: 0.9,
-      tone: 'mid', // how open the engine sounds
-      rub: 'mid', // tyres, brakes, wind and ground against the engine
-      ears: false, // a button to change the engine's tone while riding
       vib: true,
       swap: false,
       cam: 0,
@@ -67,7 +64,7 @@ try {
   if (r.set?.sens && r.set.gsens === undefined) d.set.gsens = r.set.slider ? 1 : Math.sqrt(r.set.sens);
   // there used to be other looks: a phone that comes from one of them finds its sharpness anew, and what they saved is forgotten
   if (r.set && r.set.look !== 'dust') d.scale = 1;
-  for (const k of ['look', 'gfx', 'tell', 'guide', 'touch']) delete d.set[k];
+  for (const k of ['look', 'gfx', 'tell', 'guide', 'touch', 'tone', 'rub', 'ears']) delete d.set[k];
   delete d.lite;
   delete d.press;
   delete d.lookV;
