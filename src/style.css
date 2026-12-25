@@ -1721,6 +1721,13 @@ input[type='range'] {
   font-size: 44px;
   line-height: 0.76;
 }
+#hud .sp,
+#hud .gr {
+  /* over a white kerb the digits need an edge of their own */
+  text-shadow:
+    0 0 2px rgba(10, 12, 16, 0.7),
+    0 1px 7px rgba(10, 12, 16, 0.65);
+}
 #hud .gr {
   font-size: 32px;
   line-height: 0.78;

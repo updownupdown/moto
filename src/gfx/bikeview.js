@@ -96,7 +96,6 @@ export class BikeView {
       uPl: { value: new T.Vector4(0, 1, 0, 0) },
       uSh: { value: 0.5 },
       uSolid: { value: 1 },
-      uReach: { value: 1 },
       uFar: { value: 0 }, // too far off for the shadows of its own parts to show
       uOc: { value: Array.from({ length: NO }, () => new T.Vector4(0, -9, 0, 0.01)) },
       uSB: { value: new T.Vector3(0, 1, 0) },
@@ -110,10 +109,15 @@ export class BikeView {
     sm.uniforms = u;
     this.mesh = new T.Mesh(geometry(hero ? 1 : 0.5, this.wings, this.make), mm);
     if (!hero && !ghost) {
-      // a rival next to the camera has a paint of its own that can dissolve; see near()
-      this.mats = [mm, mainMat()];
-      this.mats[1].defines = { CLOSE: 1 };
-      this.mats[1].uniforms = u;
+      // A rival right behind you is seen through; see near(). Its surface is laid down first without any colour, so that only
+      // the side facing you shows, not the engine and the far side behind it
+      this.mats = [mm, mainMat(), mainMat()];
+      for (const m of this.mats.slice(1)) {
+        m.defines = { CLOSE: 1 };
+        m.uniforms = u;
+        m.transparent = true;
+      }
+      this.mats[2].colorWrite = false;
     }
     this.mesh.renderOrder = -2; // first of all, so that the road behind the bikes is never worked out
     this.sh = new T.Mesh(geometry(0.25, this.wings, this.make), sm);
@@ -236,6 +240,7 @@ export class BikeView {
       this.sh.geometry = geometry(k, this.wings, this.make);
     }
     this.sh.visible = d < 140;
+    if (this.pre) this.pre.geometry = this.mesh.geometry;
   }
   shoe(kind) {
     this.u.uBand.value = lin(BAND[kind] || BAND.medium);
@@ -247,19 +252,30 @@ export class BikeView {
       : geometry(q, this.wings, this.make);
   }
   // d: distance from the camera; solid: 1 for a whole bike, less where it would hide the road ahead
-  near(d, solid, reach = 1) {
-    this.mesh.material = this.mats[d < 4.5 ? 1 : 0];
+  near(d, solid) {
+    const thin = solid < 0.995 || d < 1.6;
+    if (thin && !this.pre) {
+      this.pre = new T.Mesh(this.mesh.geometry, this.mats[2]);
+      this.pre.renderOrder = 86;
+      this.pre.matrixAutoUpdate = false;
+      this.pre.frustumCulled = false;
+      this.g.add(this.pre);
+    }
+    if (this.pre) this.pre.visible = thin;
+    this.mesh.material = this.mats[thin ? 1 : 0];
+    this.mesh.renderOrder = thin ? 87 : -2;
     this.u.uSolid.value = solid;
-    this.u.uReach.value = reach;
   }
   // the height to draw a bike at: riding onto a kerb takes the springs a moment, not a single picture
   ride(b, dt, fresh) {
     if (fresh) {
-      this.up = this.v0 = 0;
+      this.up = this.odd = 0;
+      this.v0 = b.vx * (b.slope || 0);
       this.y0 = b.y - b.vx * (b.slope || 0) * dt;
     }
     const v = (b.y - (this.y0 ?? b.y)) / dt,
-      jump = Math.abs(v - (this.v0 || 0)) > 0.7 && Math.abs(v) < 12;
+      jump = Math.abs(v - (this.v0 || 0)) > 0.7 && Math.abs(v) < 12 && this.odd < 2; // a step lasts a moment; what goes on is a slope
+    this.odd = jump ? (this.odd || 0) + 1 : 0;
     if (jump) this.up = (this.up || 0) - (v - (this.v0 || 0)) * dt;
     else this.v0 = v;
     this.y0 = b.y;

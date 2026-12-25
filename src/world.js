@@ -313,7 +313,7 @@ export class World {
       v.g.visible = r.me || (d < 900 && (!seen || seen.intersectsSphere(this.ball.set(q, 9))));
       if (!v.g.visible) continue;
       const fresh = !was && !r.me; // back in the picture: straight into the right pose, not on the way to it
-      if (!r.me) v.near(d, close < 1 && d < 4.5 ? this.solid(q, me) : 1, close < 1 ? 1.05 : 0.6);
+      if (!r.me) v.near(d, close < 1 && d < 4.5 ? this.solid(q, me) : 1);
       v.lod(d * near, close);
       v.update(q, fresh ? 1 : dt, r.me || mode !== 'ride' ? q.y : v.ride(q, dt, fresh));
       {
@@ -355,7 +355,7 @@ export class World {
       const w = innerWidth,
         h = innerHeight,
         ox = mode === 'orbit' ? -w * (0.19 + 0.14 * (this.side += (this.aside - this.side) * min(1, dt * 5))) : 0,
-        oy = mode === 'ride' ? (store.set.cam < 2 ? h * 0.085 : 0) : mode === 'orbit' ? h * 0.05 : 0;
+        oy = mode === 'ride' ? (store.set.cam < 2 ? h * 0.12 : 0) : mode === 'orbit' ? h * 0.05 : 0;
       this.cam.setViewOffset(w, h, ox, oy, w, h);
     }
     this.drops.mesh.visible = mode === 'ride' && !me.crashed && this.rainAmt > 0.05;
@@ -401,12 +401,12 @@ export class World {
   // builds every program ahead of the start, the one for a rival close by included
   compile() {
     const v = this.views.find(v => v.mats);
-    v?.near(1, 1);
+    v?.near(1, 0.5);
     this.r.compile(this.scene, this.cam);
     v?.near(99, 1);
   }
   // How solid a rival between the camera and your own bike is drawn: right behind you it would hide the road,
-  // so it is thinned out there, and fills in as it moves aside or draws level. Only its place counts, so nothing pops
+  // so it turns to glass there, and only there: a hand's breadth to the side and it is whole. Only its place counts, so nothing pops
   solid(q, me) {
     const c = this.cam.position,
       ax = me.x - c.x,
@@ -415,7 +415,7 @@ export class World {
       along = ((q.x - c.x) * ax + (q.z - c.z) * az) / l,
       off = abs((q.x - c.x) * az - (q.z - c.z) * ax) / l,
       s = (a, b, v) => ((v = clamp((v - a) / (b - a), 0, 1)), v * v * (3 - 2 * v));
-    return max(0.22, s(0.55, 1.15, off), s(l - 1.3, l - 0.3, along));
+    return max(0.3, s(0.3, 0.7, off), s(l - 1.3, l - 0.3, along));
   }
   sees() {
     this.ball ||= new T.Sphere();
@@ -724,8 +724,8 @@ export class World {
       s = sin(m.yaw),
       lk = b.lookYaw || 0;
     if (mode < 2) {
-      const D = (mode ? 5.6 : 3.75) + (m.ax - m.nudge) * 0.36 + w * 0.3,
-        H = (mode ? 2.05 : 1.48) - w * w * (mode ? 0.3 : 0.17) * max(0, 1 - abs(b.phi) * 2.5); // nearer the road on a fast straight, where it rushes by
+      const D = (mode ? 5 : 3.5) + (m.ax - m.nudge) * 0.3 - w * 0.2,
+        H = (mode ? 2.05 : 1.62) - w * w * (mode ? 0.3 : 0.14) * max(0, 1 - abs(b.phi) * 2.5); // nearer the road on a fast straight, where it rushes by
       m.lat = lerp(m.lat || 0, b.crashed ? 0 : sin(b.phi) * 0.38, k(6));
       const x = b.x - c * D - s * m.lat,
         z = b.z - s * D + c * m.lat;
@@ -738,9 +738,10 @@ export class World {
         L = 9;
       C.up.set(0, 1, 0);
       C.lookAt(b.x + cos(ya) * L + jx, m.y + m.sl * L + (mode ? 0.75 : 0.82) - m.nod * 0.17, b.z + sin(ya) * L);
-      m.roll = lerp(m.roll, b.crashed ? 0 : b.phi * (mode ? 0.16 : 0.24) * [0, 1, 1.9][store.set.tilt] - slip * 0.5, k(6));
+      // the horizon stays almost level, which makes the bike's own lean look as deep as it is
+      m.roll = lerp(m.roll, b.crashed ? 0 : b.phi * [0, 0.08, 0.24][store.set.tilt] - slip * 0.5, k(6));
       C.rotateZ(-m.roll);
-      m.fov = lerp(m.fov, 55 + 20 * w ** 1.15 + (b.thr > 0.9 ? 1.5 : 0), k(3));
+      m.fov = lerp(m.fov, 55 + 13 * w ** 1.15 + (b.thr > 0.9 ? 1.5 : 0), k(3));
       if (race.intro && race.phase === 'grid' && race.count < race.intro + 1.3) {
         // a sweep from the front wheel round to the riding view while the grid settles
         const u = clamp(race.count / (race.intro + 1.3), 0, 1),
@@ -770,7 +771,7 @@ export class World {
           this.snap2 = race;
         }
         for (let i = 0; i < 3; i++) q[i] = lerp(q[i], p[108 + i], k(14));
-        V.set(min(q[0] - 0.05, -0.1), max(q[1] + 0.15, 1.32), q[2] * 0.55);
+        V.set(min(q[0] - 0.02, -0.07), max(q[1] + 0.13, 1.3), q[2] * 0.62);
         view.dashboard(b, dt, store.set.units === 'mph', fmt(race.t - race.me.lapStart, 1));
       } else {
         V.set(0.64, 1.2, 0);
@@ -784,12 +785,12 @@ export class World {
       C.up.set(0, 1, 0);
       C.lookAt(
         C.position.x + cos(ya) * 10,
-        C.position.y + b.slope * 10 - (h ? 1.75 : 0.7) + (m.ax + m.nudge * 0.6) * 0.35 + heave * 3 + sin(m.pt) * 7,
+        C.position.y + b.slope * 10 - (h ? 1.5 : 0.7) + (m.ax + m.nudge * 0.6) * 0.35 + heave * 3 + sin(m.pt) * 7,
         C.position.z + sin(ya) * 10,
       );
-      m.roll = lerp(m.roll, b.phi * (h ? [0.18, 0.6, 0.85] : [0.4, 0.78, 1])[store.set.tilt] + heave * 0.35, k(16));
+      m.roll = lerp(m.roll, b.phi * (h ? [0.1, 0.3, 0.6] : [0.2, 0.5, 0.78])[store.set.tilt] + heave * 0.35, k(16));
       C.rotateZ(-m.roll);
-      m.fov = lerp(m.fov, (h ? 69 : 61) + 15 * w ** 1.15, k(3));
+      m.fov = lerp(m.fov, (h ? 72 : 61) + 13 * w ** 1.15, k(3));
     }
     if (abs(C.fov - m.fov) > 0.05) {
       C.fov = m.fov;
