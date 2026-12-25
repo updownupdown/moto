@@ -15,7 +15,7 @@ const KINDS = [
     top: 17000,
     box: 310,
     tone: [700, 3, 2000, 3, 4200, 4],
-    gain: 1.12,
+    gain: 1.3,
   },
   // 1: crossplane inline four: deep, with a beat to it
   {
@@ -26,7 +26,7 @@ const KINDS = [
     top: 17000,
     box: 270,
     tone: [540, 5.5, 1450, 3.5, 3600, 3],
-    gain: 1.3,
+    gain: 1.12,
   },
   // 2: inline four firing evenly: one clean scream
   {
@@ -37,7 +37,7 @@ const KINDS = [
     top: 17000,
     box: 340,
     tone: [1050, 3, 2700, 7, 5200, 6],
-    gain: 1.62,
+    gain: 1.55,
   },
   // 3: a single: one hard bark every second turn
   {
@@ -48,7 +48,7 @@ const KINDS = [
     top: 13000,
     box: 220,
     tone: [620, 4, 1900, 5, 4200, 5],
-    gain: 1.35,
+    gain: 1.32,
   },
   // 4: a triple firing evenly: a hollow howl
   {
@@ -59,7 +59,7 @@ const KINDS = [
     top: 13800,
     box: 255,
     tone: [760, 3, 2100, 5, 4200, 5],
-    gain: 1.3,
+    gain: 0.98,
   },
   // 5: a V4 that fires in two close pairs: a loping thud that hardens into a rasp
   {
@@ -82,7 +82,7 @@ const KINDS = [
     top: 17000,
     box: 325,
     tone: [860, 4, 2350, 4, 4600, 5.5],
-    gain: 1.02,
+    gain: 1.05,
   },
 ];
 const N = 512,
@@ -160,6 +160,7 @@ export class EngineCore {
     this.lp = [0, 0];
     this.lq = [0, 0];
     this.wide = 0;
+    this.tone = 0.5;
     this.kind(0);
   }
   kind(k) {
@@ -173,8 +174,13 @@ export class EngineCore {
     this.two = K.bank.includes(1);
     this.share = [0, 1].map(b => 2 / (K.bank.filter(q => q === b).length + 1));
     this.bw = (TAU * K.box) / this.sr;
-    const [f1, g1, f2, g2, f3, g3] = K.tone,
-      eq = () => [this.peak(f1, 0.8, g1), this.peak(f2, 0.9, g2), this.peak(f3, 0.9, g3)];
+    this.voice(this.tone);
+  }
+  // how open the pipes sound: 0 deep and round, 1 sharp
+  voice(tone) {
+    this.tone = tone;
+    const [f1, g1, f2, g2, f3, g3] = this.K.tone,
+      eq = () => [this.peak(f1, 0.8, g1 - 5 * tone), this.peak(f2, 0.9, g2 + 2 * tone), this.peak(f3, 0.8, g3 + 7 * tone)];
     this.eq = [eq(), eq()];
   }
   peak(f, q, g) {
@@ -206,7 +212,7 @@ export class EngineCore {
     const co = this.coast,
       K = this.K,
       die = () => this.rnd() * 0.5 + 0.5,
-      wild = 0.03 + 0.04 * (1 - ld) + (K.pair ? 0 : 0.3 * co);
+      wild = 0.03 + 0.04 * (1 - ld) + (K.pair ? 0 : 0.12 * co);
     this.mood[c] = this.mood[c] * 0.93 + this.rnd() * 0.37 * wild;
     let a = (0.58 + 0.42 * ld) * (1 + this.mood[c] + this.rnd() * wild) * TRAIT[c],
       hard = ld,
@@ -227,14 +233,14 @@ export class EngineCore {
       let k;
       if (K.pair ? c % 2 === 0 : this.n > 3 ? c === 0 || c === 2 : true) {
         if (this.drop > 0) this.drop--;
-        else if (die() < 0.045) this.drop = die() < 0.5 ? 2 : 1;
-        k = this.drop > 0 ? 0.12 : (c === 2 ? 0.95 : 1) + 0.12 * this.rnd();
-        hard = 0.1;
+        else if (die() < 0.022) this.drop = die() < 0.5 ? 2 : 1;
+        k = this.drop > 0 ? 0.35 : (c === 2 ? 0.95 : 1) + 0.06 * this.rnd();
+        hard = 0.45;
         // and it fires late, so the beats limp: that is the hollow in the note
         if (c === 2) late = 26 * co;
       } else {
         k = 0.07 + 0.06 * this.rnd();
-        hard = 0.05;
+        hard = 0.3;
       }
       a *= 1 + (k - 1) * co;
       hard = ld + (hard - ld) * co;
@@ -247,7 +253,7 @@ export class EngineCore {
       a *= 1 + slow * (0.5 + 0.55 * this.rnd());
       hard = Math.max(hard, 0.8 * slow);
     }
-    this.x[c] = deg + this.rnd() * (0.4 + 0.7 * (1 - ld)) - late;
+    this.x[c] = deg + this.rnd() * (0.2 + 0.2 * (1 - ld)) - late;
     this.amp[c] = a;
     this.hard[c] = hard;
   }
@@ -260,7 +266,10 @@ export class EngineCore {
       kc = 1 - Math.exp(-1 / (sr * 0.002)),
       { fire, bank } = K,
       { x, amp, fwd, back, tf, tb, end, was, dp, dt, share, at: here, r, q: Q } = this,
-      r1 = r - 1;
+      r1 = r - 1,
+      { tone } = this,
+      open = 1 + 1.7 * tone,
+      heavy = 1.25 - 0.7 * tone;
     // the road under the bike sends a copy back a moment later, and that moment keeps changing
     this.sway += (0.9 * n) / sr;
     const w1 = Math.sin(this.sway),
@@ -274,7 +283,7 @@ export class EngineCore {
       this.load += (this.tload - this.load) * k;
       if (this.tload < 0.1 && this.load > 0.3) this.crackle = 1; // just closed: the pipe is still full
       this.crackle *= 1 - 3.2 / sr;
-      this.coast += ((this.tload < 0.12 && this.rpm > this.top * 0.3 ? 1 : 0) - this.coast) * k * 0.6;
+      this.coast += ((this.tload < 0.12 && this.rpm > this.top * 0.3 ? 1 : 0) - this.coast) * k * 0.2;
       this.blip += (this.tblip - this.blip) * k * (this.tblip > this.blip ? 0.3 : 0.13);
       if (this.cutting && this.tcut < 0.5) this.kick = 4;
       this.cutting = this.tcut > 0.95;
@@ -315,7 +324,7 @@ export class EngineCore {
           if (d < 200) p += 0.26 * Math.sin((d / 200) * Math.PI);
           p *= amp[c];
           flow += p;
-          p *= 1 + this.n3 * 0.4 * (0.4 + 0.6 * this.hard[c]); // turbulence rides on the pulse
+          p *= 1 + this.n3 * 0.24 * (0.4 + 0.6 * this.hard[c]); // turbulence rides on the pulse
           x[c] = d + step;
         }
         // down the pipe, and back up from the collector
@@ -336,7 +345,7 @@ export class EngineCore {
       if (this.pops.length) {
         const q = this.pops,
           t = (q[1] += 1 / sr);
-        pop = q[0] * (Math.exp(-t * 420) * (0.25 + 2.4 * this.n1) + 0.42 * Math.exp(-t * 170) * Math.sin(t * 1150));
+        pop = q[0] * (Math.exp(-t * 420) * (0.25 + 1.1 * this.n1) + 0.42 * Math.exp(-t * 170) * Math.sin(t * 1150));
         this.snap = Math.max(this.snap, Math.min(1, q[0]) * Math.exp(-t * 90));
         if (t > 0.03) q.splice(0, 2);
         if (q.length > 8) q.length = 8;
@@ -369,7 +378,7 @@ export class EngineCore {
       this.by += this.bw * (gulp - this.bx - this.by * 0.55);
       // gas tears itself apart as it leaves the pipes: a roar that follows the flow
       this.jet += (Math.abs(ex) - this.jet) * Q.jet;
-      ex += this.n3 * this.jet * 0.65;
+      ex += this.n3 * this.jet * 0.4;
       if (this.thump > 0.004) {
         this.thump *= 1 - 38 / sr;
         this.thumpS += (this.thump - this.thumpS) * (180 / sr);
@@ -389,7 +398,7 @@ export class EngineCore {
           t4 = t2 * t2,
           tick = t4 * t4 * t4;
         y +=
-          (Math.sin(this.w1 * TAU) * 0.007 * hi + Math.sin(this.w2 * TAU) * 0.011 * (0.4 + 0.6 * ld + 0.9 * this.coast)) *
+          (Math.sin(this.w1 * TAU) * 0.007 * hi + Math.sin(this.w2 * TAU) * 0.011 * (0.4 + 0.6 * ld + 0.2 * this.coast)) *
             (0.3 + 0.7 * hi) +
           (nz - this.n2) * (0.014 + 0.07 * tick) * (0.55 + 0.45 * hi);
       }
@@ -400,17 +409,23 @@ export class EngineCore {
         shut = (1 - Math.min(1, ld * 1.6)) * (1 - slow) * (1 - this.blip) * (1 - this.snap), // gas closed with the revs up; a pop or a blip cuts through
         // pulling hard out of a slow corner: more chest, less edge, until the revs climb
         deep = (1 - slow) * (1 - Math.max(0, Math.min(1, (hi - 0.5) * 3.2))) * (0.25 + 0.75 * ld) * (N1 > 1 ? 1 : 0.4), // a single has chest enough
-        dl = (0.32 + 0.32 * (0.5 * Math.max(ld, slow) + 0.5 * hi)) * (1 - 0.22 * fc) * (1 - 0.75 * shut),
-        sf = 0.045 - 0.018 * shut + 0.085 * Math.max(ld, this.snap, 0.7 * this.blip) + 0.32 * slow + 0.1 * Math.max(0, fc + 0.5),
+        dl = (0.32 + 0.32 * (0.5 * Math.max(ld, slow) + 0.5 * hi)) * (1 - 0.22 * fc) * (1 - (0.6 - 0.6 * tone) * shut),
+        sf =
+          0.045 +
+          (0.07 * tone - 0.01) * shut +
+          0.085 * Math.max(ld, 0.5 * this.snap, 0.7 * this.blip) +
+          0.32 * slow +
+          0.1 * Math.max(0, fc + 0.5),
         loud =
-          (1.12 + 5 * slow + 0.33 * hi) *
-          (1 + 1.1 * shut) *
+          (1.12 + 3.4 * slow + 0.33 * hi) *
+          (1 + (1.1 - 0.35 * tone) * shut) *
           (1 + 0.75 * Math.min(1, ld * 1.4) * (1 - slow)) *
           (1 - 0.16 * Math.min(1, this.slide * 1.6)) *
           K.gain *
+          (1.02 - 0.16 * tone) *
           (1 + 0.09 * strain),
         dull = dl * (r - r1 * dl),
-        sg = sf * (1 - 0.12 * deep),
+        sg = Math.min(0.62, sf * open * (1 - 0.12 * deep)),
         soft = sg * (r - r1 * sg);
       // two ears: each tailpipe leans to its own side, and the copy off the road reaches one ear before the other
       this.wide += ((this.two ? wd : 0) * 0.2 - this.wide) * Q.wide;
@@ -426,10 +441,10 @@ export class EngineCore {
         this.hx[q] += (z - this.hx[q]) * Q.hx;
         z -= this.hx[q];
         this.lo[q] += (z - this.lo[q]) * Q.deep;
-        z += this.lo[q] * 0.85 * deep;
+        z += this.lo[q] * 0.85 * deep * heavy;
         this.lp[q] += (z - this.lp[q]) * dull;
         this.lq[q] += (this.lp[q] - this.lq[q]) * soft;
-        const o = this.lq[q] * loud * 0.74 + this.n1 * shut * 0.03;
+        const o = this.lq[q] * loud * 0.74 + this.n1 * shut * 0.012;
         // straight up to here, then rounded off: the sharp edge of each firing has to survive
         const m = o < 0 ? -o : o;
         (q ? right : out)[i] = m < 0.5 ? o : (o < 0 ? -1 : 1) * (0.5 + 0.5 * Math.tanh((m - 0.5) * 2));

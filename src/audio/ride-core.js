@@ -183,7 +183,9 @@ export class RideCore {
       wet = p.wet,
       dry = 1 - 0.72 * wet,
       roll = ease(2, 9, v) * road,
-      used = Math.max(p.usedF, p.usedR);
+      // a rear wheel held back by the engine creeps all through a braking zone: that is a hush, not a slide
+      creep = 1 - 0.95 * ease(0.025, 0.07, -p.slipR),
+      used = Math.max(p.usedF, p.usedR * (0.4 + 0.6 * creep));
     this.gGrowl =
       roll *
       dry *
@@ -214,8 +216,7 @@ export class RideCore {
     // --- rear tyre: hops on the brakes, moans in a slide, tears when it spins
     const drag = clamp((-p.slipR - 0.035) * 7, 0, 1) * ease(0.05, 0.2, q + 0.05),
       spin = clamp(p.slipR * 3.2 - 0.12, 0, 1),
-      // a rear wheel held back by the engine creeps all through a braking zone: that is a hush, not a slide
-      side = clamp((p.usedR - 0.97) * 1.5, 0, 1) * (1 - 0.93 * ease(0.025, 0.07, -p.slipR)),
+      side = clamp((p.usedR - 0.97) * 1.5, 0, 1) * creep,
       cr = chirp(this.cr, 10 + 5 * drag, drag * 1.5, 0.35 + 0.2 * drag);
     this.hop = drag * cr * roll;
     this.rear.slow(
@@ -275,8 +276,10 @@ export class RideCore {
     this.edge = s;
     this.kerb = s === 1 && v > 3 && !(t.fall > 0.5) ? 1 : 0;
     const down = p.fall > 0.5;
-    this.stones = s === 4 ? clamp(v / 22, 0, 1.2) ** 0.8 : 0;
-    this.turf = s === 3 ? clamp(v / 25, 0, 1.2) ** 0.8 : 0;
+    // the ground fades in and out over a hundredth of a second, or its edge would click
+    const near = (was, to) => (to || was > 0.01 ? was + (to - was) * 0.09 : 0);
+    this.stones = near(this.stones || 0, s === 4 ? clamp(v / 22, 0, 1.2) ** 0.8 : 0);
+    this.turf = near(this.turf || 0, s === 3 ? clamp(v / 25, 0, 1.2) ** 0.8 : 0);
     this.lumps = (this.stones || this.turf ? 12 + v * 2.6 : 0) / sr;
     this.grains = (this.stones * (260 + v * 26)) / sr;
     this.knocks = (this.stones * (4 + v * 0.35)) / sr;
@@ -364,7 +367,7 @@ export class RideCore {
         this.landed = 1;
       } else if (this.hop <= 0.01) this.landed = 0;
       // --- kerb: ridges under the wheels, thumps below and rattling bodywork above
-      if (this.kerb || this.blow > 0.004) {
+      if (this.kerb || this.blow > 0.0001) {
         let hit = 0;
         if (this.kerb) {
           // the front wheel, then the back one, a wheelbase later and heavier
@@ -380,6 +383,10 @@ export class RideCore {
         const x = this.push * (1 + 0.5 * nz);
         low += this.thud.run(x) * 0.85;
         mid += this.box.run(x) * 1.7 + (this.rattle[0].run(x) + this.rattle[1].run(x) * 0.8) * 1.5;
+      } else if (this.push) {
+        // left ringing, these would start the next blow with the end of the last one
+        this.push = 0;
+        for (const b of [this.thud, this.box, ...this.rattle]) b.a = b.b = 0;
       }
       // --- off the road
       if (this.lumps > 0) {
@@ -415,7 +422,7 @@ export class RideCore {
             this.shell[0].run(x * 0.5 + k) * 0.8 +
             this.shell[1].run(x * 0.4 + k) * 0.7) *
           this.gFall *
-          3;
+          1.05;
       }
       if (this.clack > 0.01) {
         mid += this.latch.run(nz * this.clack) * 0.5;

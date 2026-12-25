@@ -12,6 +12,9 @@ const KEY = 'moto.v1',
       sens: 1, // steering with a thumb
       gsens: 1, // gas and brake with a thumb
       vol: 0.9,
+      tone: 'mid', // how open the engine sounds
+      rub: 'mid', // tyres, brakes, wind and ground against the engine
+      ears: false, // a button to change the engine's tone while riding
       vib: true,
       swap: false,
       cam: 0,

@@ -9,6 +9,13 @@ export class Sound {
     this.riv = [];
     this.voices = 2; // how many bikes around you have an engine of their own; the rest share one
     this.gaps = this.late = 0;
+    this.tone = 0.5;
+    this.rub = 1;
+  }
+  // how open every engine sounds: 0 deep, 1 sharp
+  setTone(v) {
+    this.tone = v;
+    for (const n of [this.eng, this.pack?.e, ...this.riv.map(r => r.e)]) n?.port.postMessage({ tone: v });
   }
   async init(ctx) {
     if (this.ctx) {
@@ -215,6 +222,7 @@ export class Sound {
         }
     this.offline = !!ctx;
     this.ok = true;
+    this.setTone(this.tone);
     this.setVolume(this.vol);
     if (!ctx && c.state !== 'running') c.resume();
   }
@@ -327,8 +335,9 @@ export class Sound {
     const gear = b.shiftT > 0 ? b.shiftDir : 0;
     if (gear && gear !== this.gear) this.ride.port.postMessage('shift');
     this.gear = gear;
-    S(this.rideG.gain, 1, 0.05);
-    S(this.engG.gain, env.engine === false ? 0 : env.onboard ? 0.8 : 0.7);
+    S(this.rideG.gain, this.rub, 0.05);
+    // a bike on its side cuts its own engine
+    S(this.engG.gain, env.engine === false || b.crashed ? 0 : env.onboard ? 0.8 : 0.7, b.crashed ? 0.28 : 0.03);
     S(this.engLP.frequency, env.onboard ? 7000 : 9500);
     (env.sides || [30, 30]).forEach((d, i) => {
       const q = this.side[i];
@@ -491,8 +500,8 @@ export class Sound {
     L.push(s.buffer); // to the back, and the last one is never picked
     s.playbackRate.value = 1.16 - 0.26 * k + (Math.random() - 0.5) * 0.14;
     f.type = 'lowpass';
-    f.frequency.value = 700 + 8300 * k * k;
-    g.gain.value = 0.3 + 1.55 * k ** 1.2;
+    f.frequency.value = 600 + 5000 * k * k;
+    g.gain.value = 0.22 + 0.85 * k ** 1.2;
     s.connect(f);
     f.connect(g);
     if (p) {

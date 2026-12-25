@@ -1,5 +1,5 @@
-// The settings, in five parts.
-import { G, S, world, snd, hud, input, layout } from './game.js';
+// The settings, in six parts.
+import { G, S, world, snd, hud, input, layout, TONES, voices } from './game.js';
 import { CAMS } from './world.js';
 import { LEVELS } from './bike.js';
 import { save } from './store.js';
@@ -245,7 +245,7 @@ function racing(g) {
   line(g, 'watch', 'Season qualifying', seg('quali', SWITCH), 'One flying lap sets your place on the grid');
 }
 
-function phone(g) {
+function sound(g) {
   // says so when the phone couldn't keep up, which is easy to mistake for a bad sound
   const late = snd.gaps
     ? `The phone fell behind ${snd.gaps === 1 ? 'once' : `${snd.gaps} times`} since you opened the game, heard as short gaps`
@@ -253,10 +253,30 @@ function phone(g) {
   line(
     g,
     'sound',
-    'Sound volume',
+    'Volume',
     range('vol', 0, 1, () => snd.setVolume(S.vol)),
     late,
   );
+  line(g, 'speed', 'Engine', seg('tone', TONES, voices), 'Deep is round, Sharp has more high notes');
+  line(
+    g,
+    'grip',
+    'Tyres, brakes, wind',
+    seg(
+      'rub',
+      [
+        ['low', 'Quiet'],
+        ['mid', 'Normal'],
+        ['high', 'Loud'],
+      ],
+      voices,
+    ),
+    'And grass, gravel and kerbs, against the engine',
+  );
+  line(g, 'half', 'Compare while riding', seg('ears', SWITCH, voices), 'A button on screen changes the engine');
+}
+
+function phone(g) {
   line(g, 'buzz', 'Vibration', seg('vib', SWITCH), 'Kerbs, slides and the limit of the tyres');
   line(
     g,
@@ -289,7 +309,8 @@ export function settings() {
       ['help', 'Riding help', helping, 'By level follows Rookie, Club, Pro or Elite'],
       ['cam', 'View', view, 'What you see while you ride'],
       ['flag', 'Racing', racing, 'Who you chase, and how a season runs'],
-      ['phone', 'Phone', phone, 'Sound, battery and speed'],
+      ['sound', 'Sound', sound, 'What you hear, and how loud'],
+      ['phone', 'Phone', phone, 'Vibration, battery and speed'],
     ],
     { foot: '<p class="ver"><span></span><b></b><button class="lnk" hidden>Update</button></p>' },
   );

@@ -83,13 +83,18 @@ const MAKE = {
   fall: [
     1.7,
     (o, sr) => {
-      ring(o, sr, 0, near(95, 0.15), 18, 0.7);
-      clap(o, sr, 0, 1);
-      metal(o, sr, 0.004, 0.8);
+      // mostly weight: a deep, dull whump that takes a fifth of a second to go, with the plastic somewhere inside it
+      ring(o, sr, 0, near(88, 0.12), 13, 0.9);
+      ring(o, sr, 0.002, near(150, 0.15), 17, 0.7);
+      ring(o, sr, 0.003, near(245, 0.15), 20, 0.45);
+      puff(o, sr, 0, 0.055, 0.06, 5);
+      clap(o, sr, 0.004, 0.55);
+      metal(o, sr, 0.012, 0.25);
       for (let t = 0.05 + 0.08 * Math.random(); t < 1.35; t += 0.05 + 0.24 * Math.random()) {
         const a = Math.exp(-t * 1.5) * (0.35 + 0.65 * Math.random());
-        clap(o, sr, t, 0.75 * a);
-        if (Math.random() < 0.65) metal(o, sr, t + 0.01 * Math.random(), a);
+        clap(o, sr, t, 0.4 * a);
+        puff(o, sr, t, 0.03, 0.08, 1.6 * a);
+        if (Math.random() < 0.4) metal(o, sr, t + 0.01 * Math.random(), 0.35 * a);
       }
       // the rider rolls along beside it: leather and pads, soft and low
       for (let t = 0.12 + 0.1 * Math.random(); t < 1.1; t += 0.09 + 0.2 * Math.random()) {
