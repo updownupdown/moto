@@ -41,8 +41,10 @@ const shadowMat = () =>
     stencilZPass: T.IncrementStencilOp,
     vertexShader:
       VERT.replace('HEAD', '') +
-      `vec3 w=(modelMatrix*vec4(q,1.)).xyz; float k=(dot(w,uPl.xyz)-uPl.w)/max(.2,dot(uSun,uPl.xyz)); k=max(k,0.); vW=w-uSun*k; vK=k; gl_Position=projectionMatrix*viewMatrix*vec4(vW+uPl.xyz*.015,1.); gl_Position.z-=.075/max(gl_Position.w,.5); }`, // nudged towards the eye, so that it also falls across raised kerbs
-    fragmentShader: `precision highp float; uniform float uSh; varying float vK; varying vec3 vW; void main(){ gl_FragColor=vec4(.01,.012,.02,uSh); }`,
+      // In the rain there is no sun to cast it. The same shape is then laid down as what the wet road mirrors: each point as far below the
+      // road as it stands above, moved along the line to the eye until it meets the surface. It fades from the wheels upwards
+      `vec3 w=(modelMatrix*vec4(q,1.)).xyz; float up=max(dot(w,uPl.xyz)-uPl.w,0.); if(uMirror>0.){ float e=max(dot(cameraPosition,uPl.xyz)-uPl.w,.2); up*=1.15; vec3 m=w-uPl.xyz*(dot(w,uPl.xyz)-uPl.w+up); vW=m+(cameraPosition-m)*(up/(up+e)); vK=e; } else { float k=up/max(.2,dot(uSun,uPl.xyz)); vW=w-uSun*k; vK=0.; } vAt=modelMatrix[3].xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW+uPl.xyz*.015,1.); gl_Position.z-=.075/max(gl_Position.w,.5); }`, // nudged towards the eye, so that it also falls across raised kerbs
+    fragmentShader: `precision highp float; uniform float uSh,uMirror; varying float vK; varying vec3 vW,vAt; void main(){ float a=uSh; if(vK>0.){ float h=vK*distance(vW.xz,vAt.xz)/max(distance(vW.xz,cameraPosition.xz),.5); a=.62*uMirror*(1.-smoothstep(.0,1.35,h)); } gl_FragColor=vec4(.01,.012,.02,a); }`,
   });
 // Detail of a bike right in front of you while riding. In golden haze it covers so few pixels that a quarter of its triangles can go unnoticed;
 // replays, the podium, the front page and the helmet view still get all of it
@@ -97,6 +99,7 @@ export class BikeView {
       uPl: { value: new T.Vector4(0, 1, 0, 0) },
       uSh: { value: 0.5 },
       uSolid: { value: 1 },
+      uMirror: { value: 0 },
       uFar: { value: 0 }, // too far off for the shadows of its own parts to show
       uOc: { value: Array.from({ length: NO }, () => new T.Vector4(0, -9, 0, 0.01)) },
       uSB: { value: new T.Vector3(0, 1, 0) },
@@ -106,7 +109,8 @@ export class BikeView {
     if (ghost) mm.defines = { GHOST: 1 };
     mm.uniforms = u;
     const sm = shadowMat();
-    sm.vertexShader = 'uniform vec4 uPl; uniform vec3 uSun; varying float vK;\n' + sm.vertexShader;
+    sm.vertexShader =
+      'uniform vec4 uPl; uniform vec3 uSun; uniform float uMirror; varying float vK; varying vec3 vAt;\n' + sm.vertexShader;
     sm.uniforms = u;
     this.mesh = new T.Mesh(geometry(hero ? 1 : 0.5, this.wings, this.make), mm);
     if (!hero && !ghost) {
@@ -449,6 +453,7 @@ export class BikeView {
       nz = -sl * sn + bank * c,
       l = Math.hypot(nx, 1, nz);
     this.u.uPl.value.set(nx / l, 1 / l, nz / l, (nx * b.x + gy + nz * b.z) / l);
+    this.u.uMirror.value = U.uNight.value ? 0 : Math.max(0, U.uRain.value * 2 - 1);
     this.u.uSh.value = U.uNight.value
       ? 0.42
       : 0.6 * (1 - U.uCloud.value * 0.45) * (1 - U.uRain.value * 0.7) * (1 - 0.8 * this.u.uShade.value); // in the shade of a stand or a tree there is little sun left to block

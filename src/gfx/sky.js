@@ -136,7 +136,7 @@ const ridgeMat = n =>
     vertexColors: true,
     vertexShader:
       'uniform float uAhead; varying vec3 vC,vD; void main(){ vC=color; vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*(position-vec3(0.,cameraPosition.y*.9,0.)),1.); gl_Position=vec4(p.xy,p.w*uAhead,p.w); }',
-    fragmentShader: `precision highp float; ${LIGHT} uniform vec3 uTint; varying vec3 vC,vD; void main(){ float s=pow(max(dot(normalize(vD),uSun),0.),4.); vec3 c=mix(vC*uTint,uFogSun,s*.45); c=mix(c,uFogCol*.62,uRain*.7); if(uMist.x>0.) c=mix(c,uFogCol,.85*mist(normalize(vD),2600.)); gl_FragColor=vec4(c,1.); ${OUT} }`,
+    fragmentShader: `precision highp float; ${LIGHT} uniform vec3 uTint; varying vec3 vC,vD; void main(){ float s=pow(max(dot(normalize(vD),uSun),0.),4.); vec3 c=mix(vC*uTint,uFogSun,s*.45); c=mix(c,uFogCol*vec3(.50,.56,.56),uRain*.85); if(uMist.x>0.) c=mix(c,uFogCol,.85*mist(normalize(vD),2600.)); gl_FragColor=vec4(c,1.); ${OUT} }`,
   });
 export function buildSky(th) {
   const g = new T.Group(),

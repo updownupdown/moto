@@ -46,12 +46,6 @@ const dispose = (o, r) =>
     if (m.geometry && !m.geometry.userData.keep) m.geometry.dispose();
     if (m.material) retire(m.material, r);
   });
-// the light that breaks through under the rain clouds: gold, rose or straw, each circuit has its own
-const STORM = [
-  [1.15, 0.8, 0.42],
-  [1.12, 0.66, 0.48],
-  [1.08, 0.9, 0.6],
-];
 // where each kind of exhaust ends, and the size of the flame that a shut throttle sends out of it
 const MOUTHS = {
   under: [
@@ -202,14 +196,15 @@ export class World {
     U.uSky.value.multiplyScalar(lerp(1, 0.8, rain));
     U.uGnd.value.multiplyScalar(lerp(1, 0.7, rain));
     if (!this.theme.night) {
-      // slate clouds, and under them towards the sun a strip of evening light that the wet road throws back
-      const [r, g, b] = STORM[Math.floor(U.uSeed.value * 97) % STORM.length];
-      mx(U.uHor, 0.46, 0.47, 0.52);
-      mx(U.uMid, 0.23, 0.26, 0.35);
-      mx(U.uZen, 0.1, 0.12, 0.19);
-      mx(U.uFogCol, 0.4, 0.43, 0.5);
-      mx(U.uFogSun, r, g, b);
-      mx(U.uSunCol, r * 1.7, g * 1.7, b * 1.7);
+      // a low grey lid of cloud: no sun, only light from everywhere, and a road that throws the grey back
+      mx(U.uHor, 0.4, 0.44, 0.465);
+      mx(U.uMid, 0.215, 0.243, 0.262);
+      mx(U.uZen, 0.12, 0.137, 0.15);
+      mx(U.uFogCol, 0.33, 0.372, 0.395);
+      mx(U.uFogSun, 0.4, 0.44, 0.46);
+      mx(U.uSunCol, 0.62, 0.66, 0.68);
+      mx(U.uSky, 0.66, 0.72, 0.76);
+      mx(U.uGnd, 0.2, 0.215, 0.21);
     }
     U.uMist.value.x *= 1 - rain;
   }
@@ -588,7 +583,7 @@ export class World {
         q = max(slideR, slideF),
         n = 2 + Math.round(v / 16); // the faster, the more of them and the fainter, so no gaps open up
       for (let i = 0; i < n; i++)
-        if (Math.random() < 0.15 + q) {
+        if (Math.random() < 0.1 + 0.6 * q) {
           const u = Math.random() * v * dt,
             j = () => (Math.random() - 0.5) * 0.22;
           F.add(
@@ -598,13 +593,13 @@ export class World {
             c * v * 0.36 + j() * 6,
             0.3 + Math.random() * 0.7,
             s * v * 0.36 + j() * 6,
-            0.3 + Math.random() * 0.35,
-            1.5 + 2 * q * Math.random(),
-            0.5 + (0.6 + 1.1 * q * q) * Math.random(),
+            0.25 + Math.random() * 0.3,
+            1 + 2.2 * q * Math.random(),
+            0.35 + (0.4 + 0.6 * q * q) * Math.random(),
             0.86,
             0.86,
             0.88,
-            (0.04 + 0.24 * q * q) * min(1, 2.6 / n),
+            (0.03 + 0.15 * q * q) * (0.4 + 1.2 * Math.random()) * min(1, 2.6 / n),
           );
         }
     }
@@ -612,25 +607,25 @@ export class World {
       this.dust(rx, y, rz, b, clamp(v / 30, 0.2, 1));
       this.clod(rx, y, rz, b.psi, v * 0.5, b.surf === 4);
     }
-    if (this.wet > 0.15 && road && v > 14 && Math.random() < dt * (r.me ? 45 : 22) * this.wet * (1 - U.uDry.value)) {
-      // a plume off the back wheel: it climbs, spreads and hangs in the air for whoever is behind
+    if (this.wet > 0.15 && road && v > 14 && Math.random() < dt * (r.me ? 45 : 30) * this.wet * (1 - U.uDry.value)) {
+      // a low mist off the back wheel, soon gone; where bikes ride close together it adds up
       const k = clamp((v - 14) / 50, 0, 1),
         own = r.me && this.riding, // your own must not hide the road from you
         u = Math.random() * v * dt;
       F.add(
         rx - c * (0.35 + u),
-        y + 0.2 + 0.25 * k,
+        y + 0.2,
         rz - s * (0.35 + u),
-        c * v * (own ? 0.55 : 0.32) + (Math.random() - 0.5) * 3,
-        1.3 + 2.2 * k * Math.random(),
-        s * v * (own ? 0.55 : 0.32) + (Math.random() - 0.5) * 3,
-        0.2 + 0.4 * Math.random(),
-        own ? 2.6 : (2.6 + 3 * k) * (0.5 + Math.random()),
-        own ? 0.5 : 0.6 + 0.6 * k,
-        0.72,
-        0.75,
-        0.79,
-        own ? 0.12 * clamp(v / 40, 0.3, 1) : (0.12 + 0.22 * k) * (0.4 + 0.9 * Math.random()),
+        c * v * (own ? 0.6 : 0.8) + (Math.random() - 0.5) * 2,
+        0.4 + 0.7 * k * Math.random(),
+        s * v * (own ? 0.6 : 0.8) + (Math.random() - 0.5) * 2,
+        0.4 + 0.5 * Math.random(),
+        own ? 1.8 : (1.6 + 1.8 * k) * (0.5 + Math.random()),
+        own ? 0.45 : 0.4 + 0.45 * k * Math.random(),
+        0.98,
+        1.02,
+        1.06,
+        own ? 0.12 * clamp(v / 40, 0.3, 1) : (0.1 + 0.16 * k) * (0.5 + 0.8 * Math.random()),
       );
     }
     if (r.me && abs(b.phi) > 1.06 && v > 18 && Math.random() < dt * 14) {

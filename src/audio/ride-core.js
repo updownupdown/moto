@@ -220,9 +220,9 @@ export class RideCore {
       a.mid.tune(300 + 620 * w * (0.85 + 0.15 * g));
       a.low.tune(70 + 60 * w);
     }
-    this.gRoad = roll * (0.13 * w + 0.03) * (1 + 0.9 * p.wet);
-    this.gSpray = roll * p.wet * w * 0.6 + p.rain * 0.05;
-    this.drops = p.rain * (0.35 + 0.65 * p.onboard);
+    this.gRoad = roll * (0.13 * w + 0.03) * (1 + 0.5 * p.wet);
+    this.gSpray = roll * p.wet * w * 0.36 + p.rain * 0.03;
+    this.drops = p.rain * (0.2 + 0.42 * p.onboard);
     const s = t.surf | 0;
     this.kerb = s === 1 && v > 3 && !(t.fall > 0.5) ? 1 : 0;
     const down = p.fall > 0.5;

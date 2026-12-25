@@ -23,11 +23,12 @@ export class Particles {
         uniforms: { ...U, uPx: { value: 400 } },
         transparent: true,
         depthWrite: false,
-        vertexShader: `attribute vec4 aP,aC; varying vec4 vC; varying vec3 vL; uniform vec3 uSun; uniform float uPx; void main(){ vC=aC; vL=mat3(viewMatrix)*uSun; vec4 p=viewMatrix*vec4(aP.xyz,1.); gl_Position=projectionMatrix*p; gl_PointSize=min(uPx*aP.w/max(.4,-p.z),220.); if(aC.a<.99) vC.a*=smoothstep(1.,5.,-p.z); if(aC.a<=0.) gl_Position=vec4(2.,2.,2.,1.); }`,
+        vertexShader: `attribute vec4 aP,aC; varying vec4 vC; varying vec3 vL; varying vec2 vR; uniform vec3 uSun; uniform float uPx; void main(){ vC=aC; vR=position.xy*6.28; vL=mat3(viewMatrix)*uSun; vec4 p=viewMatrix*vec4(aP.xyz,1.); gl_Position=projectionMatrix*p; gl_PointSize=min(uPx*aP.w/max(.4,-p.z),220.); if(aC.a<.99) vC.a*=smoothstep(1.,5.,-p.z); if(aC.a<=0.) gl_Position=vec4(2.,2.,2.,1.); }`,
         // sparks, flames, stones and confetti are the same everywhere; smoke and spray are soft round breaths, lit once for the whole
         // puff. They overlap a lot, so each of their pixels counts many times over
-        fragmentShader: `precision highp float; ${LIGHT} varying vec4 vC; varying vec3 vL; void main(){ vec2 q=gl_PointCoord-.5; float r=dot(q,q)*4.; if(r>1.) discard; if(vC.a>.985){ r=sqrt(r); if(vC.a>2.5){ float s=pow(1.-r,1.6); gl_FragColor=vec4(mix(vec3(3.2,.95,.18),vec3(2.4,2.5,3.2),smoothstep(.40,.95,s)),min(1.,s*1.3)); } else if(vC.a>1.5) gl_FragColor=vec4(vec3(1.,.62,.22)*2.5,smoothstep(1.,.0,r)); else gl_FragColor=vec4(vC.rgb*(uSunCol*.34+uSky*.75),vC.a*smoothstep(1.,.15,r)); }
- else { float s=1.-r; gl_FragColor=vec4(vC.rgb*(uSunCol*(.24+.16*(q.x*vL.x-q.y*vL.y))+uSky*.6),vC.a*s*s*1.15); } ${OUT} }`,
+        fragmentShader: `precision highp float; ${LIGHT} varying vec4 vC; varying vec3 vL; varying vec2 vR; void main(){ vec2 q=gl_PointCoord-.5; float r=dot(q,q)*4.; if(r>1.) discard; if(vC.a>.985){ r=sqrt(r); if(vC.a>2.5){ float s=pow(1.-r,1.6); gl_FragColor=vec4(mix(vec3(3.2,.95,.18),vec3(2.4,2.5,3.2),smoothstep(.40,.95,s)),min(1.,s*1.3)); } else if(vC.a>1.5) gl_FragColor=vec4(vec3(1.,.62,.22)*2.5,smoothstep(1.,.0,r)); else gl_FragColor=vec4(vC.rgb*(uSunCol*.34+uSky*.75),vC.a*smoothstep(1.,.15,r)); }
+ else { // each one torn in its own way, so that many together stay wispy
+ float s=(1.-r)*clamp(1.15-r*(1.+1.1*sin(q.x*9.+vR.x)*sin(q.y*8.+vR.y))-.3*sin(q.x*7.+q.y*(vR.y*2.-6.3)+vR.x*2.),0.,1.3); gl_FragColor=vec4(vC.rgb*(uSunCol*(.24+.16*(q.x*vL.x-q.y*vL.y))+uSky*.6),vC.a*s*s*1.15); } ${OUT} }`,
       }),
     );
     this.mesh.frustumCulled = false;
@@ -65,6 +66,7 @@ export class Particles {
       else if (L[1] === 0.999)
         a[i * 4] += Math.sin(L[0] * 5 + i) * 0.5 * dt; // confetti flutters down at its own pace
       else {
+        a[i * 4 + 1] += v[i * 5 + 3] * dt * 0.38; // it swells upwards from the road, which would cut it off in a straight line
         const f = Math.exp(-dt * 1.8);
         v[i * 5] *= f;
         v[i * 5 + 1] *= f;
@@ -379,9 +381,9 @@ export class Ghosts {
 }
 export class Drops {
   // Rain on the glass, a visor or the camera's lens: most are specks that sit still, a few are beads that the wind pushes off to the side.
-  // The middle, where you look, stays clear. A real lens would need a copy of the whole picture, which costs a phone dearly. So each bead works
+  // They keep to the top and the edges, uneven in size and shape, and the middle, where you look, stays clear. A real lens would need a copy of the whole picture, which costs a phone dearly. So each bead works
   // out for itself what it would show: the sky and the road around it, upside down
-  constructor(n = 150) {
+  constructor(n = 80) {
     const p = new Float32Array(n * 12),
       q = new Float32Array(n * 8),
       ix = [];
@@ -409,16 +411,16 @@ export class Drops {
         side: T.DoubleSide,
         vertexShader: `attribute vec2 aQ; uniform float uTime,uSpeed,uRain,uAsp; varying vec2 vQ,vP; varying float vA,vS; float h(float x){ return fract(sin(x*127.1)*43758.5); }
       void main(){ float big=step(.86,position.z), mid=step(.52,position.z)*(1.-big), rate=mix(.10,.24,position.x), t=uTime*rate+position.x*7., c=floor(t), f=t-c;
-      vec2 o=vec2(h(c+position.x*91.),h(c*1.7+position.y*57.))*2.-1.; float r=length(o*vec2(.95,1.15)-vec2(0.,.06));
-      float sz=mix(mix(.0045,.0085,h(c+position.z*33.)),mix(.011,.019,h(c+position.z*33.)),mid); sz=mix(sz,mix(.019,.027,h(c+position.y*9.)),big);
+      vec2 o=vec2(h(c+position.x*91.),h(c*1.7+position.y*57.))*2.-1.; float r=max(abs(o.x)*.98,max(o.y+.16,-o.y*.72));
+      float sz=mix(mix(.0045,.0085,h(c+position.z*33.)),mix(.011,.019,h(c+position.z*33.)),mid); sz=mix(sz,mix(.018,.034,h(c+position.y*9.)),big);
       float run=smoothstep(.55,1.,f)*(mid+big); run*=run*(.1+uSpeed*.008); vec2 dir=normalize(o*vec2(1.,.8)+vec2(0.,.12)); vec2 q=o+dir*run;
       sz*=smoothstep(0.,.02,f)*(1.-smoothstep(.93,1.,f))*step(h(position.x*51.+position.y*13.),uRain*1.05); float len=1.+min(run*1.6,.7);
-      vec2 e=(dir*aQ.y*len+vec2(-dir.y,dir.x)*aQ.x)*sz; vQ=dir*aQ.y+vec2(-dir.y,dir.x)*aQ.x; vS=position.x*40.; vP=q; vA=smoothstep(mix(.30,.62,max(mid,big)),mix(.55,.95,max(mid,big)),r)*mix(.75,1.,max(mid,big)); gl_Position=vec4(q+e*vec2(2./uAsp,2.),0.,1.); }`,
+      vec2 e=(dir*aQ.y*len+vec2(-dir.y,dir.x)*aQ.x)*sz; vQ=dir*aQ.y+vec2(-dir.y,dir.x)*aQ.x; vS=position.x*40.; vP=q; vA=smoothstep(mix(.42,.62,max(mid,big)),mix(.78,.86,max(mid,big)),r)*mix(.7,1.,max(mid,big)); gl_Position=vec4(q+e*vec2(2./uAsp,2.),0.,1.); }`,
         fragmentShader: `precision highp float; ${LIGHT} uniform float uAsp,uTan; varying vec2 vQ,vP; varying float vA,vS;
-      void main(){ float an=atan(vQ.y,vQ.x), r=dot(vQ,vQ)*(1.18+.17*sin(an*2.+vS)+.10*sin(an*3.+vS*2.3)); if(r>1.) discard;
+      void main(){ float an=atan(vQ.y,vQ.x), r=dot(vQ,vQ)*(1.34+.30*sin(an*2.+vS)+.20*sin(an*3.+vS*2.3)+.08*sin(an*5.+vS*3.7)); if(r>1.) discard;
       vec3 d=normalize(vec3((vP.x-vQ.x*1.5)*uTan*uAsp,(vP.y-vQ.y*1.5)*uTan,-1.)); d=(vec4(d,0.)*viewMatrix).xyz; float s=max(dot(d,uSun),0.); s*=s;
       vec3 c=d.y>0.?mix(mix(uHor,uFogSun,s*.8),uMid,smoothstep(0.,.35,d.y)):mix(mix(uHor,uFogSun,s)*.72,uGnd*.6+uMid*.30,smoothstep(0.,-.22,d.y));
-      float rim=smoothstep(.45,1.,r), hi=1.-smoothstep(.0,.10,dot(vQ-vec2(-.32,.42),vQ-vec2(-.32,.42))); c=c*(1.08-.34*rim)+uHor*hi*.55; float a=mix(.40,.66,rim)*(1.-smoothstep(.80,1.,r)); gl_FragColor=vec4(c,a*vA); ${OUT} }`,
+      float rim=smoothstep(.45,1.,r), hi=1.-smoothstep(.0,.10,dot(vQ-vec2(-.32,.42),vQ-vec2(-.32,.42))); c=c*(1.12-.58*rim)+uHor*hi*.7; float a=mix(.46,.72,rim)*(1.-smoothstep(.80,1.,r)); gl_FragColor=vec4(c,a*vA); ${OUT} }`,
       }),
     );
     this.mesh.frustumCulled = false;
@@ -428,7 +430,7 @@ export class Drops {
 }
 export class Rain {
   // streaks in a box that travels with the camera
-  constructor(n = 520) {
+  constructor(n = 200) {
     const p = new Float32Array(n * 12),
       q = new Float32Array(n * 8),
       ix = [];
@@ -454,7 +456,7 @@ export class Rain {
         depthWrite: false,
         side: T.DoubleSide,
         vertexShader: `attribute vec2 aQ; uniform vec3 uV,uO,uSun,uHor,uFogSun; varying float vA; varying vec2 vQ; varying vec3 vC; void main(){ vec3 B=vec3(22.,12.,22.); float zoom=max(1.,projectionMatrix[1][1]/1.7); vec3 rel=(mod(position*B-uO,B)-B*.5)*zoom, p=rel+cameraPosition; /* seen through a long lens, the drops are further off */ vec3 d=normalize(uV); vec3 e=p-d*aQ.y*(.30+length(uV)*.011); vec3 s=normalize(cross(d,p-cameraPosition)); float D=length(rel)/zoom; e+=s*aQ.x*(.0022+D*.00135)*1.5; vQ=aQ; vA=smoothstep(1.8,4.2,D)*(1.-smoothstep(8.5,12.,D)); float lit=max(dot(rel/(D*zoom),uSun),0.); vC=mix(uHor*1.3+.10,uFogSun*1.25,lit*lit); gl_Position=projectionMatrix*viewMatrix*vec4(e,1.); }`,
-        fragmentShader: `precision highp float; ${LIGHT} varying float vA; varying vec2 vQ; varying vec3 vC; void main(){ gl_FragColor=vec4(vC,vA*.62*uRain*(1.-vQ.x*vQ.x)*smoothstep(0.,.18,vQ.y)*(1.-vQ.y)*1.3); ${OUT} }`,
+        fragmentShader: `precision highp float; ${LIGHT} varying float vA; varying vec2 vQ; varying vec3 vC; void main(){ gl_FragColor=vec4(vC,vA*.26*uRain*(1.-vQ.x*vQ.x)*smoothstep(0.,.18,vQ.y)*(1.-vQ.y)*1.3); ${OUT} }`,
       }),
     );
     this.mesh.frustumCulled = false;

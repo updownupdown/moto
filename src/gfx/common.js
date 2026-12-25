@@ -50,7 +50,7 @@ export const U = {
 // Dry, the shadows are cool under a golden sun; in the rain everything turns to a calm grey; at night the lamps keep their own colour
 const LOOK = {
   dry: [[0.78, 0.99, 1.38], [0.95, 1, 1.17], [1.04, 1, 0.92], 1.17, 0.47],
-  wet: [[0.79, 0.86, 0.88], [0.82, 0.86, 0.91], [0.76, 0.82, 0.91], 0.66, 0.4],
+  wet: [[0.94, 1, 1.05], [0.97, 1, 1.02], [0.97, 1, 1.01], 1, 0.36],
   night: [[1, 1, 1], [1, 1, 1], [1, 1, 1], 1.07, 0.17],
 };
 export function grade(wet, night) {

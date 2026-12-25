@@ -1,6 +1,7 @@
 // The road ahead as a drone sees it, high up behind the bike: one white ribbon at the left of the picture that thins out into the distance. It is
 // drawn with the rest of the picture, in two small strips of triangles, so it costs next to nothing.
 import * as T from '../../vendor/three.min.js';
+import { U } from './common.js';
 
 const N = 90, // steps along the road
   BACK = 26, // metres shown behind the bike
@@ -53,9 +54,10 @@ export class RoadMap {
         blendEquation: 103, // the darker of the two
         blendSrc: 201,
         blendDst: 201,
+        uniforms: { uRain: U.uRain },
         vertexShader: VERT,
         fragmentShader:
-          'precision mediump float; varying vec2 v; void main(){ float r=1.-abs(v.y); r*=r*(3.-2.*r); gl_FragColor=vec4(mix(vec3(1.),vec3(.59,.52,.43),v.x*r),1.); }',
+          'precision mediump float; uniform float uRain; varying vec2 v; void main(){ float r=1.-abs(v.y); r*=r*(3.-2.*r); gl_FragColor=vec4(mix(vec3(1.),mix(vec3(.59,.52,.43),vec3(.47,.50,.53),uRain),v.x*r),1.); }',
       }),
       white = new T.ShaderMaterial({
         ...FLAT,
