@@ -20,7 +20,7 @@ function board(n, x, y, z, yaw) {
   g.fillStyle = '#15181c';
   g.fillRect(6, 6, 116, 116);
   g.fillStyle = '#f3f1ec';
-  g.font = '750 semi-expanded 92px Archivo, Arial';
+  g.font = '750 92px Saira, Arial';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(String(n), 64, 70);

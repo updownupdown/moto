@@ -312,7 +312,7 @@ function plan(st, k) {
         b = store.best[`${t.id}.${rank(S.level, machine())}${{ wet: '.wet', mixed: '.mix' }[wx()] || ''}`],
         sky = sea && SKIES.find(s => s[0] === sea.wx[i])[2],
         c = el(
-          `<button class="tk ${t.id === id ? 'on info' : ''} ${sea && i < sea.round ? 'past' : ''}">${outline(t)}<span><b>${t.name}</b><small>${sea ? `Round ${i + 1}` : `${t.place.split(',').pop().trim()}, ${(t.len / 1000).toFixed(1)} km`}</small><small class="num">${sea ? (i < sea.round ? 'Ridden' : sky) : b && k !== 'free' ? (b.m ? medal(b.m) : '') + fmt(b.t, 2) : k === 'free' ? '' : 'No time yet'}</small></span></button>`,
+          `<button class="tk ${t.id === id ? 'on info' : ''} ${sea && i < sea.round ? 'past' : ''} ${t.name.length > 12 ? 'long' : ''}">${outline(t)}<span><b>${t.name}</b><small>${sea ? `Round ${i + 1}` : `${t.place.split(',').pop().trim()}, ${(t.len / 1000).toFixed(1)} km`}</small><small class="num">${sea ? (i < sea.round ? 'Ridden' : sky) : b && k !== 'free' ? (b.m ? medal(b.m) : '') + fmt(b.t, 2) : k === 'free' ? '' : 'No time yet'}</small></span></button>`,
         );
       // the chosen circuit opens its own page
       c.onclick = async () => {
@@ -366,11 +366,17 @@ function tasks(st, k) {
           backdrop();
         };
         if (i === S.dare) now = c;
-        list.append(c);
+        set.append(c);
       };
-      const head = t => list.append(el(`<h4>${t}</h4>`));
-      if (sch) SCHOOL.forEach((d, i) => put(d, 100 + i));
-      else {
+      let set = null;
+      const head = t => {
+        set = el('<div></div>');
+        list.append(...(t ? [el(`<h4>${t}</h4>`)] : []), set);
+      };
+      if (sch) {
+        head('');
+        SCHOOL.forEach((d, i) => put(d, 100 + i));
+      } else {
         head('Today');
         put(today(TRACKS.map(t => t.id)), DARES.length);
         head('One famous stretch');

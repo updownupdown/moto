@@ -3,7 +3,7 @@
 import { G } from './game.js';
 export const BUILD = { n: '__RUN__', id: '__BUILD__', at: '__AT__' };
 const real = !BUILD.n.startsWith('_');
-const when = at => new Date(at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const when = at => new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric' });
 export const label = (b = BUILD) => (real ? `Version ${b.n}, ${when(b.at)}` : 'Version in development');
 
 // the newest build on the site, or null when it can't be reached

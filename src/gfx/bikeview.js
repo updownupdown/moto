@@ -185,7 +185,7 @@ export class BikeView {
       g = this.dc.getContext('2d'),
       k = Math.max(0, Math.min(1, (rpm - 3000) / 15000)),
       F = (w, px) => {
-        g.font = `${w} ${px}px Archivo, Arial`;
+        g.font = `${w} ${px}px Saira, Arial`;
       },
       tx = (t, x, y, al, c) => {
         g.textAlign = al;
