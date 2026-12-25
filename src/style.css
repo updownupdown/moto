@@ -1637,7 +1637,7 @@ input[type='range'] {
   margin-bottom: -8px;
 }
 /* Riding: plain numbers in wide type, no plates. Your place, or the clock when alone, stands in the middle of the screen whatever
-   grows beside it; a short red line, and the gap below it */
+   grows beside it, with the gap below it */
 #hud {
   font-stretch: 112%;
 }
@@ -1694,20 +1694,9 @@ input[type='range'] {
 #hud:not(.duel) .pos {
   display: none;
 }
-#hud .tc::after {
-  content: '';
-  position: absolute;
-  top: 36px;
-  left: 50%;
-  width: 40px;
-  height: 3px;
-  margin-left: -20px;
-  border-radius: 2px;
-  background: #d3151d;
-}
 #hud .sub {
   position: absolute;
-  top: 43px;
+  top: 36px;
   left: 0;
   right: 0;
   font-weight: 640;
@@ -1892,7 +1881,7 @@ input[type='range'] {
 /* messages: a line of plain text above the road while riding, large and in the middle when there is nothing to watch */
 .note {
   position: absolute;
-  top: 50px;
+  top: 44px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;

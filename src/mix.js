@@ -49,7 +49,7 @@ export function sounds(dt) {
                 d
               : 0,
           rpm: r.b.rpm,
-          thr: r.b.shiftT > 0.035 && r.b.shiftDir < 0 ? 0.85 : r.b.thr,
+          thr: r.b.shiftT > 0.035 && r.b.shiftDir < 0 ? 0.55 : r.b.thr,
           blip: r.b.shiftT > 0.035 && r.b.shiftDir < 0 ? 1 : 0,
           kind: voice(r, G.race.spec),
           cut: r.b.shiftT > 0 && r.b.shiftDir > 0 ? 1 : 0,
@@ -141,7 +141,7 @@ export function repSounds(d) {
         dz: x * c + z * s,
         vr: q > 0.5 ? ((r.b.vx * Math.cos(r.b.psi) - cx) * x + (r.b.vx * Math.sin(r.b.psi) - cz) * z) / q : 0,
         rpm: r.b.rpm,
-        thr: g < 0 ? 0.85 : r.b.thr,
+        thr: g < 0 ? 0.55 : r.b.thr,
         blip: g < 0 ? 1 : 0,
         kind: voice(r, G.race.spec),
         cut: g > 0 ? 1 : 0,

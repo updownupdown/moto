@@ -124,6 +124,7 @@ export class RideCore {
     this.thud = B(150, 2.2);
     this.box = B(390, 1.8);
     this.rattle = [B(860, 3.5), B(1900, 4)];
+    this.latch = B(1300, 1.6);
     this.ridge = this.blow = this.push = 0;
     this.blowK = Math.exp(-1 / (sr * 0.0028));
     this.blowA = 1 - Math.exp(-1 / (sr * 0.0007));
@@ -151,8 +152,8 @@ export class RideCore {
   }
   // a gear going in: the dogs meet with a click you hear through the frame
   shift() {
-    this.clack = 1;
-    this.blow += 0.35;
+    this.clack = 0.12;
+    this.blow += 0.008;
   }
   slow(n) {
     const { p, t, sr } = this,
@@ -168,7 +169,7 @@ export class RideCore {
     // the chain hangs slack one way or the other, and takes it up with a knock whenever the gas comes on or goes off
     if (v > 4 && !(t.fall > 0.5) && t.thr > 0.1 !== this.gas) {
       this.gas = t.thr > 0.1;
-      if (this.lash <= 0) this.blow += this.gas ? 0.2 : 0.12;
+      if (this.lash <= 0) this.blow += this.gas ? 0.012 : 0.008;
       this.lash = 0.35;
     }
     this.lash -= n / sr;
@@ -186,7 +187,7 @@ export class RideCore {
     this.gGrowl =
       roll *
       dry *
-      clamp(q * 0.9 + (p.lean / 1.05) ** 1.6 * (0.5 + 0.9 * Math.min(1, used) ** 2), 0, 1) *
+      clamp(q * 0.35 + (p.lean / 1.05) ** 1.6 * (0.5 + 0.9 * Math.min(1, used) ** 2), 0, 1) *
       (0.6 + 0.4 * Math.min(1, v / 60)); // the tyres are heard all through a corner, the more of their grip it takes
     const slip = clamp(Math.max(p.slipF * 4, (p.snatch - 0.12) * 1.1), 0, 1),
       edge = Math.max(ease(0.84, 1.1, p.lim), ease(0.93, 1.3, p.usedF)),
@@ -203,7 +204,7 @@ export class RideCore {
       return c.ph < c.len ? c.on : 0;
     };
     const cf = chirp(this.cf, 9 + 5 * slip, Math.max(edge * 0.8, slip * 1.4), 0.3 + 0.35 * slip),
-      skid = Math.max(cf * (0.2 + 0.25 * edge + 0.75 * slip), slip * slip * 0.12);
+      skid = Math.max(cf * (0.05 * edge + 0.4 * slip), slip * slip * 0.06);
     this.front.slow(
       n,
       roll * squeal * slow * Math.max(skid, scrub * 0.7),
@@ -213,22 +214,25 @@ export class RideCore {
     // --- rear tyre: hops on the brakes, moans in a slide, tears when it spins
     const drag = clamp((-p.slipR - 0.035) * 7, 0, 1) * ease(0.05, 0.2, q + 0.05),
       spin = clamp(p.slipR * 3.2 - 0.12, 0, 1),
-      side = clamp((p.usedR - 0.97) * 1.5, 0, 1),
+      // a rear wheel held back by the engine creeps all through a braking zone: that is a hush, not a slide
+      side = clamp((p.usedR - 0.97) * 1.5, 0, 1) * (1 - 0.93 * ease(0.025, 0.07, -p.slipR)),
       cr = chirp(this.cr, 10 + 5 * drag, drag * 1.5, 0.35 + 0.2 * drag);
     this.hop = drag * cr * roll;
     this.rear.slow(
       n,
-      roll * squeal * slow * Math.max(side ** 0.7 * 0.85, spin ** 0.7, cr * drag * 0.8, scrub * 0.6),
+      roll * squeal * slow * Math.max(side ** 0.7 * 0.85, spin ** 0.7, cr * drag * 0.1, scrub * 0.6),
       (740 + 60 * side + 120 * spin + v * 1) * (1 + (cr && drag > side ? 0.16 * (0.4 - this.cr.ph) : 0)),
       0.3 + 0.55 * spin,
     );
     this.spin = spin * roll;
     // before a tyre sings it chatters: small patches of tread letting go one after the other, a dry rub without a note
-    this.gRub =
+    // (a gear change shakes the front wheel for a moment, which is not a slide)
+    const rub =
       roll *
       dry *
-      Math.max(ease(0.84, 1.04, used) * ease(0.3, 0.75, p.lean), 0.8 * Math.max(side, slip, spin), 0.6 * ease(0.75, 1, p.lim)) *
+      Math.max(ease(0.84, 1.04, used) * ease(0.3, 0.75, p.lean), 0.8 * Math.max(side, slip, spin), 0.18 * ease(0.75, 1, p.lim)) *
       slow;
+    this.gRub = (this.gRub || 0) + (rub - (this.gRub || 0)) * (rub > (this.gRub || 0) ? 0.012 : 0.04);
     this.chatF = (70 + v * 0.9 + 40 * rnd()) / sr;
     // --- the knee goes down near full lean, skips, and stays down longer the further over the bike is
     const deep = ease(0.84, 1.04, p.lean) * road * ease(8, 15, v);
@@ -246,7 +250,7 @@ export class RideCore {
     const g = clamp(1 + (this.gst[0] * 4.5 + this.gst[1] * 2.6 + this.gst[2] * 1.2) * (0.55 + 0.5 * p.up + p.gust), 0.15, 2.4),
       h = p.onboard;
     // From behind the bike the air is an open rush. Inside the helmet the shell keeps the hiss out and booms, and the head shakes in it.
-    this.gLow = w * w * (0.45 + 0.75 * p.up + p.gust) * g * (1 + 1.1 * h);
+    this.gLow = w * w * (0.45 + 0.4 * p.up + p.gust) * g * (1 + 1.1 * h);
     this.gMid = w * w * (0.85 + 0.25 * p.up) * (0.5 + 0.5 * g) * (1 + 1.25 * h);
     this.gTop = w * w * w * (0.46 + 0.12 * p.up) * (1 - 0.45 * h) * (0.75 + 0.25 * g);
     // hung off into a corner, the outer ear faces the wind
@@ -265,8 +269,8 @@ export class RideCore {
     const s = t.surf | 0;
     // on or off the tarmac, both wheels drop over its edge
     if (s > 2 !== this.edge > 2 && v > 6 && !(t.fall > 0.5)) {
-      this.blow += 1.1 * clamp(v / 40, 0.2, 1);
-      this.lump += 0.8 * clamp(v / 40, 0.2, 1);
+      this.blow += 0.09 * clamp(v / 40, 0.2, 1);
+      this.lump += 0.35 * clamp(v / 40, 0.2, 1);
     }
     this.edge = s;
     this.kerb = s === 1 && v > 3 && !(t.fall > 0.5) ? 1 : 0;
@@ -312,11 +316,11 @@ export class RideCore {
           x = nz * (0.35 + 0.65 * w * w);
         let d = this.disc[0].run(x) * 0.55 + this.disc[1].run(x) * 0.4;
         if (p.steel > 0.01) d += (this.metal[0].run(x) * 0.5 + this.metal[1].run(x) * 0.35) * p.steel;
-        mid += d * this.gDisc * 0.2;
-        if (this.gGroan > 0.001) mid += Math.tanh(this.disc[0].lo * 4 + Math.sin(this.turn * TAU * 7) * 0.6) * this.gGroan * 0.1;
+        mid += d * this.gDisc * 0.085;
+        if (this.gGroan > 0.001) mid += Math.tanh(this.disc[0].lo * 4 + Math.sin(this.turn * TAU * 7) * 0.6) * this.gGroan * 0.05;
         this.knock *= 0.9965;
         this.touch += (this.knock - this.touch) * 0.04; // pads are pressed on, they don't snap on
-        mid += this.touch * (nz * 0.1 + 0.2 * Math.sin(this.knock * 40));
+        mid += this.touch * (nz * 0.03 + 0.08 * Math.sin(this.knock * 40));
       }
       // --- tyres
       if (this.gGrowl > 0.001) {
@@ -356,7 +360,7 @@ export class RideCore {
       if (this.gWash > 0.002) mid += this.wash.run(nz) * this.gWash * (0.5 + 1.6 * Math.abs(this.gst[1])) * 0.55;
       // the wheel coming down again after each hop
       if (this.hop > 0.01 && !this.landed) {
-        this.blow += this.hop * 1.6;
+        this.blow += this.hop * 0.06;
         this.landed = 1;
       } else if (this.hop <= 0.01) this.landed = 0;
       // --- kerb: ridges under the wheels, thumps below and rattling bodywork above
@@ -374,8 +378,8 @@ export class RideCore {
         this.blow = this.blow * this.blowK + hit;
         this.push += (this.blow - this.push) * this.blowA;
         const x = this.push * (1 + 0.5 * nz);
-        low += this.thud.run(x) * 1.7;
-        mid += this.box.run(x) * 4 + (this.rattle[0].run(x) + this.rattle[1].run(x) * 0.8) * 4.5;
+        low += this.thud.run(x) * 0.85;
+        mid += this.box.run(x) * 1.7 + (this.rattle[0].run(x) + this.rattle[1].run(x) * 0.8) * 1.5;
       }
       // --- off the road
       if (this.lumps > 0) {
@@ -385,8 +389,8 @@ export class RideCore {
         this.lumpS += (this.lump - this.lumpS) * this.lumpA;
         const g = this.lumpS,
           e = Math.max(this.stones, this.turf);
-        low += (this.earth[0].run(g * (1 + nz)) + this.earth[1].run(g * (1 + nz)) * 0.8) * e * (1.5 + 1.8 * this.stones);
-        if (this.turf > 0.01) mid += this.swish.run(nz) * this.turf * (0.2 + 0.5 * g) * 0.75;
+        low += (this.earth[0].run(g * (1 + nz)) + this.earth[1].run(g * (1 + nz)) * 0.8) * e * (0.48 + 0.3 * this.stones);
+        if (this.turf > 0.01) mid += this.swish.run(nz) * this.turf * (0.2 + 0.5 * g) * 0.3;
         if (this.stones > 0.01) {
           if (Math.abs(n2) > 1 - this.grains) this.gr += 0.2 + 1.5 * Math.abs(nz) ** 4;
           this.gr *= this.grK;
@@ -397,7 +401,7 @@ export class RideCore {
           if (Math.abs(rnd()) < this.knocks) this.nk = 0.4 + 0.9 * Math.abs(nz);
           y += (this.belly[0].run(this.nk) + this.belly[1].run(this.nk) * 0.8) * 1.3;
           this.nk *= 0.9;
-          mid += y * this.stones * 0.55;
+          mid += y * this.stones * 0.1;
         }
       }
       // --- a fallen bike scraping along
@@ -411,10 +415,10 @@ export class RideCore {
             this.shell[0].run(x * 0.5 + k) * 0.8 +
             this.shell[1].run(x * 0.4 + k) * 0.7) *
           this.gFall *
-          6;
+          3;
       }
       if (this.clack > 0.01) {
-        mid += this.clack * (this.rattle[1].run(nz * 2.4) * 0.35 + nz * 0.05);
+        mid += this.latch.run(nz * this.clack) * 0.5;
         this.clack *= 0.9978;
       }
       // --- rain on the helmet and the screen: a patter of soft taps, close enough together to run into one another. Each one swells and fades over

@@ -175,7 +175,8 @@ for (const { id } of JSON.parse(read('src/data/tracks/index.json'))) {
   ok('ghosts and replays can be drawn', !view.split('\n').some(l => /\bb\.S\./.test(l) && !l.includes('b.nf === undefined')));
   ok('ghost laps survive packing', g.t === 80 && g.a.length === a.length && off < 1e-6);
 }
-// The sound is worked out sample by sample, so make sure a stop from top speed can be heard and never runs away.
+// The sound is worked out sample by sample, so make sure it never runs away, and that braking, tyres and gravel stay
+// behind the engine: heard, but quieter than it is at full gas.
 {
   const { EngineCore } = await import('../src/audio/engine-core.js'),
     { RideCore, RIDE } = await import('../src/audio/ride-core.js'),
@@ -186,7 +187,7 @@ for (const { id } of JSON.parse(read('src/data/tracks/index.json'))) {
   for (let kind = 0; kind < 7; kind++) {
     const e = new EngineCore(sr),
       r = new RideCore(sr),
-      loud = [0, 0, 0];
+      loud = [0, 0, 0, 0];
     let peak = 0,
       sane = true;
     e.kind(kind);
@@ -209,11 +210,15 @@ for (const { id } of JSON.parse(read('src/data/tracks/index.json'))) {
         for (const x of L) {
           sane &&= Number.isFinite(x);
           peak = Math.max(peak, Math.abs(x));
-          if (n) loud[stop ? 1 : 0] += (x * x) / (stop ? 2 : 1);
+          loud[n ? (stop ? 1 : 0) : stop ? 3 : 2] += (x * x) / (stop ? 2 : 1);
         }
       }
     }
-    ok(`engine ${kind} and brakes sound right`, sane && peak < 2 && loud[1] > loud[0] * 2, `peak ${peak.toFixed(2)}`);
+    ok(
+      `engine ${kind} and brakes sound right`,
+      sane && peak < 2 && loud[1] > loud[2] * 0.01 && loud[1] < loud[2] * 0.5,
+      `peak ${peak.toFixed(2)}, brakes ${(10 * Math.log10(loud[1] / loud[2])).toFixed(0)} dB against full gas`,
+    );
   }
 }
 // A clumsy rider, late and noisy on the controls, has to be able to finish: calm levels without a fall, Pro in the rain with few.

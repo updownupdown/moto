@@ -16,7 +16,7 @@ export function params(b, env = {}) {
   const sit = clamp(brk * 2.2, 0, 1) * clamp(v / 30, 0, 1);
   up += (sit - up) * (sit > up ? 0.12 : 0.04);
   return {
-    engine: [b.rpm, b.crashed ? 0.02 : Math.max(b.thr, 0.85 * blip), cut, 380 + v * 21, 1, env.kind || 0, env.face ?? -0.5, blip],
+    engine: [b.rpm, b.crashed ? 0.02 : Math.max(b.thr, 0.55 * blip), cut, 380 + v * 21, 1, env.kind || 0, env.face ?? -0.5, blip],
     // in the order of RIDE in ride-core.js
     ride: [
       b.crashed ? b.cv || 0 : v,

@@ -149,7 +149,7 @@ export class EngineCore {
     this.drop = this.slide = 0;
     this.blip = this.tblip = 0;
     this.pops = [];
-    this.popA = this.snap = 0;
+    this.popA = this.snap = this.thump = this.thumpS = this.thumpP = 0;
     this.wob = this.wv = this.tug = 0;
     this.w1 = this.w2 = 0;
     this.sway = Math.random() * 6;
@@ -214,11 +214,12 @@ export class EngineCore {
     // on part gas a V4 leans on one pair of cylinders and lets the other idle along, so every second turn of the crank is weaker
     if (K.pair && c > 1) a *= 1 - 0.685 * Math.min(1, (1 - ld) * 1.6) * (1 - co);
     // ignition cut: most of the spark goes for a gear change, some of the firings when traction control steps in
-    if (this.cut > 0.03 && die() < this.cut * 1.02) a *= 0.3;
+    // A gear change is one breath in the note and not a hole in it: the pipes are still full, so the engine sinks back by some five decibels.
+    if (this.cut > 0.03 && die() < this.cut * 1.02) a *= this.gearing ? 0.7 : 0.3;
     else if (this.kick > 0) {
-      // sparks come back to pipes full of fuel: the crack of a gear going in at full gas
-      a *= 1.35 + 0.3 * this.kick;
-      if (this.kick === 4) this.popA = 1.5 + 0.5 * ld;
+      // sparks come back to pipes full of fuel: a soft thump as the gear goes in
+      a *= 1 + 0.03 * this.kick;
+      if (this.kick === 4) this.thump = 0.12 + 0.12 * ld;
       this.kick--;
     } else if (co > 0.02) {
       // With the gas shut the engine would drag the rear wheel to a stop, so it keeps one cylinder of each pair firing, once a turn, and drops
@@ -238,7 +239,7 @@ export class EngineCore {
       a *= 1 + (k - 1) * co;
       hard = ld + (hard - ld) * co;
       // unburnt fuel lights up in the hot pipe, most of all just after a gear has gone in
-      if (die() < 0.0022 + 0.2 * this.crackle * this.crackle) this.popA = 0.35 + 2.1 * die() ** 3 * (0.5 + 0.5 * this.crackle);
+      if (die() < 0.0012 + 0.05 * this.crackle * this.crackle) this.popA = 0.2 + 0.8 * die() ** 3 * (0.5 + 0.5 * this.crackle);
     }
     // ticking over, each firing is a crack of its own, and some come out weak
     const slow = Math.max(0, 1 - (this.rpm / this.top) * 2.4);
@@ -274,9 +275,11 @@ export class EngineCore {
       if (this.tload < 0.1 && this.load > 0.3) this.crackle = 1; // just closed: the pipe is still full
       this.crackle *= 1 - 3.2 / sr;
       this.coast += ((this.tload < 0.12 && this.rpm > this.top * 0.3 ? 1 : 0) - this.coast) * k * 0.6;
-      this.blip += (this.tblip - this.blip) * k * (this.tblip > this.blip ? 0.9 : 0.11);
+      this.blip += (this.tblip - this.blip) * k * (this.tblip > this.blip ? 0.3 : 0.13);
       if (this.cutting && this.tcut < 0.5) this.kick = 4;
       this.cutting = this.tcut > 0.95;
+      if (this.cutting) this.gearing = true;
+      else if (this.cut < 0.05) this.gearing = false;
       this.cut += (this.tcut - this.cut) * kc;
       this.pitch += (this.tp - this.pitch) * k;
       this.face += (this.tface - this.face) * k * 0.3;
@@ -367,6 +370,12 @@ export class EngineCore {
       // gas tears itself apart as it leaves the pipes: a roar that follows the flow
       this.jet += (Math.abs(ex) - this.jet) * Q.jet;
       ex += this.n3 * this.jet * 0.65;
+      if (this.thump > 0.004) {
+        this.thump *= 1 - 38 / sr;
+        this.thumpS += (this.thump - this.thumpS) * (180 / sr);
+        this.thumpP += (TAU * 92) / sr;
+        ex += this.thumpS * Math.sin(this.thumpP) * 1.1;
+      } else this.thumpP = 0;
       const fc = this.face;
       let y = ex * (0.62 + 0.2 * ld) * (1 - 0.34 * fc) + (this.bx * 0.34 + this.n1 * ld * hi * 0.05) * (1 + 0.9 * fc);
       if (!lite) {
@@ -392,12 +401,12 @@ export class EngineCore {
         // pulling hard out of a slow corner: more chest, less edge, until the revs climb
         deep = (1 - slow) * (1 - Math.max(0, Math.min(1, (hi - 0.5) * 3.2))) * (0.25 + 0.75 * ld) * (N1 > 1 ? 1 : 0.4), // a single has chest enough
         dl = (0.32 + 0.32 * (0.5 * Math.max(ld, slow) + 0.5 * hi)) * (1 - 0.22 * fc) * (1 - 0.75 * shut),
-        sf = 0.045 - 0.018 * shut + 0.085 * Math.max(ld, this.snap, this.blip) + 0.32 * slow + 0.1 * Math.max(0, fc + 0.5),
+        sf = 0.045 - 0.018 * shut + 0.085 * Math.max(ld, this.snap, 0.7 * this.blip) + 0.32 * slow + 0.1 * Math.max(0, fc + 0.5),
         loud =
-          (1.12 + 5 * slow + 0.33 * hi + 0.5 * this.blip) *
-          (1 + 0.35 * shut) *
+          (1.12 + 5 * slow + 0.33 * hi) *
+          (1 + 1.1 * shut) *
           (1 + 0.75 * Math.min(1, ld * 1.4) * (1 - slow)) *
-          (1 - 0.5 * Math.min(1, this.slide * 1.6)) *
+          (1 - 0.16 * Math.min(1, this.slide * 1.6)) *
           K.gain *
           (1 + 0.09 * strain),
         dull = dl * (r - r1 * dl),
