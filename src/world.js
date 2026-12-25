@@ -11,7 +11,7 @@ import { buildProps, shadeAt } from './gfx/props.js';
 import { RoadMap } from './gfx/roadmap.js';
 import { BikeView, NEAR, geometry } from './gfx/bikeview.js';
 import { SHAPES } from './gfx/bikemesh.js';
-import { Particles, Skids, Guide, Rain, Motes, Drops, Contacts, Flags, PitBoard } from './gfx/fx.js';
+import { Particles, Skids, Guide, Rain, Motes, Drops, Ghosts, Contacts, Flags, PitBoard } from './gfx/fx.js';
 import { TEAMS } from './gfx/teams.js';
 import { Meter } from './meter.js';
 import { store, save, fmt } from './store.js';
@@ -142,6 +142,7 @@ export class World {
     const props = buildProps(tr, th, land, this.tex);
     g.add(props);
     this.lamps = props.userData.lamps || null;
+    this.propMat = props.userData.mat;
     await breathe();
     this.sky = buildSky(dress(th, hour));
     g.add(this.sky);
@@ -153,6 +154,7 @@ export class World {
     this.rain = new Rain();
     this.motes = new Motes();
     this.drops = new Drops();
+    this.ghosts = new Ghosts();
     this.contacts = new Contacts();
     this.flags = new Flags();
     this.board = new PitBoard(tr.board);
@@ -167,6 +169,7 @@ export class World {
       this.rain.mesh,
       this.motes.mesh,
       this.drops.mesh,
+      this.ghosts.mesh,
     );
     this.scene.add(g);
     g.updateMatrixWorld(true);
@@ -383,6 +386,19 @@ export class World {
       o.copy(p);
       U.uMove.value = lerp(U.uMove.value, e, mode === 'ride' ? 0.2 : 0.35);
     }
+    {
+      const m = this.propMat?.uniforms.uSmear;
+      if (m) m.value = (U.uMove.value * 0.008) / (2 * tr.ds);
+    }
+    if (dt > 0)
+      this.ghosts.update(
+        this.cam,
+        U.uSun.value,
+        this.theme.night || (mode !== 'ride' && mode !== 'replay') || me.crashed
+          ? 0
+          : (1 - this.rainAmt) * (1 - 0.8 * (this.views[0]?.u.uShade.value || 0)),
+        dt,
+      );
     // the eye adapts: it closes a little when the sun is in the picture, and opens in the shade of the trees
     if (!this.theme.night) {
       const m = this.cam.matrixWorld.elements,

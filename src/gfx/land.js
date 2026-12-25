@@ -236,7 +236,7 @@ export function buildLand(track, theme, land) {
         b.p.push(q[0], q[1], q[2]);
         b.g.push(q[3], s, t.off[i], ws[i]);
         b.h.push(t.rl[i], t.rr[i], t.tl[i], t.tr[i]);
-        b.k.push(0, 0);
+        b.k.push(0, t.kb[i] & (q[3] < 0 ? 1 : 2) ? 1 : 0); // a kerb on this side: paint lies behind it
       }
     }
     // Far away a row every few metres is enough. Where the lap crosses itself the bridge needs them all
@@ -279,7 +279,7 @@ export function buildLand(track, theme, land) {
           t.at(s, sd * (hw + e), o);
           b.p.push(o.x, y - t.bank[i] * sd * e * 0.55 + (end ? h * 0.1 : h), o.z);
           b.g.push(sd * (hw + e), s, t.off[i], ws[i]);
-          b.h.push(0, 0, 0, 0);
+          b.h.push(end ? 1 : 0, 0, 0, 0);
           b.k.push(1, e);
         }
         if (prev >= 0)

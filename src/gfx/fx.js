@@ -318,6 +318,65 @@ export class Guide {
   }
 }
 
+// Riding towards the sun, a real lens throws a few faint spots across to the other side of the picture
+export class Ghosts {
+  constructor() {
+    // how far past the middle each one lies, its size, colour
+    const L = [
+        [0.34, 0.035, 0.5, 0.9, 0.35],
+        [0.62, 0.075, 0.95, 0.55, 0.2],
+        [0.86, 0.022, 0.4, 0.8, 0.6],
+        [1.2, 0.12, 0.45, 0.75, 0.35],
+      ],
+      p = [],
+      c = [],
+      ix = [];
+    L.forEach(([k, r, ...col], i) => {
+      for (const [x, y] of [
+        [-1, -1],
+        [1, -1],
+        [-1, 1],
+        [1, 1],
+      ]) {
+        p.push(x, y, k);
+        c.push(...col, r);
+      }
+      ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2);
+    });
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(p, 3));
+    g.setAttribute('aC', new T.Float32BufferAttribute(c, 4));
+    g.setIndex(ix);
+    this.at = { value: new T.Vector3() }; // where the sun is on the screen, and how strong they are
+    this.asp = { value: 2 };
+    this.mesh = new T.Mesh(
+      g,
+      new T.ShaderMaterial({
+        uniforms: { uAt: this.at, uAsp: this.asp },
+        transparent: true,
+        depthWrite: false,
+        depthTest: false,
+        blending: T.AdditiveBlending,
+        vertexShader: `attribute vec4 aC; uniform vec3 uAt; uniform float uAsp; varying vec2 v; varying vec3 vC; void main(){ v=position.xy; vC=aC.rgb*uAt.z; gl_Position=vec4(-uAt.xy*position.z+position.xy*aC.w*vec2(1./uAsp,1.)*2.,0.,1.); }`,
+        // a disc with a brighter rim, as the opening of a lens is
+        fragmentShader: `precision mediump float; varying vec2 v; varying vec3 vC; void main(){ float r=length(v); gl_FragColor=vec4(vC*(1.-smoothstep(.86,1.,r))*(.45+.55*smoothstep(.4,.95,r)),1.); }`,
+      }),
+    );
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 139;
+    this.v = new T.Vector3();
+    this.k = 0;
+  }
+  // want: how much of the sun gets through, 0 to 1
+  update(cam, sun, want, dt) {
+    const v = this.v.copy(sun).multiplyScalar(500).add(cam.position).project(cam),
+      seen = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.15;
+    this.k += ((seen ? want : 0) - this.k) * Math.min(1, dt * 5);
+    this.mesh.visible = this.k > 0.02;
+    this.at.value.set(v.x, v.y, this.k * 0.085);
+    this.asp.value = cam.aspect;
+  }
+}
 export class Drops {
   // Rain on the glass, a visor or the camera's lens: most are specks that sit still, a few are beads that the wind pushes off to the side.
   // The middle, where you look, stays clear. A real lens would need a copy of the whole picture, which costs a phone dearly. So each bead works

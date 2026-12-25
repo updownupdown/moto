@@ -188,7 +188,7 @@ export function makeAtlas(tex, theme) {
 }
 export const propMaterial = atlas =>
   new T.ShaderMaterial({
-    uniforms: { ...U, uMap: { value: atlas } },
+    uniforms: { ...U, uMap: { value: atlas }, uSmear: { value: 0 } },
     side: T.DoubleSide,
     vertexShader: `precision highp float; uniform sampler2D uNoi; uniform float uTime,uCloud,uNight,uRain; varying float vCl; ${look.AIR_IN} uniform vec3 uSun; ${DRIFT}
 attribute vec4 aC; varying vec4 vC; varying vec2 vU; varying vec3 vN,vW; void main(){ vC=aC; vU=uv; vN=normal; vW=(modelMatrix*vec4(position,1.)).xyz; vCl=drift(vW.xz); ${look.AIR_AT} gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
@@ -334,16 +334,18 @@ export function buildProps(track, theme, land, tex) {
         cell = (i >> 1) % 40 < 26 ? CELL.pad : CELL.tyre;
         h = 1.15;
       }
-      if (onPit) {
+      // here and there a long white wall takes the place of the rails
+      const white = !onPit && trap < 0.5 && ((((i + (sd > 0 ? 30 : 0)) / 84) | 0) * 5 + (sd > 0 ? 1 : 0)) % 4 === 1;
+      if (onPit || white) {
         cell = CELL.white;
         h = 1.0;
       }
-      const boards = !onPit && trap < 0.5 && (((i / 28) | 0) * 7 + (sd > 0 ? 3 : 0)) % 5 < 2;
+      const boards = !onPit && trap < 0.5 && (white ? (i >> 1) % 3 === 0 : (((i / 28) | 0) * 7 + (sd > 0 ? 3 : 0)) % 5 < 3);
       const q = (A, B2, h0, h1, c, col = W) =>
         sd > 0
           ? bb.quad(up(B2, h0), up(A, h0), up(A, h1), up(B2, h1), col, c)
           : bb.quad(up(A, h0), up(B2, h0), up(B2, h1), up(A, h1), col, c);
-      q(a, b, -0.4, h, cell, onPit ? [0.82, 0.82, 0.8] : W);
+      q(a, b, -0.4, h, cell, onPit ? [0.82, 0.82, 0.8] : white ? [0.56, 0.55, 0.52] : W);
       if (boards)
         q(
           at(i * t.ds, sd * (lim(i, sd) - 0.07)),
@@ -851,6 +853,23 @@ export function buildProps(track, theme, land, tex) {
     person(b, u, tt, rr, col);
     return { s: t.wrap(s), p: u, side: Math.sign(d), tx: tt[0], tz: tt[1] };
   };
+  let vans = 0;
+  const van = (s, sd, off, body, band, l, h) => {
+    const i = Math.round(t.wrap(s) / t.ds) % t.n,
+      p = at(s, sd * (lim(i, sd) + off)),
+      tt = [o.tx, o.tz],
+      rr = [-o.tz, o.tx],
+      n = land.near(p[0], p[2]),
+      b = ch(i);
+    if (n.edge < 4 || taken.some(k => (k[0] - p[0]) ** 2 + (k[1] - p[2]) ** 2 < (k[2] + 3) ** 2)) return;
+    p[1] = land.h(p[0], p[2], n) - 0.1;
+    b.box(up(p, 0.35), tt, rr, l, h - 0.35, 2.2, body);
+    b.box(up(p, 0.95), tt, rr, l + 0.03, 0.32, 2.23, band);
+    b.box(up(p, h * 0.58), tt, rr, l * 0.72, h * 0.22, 2.24, [0.06, 0.08, 0.1]);
+    for (const u of [-0.3, 0.3])
+      b.box([p[0] + tt[0] * l * u, p[1] - 0.1, p[2] + tt[1] * l * u], tt, rr, 0.7, 0.62, 2.1, [0.03, 0.03, 0.03]);
+    taken.push([p[0], p[2], 4]);
+  };
   t.finishPost = marshal(7, -pitSide * Math.min(lim(2, -pitSide) + 0.9, hw + 9), [0.86, 0.87, 0.88], 0.95);
   for (const c of t.data.corners) {
     const s = c.a - (t.over && Math.abs(c.a - 10 - t.over[1]) < 32 ? 60 : 10), // not on the bridge
@@ -864,6 +883,24 @@ export function buildProps(track, theme, land, tex) {
     taken.push([p[0], p[2], 5]);
     t.posts.push(marshal(s + 4.2, sd * (lim(i, sd) + 1.1), [0.92, 0.32, 0.05]));
     if (R() < 0.6) marshal(s + 5.6, sd * (lim(i, sd) + 1.1), [0.92, 0.32, 0.05]);
+    // what stands behind the rails: a rescue van at some posts, campers in a row at others
+    if (vans % 2 === 0) van(s + 13, sd, 5.4, [0.86, 0.86, 0.83], [0.75, 0.1, 0.05], 5.4, 2.5);
+    if (vans % 3 === 1)
+      for (let k = 0; k < 5; k++)
+        van(
+          c.b + 24 + k * 9.5,
+          sd,
+          13 + 2 * (k % 2),
+          [0.84, 0.83, 0.79],
+          [
+            [0.12, 0.25, 0.5],
+            [0.6, 0.32, 0.1],
+            [0.3, 0.33, 0.3],
+          ][k % 3],
+          6.4,
+          2.9,
+        );
+    vans++;
     if (R() < 0.55) {
       const q = at(c.s + 12, sd * (lim(i, sd) + 6.5)),
         t2 = [o.tx, o.tz],
@@ -1253,6 +1290,55 @@ export function buildProps(track, theme, land, tex) {
       last = ok ? r : null;
     }
   }
+  // --- behind the banks a dark line of trees closes the view: crowns side by side, and between them a plain dark shape. That is drawn ahead of the
+  // ground, which it hides: the land behind it costs nothing any more
+  const rows = [],
+    line = [];
+  if (theme.dense >= 0.75 && !/dunes|texas|desertnight/.test(t.data.theme)) {
+    const tall = theme.trees.filter(k => k[2] > 7),
+      wt = tall.reduce((a, k) => a + k[3], 0),
+      leaf = theme.leaf || [1, 1, 1],
+      low = [0.05 * leaf[0], 0.052 * leaf[1], 0.022 * leaf[2]];
+    for (const sd of [-1, 1]) {
+      let last = null,
+        b = null,
+        run = 0;
+      for (let i = 0; i <= t.n; i++) {
+        if (i % CH === 0) rows.push((b = new Builder()));
+        const k = i % t.n,
+          p = at(k * t.ds, sd * (lim(k, sd) + 28 + 34 * fbm2(k * 0.021 + 5, sd * 9 + 2, 2))),
+          n = land.near(p[0], p[2]);
+        if (
+          fbm2((k * t.ds) / 130 + 11, sd * 5 + 3, 2) < 0.62 - 0.16 * theme.dense ||
+          n.edge < 22 ||
+          (theme.water && n.out > 50) ||
+          taken.some(q => (q[0] - p[0]) ** 2 + (q[1] - p[2]) ** 2 < (q[2] + 8) ** 2)
+        ) {
+          last = null;
+          continue;
+        }
+        p[1] = land.h(p[0], p[2], n) - 0.6;
+        if (last) {
+          b.quad(up(last, -1), up(p, -1), up(p, 4.6), up(last, 4.6), low);
+          const l = Math.hypot(p[0] - last[0], p[2] - last[2]);
+          for (run += l; run > 0; run -= 4.4 + R() * 3) {
+            const f = Math.min(1, run / l);
+            let u = R() * wt,
+              m = 0;
+            while (u > tall[m][3]) u -= tall[m++][3];
+            line.push([
+              p[0] + (last[0] - p[0]) * f + R() - 0.5,
+              p[1] + (last[1] - p[1]) * f,
+              p[2] + (last[2] - p[2]) * f + R() - 0.5,
+              (tall[m][1] + (tall[m][2] - tall[m][1]) * R()) * 0.9,
+              tall[m][0],
+            ]);
+          }
+        }
+        last = p;
+      }
+    }
+  }
   const marks = land.marks.build(taken),
     near = t.over ? [...B, LB] : B; // the bridge at a crossing needs the light of the lamps
   if (!t.over) marks.push(LB);
@@ -1287,11 +1373,20 @@ export function buildProps(track, theme, land, tex) {
       wire = full(F);
     solid.renderOrder = -1; // before the ground, which it hides a good part of
     g.add(solid);
+    const plain = new T.ShaderMaterial({
+        uniforms: U,
+        side: T.DoubleSide,
+        vertexShader: look.marksAt,
+        fragmentShader: look.marks,
+      }),
+      wood = full(rows);
+    if (wood.length) {
+      const m = new Pack(wood, plain);
+      m.renderOrder = -0.5;
+      g.add(m);
+    }
     if (marks.length) {
-      const m = new Pack(
-        full(marks),
-        new T.ShaderMaterial({ uniforms: U, side: T.DoubleSide, vertexShader: look.marksAt, fragmentShader: look.marks }),
-      );
+      const m = new Pack(full(marks), plain);
       m.renderOrder = 45; // after whatever stands in front of them, before the sky behind
       g.add(m);
     }
@@ -1308,7 +1403,7 @@ export function buildProps(track, theme, land, tex) {
   }
   const cm = casts?.mesh();
   if (cm) g.add(cm);
-  g.add(buildTrees(track, theme, land, tex, taken, R));
+  g.add(buildTrees(track, theme, land, tex, taken, R, line));
   if (casts) shadeStrips(track, casts);
   return g;
 }
@@ -1377,7 +1472,7 @@ function glows(ps) {
   return m;
 }
 
-function buildTrees(t, th, land, tex, taken, R) {
+function buildTrees(t, th, land, tex, taken, R, line) {
   const g = new T.Group(),
     buckets = new Map(),
     [x0, x1, z0, z1] = land.box,
@@ -1429,6 +1524,11 @@ function buildTrees(t, th, land, tex, taken, R) {
     made++;
   }
   shadeRoad(t, casts, sun);
+  for (const q of line) {
+    const key = `${Math.floor(q[0] / 380)},${Math.floor(q[2] / 380)}`;
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push([...q, 0.62 + R() * 0.3, R() < 0.5 ? -1 : 1, 0, 0]);
+  }
   // spectators on the banks near the corners
   const add = (x, y, z, h, cell, v) => {
     const key = `${Math.floor(x / 380)},${Math.floor(z / 380)}`;
@@ -1473,7 +1573,7 @@ function buildTrees(t, th, land, tex, taken, R) {
         : { blending: 5, blendSrc: 201, blendDst: 200, blendSrcAlpha: 200, blendDstAlpha: 201 }), // soft edges must not make the picture itself see-through
       defines: sh ? { SH: 1 } : {},
       vertexShader: `precision highp float; attribute vec4 iA; attribute vec4 iB; uniform sampler2D uNoi; uniform float uCloud,uNight,uRain; varying float vCl;
-varying vec2 vU,vL; varying float vT,vH,vC,vSh; varying vec3 vW; uniform vec3 uSun; uniform float uTime; ${look.AIR_IN} ${DRIFT}
+varying vec2 vU,vL; varying float vT,vH,vC,vSh,vB; uniform float uMove; varying vec3 vW; uniform vec3 uSun; uniform float uTime; ${look.AIR_IN} ${DRIFT}
 void main(){ vec3 p; vCl=drift(iA.xz); vec2 q=position.xy; if(iB.x>11.5) q.y*=.52; else if(iB.x>8.5&&iB.x<10.5) q.y*=.5; vH=q.y;
 #ifdef SH
  vec2 sd=-normalize(uSun.xz), sr=vec2(-sd.y,sd.x); float L=iA.w/max(.35,uSun.y)*length(uSun.xz); p=vec3(iA.x+sr.x*q.x*iA.w+sd.x*q.y*L,position.z,iA.z+sr.y*q.x*iA.w+sd.y*q.y*L);
@@ -1481,7 +1581,9 @@ void main(){ vec3 p; vCl=drift(iA.xz); vec2 q=position.xy; if(iB.x>11.5) q.y*=.5
  vec2 v=normalize(cameraPosition.xz-iA.xz); vec2 r=vec2(v.y,-v.x); float sw=iB.x>11.5?0.:sin(uTime*1.3+iA.x*.3)*.012*q.y*q.y; p=vec3(iA.x+r.x*(q.x+sw)*iA.w,iA.y+q.y*iA.w,iA.z+r.y*(q.x+sw)*iA.w);
  vec2 sh=normalize(uSun.xz+1e-4); vL=iB.x>11.5||uNight>.5?vec2(0.):vec2(dot(sh,r)*q.x*2.6,dot(sh,v)); // which side of the crown the sun is on
 #endif
- float c=iB.x; vC=c; vec2 u=vec2((q.x*iB.z+.5)*.984+.008,q.y*.984+.008); vU=vec2((mod(c,4.)+u.x)/4.,1.-(floor(c/4.)+1.-u.y)/4.); vT=iB.y; vW=p; vSh=1.; ${sh ? '{ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float g=max(dot(vec3(t.x,-t.y,t.z),uSun),0.); g*=g*g; vSh=1.-(.42+.24*g*g*(1.-smoothstep(.45,.8,uCloud)))*max(0.,1.-1.12*uRain)*(1.-smoothstep(180.,310.,D)); }' : ''} ${look.AIR_AT} gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+ float c=iB.x; vC=c; vec2 u=vec2((q.x*iB.z+.5)*.984+.008,q.y*.984+.008); vU=vec2((mod(c,4.)+u.x)/4.,1.-(floor(c/4.)+1.-u.y)/4.); vT=iB.y; vW=p; vSh=1.;
+ // how far it runs across the picture while the shutter is open: close by and to the side, a blur; ahead and far off, nothing
+ { vec3 e=vW-cameraPosition; float D=max(length(e),2.), z=dot(e,vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z))/D; vB=clamp(log2(1.+uMove*1.1*sqrt(max(0.,1.-z*z))/D),0.,2.2); } ${sh ? '{ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float g=max(dot(vec3(t.x,-t.y,t.z),uSun),0.); g*=g*g; vSh=1.-(.42+.24*g*g*(1.-smoothstep(.45,.8,uCloud)))*max(0.,1.-1.12*uRain)*(1.-smoothstep(180.,310.,D)); }' : ''} ${look.AIR_AT} gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
       fragmentShader: sh
         ? `precision highp float; uniform sampler2D uMap; varying vec2 vU; varying float vH,vSh; void main(){
  // the higher the branch, the softer its shadow. Coverage counts each sample once, so shadows that overlap don't add up
