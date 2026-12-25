@@ -3,7 +3,7 @@ import * as T from '../vendor/three.min.js';
 import { Track } from './track.js';
 import { dryLine } from './race.js';
 import { THEMES } from './gfx/themes.js';
-import { U, loadTextures, refused } from './gfx/common.js';
+import { U, grade, loadTextures, refused } from './gfx/common.js';
 import { Land, buildLand } from './gfx/land.js';
 import { Landmarks } from './gfx/landmarks.js';
 import { applyTheme, buildSky, dress, night } from './gfx/sky.js';
@@ -191,6 +191,7 @@ export class World {
     this.env?.traverse(o => (o.userData.cast || o.material?.defines?.SH) && (o.visible = rain < 0.9));
     U.uWet.value = w;
     U.uRain.value = rain;
+    grade(rain, U.uNight.value);
     if (!rain) return;
     const mx = (u, x, y, z) => {
       const c = u.value;

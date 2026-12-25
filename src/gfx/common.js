@@ -40,10 +40,35 @@ export const U = {
   uSeed: f(0), // which part of the noise a circuit takes its clouds from
   uLamp: f(null), // light from the masts on the ground, seen from above (night only)
   uLampB: { value: new T.Vector4(0, 0, 1, 1) }, // where that picture lies: corner, and one over its size
+  uTintA: v3(1, 1, 1), // the colour balance, see grade()
+  uTintB: v3(),
+  uTintC: v3(),
+  uPunch: { value: new T.Vector2(1.07, 0.17) }, // strength of colours, and contrast
   uMist: v3(0, 0, 1), // ground mist: density, the height it lies at, how quickly it thins above that
 };
+// The colour balance: one tint for the shadows, one for the middle and one for the lights, with a smooth curve through the three.
+// Dry, the shadows are cool under a golden sun; in the rain everything turns to a calm grey; at night the lamps keep their own colour
+const LOOK = {
+  dry: [[0.78, 0.99, 1.38], [0.95, 1, 1.17], [1.04, 1, 0.92], 1.17, 0.47],
+  wet: [[0.79, 0.86, 0.88], [0.82, 0.86, 0.91], [0.76, 0.82, 0.91], 0.66, 0.4],
+  night: [[1, 1, 1], [1, 1, 1], [1, 1, 1], 1.07, 0.17],
+};
+export function grade(wet, night) {
+  const of = (i, k) => {
+    const v = L => (k < 0 ? L[i] : L[i][k]),
+      d = v(LOOK.dry) + (v(LOOK.wet) - v(LOOK.dry)) * wet;
+    return d + (v(LOOK.night) - d) * night;
+  };
+  ['x', 'y', 'z'].forEach((q, k) => {
+    const [a, b, c] = [of(0, k), of(1, k), of(2, k)];
+    U.uTintA.value[q] = a;
+    U.uTintB.value[q] = 2 * (b - a);
+    U.uTintC.value[q] = a - 2 * b + c;
+  });
+  U.uPunch.value.set(of(3, -1), of(4, -1) * (1 - 0.45 * wet * night));
+}
 export const LIGHT = /* glsl */ `
-uniform vec3 uSun,uSunCol,uSky,uGnd,uFogCol,uFogSun,uZen,uMid,uHor,uMist; uniform float uFogD,uTime,uWet,uDry,uSpeed,uMove,uNight,uRain;
+uniform vec3 uSun,uSunCol,uSky,uGnd,uFogCol,uFogSun,uZen,uMid,uHor,uMist,uTintA,uTintB,uTintC; uniform vec2 uPunch; uniform float uFogD,uTime,uWet,uDry,uSpeed,uMove,uNight,uRain;
 uniform sampler2D uLamp; uniform vec4 uLampB;
 // strength of the floodlights at a point: 1 is well lit, 0 is out in the dark
 float lamps(vec3 w){ if(uNight<.5) return 1.; float v=texture2D(uLamp,(w.xz-uLampB.xy)*uLampB.zw).r*2.; return v*v*1.42/(1.+.62*v*v)+.06; } // the eye doesn't let the brightest spots run away
@@ -59,10 +84,10 @@ vec3 haze(vec3 c,vec3 toP,float dist){ float a=1.-exp(-pow(dist*uFogD,1.25)); fl
 // Shadows of clouds drifting over the land: 1 in the sun, less under a cloud. Goes after uNoi and uCloud in a shader.
 export const DRIFT = /* glsl */ `
 float drift(vec2 p){ float k=4.*uCloud*(1.-uCloud)*(1.-uNight)*(1.-uRain); return 1.-.46*k*smoothstep(.50,.60,textureLod(uNoi,p*.0003+uTime*vec2(.0013,.0007),1.).r); }`;
-// The last step for every pixel: brightness, the screen's colour curve and a gentle grade for deeper shadows. The exact curve takes three powers;
+// The last step for every pixel: brightness, the screen's colour curve and the colour balance. The exact curve takes three powers;
 // this one follows it to within a few steps in 255 with a square root
 export const OUT = /* glsl */ `{ vec3 g=gl_FragColor.rgb*toneMappingExposure; float m=min(g.r,min(g.g,g.b)); g-=m<.08?m-6.25*m*m:.04; g=mix(g,1.-.0576/(max(g,vec3(.76))-.52),step(.76,g)); g=sqrt(max(g,vec3(0.))); g*=1.1214-g*(.0754+.0504*g);
-  g=mix(g,g*g*(3.-2.*g),.28*(1.-.45*uRain)*(1.-.4*uNight)); gl_FragColor.rgb=mix(vec3(dot(g,vec3(.25,.65,.10))),g,1.07); }`;
+  float l=min(dot(g,vec3(.25,.65,.10)),1.); g=clamp(mix(vec3(l),g,uPunch.x)*(uTintA+l*(uTintB+l*uTintC)),0.,1.); gl_FragColor.rgb=mix(g,g*g*(3.-2.*g),uPunch.y); }`;
 export function loadTextures() {
   const L = new T.TextureLoader(),
     g = (n, srgb, rep, an = 4) =>
