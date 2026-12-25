@@ -29,6 +29,7 @@ export const U = {
   uMove: f(0), // how fast the eye itself passes over the ground
   uNight: f(0),
   uNoi: f(null),
+  uWay: { value: new T.Vector4(1, 0, 0, 0) }, // which way the eye travels, and how far it has come: sideways, and along
   uTurf: f(null), // close up: blades of grass, stones in the tarmac, worn paint
   uZen: v3(0.1, 0.25, 0.6),
   uHor: v3(0.6, 0.7, 0.85),

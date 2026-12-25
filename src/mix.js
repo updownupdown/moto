@@ -70,13 +70,11 @@ export function sounds(dt) {
       at = (0.8 * Math.sign(t.d) * 30) / Math.hypot(30, q);
     }
   }
-  // riding close behind or beside another bike, you sit in the air it has torn up, and in the rain in its spray
-  let wash = 0,
-    mist = 0;
+  // in the rain you ride in the spray of the bikes ahead
+  let mist = 0;
   for (const r of near) {
     if (r.d > 24) break;
     const k = Math.min(1, r.v / 60) * (r.dz > -1 ? 1 : 0);
-    wash += k * Math.max(0, 1 - r.d / 8);
     mist += k * Math.max(0, 1 - r.d / 24) * (r.dz > 1 ? 1 : 0.3);
   }
   snd.update(b, {
@@ -84,7 +82,6 @@ export function sounds(dt) {
     rivals: near,
     crowd: cr,
     crowdAt: at,
-    wash: 0.6 * Math.min(1, wash),
     mist: world.wet * Math.min(1, mist),
     onboard: S.cam >= 2,
     face: [-0.55, -0.55, 0.15, 0.55][S.cam] ?? -0.55,

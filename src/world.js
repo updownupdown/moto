@@ -372,6 +372,15 @@ export class World {
       l.copy(c);
       this.rvx = lerp(this.rvx || 0, dx / dt, 0.15);
       this.rvz = lerp(this.rvz || 0, dz / dt, 0.15);
+      const y = U.uWay.value,
+        v = hypot(this.rvx, this.rvz);
+      if (v > 0.5) {
+        y.x = this.rvx / v;
+        y.y = this.rvz / v;
+      }
+      // the pattern repeats every 5000, so the numbers can stay small
+      y.z = (y.z + dz * y.x - dx * y.y) % 5000;
+      y.w = (y.w + dx * y.x + dz * y.y) % 5000;
       if (this.rainAmt > 0.02) this.rain.update(dt, this.rvx, this.rvz, dx, dz);
     }
     U.uSpeed.value = lerp(U.uSpeed.value, mode === 'ride' ? me.vx : me.vx * 0.5, 0.2);

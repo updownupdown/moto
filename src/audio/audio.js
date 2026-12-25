@@ -1,4 +1,4 @@
-// All sound: engines, brakes, tyres, wind, surface, crashes and crowd. Nothing is sampled; no music.
+// All sound: engines, brakes, tyres, surface, crashes and crowd. Nothing is sampled; no music.
 import { params } from './params.js';
 import { knock, KINDS, Babble } from './knocks.js';
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -130,7 +130,7 @@ export class Sound {
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
     this.nb = nb;
-    // brakes, tyres, wind and road
+    // brakes, tyres and the ground
     this.ride = new AudioWorkletNode(c, 'moto-ride', { numberOfInputs: 0, outputChannelCount: [2] });
     this.rideG = c.createGain();
     this.rideG.gain.value = 0;

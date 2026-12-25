@@ -2,10 +2,12 @@ import { LAUNCH } from './classes.js';
 import { store, fmt, gap } from './store.js';
 import { score } from './school.js';
 import { beside } from './gfx/beside.js';
-// the arrow that lies on the road beside the back wheel, seen as flat as it is there
+// the arrow that floats over the road beside the back wheel, seen from the saddle: the same outline several times, one on top of the other, makes it solid
 const CHEVRONS =
-    '<svg viewBox="0 0 46 17"><defs><linearGradient id="near" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#3350bd"/><stop offset="1" stop-color="#78b3f2"/></linearGradient></defs><path fill="url(#near)" d="M0 1h13l9 7.5-9 7.500H0l9-7.500zM14.600 1H33l13 7.500L33 16H14.600l9-7.500z"/></svg>',
-  NONE = [0, 0];
+    '<b>' +
+    '<svg viewBox="-23 -23 46 46"><path d="M-22-19h15L6 0-7 19h-15L-9 0zM-5-19h15L23 0 10 19H-5L8 0z"/></svg>'.repeat(4) +
+    '</b>',
+  NONE = [0, 0, 0, 0];
 const $ = h => {
   const t = document.createElement('template');
   t.innerHTML = h.trim();
@@ -431,12 +433,14 @@ export class Hud {
     }
     if (this.last < 0.06) return;
     this.last = 0;
-    this.by ||= [0, 0];
+    this.by ||= [0, 0, 0, 0];
     // from the saddle the chevrons on the road are out of sight, so they show at the edge of the screen
     const by = store.set.cam < 2 ? NONE : beside(race, this.by);
     [this.sL, this.sR].forEach((el, i) => {
       const k = Math.round(by[i] * 10) / 10;
       if (k !== el._k) el.style.opacity = el._k = k;
+      const a = Math.round(by[i + 2] * 14) * 4;
+      if (k && a !== el._a) el.style.setProperty('--a', (el._a = a) + 'deg');
     });
     {
       const c = store.set.cam === 2 && !b.crashed;

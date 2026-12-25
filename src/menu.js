@@ -27,8 +27,8 @@ const KINDS = {
     school: ['cap', 'Riding school'],
   },
   SKIES = [
-    ['dry', 'sun', 'Dry'],
     ['dawn', 'mist', 'Morning'],
+    ['dry', 'sun', 'Day'],
     ['late', 'dusk', 'Sunset'],
     ['night', 'moon', 'Night'],
     ['wet', 'rain', 'Rain'],

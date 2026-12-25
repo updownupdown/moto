@@ -1610,9 +1610,28 @@ input[type='range'] {
   opacity: 0;
   transition: opacity 0.12s;
 }
-.side svg {
+.side b {
+  position: relative;
   display: block;
-  width: 46px;
+  width: 40px;
+  height: 40px;
+}
+.side svg {
+  position: absolute;
+  inset: 0;
+  fill: #1f3cb0;
+  transform: translateY(4.5px) scaleY(0.55) rotate(var(--a, 0deg));
+  transition: transform 0.15s;
+}
+.side svg:nth-child(2) {
+  translate: 0 -1.5px;
+}
+.side svg:nth-child(3) {
+  translate: 0 -3px;
+}
+.side svg:nth-child(4) {
+  fill: #6aa9f7;
+  translate: 0 -4.5px;
 }
 .side.l {
   left: calc(12px + var(--sl));

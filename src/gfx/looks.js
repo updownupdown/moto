@@ -50,13 +50,17 @@ export const AIR_AT = /* glsl */ `{ vec3 t=vW-cameraPosition; float D=length(t);
 
 // --- the ground. vG: metres from the middle and round the lap, where the racing line lies, how hard bikes work here
 export const ground = /* glsl */ `${HEAD} varying vec3 vI; uniform sampler2D uTurf;
-uniform vec3 uCalm; uniform vec4 uVerd; uniform float uHW,uStr,uTrap,uLandM; uniform vec3 uTint,uAsph,uG1,uG2,uGrav,uRun,uK1,uK2,uS1,uS2,uLand; varying vec4 vG,vH; varying vec2 vK; varying vec3 vN,vS; varying float vPool;
+uniform vec3 uCalm; uniform vec4 uVerd,uWay; uniform float uHW,uStr,uTrap,uLandM; uniform vec3 uTint,uAsph,uG1,uG2,uGrav,uRun,uK1,uK2,uS1,uS2,uLand; varying vec4 vG,vH; varying vec2 vK; varying vec3 vN,vS; varying float vPool;
 float edge(float x,float w){ return smoothstep(-w,w,x); }
 void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float d=vG.x,s=vG.y,kind=vK.x,ad=abs(d),e=ad-uHW, fd=fwidth(d)+1e-4, fs=fwidth(s)+1e-4+uMove*.004; float L=lamps(vW); vec3 a, c;
   float gloss=0.,wetp=0.,str=.5,mark=.5;
-  bool land=kind>2.5, paint=!land&&kind>1.5, kerb=!land&&!paint&&kind>.5; vec2 uv=land?vW.xz:vec2(d,s); float px=fwidth(uv.x)+1e-4, sm=uMove*.011/(1.+D*.02), smear=smoothstep(4.,18.,sm/px); float q=kerb||paint?.5:e>.05||land?.42:1.1;
-  // grain: close by, speed draws it out into streaks
-  float tf=mix(.5,texture2D(uTurf,uv*vec2(q,smear>.5?q*.06:q)).r,(1.-smoothstep(35.,70.,D))*smoothstep(0.,.22,abs(smear-.5))*(1.-.55*uWet));
+  bool land=kind>2.5, paint=!land&&kind>1.5, kerb=!land&&!paint&&kind>.5; vec2 uv=land?vW.xz:vec2(d,s); float q=kerb||paint?.5:e>.05||land?.42:1.1;
+  // grain: close by, speed draws it out into streaks that run the way you ride. How much goes by the distance alone, so that the change has no
+  // edge anywhere, and halfway through the two are mixed at full strength
+  float smear=smoothstep(4.,18.,uMove*4.2/(D+D*D*.02)), tf=0.;
+  if(smear<.99) tf+=(1.-smear)*(texture2D(uTurf,uv*q).r-.5);
+  if(smear>.01){ vec2 r=vW.xz-cameraPosition.xz; tf+=smear*(texture2D(uTurf,vec2(r.y*uWay.x-r.x*uWay.y+uWay.z,(r.x*uWay.x+r.y*uWay.y+uWay.w)*.06)*q).r-.5); }
+  tf=.5+tf*inversesqrt(smear*smear+(1.-smear)*(1.-smear))*(1.-smoothstep(35.,70.,D))*(1.-.55*uWet);
   if(!land){ vec4 z=texture2D(uNoi,vec2(d*.9,s*.0045)); str=z.b; mark=z.r; }
   // grass: green, with sweeps of gold where the light catches it, more of them towards the sun; mown in bands across, which rush by. Most of the
   // screen is road, so this is worked out only where there is any

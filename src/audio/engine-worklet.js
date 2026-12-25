@@ -36,7 +36,6 @@ registerProcessor(
         e.tblip = d[7] || 0;
         if (this.p) {
           this.p.tv = d[8] || 0;
-          this.p.tbrk = d[9] || 0;
           this.p.wet = d[11] || 0;
         }
       };

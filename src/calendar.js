@@ -68,10 +68,10 @@ export const wx = () =>
         ? season().wx[season().round] || 'dry'
         : S.weather,
   SKY = {
-    dry: 'dry',
-    late: 'dry, evening start',
-    dawn: 'dry, misty morning',
-    night: 'dry, floodlit',
+    dry: 'a dry day',
+    late: 'dry, at sunset',
+    dawn: 'dry, on a misty morning',
+    night: 'dry, under floodlights',
     wet: 'rain',
     mixed: 'changing weather',
   };
