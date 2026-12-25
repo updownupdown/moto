@@ -191,7 +191,7 @@ export const propMaterial = atlas =>
     uniforms: { ...U, uMap: { value: atlas }, uSmear: { value: 0 } },
     side: T.DoubleSide,
     vertexShader: `precision highp float; uniform sampler2D uNoi; uniform float uTime,uCloud,uNight,uRain; varying float vCl; ${look.AIR_IN} uniform vec3 uSun; ${DRIFT}
-attribute vec4 aC; varying vec4 vC; varying vec2 vU; varying vec3 vN,vW; void main(){ vC=aC; vU=uv; vN=normal; vW=(modelMatrix*vec4(position,1.)).xyz; vCl=drift(vW.xz); ${look.AIR_AT} gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
+attribute vec4 aC; varying vec4 vC; varying vec2 vU; varying vec3 vN,vW; uniform float uSmear; varying float vSm; void main(){ vC=aC; vU=uv; vSm=uSmear*(uv.y>.586&&uv.y<.961?.25:uv.y>.444&&uv.y<.571&&uv.x<.375?.125:0.); vN=normal; vW=(modelMatrix*vec4(position,1.)).xyz; vCl=drift(vW.xz); ${look.AIR_AT} gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
     fragmentShader: look.props,
   });
 export const fenceMaterial = () =>
@@ -1499,6 +1499,7 @@ function buildTrees(t, th, land, tex, taken, R, line) {
     if (cl < (q % 3 === 0 ? 0.5 : 0.455) - (th.wood || 0) + R() * 0.08) continue;
     const n = land.near(x, z);
     if (n.out < 6.5 || n.edge < 5) continue;
+    if (line.length && n.out > 72 && R() < 0.65) continue; // the line of trees stands in front of these
     if (taken.some(k => (k[0] - x) ** 2 + (k[1] - z) ** 2 < k[2] * k[2])) continue;
     let u = R() * tot,
       k = 0;
@@ -1583,7 +1584,7 @@ void main(){ vec3 p; vCl=drift(iA.xz); vec2 q=position.xy; if(iB.x>11.5) q.y*=.5
 #endif
  float c=iB.x; vC=c; vec2 u=vec2((q.x*iB.z+.5)*.984+.008,q.y*.984+.008); vU=vec2((mod(c,4.)+u.x)/4.,1.-(floor(c/4.)+1.-u.y)/4.); vT=iB.y; vW=p; vSh=1.;
  // how far it runs across the picture while the shutter is open: close by and to the side, a blur; ahead and far off, nothing
- { vec3 e=vW-cameraPosition; float D=max(length(e),2.), z=dot(e,vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z))/D; vB=clamp(log2(1.+uMove*1.1*sqrt(max(0.,1.-z*z))/D),0.,2.2); } ${sh ? '{ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float g=max(dot(vec3(t.x,-t.y,t.z),uSun),0.); g*=g*g; vSh=1.-(.42+.24*g*g*(1.-smoothstep(.45,.8,uCloud)))*max(0.,1.-1.12*uRain)*(1.-smoothstep(180.,310.,D)); }' : ''} ${look.AIR_AT} gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+ { vec3 e=vW-cameraPosition; float D=max(length(e),2.), z=dot(e,vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z))/D; vB=clamp(log2(1.+uMove*.8*sqrt(max(0.,1.-z*z))/D)-.5,0.,1.6); } ${sh ? '{ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float g=max(dot(vec3(t.x,-t.y,t.z),uSun),0.); g*=g*g; vSh=1.-(.42+.24*g*g*(1.-smoothstep(.45,.8,uCloud)))*max(0.,1.-1.12*uRain)*(1.-smoothstep(180.,310.,D)); }' : ''} ${look.AIR_AT} gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
       fragmentShader: sh
         ? `precision highp float; uniform sampler2D uMap; varying vec2 vU; varying float vH,vSh; void main(){
  // the higher the branch, the softer its shadow. Coverage counts each sample once, so shadows that overlap don't add up

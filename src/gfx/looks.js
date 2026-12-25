@@ -68,11 +68,15 @@ void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float d=vG.x,s=v
     // sun and tyres have been at it: the colours have paled in patches, black runs along the edge next to the road, and it tapers off in plain white
     float w=str, g1=dot(a,vec3(.3,.6,.1)); a=mix(a,vec3(g1*.8+.10),.18+.34*smoothstep(.35,.75,tf)); a=mix(a,vec3(.62,.61,.58),smoothstep(.55,1.,vH.x));
     a*=(.62+.45*tf)*(1.-(.58*exp(-vK.y*3.2)+.16*smoothstep(.46,.72,w))*smoothstep(.2,.6,vG.w+.25*w)); gloss=.5; }
-  else { float dl=d-vG.z, hard=smoothstep(.30,.85,vG.w), x=dl*dl, rub=(exp(-x*.417)*mix(.6,.9,hard)+.25/(1.+x*.12+x*x*.008))*(.45+1.1*str); a=uAsph*(.5+.85*tf)*(.9+.2*str)*(1.-.42*smoothstep(.60,.72,mark)*hard*(1.-edge(ad-uHW+1.2,.6))); // black lines, where bikes brake and slide
+  else { float dl=d-vG.z, hard=smoothstep(.30,.85,vG.w), x=dl*dl, rub=(exp(-x*.417)*mix(.6,.9,hard)+.25/(1.+x*.12+x*x*.008))*(.45+1.1*str); a=uAsph*(.5+.85*tf)*(.9+.2*str);
     // laid in lengths, and mended here and there: far enough apart to be seen going by at full speed, when the grain is only streaks
     { float sl=s*.0588, c0=floor(sl), f=sl-c0, h1=fract(sin(c0*91.7)*437.5), h2=fract(h1*37.3), so=.014+fs*.05+uMove*.0007, fd2=fd+.05; vec2 pc=abs(vec2(f-.5,d-(h2-.5)*1.5*uHW))-vec2(.16+.2*h2,.9+2.3*h1);
       float pt=(1.-edge(pc.x,so))*(1.-edge(pc.y,fd2))*step(.42,h1), seam=1.-smoothstep(so*.6,so*1.7,abs(f-.5-.3*(h1-.5))); float far=1.-smoothstep(.25,.9,fs*.0588*2.); a*=1.+((h1-.5)*.28-pt*.34-seam*.50)*far;
-      wetp=clamp(pt+seam*.7+smoothstep(.48,.70,str)*.45,0.,1.)*mix(.4,1.,far); } a=mix(a,vec3(.026,.022,.020),clamp(rub,0.,.74)); gloss=1.;
+      wetp=clamp(pt+seam*.7+smoothstep(.48,.70,str)*.45,0.,1.)*mix(.4,1.,far); } a=mix(a,vec3(.026,.022,.020),clamp(rub,0.,.74));
+    // black marks where bikes brake, slide and get back on the gas: thin lines that keep to the racing line, wander across it and end where they like
+    if(hard>.02&&D<130.){ float w=1.-smoothstep(1.2,4.6,abs(dl)), m=0.; for(int i=0;i<3;i++){ float k=float(i), c=floor(s/(37.+k*16.)+k*.37), f=fract(s/(37.+k*16.)+k*.37), h=fract(sin(c*17.3+k*5.1)*437.5), h3=fract(h*61.7);
+      float x2=dl-(h-.5)*4.4-(h3-.5)*5.*(f-.5)-(h-.4)*3.*(f*f-.3); float on=smoothstep(.0,.12,f)*(1.-smoothstep(.55+.35*h3,.75+.25*h3,f))*step(.30-.3*hard,h3), wd=.045+.05*h;
+      m=max(m,on*(1.-smoothstep(wd,wd+.035+fd,abs(x2)))*min(1.,wd*2./fd)*(.45+.55*h)); } a*=1.-.62*m*w*hard; } gloss=1.;
     a=mix(a,vec3(.6)*(.7+.5*str),edge(ad-uHW+.34,fd)*(1.-edge(ad-uHW+.18,fd)));
     if(e>-.4){ vec3 o=g; float side=step(0.,d), ro=mix(vH.x,vH.y,side), tr=step(.5,mix(vH.z,vH.w,side)); if(uTrap>.5){ o=mix(o,uRun*(.6+.7*tf),1.-edge(e-3.2,fd)); o=mix(o,uGrav*(.45+.95*tf),edge(e-6.,.3+fd)*(1.-edge(e-ro+2.2,.4+fd))); } else { vec3 r2=uRun*(.6+.7*tf); if(uStr>.5){ float ph=fract(e/9.); r2=mix(r2,uS1,step(4.,e)*step(.12,ph)*step(ph,.42)); r2=mix(r2,uS2,step(4.,e)*step(.55,ph)*step(ph,.85)); } o=mix(r2,o,edge(e-ro+5.,fd)); }
       o=mix(g,o,tr); if(vK.y>.02) o=mix(o,vec3(.046,.105,.052)*(.65+.6*tf)*(1.-.2*smoothstep(.45,.7,str)),edge(vK.y-.5,.2)*edge(e-1.1,fd)*(1.-edge(e-2.35,fd+.02))); float w=edge(e-.2,.1+fd); a=mix(a,o,w); gloss*=1.-w; } }
@@ -85,13 +89,11 @@ void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float d=vG.x,s=v
   gl_FragColor=vec4(c,1.); ${OUT} }`;
 
 // --- everything beside the track that is built of boxes
-export const props = /* glsl */ `${HEAD} varying float vCl; uniform float uSmear; uniform sampler2D uMap; varying vec4 vC; varying vec2 vU; varying vec3 vN;
+export const props = /* glsl */ `${HEAD} varying float vCl; varying float vSm; uniform sampler2D uMap; varying vec4 vC; varying vec2 vU; varying vec3 vN;
 void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 n=normalize(vN); bool bk=dot(n,t)>0.; if(bk) n=-n; bool board=vU.y>.586&&vU.y<.961; vec3 a;
-  // at speed what is painted on the walls at your sides runs together along the road, while far ahead it stays sharp. Every panel holds the
-  // whole of its picture, so the smear goes round from its end to its start
-  float cw=board?.25:vU.y>.445&&vU.y<.571&&vU.x<.375?.125:0., sm=uSmear*cw, fx=abs(dFdx(vU.x))+abs(dFdy(vU.x));
-  if(sm>fx*1.5){ vec2 gx=vec2(sm*.4,dFdx(vU.y)), gy=vec2(0.,dFdy(vU.y)); float x0=floor(vU.x/cw)*cw, x=vU.x-x0+cw; a=vec3(0.); for(int i=0;i<3;i++) a+=textureGrad(uMap,vec2(x0+mod(x+sm*(float(i)-1.)*.36,cw),vU.y),gx,gy).rgb; a*=.3333; }
-  else a=texture2D(uMap,vU).rgb;
+  // at speed what is painted on the walls at your sides runs together along the road, while far ahead it stays sharp
+  // the phone's own filter for slanting pictures does the smearing: it is told that this pixel covers a long, thin piece of the wall
+  if(vSm>0.&&vSm>abs(dFdx(vU.x))+abs(dFdy(vU.x))) a=textureGrad(uMap,vU,vec2(vSm,0.),vec2(0.,abs(dFdx(vU.y))+abs(dFdy(vU.y)))).rgb; else a=texture2D(uMap,vU).rgb;
   a*=vC.rgb; if(bk&&board) a=vec3(.30,.31,.33); float L=lamps(vW); vec3 c;
   c=a*(uSunCol*lit(n,L)*.9+ambient(n)*dim(L))+a*vC.a; c=mix(c,vF.rgb,vF.a);
   gl_FragColor=vec4(c,1.); ${OUT} }`;
@@ -103,7 +105,7 @@ export const marks = /* glsl */ `precision highp float; ${LIGHT} varying vec4 vF
 
 // --- trees and people: vH up the crown, vL which side of it the sun is on, vC which picture
 export const trees = /* glsl */ `${HEAD} uniform sampler2D uMap; uniform vec3 uLeaf; varying vec2 vU,vL; varying float vT,vH,vC,vCl,vB;
-void main(){ vec4 x=texture2D(uMap,vU,vB); float a=clamp((x.a-.42)/max(fwidth(x.a),.0001+vB*.10)+.5,0.,1.); if(a<.02) discard; vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 c; bool folk=vC>11.5;
+void main(){ vec4 x=texture2D(uMap,vU,vB); float a=clamp((x.a-.42-vB*.05)/max(fwidth(x.a),.0001)+.5,0.,1.); if(a<.02) discard; vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 c; bool folk=vC>11.5;
   float back=max(dot(t,uSun),0.); back*=back; back*=back; c=folk?x.rgb*vT*(uSunCol*.3+uSky*.7):x.rgb*vT*(uSunCol*(.10+.42*clamp(vL.x+.2,0.,1.)+.35*back*a)+uSky*.42)*vec3(1.05,.95,.8); c*=mix(.6,1.,vH);
   // farther off a tree is a warm dark shape
   if(!folk){ vec3 far=mix(uLeaf*uFogCol*vec3(.13,.15,.05),uFogCol*vec3(.36,.30,.20),.35)*(.55+.8*vH)*(1.+1.8*back); c=mix(c,far,smoothstep(20.,110.,D)*(1.-uNight*.5)); } c=mix(c,vF.rgb,vF.a);
