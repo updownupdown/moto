@@ -116,6 +116,7 @@ export class EngineCore {
       jet: at(0.02),
       end: at(0.42),
       hx: at(0.012),
+      deep: at(0.026),
       wide: at(0.6),
       slide: at(0.02),
     };
@@ -155,6 +156,7 @@ export class EngineCore {
     this.lvl = 0;
     // one tone control and one last filter for each ear
     this.hx = [0, 0];
+    this.lo = [0, 0];
     this.lp = [0, 0];
     this.lq = [0, 0];
     this.wide = 0;
@@ -387,6 +389,8 @@ export class EngineCore {
       this.g1 += g1;
       const slow = Math.max(0, 1 - hi * 2.4),
         shut = (1 - Math.min(1, ld * 1.6)) * (1 - slow) * (1 - this.blip) * (1 - this.snap), // gas closed with the revs up; a pop or a blip cuts through
+        // pulling hard out of a slow corner: more chest, less edge, until the revs climb
+        deep = (1 - slow) * (1 - Math.max(0, Math.min(1, (hi - 0.5) * 3.2))) * (0.25 + 0.75 * ld) * (N1 > 1 ? 1 : 0.4), // a single has chest enough
         dl = (0.32 + 0.32 * (0.5 * Math.max(ld, slow) + 0.5 * hi)) * (1 - 0.22 * fc) * (1 - 0.75 * shut),
         sf = 0.045 - 0.018 * shut + 0.085 * Math.max(ld, this.snap, this.blip) + 0.32 * slow + 0.1 * Math.max(0, fc + 0.5),
         loud =
@@ -397,7 +401,8 @@ export class EngineCore {
           K.gain *
           (1 + 0.09 * strain),
         dull = dl * (r - r1 * dl),
-        soft = sf * (r - r1 * sf);
+        sg = sf * (1 - 0.12 * deep),
+        soft = sg * (r - r1 * sg);
       // two ears: each tailpipe leans to its own side, and the copy off the road reaches one ear before the other
       this.wide += ((this.two ? wd : 0) * 0.2 - this.wide) * Q.wide;
       for (let q = 0; q < (right ? 2 : 1); q++) {
@@ -410,7 +415,10 @@ export class EngineCore {
           if (lite && b === this.eq[q][1]) break;
         }
         this.hx[q] += (z - this.hx[q]) * Q.hx;
-        this.lp[q] += (z - this.hx[q] - this.lp[q]) * dull;
+        z -= this.hx[q];
+        this.lo[q] += (z - this.lo[q]) * Q.deep;
+        z += this.lo[q] * 0.85 * deep;
+        this.lp[q] += (z - this.lp[q]) * dull;
         this.lq[q] += (this.lp[q] - this.lq[q]) * soft;
         const o = this.lq[q] * loud * 0.74 + this.n1 * shut * 0.03;
         // straight up to here, then rounded off: the sharp edge of each firing has to survive
