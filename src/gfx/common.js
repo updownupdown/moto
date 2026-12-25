@@ -40,6 +40,8 @@ export const U = {
   uSeed: f(0), // which part of the noise a circuit takes its clouds from
   uLamp: f(null), // light from the masts on the ground, seen from above (night only)
   uLampB: { value: new T.Vector4(0, 0, 1, 1) }, // where that picture lies: corner, and one over its size
+  uCalm: v3(1, 1, 1), // takes some of the sun's colour back out of the road, see calm()
+  uVerd: { value: new T.Vector4(1, 1, 1, 1) }, // and out of the grass; the last number is how much gold there is in it
   uTintA: v3(1, 1, 1), // the colour balance, see grade()
   uTintB: v3(),
   uTintC: v3(),
@@ -51,8 +53,21 @@ export const U = {
 const LOOK = {
   dry: [[0.78, 0.99, 1.38], [0.95, 1, 1.17], [1.04, 1, 0.92], 1.17, 0.47],
   wet: [[0.94, 1, 1.05], [0.97, 1, 1.02], [0.97, 1, 1.01], 1, 0.36],
-  night: [[1, 1, 1], [1, 1, 1], [1, 1, 1], 1.07, 0.17],
+  night: [[0.9, 0.99, 1.14], [0.97, 1, 1.05], [1, 1, 0.98], 1.04, 0.22],
 };
+// A low sun would paint the road brown and the grass mustard. The gold belongs in the sky, the haze and along sunlit edges, so tarmac and grass are
+// given a little of the opposite colour to begin with: grey stays grey, green stays green
+export function calm() {
+  const S = U.uSunCol.value,
+    A = U.uSky.value,
+    n = U.uNight.value ? 1 : U.uSun.value.y,
+    E = ['x', 'y', 'z'].map(q => S[q] * n + A[q]), // what falls on level ground
+    l = 0.3 * E[0] + 0.6 * E[1] + 0.1 * E[2],
+    [r, g, b] = E.map(x => l / x),
+    late = Math.max(0, Math.min(1, (0.4 - S.z / S.x) * 5));
+  U.uCalm.value.set((0.97 - 0.14 * late) * r ** 0.7, (1 + 0.04 * late) * g ** 0.7, (1.04 - 0.05 * late) * b ** 0.7);
+  U.uVerd.value.set(0.82 * r ** 0.4, 1.02 * g ** 0.4, 1.05 * b ** 0.4, 0.6 - 0.15 * late);
+}
 let ember = 0; // an evening sky has colour enough of its own, and would turn the grass to mustard
 export function grade(wet, night, late = ember) {
   ember = late;

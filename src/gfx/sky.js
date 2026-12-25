@@ -1,5 +1,5 @@
 import * as T from '../../vendor/three.min.js';
-import { U, grade, LIGHT, OUT, lin, fbm2 } from './common.js';
+import { U, grade, calm, LIGHT, OUT, lin, fbm2 } from './common.js';
 import * as look from './looks.js';
 const mixHex = (a, b, k) =>
   '#' +
@@ -124,6 +124,7 @@ export function applyTheme(th0, hour, track) {
     U.uMoon.value.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
   }
   U.uNight.value = th.night ? 1 : 0;
+  calm();
   grade(U.uRain.value, U.uNight.value, hour === 'late' && !th.night ? 1 : 0);
 }
 // Far hills, and a city's skyline by day
