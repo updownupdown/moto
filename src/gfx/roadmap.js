@@ -54,10 +54,10 @@ export class RoadMap {
         blendEquation: 103, // the darker of the two
         blendSrc: 201,
         blendDst: 201,
-        uniforms: { uRain: U.uRain },
+        uniforms: { uFogSun: U.uFogSun },
         vertexShader: VERT,
         fragmentShader:
-          'precision mediump float; uniform float uRain; varying vec2 v; void main(){ float r=1.-abs(v.y); r*=r*(3.-2.*r); gl_FragColor=vec4(mix(vec3(1.),mix(vec3(.59,.52,.43),vec3(.47,.50,.53),uRain),v.x*r),1.); }',
+          'precision mediump float; uniform vec3 uFogSun; varying vec2 v; void main(){ float r=1.-abs(v.y); r*=r*(3.-2.*r); gl_FragColor=vec4(mix(vec3(1.),pow(uFogSun/max(max(uFogSun.r,uFogSun.g),max(uFogSun.b,.05)),vec3(.8))*.58,v.x*r),1.); }',
       }),
       white = new T.ShaderMaterial({
         ...FLAT,

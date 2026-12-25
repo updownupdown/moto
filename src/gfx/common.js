@@ -53,7 +53,9 @@ const LOOK = {
   wet: [[0.94, 1, 1.05], [0.97, 1, 1.02], [0.97, 1, 1.01], 1, 0.36],
   night: [[1, 1, 1], [1, 1, 1], [1, 1, 1], 1.07, 0.17],
 };
-export function grade(wet, night) {
+let ember = 0; // an evening sky has colour enough of its own, and would turn the grass to mustard
+export function grade(wet, night, late = ember) {
+  ember = late;
   const of = (i, k) => {
     const v = L => (k < 0 ? L[i] : L[i][k]),
       d = v(LOOK.dry) + (v(LOOK.wet) - v(LOOK.dry)) * wet;
@@ -65,7 +67,7 @@ export function grade(wet, night) {
     U.uTintB.value[q] = 2 * (b - a);
     U.uTintC.value[q] = a - 2 * b + c;
   });
-  U.uPunch.value.set(of(3, -1), of(4, -1) * (1 - 0.45 * wet * night));
+  U.uPunch.value.set(of(3, -1) * (1 - 0.2 * late * (1 - wet)), of(4, -1) * (1 - 0.45 * wet * night));
 }
 export const LIGHT = /* glsl */ `
 uniform vec3 uSun,uSunCol,uSky,uGnd,uFogCol,uFogSun,uZen,uMid,uHor,uMist,uTintA,uTintB,uTintC; uniform vec2 uPunch; uniform float uFogD,uTime,uWet,uDry,uSpeed,uMove,uNight,uRain;

@@ -420,7 +420,7 @@ export class Drops {
       void main(){ float an=atan(vQ.y,vQ.x), r=dot(vQ,vQ)*(1.34+.30*sin(an*2.+vS)+.20*sin(an*3.+vS*2.3)+.08*sin(an*5.+vS*3.7)); if(r>1.) discard;
       vec3 d=normalize(vec3((vP.x-vQ.x*1.5)*uTan*uAsp,(vP.y-vQ.y*1.5)*uTan,-1.)); d=(vec4(d,0.)*viewMatrix).xyz; float s=max(dot(d,uSun),0.); s*=s;
       vec3 c=d.y>0.?mix(mix(uHor,uFogSun,s*.8),uMid,smoothstep(0.,.35,d.y)):mix(mix(uHor,uFogSun,s)*.72,uGnd*.6+uMid*.30,smoothstep(0.,-.22,d.y));
-      float rim=smoothstep(.45,1.,r), hi=1.-smoothstep(.0,.10,dot(vQ-vec2(-.32,.42),vQ-vec2(-.32,.42))); c=c*(1.12-.58*rim)+uHor*hi*.7; float a=mix(.46,.72,rim)*(1.-smoothstep(.80,1.,r)); gl_FragColor=vec4(c,a*vA); ${OUT} }`,
+      float rim=smoothstep(.45,1.,r), hi=1.-smoothstep(.0,.10,dot(vQ-vec2(-.32,.42),vQ-vec2(-.32,.42))); c=c*(1.12-.58*rim*(1.-.7*uNight))+(uHor+.22*uNight)*hi*.7; float a=mix(.46,.72,rim)*(1.-smoothstep(.80,1.,r)); gl_FragColor=vec4(c,a*vA); ${OUT} }`,
       }),
     );
     this.mesh.frustumCulled = false;
