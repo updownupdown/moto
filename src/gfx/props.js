@@ -495,9 +495,40 @@ export function buildProps(track, theme, land, tex) {
         CELL.board((k * 5 + rows) % 12),
       );
       for (const a of [a0, a1]) b.quad(P(a, y0 - base, 0), P(a, y0 - base, D), P(a, H1, D), P(a, H0, 0), [0.42, 0.43, 0.46]);
-      b.box(P(a0, y0 - base, D + 0.3), tt, rr, 0.35, H1 + 4.6 - y0 + base, 0.35, [0.5, 0.52, 0.55]);
     }
     const rh = H1 + 3.4;
+    // The roof hangs from a row of steel frames: a stout column behind the top row, a beam that runs out under the roof and grows thinner
+    // towards the front, and a brace from the column up to the middle of the beam
+    const under = d => rh - 0.06 + (1.5 * (d + 1.5)) / (D + 2.5), // the lower side of the roof
+      STEEL = [0.56, 0.58, 0.61],
+      bays = Math.max(2, Math.round(len / 13));
+    for (let k = 0; k <= bays; k++) {
+      const a = (k / bays - 0.5) * (len - 0.5),
+        // a bar between two points of the frame [height, depth], its thickness at either end; seen from both sides and from below
+        bar = ([h0, d0], [h1, d1], t0, t1, w) => {
+          const l = P(a - w, h0, d0),
+            m = P(a + w, h0, d0),
+            q = P(a + w, h1, d1),
+            n = P(a - w, h1, d1),
+            dn = (v, t) => [v[0], v[1] - t, v[2]];
+          b.quad(dn(l, t0), dn(n, t1), n, l, STEEL);
+          b.quad(dn(q, t1), dn(m, t0), m, q, STEEL);
+          F1(dn(l, t0), dn(m, t0), dn(q, t1), dn(n, t1), [0.4, 0.42, 0.45]);
+        };
+      b.box(P(a, y0 - base, D + 0.45), tt, rr, 0.42, under(D + 0.45) - y0 + base, 0.6, STEEL);
+      bar([under(D + 0.4), D + 0.4], [under(-1.3), -1.3], 0.85, 0.22, 0.13);
+      bar([H1 + 1.1, D + 0.3], [under(D * 0.5) - 0.3, D * 0.5], 0.34, 0.34, 0.1);
+    }
+    // the ends of the roof, and a purlin along its back edge, give it some thickness
+    for (const e of [-len / 2, len / 2])
+      b.quad(P(e, rh - 0.5, -1.5), P(e, rh + 1, D + 1), P(e, rh + 1.5, D + 1), P(e, rh, -1.5), [0.62, 0.64, 0.68]);
+    F1(
+      P(len / 2, rh + 1, D + 1),
+      P(-len / 2, rh + 1, D + 1),
+      P(-len / 2, rh + 1.5, D + 1),
+      P(len / 2, rh + 1.5, D + 1),
+      [0.5, 0.53, 0.58],
+    );
     b.quad(
       P(-len / 2, rh, -1.5),
       P(len / 2, rh, -1.5),

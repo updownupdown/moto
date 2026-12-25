@@ -3,7 +3,7 @@ import * as T from '../vendor/three.min.js';
 import { Track } from './track.js';
 import { dryLine } from './race.js';
 import { THEMES } from './gfx/themes.js';
-import { U, grade, loadTextures, refused } from './gfx/common.js';
+import { U, lin, grade, loadTextures, refused } from './gfx/common.js';
 import { Land, buildLand } from './gfx/land.js';
 import { Landmarks } from './gfx/landmarks.js';
 import { applyTheme, buildSky, dress, night } from './gfx/sky.js';
@@ -12,7 +12,7 @@ import { RoadMap } from './gfx/roadmap.js';
 import { BikeView, NEAR, geometry } from './gfx/bikeview.js';
 import { SHAPES } from './gfx/bikemesh.js';
 import { Beside } from './gfx/beside.js';
-import { Particles, Skids, Guide, Rain, Drops, Ghosts, Contacts, Flags, PitBoard } from './gfx/fx.js';
+import { Particles, Glow, Skids, Guide, Rain, Drops, Ghosts, Contacts, Flags, PitBoard } from './gfx/fx.js';
 import { TEAMS } from './gfx/teams.js';
 import { Meter } from './meter.js';
 import { store, save, fmt } from './store.js';
@@ -142,7 +142,8 @@ export class World {
     this.sky = buildSky(dress(th, hour));
     g.add(this.sky);
     this.fx = new Particles();
-    this.skids = new Skids();
+    this.skids = new Skids(lin(th.gravel));
+    this.glow = new Glow();
     this.guide = new Guide(tr);
     this.beside = new Beside(tr);
     this.guide.mesh.visible = false;
@@ -158,6 +159,7 @@ export class World {
       this.flags.mesh,
       this.contacts.mesh,
       this.skids.mesh,
+      this.glow.g,
       this.guide.mesh,
       this.beside.mesh,
       this.map.g,
@@ -305,6 +307,8 @@ export class World {
     const close = mode === 'ride' && store.set.cam < 2 && !me.crashed ? NEAR : 1;
     const seen = mode === 'ride' && !this.snap && this.sees();
     this.contacts.begin();
+    this.glow.clear();
+    this.lit = 0;
     for (const r of race.riders) {
       const q = r.b,
         v = r.view;
@@ -556,37 +560,25 @@ export class World {
           // a sliding bike ploughs the ground up: a cloud behind it and stones or turf thrown ahead
           const k = clamp(b.cv / 25, 0.2, 1);
           for (let i = 0; i < 2; i++) this.dust(b.x, y, b.z, b, 0.6 + 0.5 * k);
-          for (let i = 0; i < 3; i++) this.clod(b.x, y, b.z, b.cpsi, b.cv, b.surf === 4);
+          for (let i = 0; i < 3; i++) this.clod(b.x, y, b.z, b.cpsi, b.cv * 0.7, b.surf === 4, 1.4);
         }
       }
       return;
     }
-    if (b.thr < 0.12 && b.rpm > 0.53 * this.race.spec.redline && v > 18 && Math.random() < dt * (b.shiftT > 0 ? 22 : 3.2)) {
-      const m = r.view.g.matrix.elements,
-        P = (X, Y, Z, z) =>
-          F.add(
-            m[0] * X + m[4] * Y + m[8] * Z + m[12] - c * v * 0.96 * dt,
-            m[1] * X + m[5] * Y + m[9] * Z + m[13],
-            m[2] * X + m[6] * Y + m[10] * Z + m[14] - s * v * 0.96 * dt,
-            c * v * 0.96,
-            0.1,
-            s * v * 0.96,
-            z,
-            0.5,
-            0.032 + Math.random() * 0.022,
-            1,
-            1,
-            1,
-            3,
-          );
-      for (const [X, Y, Z, z] of MOUTHS[SHAPES[r.team.make]?.pipes] || MOUTHS.under) if (Math.random() < 0.7) P(X, Y, Z, z);
-    }
+    this.flames(r, dt);
     const slideR = clamp((b.usedR - 1.0) * 0.8, 0, 1) * clamp(v / 8, 0, 1),
       // a grabbed brake leaves a broken line: the front tyre skips along the road
       skip = (b.snatch || 0) > 0.25 && sin(b.dist * 2.4) > 0 ? b.snatch * 0.7 : 0,
       slideF = max(clamp((b.usedF - 1.05) * 0.8, 0, 1), skip) * clamp(v / 8, 0, 1);
-    this.skids.mark(r.id * 2, rx, y + 0.008, rz, -s, c, 0.075, road && this.wet < 0.4 ? slideR * 0.55 : 0);
-    this.skids.mark(r.id * 2 + 1, fx, y + 0.008, fz, -s, c, 0.045, road && this.wet < 0.4 ? slideF * 0.45 : 0);
+    if (road) {
+      this.skids.mark(r.id * 2, rx, y + 0.008, rz, -s, c, 0.075, this.wet < 0.4 ? slideR * 0.55 : 0);
+      this.skids.mark(r.id * 2 + 1, fx, y + 0.008, fz, -s, c, 0.045, this.wet < 0.4 ? slideF * 0.45 : 0);
+    } else {
+      // soft ground keeps the line of both wheels: a groove in gravel, a faint one in grass
+      const k = clamp(v / 4, 0, 1) * (b.surf === 4 ? 0.9 : 0.4) * (0.7 + 0.4 * Math.random());
+      this.skids.mark(r.id * 2, rx, y + 0.012, rz, -s, c, 0.13, k, true);
+      this.skids.mark(r.id * 2 + 1, fx, y + 0.012, fz, -s, c, 0.1, k * 0.8, true);
+    }
     if (road && this.wet < 0.4 && (slideR > 0.28 || slideF > 0.4)) {
       // rubber smoke: many thin wisps strung out between this frame and the last, so that they join up into a trail
       const f = slideF > slideR,
@@ -613,9 +605,19 @@ export class World {
           );
         }
     }
-    if (!road && v > 6 && Math.random() < dt * 60) {
-      this.dust(rx, y, rz, b, clamp(v / 30, 0.2, 1));
-      this.clod(rx, y, rz, b.psi, v * 0.5, b.surf === 4);
+    if (!road && v > 3) {
+      // the back wheel throws up what it runs over, more with speed and most of all on the gas
+      const g = b.surf === 4,
+        gas = b.thr > 0.1 ? b.thr : 0,
+        k = clamp(v / 28, 0, 1) * 0.6 + gas * 0.5;
+      // several puffs strung out between this picture and the last, so that they join up
+      for (let n = dt * (g ? 60 + v * 3.5 : 24) * (0.3 + k); n > 0; n--)
+        if (Math.random() < n) {
+          const u = Math.random() * v * dt;
+          this.dust(rx - c * u, y, rz - s * u, b, min(1, k + 0.15) * (g ? 0.75 : 0.5));
+        }
+      for (let n = dt * (g ? 340 : 70) * k; n > 0; n--)
+        if (Math.random() < n) this.clod(rx, y, rz, b.psi, v * (1 - 0.35 * gas), g, 0.6 + k);
     }
     if (this.wet > 0.15 && road && v > 14 && Math.random() < dt * (r.me ? 45 : 30) * this.wet * (1 - U.uDry.value)) {
       // a low mist off the back wheel, soon gone; where bikes ride close together it adds up
@@ -643,23 +645,83 @@ export class World {
       F.add(b.x - s * g * 0.55, y + 0.02, b.z + c * g * 0.55, c * v * 0.5, 1, s * v * 0.5, 0.02, 0, 0.25, 1, 1, 1, 2);
     }
   }
-  // one stone or lump of turf, thrown from the ground
-  clod(x, y, z, dir, v, stones) {
+  // fuel burning in the exhaust: small flickers whenever the gas is shut at high revs, and with each gear taken down on the way into a corner
+  // one short white burst, which lights the back tyre and the road and leaves a few sparks
+  flames(r, dt) {
+    const b = r.b,
+      v = b.vx,
+      c = cos(b.psi),
+      s = sin(b.psi),
+      L = this.race.spec.redline,
+      f = (r.view.flash ||= { gear: b.gear, k: 0, u: r.view.u.uFlash.value }),
+      down = b.gear < f.gear;
+    f.gear = b.gear;
+    const near = r.me || hypot(b.x - this.cam.position.x, b.z - this.cam.position.z) < 45,
+      burst = near && down && v > 15 && b.thr < 0.3 && b.rpm > 0.55 * L,
+      pop = !burst && b.thr < 0.12 && b.rpm > 0.53 * L && v > 18 && Math.random() < dt * 3.2;
+    if (burst) f.k = 1;
+    if (!burst && !pop && f.k < 0.02) {
+      f.u.w = 0;
+      return;
+    }
+    const m = r.view.g.matrix.elements,
+      mouths = MOUTHS[SHAPES[r.team.make]?.pipes] || MOUTHS.under,
+      P = (X, Y, Z, back) => [
+        m[0] * X + m[4] * Y + m[8] * Z + m[12] - c * back,
+        m[1] * X + m[5] * Y + m[9] * Z + m[13],
+        m[2] * X + m[6] * Y + m[10] * Z + m[14] - s * back,
+      ];
+    for (const [X, Y, Z, z] of mouths) {
+      if (pop && Math.random() < 0.7) {
+        const p = P(X, Y, Z, v * 0.96 * dt);
+        this.fx.add(...p, c * v * 0.96, 0.1, s * v * 0.96, z, 0.5, 0.032 + Math.random() * 0.022, 1, 1, 1, 3);
+      }
+      if (burst) {
+        // it keeps up with the bike for the blink that it lasts
+        this.fx.add(...P(X - 0.05, Y, Z, v * dt), c * v, 0, s * v, z * 2.5, -1, 0.085, 1, 1, 1, 4);
+        this.fx.add(...P(X - 0.14, Y - 0.01, Z, v * dt), c * v * 0.985, 0, s * v * 0.985, z * 1.7, -0.7, 0.06, 1, 1, 1, 4);
+        for (let i = 0; i < 3; i++) {
+          const j = () => Math.random() - 0.5;
+          this.fx.add(
+            ...P(X - 0.1, Y, Z, v * dt),
+            c * v * (0.86 + 0.1 * Math.random()) + j() * 3,
+            0.6 + j() * 3,
+            s * v * (0.86 + 0.1 * Math.random()) + j() * 3,
+            0.014,
+            0,
+            0.12 + Math.random() * 0.2,
+            1,
+            1,
+            1,
+            2,
+          );
+        }
+      }
+    }
+    const [X, Y, Z] = mouths[0];
+    f.u.set(...P(X - 0.06, Y - 0.05, Z, 0), f.k * 2.2);
+    if (f.k > 0.02) this.glow.at(this.lit++, b.x - c * 1.25, b.y, b.z - s * 1.25, b.psi, b.slope, f.k * 0.45);
+    f.k *= exp(-dt * 17);
+  }
+  // one stone or lump of turf, thrown up from the ground. k: how hard
+  clod(x, y, z, dir, v, stones, k = 1) {
     const j = () => Math.random() - 0.5,
-      l = 0.7 + Math.random() * 0.5;
+      l = 0.4 + Math.random() * 0.5,
+      u = v * (0.35 + 0.65 * Math.random()),
+      t = 0.2 + 0.4 * Math.random(); // no two the same shade
     this.fx.add(
-      x + j(),
+      x + j() * 0.3,
       y + 0.05,
-      z + j(),
-      cos(dir) * v * 0.7 + j() * 7,
-      1.5 + Math.random() * (1.5 + v * 0.14),
-      sin(dir) * v * 0.7 + j() * 7,
-      stones ? 0.03 : 0.05,
+      z + j() * 0.3,
+      cos(dir) * u + j() * 5 * k,
+      1 + Math.random() * 3.4 * k,
+      sin(dir) * u + j() * 5 * k,
+      stones ? 0.018 + 0.034 * Math.random() ** 2 : 0.045,
       0,
       l,
-      stones ? 0.78 : 0.2,
-      stones ? 0.7 : 0.24,
-      stones ? 0.55 : 0.1,
+      stones ? 0.78 * t : 0.12 * t,
+      stones ? 0.68 * t : 0.13 * t,
+      stones ? 0.52 * t : 0.06 * t,
       0.998,
     );
   }
@@ -667,20 +729,24 @@ export class World {
     const g = b.surf === 4,
       v = b.crashed ? b.cv : b.vx,
       dir = b.crashed ? b.cpsi : b.psi;
+    // it billows out to both sides and hangs back, so it trails along behind
+    const e = (Math.random() - 0.5) * (1.6 + v * 0.13),
+      u = v * (0.3 + 0.3 * Math.random()),
+      t = 0.9 + 0.25 * Math.random();
     this.fx.add(
-      x + (Math.random() - 0.5) * 0.3,
-      y + 0.1,
-      z + (Math.random() - 0.5) * 0.3,
-      cos(dir) * v * 0.3,
-      1 + Math.random(),
-      sin(dir) * v * 0.3,
+      x - sin(dir) * e * 0.15,
+      y + 0.08,
+      z + cos(dir) * e * 0.15,
+      cos(dir) * u - sin(dir) * e,
+      0.4 + 0.7 * Math.random(),
+      sin(dir) * u + cos(dir) * e,
       0.35,
-      2.4,
-      0.9,
-      g ? 0.74 : 0.5,
-      g ? 0.64 : 0.46,
-      g ? 0.48 : 0.3,
-      0.38 * k,
+      2.6,
+      0.8 + 0.6 * Math.random(),
+      (g ? 0.84 : 0.5) * t,
+      (g ? 0.66 : 0.46) * t,
+      (g ? 0.43 : 0.3) * t,
+      0.6 * k,
     );
   }
   ride(dt, b, race) {
@@ -784,15 +850,17 @@ export class World {
         M = view.g.matrix,
         V = this._v || (this._v = new T.Vector3());
       if (h) {
-        const p = view.pose.m,
+        // the eyes stay nearer to the middle of the bike than the head you see from outside, which hangs far down beside it
+        const g = view.sm.hang || 0,
+          p = [view.pose.m[108], view.pose.m[109], sign(g) * 0.4 * abs(g) ** 2.5],
           q = this._h || (this._h = new Float32Array(3));
         if (this.snap2 !== race) {
-          q[0] = p[108];
-          q[1] = p[109];
-          q[2] = p[110];
+          q[0] = p[0];
+          q[1] = p[1];
+          q[2] = p[2];
           this.snap2 = race;
         }
-        for (let i = 0; i < 3; i++) q[i] = lerp(q[i], p[108 + i], k(14));
+        for (let i = 0; i < 3; i++) q[i] = lerp(q[i], p[i], k(14));
         V.set(min(q[0] - 0.02, -0.07), max(q[1] + 0.13, 1.3), q[2] * 0.62);
         view.dashboard(b, dt, store.set.units === 'mph', fmt(race.t - race.me.lapStart, 1));
       } else {

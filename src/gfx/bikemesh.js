@@ -41,9 +41,10 @@ export const DIM = {
 };
 // material table: [r,g,b, roughness, metalness]
 const M = {
-  tyre: [0.026, 0.025, 0.025, 0.6, 0],
-  scrub: [0.05, 0.046, 0.043, 0.9, 0], // the shoulder, roughened by leaning
-  edge: [0.012, 0.012, 0.013, 0.75, 0],
+  // rubber, told by its roughness of 0.97: matte black, with a band worn grey and a little warm where it meets the road
+  worked: [0.04, 0.036, 0.034, 0.97, 0],
+  tyre: [0.013, 0.013, 0.0135, 0.97, 0],
+  edge: [0.009, 0.009, 0.01, 0.97, 0],
   rim: [0.05, 0.05, 0.055, 0.35, 0.8],
   rimG: [0.42, 0.27, 0.07, 0.32, 0.9],
   rimB: [0.03, 0.09, 0.3, 0.3, 0.85],
@@ -441,7 +442,7 @@ export function buildBike(q = 1, wings = true, make = 'felsina') {
       pr.push([
         R - w + w * Math.cos(ang),
         (w * Math.sin(ang)) / Math.sin(1.42),
-        Math.abs(a) < 0.4 ? 'tyre' : Math.abs(a) < 0.86 ? 'scrub' : 'edge',
+        Math.abs(a) < 0.4 ? 'worked' : Math.abs(a) < 0.86 ? 'tyre' : 'edge',
       ]);
     }
     pr.push([inner, w * 0.62, 'black']);

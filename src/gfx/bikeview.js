@@ -103,6 +103,7 @@ export class BikeView {
       uFar: { value: 0 }, // too far off for the shadows of its own parts to show
       uOc: { value: Array.from({ length: NO }, () => new T.Vector4(0, -9, 0, 0.01)) },
       uSB: { value: new T.Vector3(0, 1, 0) },
+      uFlash: { value: new T.Vector4() }, // where the exhaust has just spat fire, and how bright it still is
     };
     this.u = u;
     const mm = mainMat();
@@ -299,7 +300,7 @@ export class BikeView {
         s[q] = (s[q] || 0) + d * dt;
       };
     {
-      const h = b.crashed ? 0 : ph / 0.95 + (b.phiT - ph) * 0.35,
+      const h = b.crashed ? 0 : Math.sign(ph) * (Math.abs(ph) / 0.95) ** 0.8 + (b.phiT - ph) * 0.35,
         // out of a corner the rider stands the bike up and stays hung off beside it
         lift =
           !b.crashed && b.thr > 0.4 && Math.abs(ph) > 0.12 && Math.abs(b.phiT) < Math.abs(ph) ? Math.sign(ph) * 0.22 * b.thr : 0,

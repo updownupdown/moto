@@ -26,7 +26,8 @@ export class Particles {
         vertexShader: `attribute vec4 aP,aC; varying vec4 vC; varying vec3 vL; varying vec2 vR; uniform vec3 uSun; uniform float uPx; void main(){ vC=aC; vR=position.xy*6.28; vL=mat3(viewMatrix)*uSun; vec4 p=viewMatrix*vec4(aP.xyz,1.); gl_Position=projectionMatrix*p; gl_PointSize=min(uPx*aP.w/max(.4,-p.z),220.); if(aC.a<.99) vC.a*=smoothstep(1.,5.,-p.z); if(aC.a<=0.) gl_Position=vec4(2.,2.,2.,1.); }`,
         // sparks, flames, stones and confetti are the same everywhere; smoke and spray are soft round breaths, lit once for the whole
         // puff. They overlap a lot, so each of their pixels counts many times over
-        fragmentShader: `precision highp float; ${LIGHT} varying vec4 vC; varying vec3 vL; varying vec2 vR; void main(){ vec2 q=gl_PointCoord-.5; float r=dot(q,q)*4.; if(r>1.) discard; if(vC.a>.985){ r=sqrt(r); if(vC.a>2.5){ float s=pow(1.-r,1.6); gl_FragColor=vec4(mix(vec3(3.2,.95,.18),vec3(2.4,2.5,3.2),smoothstep(.40,.95,s)),min(1.,s*1.3)); } else if(vC.a>1.5) gl_FragColor=vec4(vec3(1.,.62,.22)*2.5,smoothstep(1.,.0,r)); else gl_FragColor=vec4(vC.rgb*(uSunCol*.34+uSky*.75),vC.a*smoothstep(1.,.15,r)); }
+        fragmentShader: `precision highp float; ${LIGHT} varying vec4 vC; varying vec3 vL; varying vec2 vR; void main(){ vec2 q=gl_PointCoord-.5; float r=dot(q,q)*4.; if(r>1.) discard; if(vC.a>.985){ r=sqrt(r); if(vC.a>3.5){ // a burst: white hot, torn at its edge, in a glow of its own
+ float an=atan(q.y,q.x), s=r*(1.75+.20*sin(an*3.+vR.x)+.16*sin(an*7.-vR.y*2.)+.10*sin(an*13.+vR.x*3.)), g=1.-r; gl_FragColor=vec4(mix(vec3(3.3,2.7,1.7),vec3(3.,.85,.10),smoothstep(.55,1.05,s)),max(smoothstep(1.1,.8,s),g*g*.55)); } else if(vC.a>2.5){ float s=pow(1.-r,1.6); gl_FragColor=vec4(mix(vec3(3.2,.95,.18),vec3(2.4,2.5,3.2),smoothstep(.40,.95,s)),min(1.,s*1.3)); } else if(vC.a>1.5) gl_FragColor=vec4(vec3(1.,.62,.22)*2.5,smoothstep(1.,.0,r)); else gl_FragColor=vec4(vC.rgb*(uSunCol*.34+uSky*.75),vC.a*smoothstep(1.,.15,r)); }
  else { // each one torn in its own way, so that many together stay wispy
  float s=(1.-r)*clamp(1.15-r*(1.+1.1*sin(q.x*9.+vR.x)*sin(q.y*8.+vR.y))-.3*sin(q.x*7.+q.y*(vR.y*2.-6.3)+vR.x*2.),0.,1.3); gl_FragColor=vec4(vC.rgb*(uSunCol*(.24+.16*(q.x*vL.x-q.y*vL.y))+uSky*.6),vC.a*s*s*1.15); } ${OUT} }`,
       }),
@@ -164,8 +165,50 @@ export class Contacts {
     }
   }
 }
+// the light a burst of flame throws on the road: a few soft warm patches, drawn only while one is lit
+export class Glow {
+  constructor(n = 3) {
+    this.g = new T.Group();
+    const geo = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+    this.p = Array.from({ length: n }, () => {
+      const m = new T.Mesh(
+        geo,
+        new T.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: T.AdditiveBlending,
+          polygonOffset: true,
+          polygonOffsetFactor: -6,
+          polygonOffsetUnits: -18,
+          uniforms: { uK: { value: 0 } },
+          vertexShader:
+            'varying vec2 v; void main(){ v=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+          fragmentShader:
+            'precision mediump float; uniform float uK; varying vec2 v; void main(){ float r=max(0.,1.-dot(v,v)); gl_FragColor=vec4(vec3(1.,.42,.13)*r*r*uK,1.); }',
+        }),
+      );
+      m.visible = false;
+      m.renderOrder = 9;
+      this.g.add(m);
+      return m;
+    });
+  }
+  // a patch for one frame. k: how bright
+  at(i, x, y, z, psi, slope, k) {
+    const m = this.p[i];
+    if (!m) return;
+    m.visible = true;
+    m.position.set(x, y + 0.015, z);
+    m.rotation.set(0, -psi, Math.atan(slope || 0), 'YZX');
+    m.scale.set(0.6, 1, 0.42);
+    m.material.uniforms.uK.value = k;
+  }
+  clear() {
+    for (const m of this.p) m.visible = false;
+  }
+}
 export class Skids {
-  constructor(n = 900) {
+  constructor(soil, n = 900) {
     this.n = n;
     this.k = 0;
     this.p = new Float32Array(n * 12);
@@ -187,8 +230,11 @@ export class Skids {
         polygonOffset: true,
         polygonOffsetFactor: -3,
         polygonOffsetUnits: -10,
-        vertexShader: `attribute float aA; varying float v; void main(){ v=aA; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
-        fragmentShader: `varying float v; void main(){ gl_FragColor=vec4(.012,.012,.014,v); }`,
+        uniforms: { uSunCol: U.uSunCol, uGrav: { value: soil || new T.Vector3(0.3, 0.24, 0.15) } },
+        vertexShader: `attribute float aA; varying float v,w; void main(){ v=aA; w=float(gl_VertexID%2)*2.-1.; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
+        // rubber is laid on flat; a wheel in gravel digs a dark groove and heaps what it moved along both sides
+        fragmentShader: `precision highp float; uniform vec3 uSunCol,uGrav; varying float v,w; void main(){ if(v>=0.) gl_FragColor=vec4(.012,.012,.014,v); else { float s=abs(w), g=smoothstep(.66,.2,s), h=smoothstep(.55,.75,s)*smoothstep(1.,.75,s);
+      gl_FragColor=vec4(mix(uGrav*(uSunCol*.55+.3),uGrav*(uSunCol*.22+.06),g),-v*max(g*.8,h*.28)); } }`,
       }),
     );
     this.mesh.frustumCulled = false;
@@ -197,17 +243,18 @@ export class Skids {
     this.used = 0; // marks laid so far, up to the most it can hold
     this.mesh.visible = false;
   }
-  mark(id, x, y, z, rx, rz, w, a) {
+  mark(id, x, y, z, rx, rz, w, a, rut) {
     const L = this.last.get(id);
     if (a <= 0.02) {
       if (L) this.last.delete(id);
       return;
     }
+    if (rut) a = -a; // a groove in soft ground, not rubber on the road
     const cur = [x - rx * w, y, z - rz * w, x + rx * w, y, z + rz * w, a];
     if (L) {
       const d = Math.hypot(x - (L[0] + L[3]) / 2, z - (L[2] + L[5]) / 2);
-      if (d < 0.35) return;
-      if (d < 6) {
+      if (d < (rut ? 0.28 : 0.35)) return;
+      if (d < 6 && L[6] < 0 === a < 0) {
         const i = this.k;
         this.k = (this.k + 1) % this.n;
         this.p.set([...L.slice(0, 6), ...cur.slice(0, 6)], i * 12);

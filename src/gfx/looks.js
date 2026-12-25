@@ -130,7 +130,7 @@ void main(){ float h=max(vD.y,0.), sd=dot(normalize(vD),uNight>.5?uMoon:uSun), s
   gl_FragColor=vec4(mix(c,vF.rgb,vF.a),1.); ${OUT} }`;
 
 // --- bikes and riders
-export const bikes = /* glsl */ `${HEAD} uniform sampler2D uLiv; uniform vec3 uPal[9]; uniform float uHeat,uBrakeL,uCock,uShade,uMet,uSolid; varying vec4 vC; varying vec2 vM,vU,vA; varying vec3 vN,vP; varying float vY;
+export const bikes = /* glsl */ `${HEAD} uniform sampler2D uLiv; uniform vec3 uPal[9]; uniform vec4 uFlash; uniform float uHeat,uBrakeL,uCock,uShade,uMet,uSolid; varying vec4 vC; varying vec2 vM,vU,vA; varying vec3 vN,vP; varying float vY;
 void main(){
 #ifdef GHOST
  vec2 gq=floor(gl_FragCoord.xy); if(mod(gq.x+gq.y,2.)<.5||mod(gq.x+floor(gq.y*.5),2.)<.5) discard;
@@ -140,18 +140,20 @@ void main(){
  // what comes right up against the eye is left out
  if(D<.22) discard;
 #endif
- vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; float ro=vM.x,me=vM.y; bool inside=!gl_FrontFacing&&vC.a>8.5&&ro<.4;
+ vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n; float ro=vM.x,me=vM.y,rub=step(.95,ro); bool inside=!gl_FrontFacing&&vC.a>8.5&&ro<.4;
  vec3 a=inside?vec3(.016):vC.a>8.5?texture2D(uLiv,vU).rgb:vC.a>.5?uPal[int(vC.a+.5)]:vC.rgb; if(uCock>.5&&vC.a>8.5&&ro<.4&&vP.x>.28&&vP.x<.63&&vP.y>.93) a=vec3(.014);
  // carbon fibre: a twill of light and dark squares, gone before it could shimmer
  if(vC.a<.5&&abs(vC.r-.025)<.0006&&D<4.){ vec2 w=vec2(vP.x+vP.y*.6,vP.z+vP.y*.8)*170.; float f=smoothstep(.25,.7,max(fwidth(w.x),fwidth(w.y))); w=floor(w); a*=mix(mod(w.x+w.y,4.)<2.?1.7:.8,1.25,f); }
  ro*=1.-.42*uRain; float L=lamps(vW), nv=max(dot(n,-t),0.), ao=mix(.55,1.,smoothstep(.0,.75,vY))*vA.x; vec3 h=normalize(uSun-t), c; float nh=max(dot(n,h),0.), sun=(uNight>.5?.3+.7*max(dot(n,uSun),0.):max(dot(n,uSun),0.))*vA.y*(1.-.82*uShade);
  // colours grow calmer with distance, and the sun behind a bike draws a glowing edge round it
- float g2=dot(a,vec3(.3,.55,.15)), rim=gl_FrontFacing?1.-nv:0., b2=max(dot(t,uSun),0.), sh=(1.-ro)*(1.-ro); a=mix(a,vec3(g2)*mix(vec3(1.),uFogCol*1.2,.7),.08+.37*clamp(D*.014,0.,1.)); if(vC.a<.5&&me<.6) a+=vec3(.012); rim*=rim; rim*=rim; b2*=b2; nh*=nh; nh*=nh; nh*=nh; nh*=nh;
+ float g2=dot(a,vec3(.3,.55,.15)), rim=gl_FrontFacing?1.-nv:0., b2=max(dot(t,uSun),0.), sh=(1.-ro)*(1.-ro); a=mix(a,vec3(g2)*mix(vec3(1.),uFogCol*1.2,.7),.08+.37*clamp(D*.014,0.,1.)); if(vC.a<.5&&me<.6) a+=vec3(.012)*(1.-rub*.75); rim*=1.-.8*rub*(1.-uRain); rim*=rim; rim*=rim; b2*=b2; nh*=nh; nh*=nh; nh*=nh; nh*=nh;
  c=a*(uSunCol*sun*L+ambient(n)*ao*dim(L)*1.1+uSunCol*.10*(.5-.5*n.y))+uSunCol*sun*L*nh*sh*(.10+.5*me)+uFogSun*rim*(.15+1.05*b2)*(1.-uRain*.8)*(1.-.85*uNight)*ao; 
  // from the saddle you see the rain stand in beads on the tank
  if(uCock>.5&&uRain>.2&&n.y>.2&&D<2.){ vec2 q=vP.xz*62.+vP.y*9., k=floor(q); float r1=fract(sin(dot(k,vec2(12.9,78.2)))*437.5); if(r1>.42){ vec2 f=(fract(q)-.5-(r1-.7)*.5)/(.14+.26*fract(r1*17.)); float r2=dot(f,f); if(r2<1.) c=c*(.62+.3*r2)+uHor*(.10+.75*smoothstep(.35,.05,dot(f-vec2(.35,-.3),f-vec2(.35,-.3)))); } }
  // lacquer mirrors the road below and the sky above, most of all where you look along it
  if(ro<.35){ float up=t.y-2.*dot(t,n)*n.y; c+=mix(vec3(.05,.045,.04)*uSky,uHor*(1.-.75*uNight),smoothstep(-.06,.16,up))*(.018+.42*rim+me*.12)*ao; }
+ // a burst at the exhaust lights up what is near it for a moment
+ if(uFlash.w>.01){ vec3 d=uFlash.xyz-vW; float q=dot(d,d); c+=vec3(1.,.40,.10)*(a*3.+.05)*uFlash.w*max(dot(n,d)/sqrt(q+.001)*.7+.3,0.)/(1.+q*14.); }
  c=mix(c,vF.rgb,vF.a);
  if(vC.a<.5&&vC.r>.88&&vC.g<.06) c+=vec3(1.6,.05,.02)*uBrakeL;
  if(uHeat>.01&&vC.a<.5&&abs(vC.r-.10)<.002) c+=vec3(3.2,.55,.06)*uHeat*uHeat*.05;

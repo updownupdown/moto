@@ -48,6 +48,18 @@ const spinZ = (o, i, a, cx, cy, s = 1) => {
     d = sin(a) * s;
   put(o, i, V(c, d, 0), V(-d, c, 0), V(0, 0, s), V(cx - c * cx + d * cy, cy - d * cx - c * cy, 0));
 };
+// the largest share, up to 1, for which something still holds; found by halving, so that it changes smoothly from one picture to the next
+const most = ok => {
+  if (ok(1)) return 1;
+  let a = 0,
+    b = 1;
+  for (let i = 0; i < 6; i++) {
+    const m = (a + b) / 2;
+    if (ok(m)) a = m;
+    else b = m;
+  }
+  return a;
+};
 // limb: root a, target t, lengths, pole direction, bones; bind is straight down -y with +x to the pole
 function limb(o, bu, bl, a, t, L1, L2, pole) {
   let d = sub(t, a),
@@ -214,22 +226,47 @@ export function poseBike(P, st) {
   const bob = st.bob || 0;
   let hip = V(
       mix(mix(-0.31, -0.4, tk), -0.35, br),
-      0.925 - 0.015 * abs(hh) + bob * 0.3 + (st.rise || 0),
-      hh * 0.205 - (st.stand || 0) * 0.055,
+      0.925 - 0.05 * hh * hh + bob * 0.3 + (st.rise || 0),
+      hh * 0.35 - (st.stand || 0) * 0.055,
     ),
     neck = mx(mx(V(0.055, 1.245, 0), V(0.135, 1.045, 0), tk), V(-0.005, 1.285, 0), br * (1 - 0.55 * a));
-  neck = mx(neck, V(0.115, 1.075, h * 0.385), a * 0.97);
+  // in a corner the chest hangs beside the tank and below its top, with one side of the seat under the outer thigh
+  neck = mx(neck, V(0.2, 1.01, h * 0.68), a * 0.97);
   {
     const c = st.cheer || 0;
     if (c > 0.01) neck = mx(neck, V(-0.06, 1.33, 0), c * (1 - a) * 0.9);
   }
   neck[1] += bob + (st.rise || 0) * 0.6;
-  const pe = basis(sub(mx(hip, neck, 0.5), mx(V(hip[0] - 0.1, hip[1] - 0.06, hip[2] * 0.8), hip, 0.25)), V(1, -0.2, h * 0.1)),
+  const cl = cos(st.lean),
+    sl = sin(st.lean),
+    above = q => (q[1] - 0.085) * cl - q[2] * sl + 0.085, // height over the road of a point on the leaning bike
+    grip = r => sp(V(DIM.head[0] - 0.088, DIM.head[1] - 0.028, r * 0.285)),
+    loc = (b, v) =>
+      V(
+        b.x[0] * v[0] + b.y[0] * v[1] + b.z[0] * v[2],
+        b.x[1] * v[0] + b.y[1] * v[1] + b.z[1] * v[2],
+        b.x[2] * v[0] + b.y[2] * v[1] + b.z[2] * v[2],
+      );
+  {
+    const low = 0.27 - above(hip);
+    if (a > 0.15 && low > 0) hip = V(hip[0], hip[1] + low * cl, hip[2] - low * sl);
+  }
+  let up, ch, cb;
+  for (let q = 0; q < 3; q++) {
     up = norm(sub(neck, hip));
+    ch = basis(up, V(0.55, -0.9, h * 1.15));
+    cb = V(neck[0] - ch.y[0] * 0.5, neck[1] - ch.y[1] * 0.5, neck[2] - ch.y[2] * 0.5);
+    if (q === 2 || a < 0.15) break;
+    // the helmet stays clear of the road, and the outer arm can still reach its bar
+    const low = 0.22 - above(neck);
+    if (low > 0) neck = V(neck[0], neck[1] + low * cl, neck[2] - low * sl);
+    const sh = loc(ch, V(0.005, 0.41, -s * 0.18)),
+      to = sub(grip(-s), V(cb[0] + sh[0], cb[1] + sh[1], cb[2] + sh[2])),
+      far = sqrt(dot(to, to));
+    if (far > 0.575) neck = mx(neck, V(neck[0] + to[0], neck[1] + to[1], neck[2] + to[2]), (far - 0.575) / far);
+  }
   const pv = basis(V(up[0] * 0.8 + 0.0, up[1] + 0.12, up[2] * 0.7), V(1, -0.6, hh * 0.25));
   put(o, B.pelvis, pv.x, pv.y, pv.z, hip);
-  const ch = basis(up, V(0.55, -0.9, h * 0.55));
-  const cb = V(neck[0] - ch.y[0] * 0.5, neck[1] - ch.y[1] * 0.5, neck[2] - ch.y[2] * 0.5);
   put(o, B.chest, ch.x, ch.y, ch.z, cb);
   {
     const roll = -st.lean * 0.42,
@@ -241,12 +278,6 @@ export function poseBike(P, st) {
       hx = V(neck[0] + ch.y[0] * 0.07 + 0.04, neck[1] + ch.y[1] * 0.03 + 0.005, neck[2] + ch.y[2] * 0.085);
     put(o, B.head, hb.x, hb.y, hb.z, hx);
   }
-  const loc = (b, v) =>
-    V(
-      b.x[0] * v[0] + b.y[0] * v[1] + b.z[0] * v[2],
-      b.x[1] * v[0] + b.y[1] * v[1] + b.z[1] * v[2],
-      b.x[2] * v[0] + b.y[2] * v[1] + b.z[2] * v[2],
-    );
   for (const r of [-1, 1]) {
     const R = r > 0,
       ins = r * hh,
@@ -254,7 +285,7 @@ export function poseBike(P, st) {
       out = max(0, -ins);
     const sh = loc(ch, V(0.005, 0.41, r * 0.18)),
       S = V(cb[0] + sh[0], cb[1] + sh[1], cb[2] + sh[2]),
-      g = sp(V(DIM.head[0] - 0.088, DIM.head[1] - 0.028, r * 0.285)),
+      g = grip(r),
       wr = V(g[0] - 0.055, g[1] + 0.022, g[2] + r * 0.012);
     const ch2 = R ? 0 : (st.cheer || 0) * (1 - a * 0.8);
     if (ch2 > 0.01) {
@@ -264,16 +295,21 @@ export function poseBike(P, st) {
         g[q] = mix(g[q], t[q] + (q === 1 ? 0.055 : 0), ch2);
       }
     }
-    const el = limb(
-      o,
-      R ? B.uaR : B.uaL,
-      R ? B.faR : B.faL,
-      S,
-      wr,
-      DIM.L1a,
-      DIM.L2a,
-      norm(V(-0.25 - 0.3 * tk, -0.75 - inn * 0.5 + out * 0.5, r * (0.75 + 0.3 * inn - 0.3 * tk))),
-    );
+    let to = norm(V(-0.25 - 0.3 * tk, -0.75 - inn * 0.5 + out * 0.5, r * (0.75 + 0.3 * inn - 0.3 * tk)));
+    if (inn > 0.1) {
+      // the inner elbow points at the road and stops just short of it
+      const l = gap(S, wr) / 2,
+        e = sqrt(max(0, DIM.L1a ** 2 - l * l)),
+        mid = above(mx(S, wr, 0.5)),
+        dn = norm(V(-0.3, -cl, sl)),
+        out = norm(V(-0.7, sl * r * 0.8, cl * r));
+      const k = most(k => {
+        const w = norm(mx(out, dn, k));
+        return mid + e * (w[1] * cl - w[2] * sl) > 0.075;
+      });
+      to = norm(mx(to, norm(mx(out, dn, k)), clamp(inn * 1.4 - 0.2, 0, 1)));
+    }
+    limb(o, R ? B.uaR : B.uaL, R ? B.faR : B.faL, S, wr, DIM.L1a, DIM.L2a, to);
     const hf = basis(mx(V(0.15, 1, r * 0.1), V(-1, 0.2, 0), ch2), mx(V(1, -0.12, -r * 0.12), V(0.2, 1, 0.1), ch2)); // a raised fist points up
     put(o, R ? B.haR : B.haL, hf.x, hf.y, hf.z, V(g[0], g[1] + 0.01, g[2]));
     const hj = loc(pv, V(0.01, -0.045, r * 0.095)),
@@ -286,21 +322,18 @@ export function poseBike(P, st) {
       ft = mx(ft, V(-0.21, 0.105, -0.375), sd);
       ft[1] += 0.1 * sin(sd * 3.1416);
     }
-    const ld = st.lean,
-      cl = cos(ld),
-      sl = sin(ld),
-      above = p => p[1] * cl - p[2] * sl;
-    let io = inn;
-    const dn = norm(sub(ft, H)),
-      mid = mx(H, ft, 0.5);
-    for (let q = 0; q < 7 && io > 0; q++) {
-      const pz = norm(V(1 - 0.72 * io, 0.28 - 0.55 * io, r * (0.16 + 1.25 * io))),
-        e = sqrt(max(0, DIM.L1l ** 2 - (gap(ft, H) / 2) ** 2));
-      if (above(V(mid[0] + pz[0] * e, mid[1] + pz[1] * e, mid[2] + pz[2] * e)) > 0.075) break;
-      io -= inn * 0.12;
-    }
+    // the inner knee opens as far as the road below it allows
+    const mid = mx(H, ft, 0.5),
+      e = sqrt(max(0, DIM.L1l ** 2 - (gap(ft, H) / 2) ** 2)),
+      io =
+        inn *
+        most(k => {
+          const q = k * inn,
+            z = norm(V(1 - 0.58 * q, 0.28 - 0.55 * q, r * (0.16 + 1.25 * q)));
+          return above(V(mid[0] + z[0] * e, mid[1] + z[1] * e, mid[2] + z[2] * e)) > 0.09;
+        });
     const pole = norm(
-      V(1 - 0.72 * io - 0.2 * dang, 0.28 - 0.55 * io + 0.1 * out, r * (0.16 + 1.25 * io - 0.1 * out + 0.35 * dang)),
+      V(1 - 0.58 * io - 0.2 * dang, 0.28 - 0.55 * io + 0.1 * out, r * (0.16 + 1.25 * io - 0.1 * out + 0.35 * dang)),
     );
     const kn = limb(o, R ? B.thR : B.thL, R ? B.shR : B.shL, H, ft, DIM.L1l, DIM.L2l, pole);
     const fb = basis(
