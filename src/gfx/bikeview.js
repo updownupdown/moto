@@ -19,10 +19,11 @@ const mainMat = () =>
     side: T.DoubleSide,
     vertexShader:
       OCC +
-      // seen from the helmet, head and torso are left out of the picture but keep their shadow
+      // seen from the helmet, head, torso and upper arms are left out of the picture but keep their shadow: each upper arm (bones 7 and 9)
+      // shrinks to its elbow, where the forearm starts
       ('uniform float uNoHead,uFar,uTime; ' + look.AIR_IN + 'uniform vec3 uSun;' + VERT).replace(
         'HEAD',
-        'if(uNoHead>.5){ if(abs(aB.x-5.)<1.5) b0*=0.; if(abs(aB.y-5.)<1.5) b1*=0.; }',
+        'if(uNoHead>.5){ if(abs(aB.x-5.)<1.5) b0*=0.; if(abs(aB.y-5.)<1.5) b1*=0.; if(abs(aB.x-8.)==1.) b0=mat4(vec4(0.),vec4(0.),vec4(0.),uB[int(aB.x+1.5)][3]); if(abs(aB.y-8.)==1.) b1=mat4(vec4(0.),vec4(0.),vec4(0.),uB[int(aB.y+1.5)][3]); }',
       ) +
       `vA=vec2(1.); if(uFar<1.){ occl(q,normalize(n)); vA=mix(vA,vec2(1.),uFar); } vP=position; vC=aC; vM=aM; vU=uv; vN=mat3(modelMatrix)*n; vW=(modelMatrix*vec4(q,1.)).xyz; ${look.AIR_AT} gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
     fragmentShader: look.bikes,

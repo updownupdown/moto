@@ -61,6 +61,11 @@ const most = ok => {
   return a;
 };
 // limb: root a, target t, lengths, pole direction, bones; bind is straight down -y with +x to the pole
+// the part of v that points straight away from the line along u: which way a joint really bends
+const away = (v, u) => {
+  const q = dot(v, u);
+  return norm(V(v[0] - u[0] * q, v[1] - u[1] * q, v[2] - u[2] * q));
+};
 function limb(o, bu, bl, a, t, L1, L2, pole) {
   let d = sub(t, a),
     l = sqrt(dot(d, d));
@@ -72,8 +77,7 @@ function limb(o, bu, bl, a, t, L1, L2, pole) {
   }
   l = max(l, abs(L1 - L2) + 0.02);
   const u = norm(d),
-    q = dot(pole, u);
-  let w = norm(V(pole[0] - u[0] * q, pole[1] - u[1] * q, pole[2] - u[2] * q));
+    w = away(pole, u);
   const c = (L1 * L1 + l * l - L2 * L2) / (2 * L1 * l),
     s = sqrt(max(0, 1 - c * c)),
     j = V(a[0] + (u[0] * c + w[0] * s) * L1, a[1] + (u[1] * c + w[1] * s) * L1, a[2] + (u[2] * c + w[2] * s) * L1);
@@ -130,6 +134,36 @@ export function poseLoose(P, X, t, calm) {
         o[k + c * 4 + q] = X[q] * m[c * 4] + X[4 + q] * m[c * 4 + 1] + X[8 + q] * m[c * 4 + 2] + X[12 + q] * m[c * 4 + 3];
   }
 }
+// How the rider sits for each share of hanging off, from upright (first row) to all the way (last), for a corner to the right.
+// Hips; neck; which way chest and pelvis turn; where the outer elbow points; how the outer knee lies against the tank
+export const HANG = [
+  [-0.284, 0.957, 0, 0.094, 1.252, 0, 0, 0, -0.25, -0.75, 0.75, 0.386, 0.237],
+  [-0.296, 0.97, 0.021, 0.108, 1.217, 0.112, 0.163, -0.017, -0.609, -0.796, 0.928, 0.241, 0.312],
+  [-0.292, 0.978, 0.082, 0.105, 1.179, 0.23, 0.299, 0.003, -0.583, -0.518, 1.048, 0.175, 0.456],
+  [-0.29, 0.972, 0.115, 0.108, 1.127, 0.331, 0.433, 0.106, -0.581, 0.116, 1.128, 0.428, 0.422],
+  [-0.295, 0.974, 0.13, 0.119, 1.091, 0.387, 0.337, 0.263, -0.775, 0.646, 0.699, 0.328, 0.523],
+];
+// what tucking in behind the screen, and sitting up to brake, change about the upright one: hips and neck, forwards and up
+export const TUCK = [-0.025, 0.01, 0.081, -0.118, 0.079, 0.161, 0.024], // and where the elbows go
+  SITUP = [-0.005, 0.028, 0.013, 0.089],
+  // a leg out on the brakes: the hips rise, where the knee points, and how far out the boot hangs
+  LEG = [0.023, 0.363, -0.8, 0.36];
+const row = [[], []];
+// the rows on either side of a, mixed so that nothing changes pace with a jerk
+const seat = (a, o) => {
+  const n = HANG.length - 1,
+    x = a * n,
+    k = Math.min(n - 1, x | 0),
+    f = x - k,
+    P = HANG[Math.max(0, k - 1)],
+    A = HANG[k],
+    B2 = HANG[k + 1],
+    N = HANG[Math.min(n, k + 2)];
+  for (let i = 0; i < A.length; i++)
+    o[i] =
+      A[i] + 0.5 * f * (B2[i] - P[i] + f * (2 * P[i] - 5 * A[i] + 4 * B2[i] - N[i] + f * (3 * (A[i] - B2[i]) + N[i] - P[i])));
+  return o;
+};
 export function makePose() {
   return { m: new Float32Array(NB * 16), hang: 0, tuck: 0, sit: 0, leg: 0, look: 0, spin: 0, spinF: 0 };
 }
@@ -222,21 +256,24 @@ export function poseBike(P, st) {
   spinZ(o, B.wr, st.spinR, ...DIM.rw);
   if (blur) put(o, B.blurR, I, J, K, V(0, 0, 0));
   else put(o, B.blurR, V(0, 0, 0), V(0, 0, 0), V(0, 0, 0), V(DIM.rw[0], DIM.rw[1], 0));
-  // rider: hips slide off the seat, chest follows down and in, head stays level with the road
-  const bob = st.bob || 0;
+  // rider: the hips slide off the seat and the chest follows, down beside the tank and never through it
+  const bob = st.bob || 0,
+    w = seat(abs(hh), row[0]), // the hips are ahead of
+    c2 = seat(a, row[1]), // the chest
+    s2 = hh < 0 ? -1 : 1,
+    lift = bob + (st.rise || 0),
+    lg = st.leg * (st.legSide || 0);
   let hip = V(
-      mix(mix(-0.31, -0.4, tk), -0.35, br),
-      0.925 - 0.05 * hh * hh + bob * 0.3 + (st.rise || 0),
-      hh * 0.35 - (st.stand || 0) * 0.055,
+      w[0] + TUCK[0] * tk + SITUP[0] * br,
+      w[1] + TUCK[1] * tk + SITUP[1] * br + LEG[0] * abs(lg) + bob * 0.3 + (st.rise || 0),
+      s2 * w[2] - (st.stand || 0) * 0.055,
     ),
-    neck = mx(mx(V(0.055, 1.245, 0), V(0.135, 1.045, 0), tk), V(-0.005, 1.285, 0), br * (1 - 0.55 * a));
-  // in a corner the chest hangs beside the tank and below its top, with one side of the seat under the outer thigh
-  neck = mx(neck, V(0.2, 1.01, h * 0.68), a * 0.97);
+    neck = V(c2[3] + TUCK[2] * tk + SITUP[2] * br * (1 - a), c2[4] + TUCK[3] * tk + SITUP[3] * br * (1 - a), s * c2[5]);
   {
     const c = st.cheer || 0;
     if (c > 0.01) neck = mx(neck, V(-0.06, 1.33, 0), c * (1 - a) * 0.9);
   }
-  neck[1] += bob + (st.rise || 0) * 0.6;
+  neck[1] += lift * 0.8;
   const cl = cos(st.lean),
     sl = sin(st.lean),
     above = q => (q[1] - 0.085) * cl - q[2] * sl + 0.085, // height over the road of a point on the leaning bike
@@ -247,25 +284,21 @@ export function poseBike(P, st) {
         b.x[1] * v[0] + b.y[1] * v[1] + b.z[1] * v[2],
         b.x[2] * v[0] + b.y[2] * v[1] + b.z[2] * v[2],
       );
-  {
-    const low = 0.27 - above(hip);
-    if (a > 0.15 && low > 0) hip = V(hip[0], hip[1] + low * cl, hip[2] - low * sl);
-  }
   let up, ch, cb;
   for (let q = 0; q < 3; q++) {
     up = norm(sub(neck, hip));
-    ch = basis(up, V(0.55, -0.9, h * 1.15));
+    ch = basis(up, V(0.55, -0.9, s * c2[6]));
     cb = V(neck[0] - ch.y[0] * 0.5, neck[1] - ch.y[1] * 0.5, neck[2] - ch.y[2] * 0.5);
     if (q === 2 || a < 0.15) break;
     // the helmet stays clear of the road, and the outer arm can still reach its bar
-    const low = 0.22 - above(neck);
+    const low = 0.3 - above(neck);
     if (low > 0) neck = V(neck[0], neck[1] + low * cl, neck[2] - low * sl);
     const sh = loc(ch, V(0.005, 0.41, -s * 0.18)),
       to = sub(grip(-s), V(cb[0] + sh[0], cb[1] + sh[1], cb[2] + sh[2])),
       far = sqrt(dot(to, to));
     if (far > 0.575) neck = mx(neck, V(neck[0] + to[0], neck[1] + to[1], neck[2] + to[2]), (far - 0.575) / far);
   }
-  const pv = basis(V(up[0] * 0.8 + 0.0, up[1] + 0.12, up[2] * 0.7), V(1, -0.6, hh * 0.25));
+  const pv = basis(V(up[0] * 0.8 + 0.0, up[1] + 0.12, up[2] * 0.7), V(1, -0.6, s2 * w[7]));
   put(o, B.pelvis, pv.x, pv.y, pv.z, hip);
   put(o, B.chest, ch.x, ch.y, ch.z, cb);
   {
@@ -295,46 +328,49 @@ export function poseBike(P, st) {
         g[q] = mix(g[q], t[q] + (q === 1 ? 0.055 : 0), ch2);
       }
     }
-    let to = norm(V(-0.25 - 0.3 * tk, -0.75 - inn * 0.5 + out * 0.5, r * (0.75 + 0.3 * inn - 0.3 * tk)));
+    let to = r * h > 0 ? V(-0.25, -0.75, r * 0.75) : V(c2[8], c2[9], r * c2[10]);
+    to = norm(V(to[0] + TUCK[4] * tk, to[1] + TUCK[5] * tk, to[2] + r * TUCK[6] * tk));
     if (inn > 0.1) {
       // the inner elbow points at the road and stops just short of it
       const l = gap(S, wr) / 2,
         e = sqrt(max(0, DIM.L1a ** 2 - l * l)),
         mid = above(mx(S, wr, 0.5)),
-        dn = norm(V(-0.3, -cl, sl)),
-        out = norm(V(-0.7, sl * r * 0.8, cl * r));
+        ax = norm(sub(wr, S)),
+        dn = away(V(0, -cl, sl), ax),
+        out = away(scale(cross(ax, V(0, cl, -sl)), r), ax); // level with the road
       const k = most(k => {
-        const w = norm(mx(out, dn, k));
+        const w = norm(mx(out, dn, k * 0.75)); // never straight down, from where it could only swing away in one go
         return mid + e * (w[1] * cl - w[2] * sl) > 0.075;
       });
-      to = norm(mx(to, norm(mx(out, dn, k)), clamp(inn * 1.4 - 0.2, 0, 1)));
+      to = norm(mx(to, norm(mx(out, dn, k * 0.75)), clamp(inn * 1.4 - 0.2, 0, 1)));
     }
     limb(o, R ? B.uaR : B.uaL, R ? B.faR : B.faL, S, wr, DIM.L1a, DIM.L2a, to);
     const hf = basis(mx(V(0.15, 1, r * 0.1), V(-1, 0.2, 0), ch2), mx(V(1, -0.12, -r * 0.12), V(0.2, 1, 0.1), ch2)); // a raised fist points up
     put(o, R ? B.haR : B.haL, hf.x, hf.y, hf.z, V(g[0], g[1] + 0.01, g[2]));
     const hj = loc(pv, V(0.01, -0.045, r * 0.095)),
       H = V(hip[0] + hj[0], hip[1] + hj[1], hip[2] + hj[2]);
-    const dang = clamp(st.leg * r * (st.legSide || 0), 0, 1);
+    const dang = clamp(lg * r, 0, 1);
     let ft = V(-0.335 - 0.02 * inn, 0.475 + 0.015 * inn, r * 0.195);
-    ft = mx(ft, V(-0.1, 0.235, r * 0.43), dang);
+    ft = mx(ft, V(-0.1, 0.235, r * LEG[3]), dang);
     const sd = R ? 0 : st.stand || 0;
     if (sd > 0.01) {
       ft = mx(ft, V(-0.21, 0.105, -0.375), sd);
       ft[1] += 0.1 * sin(sd * 3.1416);
     }
     // the inner knee opens as far as the road below it allows
-    const mid = mx(H, ft, 0.5),
+    const knee = q => norm(V(1 - 0.58 * q, mix(HANG[0][11], -0.15, q), r * mix(HANG[0][12], 1.41, q))),
+      mid = mx(H, ft, 0.5),
+      ax = norm(sub(ft, H)),
       e = sqrt(max(0, DIM.L1l ** 2 - (gap(ft, H) / 2) ** 2)),
       io =
         inn *
         most(k => {
           const q = k * inn,
-            z = norm(V(1 - 0.58 * q, 0.28 - 0.55 * q, r * (0.16 + 1.25 * q)));
+            z = away(knee(q), ax);
           return above(V(mid[0] + z[0] * e, mid[1] + z[1] * e, mid[2] + z[2] * e)) > 0.09;
         });
-    const pole = norm(
-      V(1 - 0.58 * io - 0.2 * dang, 0.28 - 0.55 * io + 0.1 * out, r * (0.16 + 1.25 * io - 0.1 * out + 0.35 * dang)),
-    );
+    const kp = ins > 0 ? knee(io) : norm(V(1, w[11], r * w[12])),
+      pole = dang > 0 ? norm(V(kp[0] + LEG[1] * dang, kp[1] + LEG[2] * dang, kp[2])) : kp;
     const kn = limb(o, R ? B.thR : B.thL, R ? B.shR : B.shL, H, ft, DIM.L1l, DIM.L2l, pole);
     const fb = basis(
       V(mix(0.12 - 0.3 * dang, 0, sd), 1, -r * 0.12 * (1 - sd)),
