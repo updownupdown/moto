@@ -20,10 +20,10 @@ function board(n, x, y, z, yaw) {
   g.fillStyle = '#15181c';
   g.fillRect(6, 6, 116, 116);
   g.fillStyle = '#f3f1ec';
-  g.font = "italic 700 104px 'Barlow Condensed', BC, Arial";
+  g.font = '750 semi-expanded 92px Archivo, Arial';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(String(n), 60, 70);
+  g.fillText(String(n), 64, 70);
   const t = new T.CanvasTexture(c);
   t.colorSpace = T.SRGBColorSpace;
   const m = new T.Mesh(

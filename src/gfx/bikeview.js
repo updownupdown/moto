@@ -181,7 +181,7 @@ export class BikeView {
       g = this.dc.getContext('2d'),
       k = Math.max(0, Math.min(1, (rpm - 3000) / 15000)),
       F = (w, px) => {
-        g.font = `${w} ${px}px 'Barlow Condensed', BC, Arial`;
+        g.font = `${w} ${px}px Archivo, Arial`;
       },
       tx = (t, x, y, al, c) => {
         g.textAlign = al;
@@ -203,13 +203,13 @@ export class BikeView {
       g.fillStyle = on ? (hot ? '#ff4b2e' : i > 20 ? '#ff4b2e' : i > 16 ? '#f4b740' : '#5fd08a') : '#1b2127';
       g.fillRect(24 + i * 14.1, 24, 11.5, 22);
     }
-    F('italic 700', 118);
+    F('750 semi-expanded', 104);
     tx(b.gear, 192, 158, 'center', ink);
-    F('italic 700', 66);
+    F('700 semi-expanded', 56);
     tx(Math.round(b.vx * (mph ? 2.23694 : 3.6)), 146, 116, 'right', ink);
     F('500', 24);
     tx(mph ? 'mph' : 'km/h', 146, 142, 'right', dim);
-    F('600', 44);
+    F('600', 38);
     tx(`${(Math.abs(b.phi) * 57.3).toFixed(0)}°`, 360, 98, 'right', ink);
     F('500', 24);
     tx(time, 360, 176, 'right', dim);

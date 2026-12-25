@@ -23,7 +23,7 @@ const move = (e, v) => {
   if (e._m !== v) e.style.transform = e._m = v;
 };
 const PULL = 74, // pixels from rest to full gas or full brake
-  SWAY = 96; // and from upright to full lean
+  SWAY = 75; // and from upright to full lean
 // attributes, like move() below: written only when they change
 const put = (e, k, v) => {
   if (e['_' + k] !== v) e.setAttribute(k, (e['_' + k] = v));
@@ -34,11 +34,11 @@ export class Hud {
   constructor(el, on) {
     this.el = el;
     // The gauges are straight and stand clear of the hands: gas and brake inwards of the right thumb, lean above the speed. Lengths go from 0 to 1
-    el.innerHTML = `<div class="edge"></div><div class="tc"><div class="row"><div class="pos num"></div><div class="lt num"></div><div class="lapn num"></div><div class="gv num"></div></div><div class="dl num"></div></div>
-<div class="bc"><div class="gr num"></div><div class="sp num"></div><div class="rev"><i></i></div><div class="tow">Slipstream</div><div class="tyres"><i><b></b></i><i><b></b></i></div></div>
+    el.innerHTML = `<div class="edge"></div><div class="tc"><div class="row num"><div class="lapn"></div><div class="pos"></div><div class="lt"></div><div class="best"></div></div><div class="sub num"><div class="dl"></div><div class="gv"></div></div></div>
+<div class="bc"><div class="gr num"></div><div class="sp num"><span></span><small></small></div><div class="rev"><i></i></div><div class="tow">Slipstream</div><div class="tyres"><i><b></b></i><i><b></b></i></div></div>
 <div class="pad st"><div class="kn"></div></div><div class="pad gb"><div class="kn"></div></div>
-<div class="gau st"><svg width="224" height="30" viewBox="-112 -15 224 30"><path class="tr" d="M-${SWAY} 0H${SWAY}"/><path class="v" pathLength="1" d="M0 0H-${SWAY}"/><path class="v" pathLength="1" d="M0 0H${SWAY}"/><path class="mid" d="M0 -7V7"/><path class="tick" d="M0 -9V9"/><circle r="7"/></svg></div>
-<div class="gau gb"><svg width="40" height="180" viewBox="-20 -90 40 180"><path class="tr" d="M0 -${PULL}V${PULL}"/><path class="zone" d="M0 0"/><path class="a g" pathLength="1" d="M0 0V-${PULL}"/><path class="v g" pathLength="1" d="M0 0V-${PULL}"/><path class="a k" pathLength="1" d="M0 0V${PULL}"/><path class="v k" pathLength="1" d="M0 0V${PULL}"/><path class="mid" d="M-9 0H9"/><path class="lim g" d="M-13 0H13"/><path class="lim k" d="M-13 0H13"/></svg></div>
+<div class="gau st"><svg width="170" height="24" viewBox="-85 -12 170 24"><path class="case" d="M-${SWAY} 0H${SWAY}"/><path class="tr" d="M-${SWAY} 0H${SWAY}"/><path class="v" pathLength="1" d="M0 0H-${SWAY}"/><path class="v" pathLength="1" d="M0 0H${SWAY}"/><path class="mid" d="M0 -3V3"/><path class="tick" d="M0 -10V-5"/><path class="now" d="M0 -6V6"/></svg></div>
+<div class="gau gb"><svg width="40" height="180" viewBox="-20 -90 40 180"><path class="tr" d="M0 -${PULL}V${PULL}"/><path class="zone" d="M0 0"/><path class="a g" pathLength="1" d="M0 0V-${PULL}"/><path class="v g" pathLength="1" d="M0 0V-${PULL}"/><path class="a k" pathLength="1" d="M0 0V${PULL}"/><path class="v k" pathLength="1" d="M0 0V${PULL}"/><path class="mid" d="M-7 0H7"/><path class="lim g" d="M-10 0H10"/><path class="lim k" d="M-10 0H10"/></svg></div>
 <div class="phone"><i></i></div><div class="fps num"></div><div class="lights off"><i></i><i></i><i></i><i></i><i></i></div><div class="side l"></div><div class="side r"></div><div class="note"></div>
 <div class="coach off"><div><svg viewBox="0 0 92 40" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"><circle cx="46" cy="20" r="11"/><path d="M27 20H7m6-6-6 6 6 6M65 20h20m-6-6 6 6-6 6"/></svg><span></span></div><div><svg viewBox="0 0 92 92" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" style="width:70px"><circle cx="46" cy="46" r="11"/><path d="M46 27V7m-6 6 6-6 6 6M46 65v20m-6-6 6 6 6-6"/></svg><span></span></div></div><div class="fade"></div>`;
     this.pauseB = $(`<button id="pauseb" class="ic" aria-label="Pause">${ICON.pause}</button>`);
@@ -70,7 +70,9 @@ export class Hud {
       rev: q('.rev'),
       revI: q('.rev i'),
       gr: q('.gr'),
-      sp: q('.sp'),
+      sp: q('.sp span'),
+      unit: q('.sp small'),
+      best: q('.best'),
       tow: q('.tow'),
       ty: q('.tyres'),
       tyB: [...el.querySelectorAll('.tyres b')],
@@ -93,7 +95,7 @@ export class Hud {
       band: q('.gau.gb .zone'),
       leanV: [...el.querySelectorAll('.gau.st .v')],
       leanQ: q('.gau.st .tick'),
-      leanD: q('.gau.st circle'),
+      leanD: q('.gau.st .now'),
     });
     this.t = {};
     this.dlT = 0;
@@ -108,6 +110,12 @@ export class Hud {
     if (this.t[k] !== v) {
       this.t[k] = v;
       this[k].textContent = v;
+    }
+  }
+  html(k, v) {
+    if (this.t[k] !== v) {
+      this.t[k] = v;
+      this[k].innerHTML = v;
     }
   }
   // Shifting by hand takes two buttons, and a bar that says when. The automatic box needs neither
@@ -125,6 +133,7 @@ export class Hud {
     this.place(input);
     this.el.classList.toggle('bare', !store.set.gauge);
     this.gears(store.set.gears === 'manual');
+    this.unit.textContent = store.set.units === 'mph' ? 'mph' : 'km/h';
     this.shifters.classList.toggle('l', !store.set.swap);
     // a race needs your place and the gap to the next bike; riding alone, the clock
     this.el.classList.toggle('duel', race.mode === 'race');
@@ -312,7 +321,7 @@ export class Hud {
     const lc = b.usedF > 0.85 || b.usedR > 0.9 ? '#f4b740' : '#f3f1ec';
     if (lc !== this.t.lc) {
       this.t.lc = lc;
-      this.leanD.style.fill = lc;
+      this.stB.style.setProperty('--now', lc);
     }
     if (race.phase === 'grid' && race.intro && !this.t.lit && race.count > race.intro + 1.1) {
       this.t.lit = 1;
@@ -472,7 +481,14 @@ export class Hud {
       this.tow.classList.toggle('on', tw);
     }
     const lap = Math.max(1, m.lap);
-    this.txt('lapn', race.mode === 'race' ? `Lap ${Math.min(lap, race.laps)}/${race.laps}` : race.stretch ? '' : `Lap ${lap}`);
+    this.html(
+      'lapn',
+      race.mode === 'race'
+        ? `${Math.min(lap, race.laps)}/${race.laps} <small>laps</small>`
+        : race.stretch
+          ? ''
+          : `<small>Lap</small> ${lap}`,
+    );
     const st = race.stretch;
     this.txt(
       'lt',
@@ -519,7 +535,7 @@ export class Hud {
             : ''
           : `<span class="soft">Gold</span> <span class="num ${G <= 0 ? 'good' : 'bad'}">${gap(G)}</span>`,
       );
-      this.txt('gv', b ? `Best ${score(race.dare, b.x, store.set.units === 'mph')}` : '');
+      this.html('best', b ? `<small>Best</small> ${score(race.dare, b.x, store.set.units === 'mph')}` : '');
     } else {
       const G = this.q?.ghostGap?.(race);
       if (G != null && this.dlT <= 0.01) {
@@ -527,7 +543,7 @@ export class Hud {
         this.gapLine(`<span class="num ${G <= 0 ? 'good' : 'bad'}">${w}</span>`);
       }
       const best = store.best[race.key()];
-      this.txt('gv', best ? `Best ${fmt(best.t, 2)}` : '');
+      this.html('best', best ? `<small>Best</small> ${fmt(best.t, 2)}` : '');
     }
   }
 }

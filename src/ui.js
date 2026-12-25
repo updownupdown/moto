@@ -51,6 +51,11 @@ export const step = (get, up, txt) => {
 export const ord = n => n + (((n % 100) - (n % 10) !== 10 && ['th', 'st', 'nd', 'rd'][n % 10]) || 'th');
 export const MEDALS = ['', 'Bronze', 'Silver', 'Gold'],
   medal = n => `<i class="md m${n}"></i>`;
+// a rider's number on the team's colour
+export const tile = t => {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt((t?.main || '#555555').slice(i, i + 2), 16));
+  return `<b class="tile" style="background:${t?.main || '#555'};color:${r * 0.3 + g * 0.59 + b * 0.11 > 140 ? '#14161a' : '#fff'}">${t?.num ?? ''}</b>`;
+};
 export const outline = t => `<svg viewBox="-4 -4 108 108" aria-hidden="true"><path d="${t.path}"/></svg>`;
 
 // --- pages that open on top of the menu or the pause. The phone's back gesture closes the last one opened

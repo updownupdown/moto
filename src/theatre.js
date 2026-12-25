@@ -4,7 +4,7 @@ import { ICON } from './hud.js';
 import { Replay, moments } from './replay.js';
 import { store, fmt } from './store.js';
 import { cornerAt } from './corners.js';
-import { el, ord } from './ui.js';
+import { el, ord, tile } from './ui.js';
 
 export function replay() {
   if (G.busy || !G.tape || G.tape.length < 3) return;
@@ -171,7 +171,7 @@ export function replay() {
   };
   const who = () => {
     const r = G.rep.me;
-    w.children[1].innerHTML = `<i style="background:${r.team.main}"></i>${r.team.name}<em class="num">${ord(r.pos || 1)}</em>`;
+    w.children[1].innerHTML = `${tile(r.team)}${r.team.name}<em class="num">${ord(r.pos || 1)}</em>`;
   };
   w.children[0].onclick = () => {
     G.rep.look(-1);

@@ -56,4 +56,4 @@ Useful checks: `node tools/sim.mjs all pro` rides every circuit, `node tools/rac
 
 ## Credits
 
-Circuit centrelines: [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits) (MIT). Rendering: [three.js](https://threejs.org) (MIT). Type: Barlow Condensed (OFL).
+Circuit centrelines: [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits) (MIT). Rendering: [three.js](https://threejs.org) (MIT). Type: [Archivo](https://github.com/Omnibus-Type/Archivo) (OFL).

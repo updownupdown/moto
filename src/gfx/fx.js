@@ -625,7 +625,7 @@ export class PitBoard {
     g.textBaseline = 'middle';
     L.forEach((x, i) => {
       g.fillStyle = i ? '#f4f2ea' : '#ffd21f';
-      g.font = `700 ${x.length > 5 ? 62 : 84}px BC, sans-serif`;
+      g.font = `700 condensed ${x.length > 5 ? 62 : 84}px Archivo, sans-serif`;
       g.fillText(x, 96, L.length === 1 ? 128 : 48 + i * 80, 176);
     });
     this.tex.needsUpdate = true;

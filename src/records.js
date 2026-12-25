@@ -6,7 +6,7 @@ import { MILES, label } from './miles.js';
 import { TRACKS } from './calendar.js';
 import { way } from './field.js';
 import { lineup } from './gfx/teams.js';
-import { el, seg, medal, ord, outline, page } from './ui.js';
+import { el, seg, tile, medal, ord, outline, page } from './ui.js';
 const tick = '<svg viewBox="0 0 12 12"><path d="M2.500 6.300 5 8.800l4.500-5.600"/></svg>';
 
 export function records() {
@@ -55,14 +55,12 @@ export function records() {
           .join('')}</div>`,
       ),
     );
-  const row = (color, name, what, right) =>
-    el(
-      `<div class="line rival"><i style="background:${color}"></i><span>${name}<small>${what}</small></span><b class="num">${right}</b></div>`,
-    );
+  const row = (mark, name, what, right) =>
+    el(`<div class="line rival">${mark}<span>${name}<small>${what}</small></span><b class="num">${right}</b></div>`);
   const riders = g => {
     for (const t of lineup(store.team || 0, store.num).slice(1)) {
       const [w, l] = store.duel[t.name] || [0, 0];
-      g.append(row(t.main, t.name, way(t.name).line, w + l ? `${w} to ${l}` : 'Not met yet'));
+      g.append(row(tile(t), t.name, way(t.name).line, w + l ? `${w} to ${l}` : 'Not met yet'));
     }
   };
   const past = g => {
@@ -70,7 +68,7 @@ export function records() {
     store.seasons
       .map((s, i) =>
         row(
-          s.P === 1 ? '#eebc3e' : 'transparent',
+          s.P === 1 ? medal(3) : '<i></i>',
           `Season ${i + 1}`,
           `${s.cls}, ${LEVELS[s.level]?.name}, ${s.n} rounds`,
           `${s.P === 1 ? 'Champion' : ord(s.P)}, ${s.pts} points`,

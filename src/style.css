@@ -1,20 +1,9 @@
+/* one variable font: narrow for menus, wide for numbers and titles */
 @font-face {
-  font-family: BC;
-  src: url(../assets/fonts/bc-500-normal.woff2) format('woff2');
-  font-weight: 500;
-  font-display: block;
-}
-@font-face {
-  font-family: BC;
-  src: url(../assets/fonts/bc-600-normal.woff2) format('woff2');
-  font-weight: 600;
-  font-display: block;
-}
-@font-face {
-  font-family: BC;
-  src: url(../assets/fonts/bc-700-italic.woff2) format('woff2');
-  font-weight: 700;
-  font-style: italic;
+  font-family: Archivo;
+  src: url(../assets/fonts/archivo.woff2) format('woff2');
+  font-weight: 500 800;
+  font-stretch: 75% 125%;
   font-display: block;
 }
 :root {
@@ -35,6 +24,7 @@
 * {
   box-sizing: border-box;
   margin: 0;
+  font-style: normal;
   -webkit-tap-highlight-color: transparent;
 }
 html,
@@ -43,9 +33,11 @@ body {
   background: #0d0f12;
   color: var(--ink);
   font:
-    500 17px/1.25 BC,
+    500 17px/1.25 Archivo,
     'Arial Narrow',
     sans-serif;
+  font-stretch: 78%;
+  word-spacing: 0.09em;
   overflow: hidden;
   overscroll-behavior: none;
   user-select: none;
@@ -79,8 +71,12 @@ body {
 #hud[hidden] {
   display: none;
 }
-button {
+button,
+input {
   font: inherit;
+  word-spacing: inherit;
+}
+button {
   color: inherit;
   background: none;
   border: 0;
@@ -112,8 +108,8 @@ input:focus-visible {
   pointer-events: none;
 }
 .mark {
-  font-weight: 700;
-  font-style: italic;
+  font-weight: 720;
+  font-stretch: 106%;
   font-size: 54px;
   line-height: 0.9;
   letter-spacing: -0.01em;
@@ -258,7 +254,8 @@ input:focus-visible {
 .kinds b {
   display: block;
   font-size: 22px;
-  font-weight: 700;
+  font-weight: 720;
+  font-stretch: 106%;
   line-height: 1.05;
 }
 .kinds small,
@@ -295,8 +292,8 @@ input:focus-visible {
 }
 .back b {
   font-size: 29px;
-  font-weight: 700;
-  font-style: italic;
+  font-weight: 720;
+  font-stretch: 106%;
   line-height: 1;
 }
 .race,
@@ -427,7 +424,8 @@ input:focus-visible {
 }
 .tasks .n {
   font-size: 26px;
-  font-weight: 700;
+  font-weight: 720;
+  font-stretch: 106%;
   text-align: center;
   color: var(--dim);
 }
@@ -446,7 +444,6 @@ input:focus-visible {
   color: var(--dim);
 }
 .tasks em {
-  font-style: normal;
   font-weight: 600;
 }
 .tasks .md {
@@ -465,8 +462,8 @@ input:focus-visible {
 }
 .task > div > b {
   font-size: 25px;
-  font-weight: 700;
-  font-style: italic;
+  font-weight: 720;
+  font-stretch: 106%;
   line-height: 1.05;
 }
 .task p {
@@ -641,8 +638,8 @@ input:focus-visible {
 .go b {
   display: block;
   font-size: 31px;
-  font-weight: 700;
-  font-style: italic;
+  font-weight: 720;
+  font-stretch: 106%;
 }
 .go small {
   display: block;
@@ -675,7 +672,6 @@ input:focus-visible {
   font-weight: 600;
 }
 .goals em {
-  font-style: normal;
 }
 .md {
   display: inline-block;
@@ -713,8 +709,8 @@ input:focus-visible {
   touch-action: pan-y;
 }
 .sheet h2 {
-  font-weight: 700;
-  font-style: italic;
+  font-weight: 720;
+  font-stretch: 106%;
   font-size: 28px;
   line-height: 1;
   margin-bottom: 12px;
@@ -795,7 +791,6 @@ input:focus-visible {
 .page h3 {
   font-size: 21px;
   font-weight: 700;
-  font-style: italic;
   line-height: 1.05;
 }
 .page header p {
@@ -934,7 +929,6 @@ input:focus-visible {
 .figs i {
   color: var(--dim);
   font-size: 13px;
-  font-style: normal;
   font-weight: 500;
 }
 .figs em {
@@ -942,7 +936,6 @@ input:focus-visible {
   height: 16px;
   color: var(--dim);
   font-size: 13px;
-  font-style: normal;
 }
 .figs .up {
   color: var(--good);
@@ -972,7 +965,6 @@ input:focus-visible {
   font-size: 18px;
 }
 .picks i {
-  font-style: normal;
   font-size: 14.5px;
   color: var(--dim);
 }
@@ -1106,15 +1098,10 @@ input:focus-visible {
   stroke-linejoin: round;
 }
 .line.rival {
-  grid-template-columns: 6px 1fr auto;
+  grid-template-columns: 27px 1fr auto;
   min-height: 52px;
 }
-.rival > i {
-  width: 6px;
-  height: 26px;
-  border-radius: 3px;
-}
-.rival > b {
+.rival > .num {
   font-weight: 600;
 }
 input[type='range'] {
@@ -1252,7 +1239,7 @@ input[type='range'] {
 }
 .res table {
   width: 100%;
-  border-collapse: collapse;
+  border-spacing: 0;
   font-size: 17px;
 }
 .res td {
@@ -1260,8 +1247,34 @@ input[type='range'] {
   border-bottom: 1px solid rgba(243, 241, 236, 0.07);
 }
 .res tr.me td {
-  color: var(--hot);
-  font-weight: 600;
+  background: var(--ink);
+  color: #14161a;
+  font-weight: 700;
+}
+.res tr.me td:first-child {
+  border-radius: 5px 0 0 5px;
+}
+.res tr.me td:last-child {
+  border-radius: 0 5px 5px 0;
+}
+.res td:first-child {
+  padding-left: 8px;
+}
+.tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 27px;
+  height: 17px;
+  margin-right: 9px;
+  border-radius: 3px;
+  font-weight: 760;
+  font-size: 12px;
+  font-stretch: 114%;
+  line-height: 1;
+  vertical-align: 1px;
+  word-spacing: 0;
+  box-shadow: inset 0 0 0 1px rgba(243, 241, 236, 0.2);
 }
 .res td:nth-child(n + 3) {
   text-align: right;
@@ -1270,20 +1283,15 @@ input[type='range'] {
   width: 34px;
   color: var(--dim);
 }
-.res td i,
-.rep .who i {
-  box-shadow: 0 0 0 1px rgba(243, 241, 236, 0.28);
-}
-.res td i {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  border-radius: 2px;
-  margin-right: 8px;
-}
 .res tr td.fl {
   color: #c9a2ff;
   font-weight: 600;
+}
+.res tr.me td.fl {
+  color: #7434c9;
+}
+.res tr.me .cp {
+  box-shadow: 0 0 0 1px rgba(20, 22, 26, 0.45);
 }
 .res .big {
   display: flex;
@@ -1292,8 +1300,8 @@ input[type='range'] {
   margin-bottom: 8px;
 }
 .res .big b {
-  font-weight: 700;
-  font-style: italic;
+  font-weight: 720;
+  font-stretch: 106%;
   font-size: 44px;
   line-height: 1;
 }
@@ -1301,7 +1309,6 @@ input[type='range'] {
   color: var(--dim);
 }
 .res .big em {
-  font-style: normal;
   color: var(--good);
   font-weight: 600;
 }
@@ -1401,14 +1408,11 @@ input[type='range'] {
   align-items: center;
   gap: 8px;
 }
-.rep .who i {
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
+.rep .who .tile {
+  margin: 0;
 }
 .rep .who em {
   margin-left: auto;
-  font-style: normal;
   color: var(--dim);
 }
 .rep .best {
@@ -1425,8 +1429,8 @@ input[type='range'] {
   right: 0;
   bottom: calc(74px + var(--sb));
   text-align: center;
-  font-weight: 700;
-  font-style: italic;
+  font-weight: 720;
+  font-stretch: 106%;
   font-size: 34px;
   text-shadow: 0 1px 10px rgba(0, 0, 0, 0.6);
   opacity: 0;
@@ -1452,8 +1456,8 @@ input[type='range'] {
 .rep .tel b.num {
   display: inline-block;
   min-width: 62px;
-  font-weight: 700;
-  font-style: italic;
+  font-weight: 720;
+  font-stretch: 106%;
   font-size: 38px;
   line-height: 0.9;
 }
@@ -1467,7 +1471,6 @@ input[type='range'] {
   font-size: 17px;
 }
 .rep .tel i {
-  font-style: normal;
 }
 .rep .tel span i {
   margin-right: 5px;
@@ -1486,8 +1489,8 @@ input[type='range'] {
   position: absolute;
   right: calc(22px + var(--sr));
   top: 16px;
-  font-weight: 700;
-  font-style: italic;
+  font-weight: 720;
+  font-stretch: 106%;
   font-size: 26px;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
   opacity: 0;
@@ -1567,9 +1570,11 @@ input[type='range'] {
 }
 .tow {
   position: absolute;
-  left: calc(100% + 14px);
-  bottom: 0;
-  font-size: 15px;
+  left: 0;
+  bottom: -9px;
+  transform: translateX(-50%);
+  font-size: 11.5px;
+  font-weight: 560;
   color: var(--good);
   opacity: 0;
   transition: opacity 0.3s;
@@ -1599,7 +1604,7 @@ input[type='range'] {
 .shifters {
   position: absolute;
   bottom: calc(16px + var(--sb));
-  right: calc(47% - 178px);
+  right: calc(47% - 196px);
   display: grid;
   gap: 8px;
   pointer-events: auto;
@@ -1608,7 +1613,7 @@ input[type='range'] {
   display: none;
 }
 .shifters button {
-  width: 52px;
+  width: 48px;
   height: 44px;
   border-radius: 12px;
   background: rgba(14, 16, 20, 0.5);
@@ -1626,55 +1631,87 @@ input[type='range'] {
   padding: 12px 0 4px;
   margin-bottom: -8px;
 }
+/* Riding: plain numbers in wide type, no plates. Your place, or the clock when alone, stands in the middle of the screen whatever
+   grows beside it; a short red line, and the gap below it */
+#hud {
+  font-stretch: 112%;
+}
 #hud .tc {
   position: absolute;
-  top: 11px;
+  top: 9px;
   left: 50%;
-  transform: translateX(-50%);
+  width: 420px;
+  margin-left: -210px;
   text-align: center;
 }
 #hud .row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 18px;
   align-items: baseline;
-  justify-content: center;
-  gap: 14px;
   white-space: nowrap;
-  font-size: 19px;
+  font-size: 13.5px;
   font-weight: 600;
-  color: rgba(243, 241, 236, 0.88);
+  line-height: 32px;
 }
-#hud .row > :empty {
-  display: none;
+#hud .lapn {
+  text-align: right;
+}
+#hud .lt,
+#hud .best {
+  text-align: left;
+}
+#hud .row small {
+  font-size: inherit;
+  font-weight: 500;
+  opacity: 0.85;
 }
 #hud .pos,
-#hud .lt {
-  color: var(--ink);
-  font-weight: 700;
-  font-size: 38px;
-  line-height: 0.9;
+#hud:not(.duel) .lt {
+  font-weight: 780;
+  font-stretch: 122%;
+  font-size: 33px;
 }
-#hud .pos {
-  font-style: italic;
+#hud:not(.duel) .lt {
+  font-size: 27px;
+  font-weight: 720;
+  font-stretch: 116%;
+  min-width: 118px;
+  text-align: center;
 }
 #hud .pos sup {
-  font-size: 18px;
+  font-size: 15px;
+  font-weight: 560;
   vertical-align: baseline;
-  opacity: 0.75;
-  margin-left: 1px;
+  opacity: 0.85;
 }
-#hud .lt {
-  font-size: 30px;
-}
-#hud.duel .lt,
+#hud.duel .best,
 #hud:not(.duel) .pos {
   display: none;
 }
-#hud .dl {
-  font-weight: 600;
-  font-size: 19px;
-  min-height: 22px;
-  margin-top: 3px;
+#hud .tc::after {
+  content: '';
+  position: absolute;
+  top: 36px;
+  left: 50%;
+  width: 40px;
+  height: 3px;
+  margin-left: -20px;
+  border-radius: 2px;
+  background: #d3151d;
+}
+#hud .sub {
+  position: absolute;
+  top: 43px;
+  left: 0;
+  right: 0;
+  font-weight: 640;
+  font-size: 13px;
+  line-height: 18px;
   transition: visibility 0s 0.2s; /* it comes back once a message has faded */
+}
+#hud .dl:not(:empty) + .gv {
+  display: none;
 }
 #hud .good {
   color: var(--good);
@@ -1687,7 +1724,9 @@ input[type='range'] {
 }
 #hud,
 #hud * {
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.6),
+    0 0 10px rgba(0, 0, 0, 0.28);
 }
 #pauseb {
   position: absolute;
@@ -1702,43 +1741,49 @@ input[type='range'] {
   top: 60px;
   pointer-events: auto;
 }
+/* gear, lean and speed on one line at the foot of the picture */
 #hud .bc {
   position: absolute;
   left: 50%;
-  bottom: calc(9px + var(--sb));
-  transform: translateX(-50%);
-  display: grid;
-  grid-template-columns: 34px 78px;
-  align-items: end;
-  gap: 8px 10px;
+  bottom: calc(18px + var(--sb));
+  width: 0;
+  height: 32px;
 }
 #hud .sp,
 #hud .gr {
-  font-weight: 700;
-  font-style: italic;
-}
-#hud .sp {
-  font-size: 44px;
-  line-height: 0.76;
-}
-#hud .sp,
-#hud .gr {
+  position: absolute;
+  bottom: 0;
+  font-size: 29px;
+  line-height: 32px;
+  font-weight: 780;
+  white-space: nowrap;
   /* over a white kerb the digits need an edge of their own */
   text-shadow:
     0 0 2px rgba(10, 12, 16, 0.7),
     0 1px 7px rgba(10, 12, 16, 0.65);
 }
+#hud .sp {
+  left: 90px;
+  font-weight: 700;
+}
+#hud .sp small {
+  margin-left: 4px;
+  font-size: 10px;
+  line-height: 0;
+  font-weight: 520;
+  opacity: 0.85;
+}
 #hud .gr {
-  font-size: 32px;
-  line-height: 0.78;
-  text-align: right;
-  color: var(--dim);
+  right: 89px;
 }
 #hud .rev {
-  grid-column: 1/-1;
-  height: 6px;
-  background: rgba(0, 0, 0, 0.38);
-  border-radius: 3px;
+  position: absolute;
+  left: -75px;
+  bottom: -5px;
+  width: 150px;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.35);
+  border-radius: 2px;
   overflow: hidden;
 }
 #hud .rev i {
@@ -1764,22 +1809,22 @@ input[type='range'] {
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  gap: 11px;
-  padding: 11px 15px;
-  border-radius: 14px;
-  background: rgba(8, 9, 11, 0.78);
+  gap: 12px;
   transition: opacity 0.3s;
 }
 .lights i {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: #2a1513;
+  background: rgba(12, 13, 16, 0.6);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.45);
   transition: background 0.06s;
 }
 .lights i.on {
   background: #ff2a17;
-  box-shadow: 0 0 22px rgba(255, 42, 23, 0.75);
+  box-shadow:
+    0 0 0 1.5px #ff8a7d,
+    0 0 22px rgba(255, 42, 23, 0.75);
 }
 .lights.off {
   opacity: 0;
@@ -1848,9 +1893,9 @@ input[type='range'] {
   display: flex;
   align-items: baseline;
   gap: 4px 10px;
-  max-width: 420px;
+  max-width: 570px;
   width: max-content;
-  padding: 5px 13px 6px;
+  padding: 3px 13px 6px;
   line-height: 1.1;
   opacity: 0;
   transition: opacity 0.2s;
@@ -1859,14 +1904,13 @@ input[type='range'] {
   opacity: 1;
 }
 .note b {
-  font-weight: 700;
-  font-style: italic;
-  font-size: 21px;
+  font-weight: 720;
+  font-size: 15px;
   white-space: nowrap;
 }
 .note small {
-  font-size: 17px;
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 560;
 }
 #hud .note * {
   /* no plate behind it, so a close dark edge keeps it readable against a bright sky */
@@ -1886,16 +1930,16 @@ input[type='range'] {
 }
 .still .note b {
   display: block;
-  font-size: 34px;
+  font-size: 27px;
   line-height: 1;
 }
 .still .note small {
   display: block;
   margin-top: 6px;
-  font-size: 18px;
+  font-size: 15px;
 }
 /* one thing at a time: a message takes the place of the gap below the clock */
-.told .dl {
+.told .sub {
   visibility: hidden;
   transition: none;
 }
@@ -1948,11 +1992,11 @@ input[type='range'] {
 }
 .gau.st {
   left: 50%;
-  bottom: calc(66px + var(--sb));
+  bottom: calc(34px + var(--sb));
 }
 .gau.st svg {
-  left: -112px;
-  top: -15px;
+  left: -85px;
+  top: -12px;
 }
 .gau.gb svg {
   left: -20px;
@@ -1965,25 +2009,35 @@ input[type='range'] {
   stroke-linecap: round;
 }
 .gau .tr {
-  stroke: rgba(14, 16, 20, 0.5);
-  stroke-width: 14;
+  stroke: rgba(12, 13, 16, 0.5);
+  stroke-width: 8;
 }
-.gau .v {
-  stroke-width: 9;
+.gau .v,
+.gau .a {
+  stroke-width: 5;
   stroke-linecap: butt;
 }
 .gau .a {
-  stroke-width: 9;
-  stroke-linecap: butt;
   opacity: 0.4;
 }
-.gau.st .v {
-  stroke-width: 5;
-  opacity: 0.7;
+/* lean: a pale line with a dark edge that keeps it readable on white kerbs, and a marker that turns amber as the grip runs out */
+.gau.st {
+  --now: var(--ink);
 }
-.gau.st circle {
-  fill: var(--ink);
-  stroke: none;
+.gau .case {
+  stroke: rgba(10, 12, 16, 0.4);
+  stroke-width: 5;
+}
+.gau.st .tr {
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 2.4;
+}
+.gau.st .v {
+  stroke-width: 2.8;
+}
+.gau.st .now {
+  stroke: var(--now);
+  stroke-width: 3.6;
 }
 .gau .g {
   stroke: var(--gas);
@@ -1993,7 +2047,7 @@ input[type='range'] {
 }
 .gau .tick,
 .gau .mid {
-  stroke-width: 2.4;
+  stroke-width: 1.8;
 }
 .gau .mid {
   opacity: 0.7;
@@ -2001,7 +2055,7 @@ input[type='range'] {
 /* the most gas or brake the tyres can use right now; past it the bar turns amber */
 .gau .lim {
   stroke: var(--ink);
-  stroke-width: 3.4;
+  stroke-width: 3;
   opacity: 0;
 }
 [data-brake='on'] .lim.k,
@@ -2022,7 +2076,7 @@ input[type='range'] {
 }
 /* on the grid: the gas that gets this bike away best */
 .gau .zone {
-  stroke-width: 16;
+  stroke-width: 12;
   stroke-linecap: butt;
   opacity: 0;
   transition: opacity 0.3s;
@@ -2162,8 +2216,8 @@ input[type='range'] {
 /* tyres: front above rear, colour for temperature, height for what is left of them */
 .tyres {
   position: absolute;
-  right: calc(100% + 12px);
-  bottom: 3px;
+  right: 130px;
+  bottom: 1px;
   display: grid;
   gap: 4px;
 }
@@ -2280,7 +2334,6 @@ input[type='range'] {
   animation: podin 0.7s ease-out;
 }
 .pod b {
-  font-style: italic;
   font-size: 64px;
   line-height: 0.95;
 }
@@ -2313,7 +2366,8 @@ input[type='range'] {
   border-radius: 50%;
   box-shadow: inset 0 0 0 1.3px var(--dim);
   color: var(--dim);
-  font: 600 13px/17px BC;
+  font: 600 13px/17px Archivo;
+  font-stretch: 78%;
   text-align: center;
 }
 .about {
@@ -2515,7 +2569,6 @@ input[type='range'] {
 }
 .tell em {
   margin-left: 14px;
-  font-style: normal;
 }
 
 /* a demonstration of tilting: a small phone that moves the way yours would */

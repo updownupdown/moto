@@ -12,7 +12,7 @@ import { DARES, dareKey, dareMedal } from './dares.js';
 import { check } from './miles.js';
 import { TRACKS, ranking } from './calendar.js';
 import { Podium } from './gfx/podium.js';
-import { el, ord, MEDALS, medal } from './ui.js';
+import { el, ord, MEDALS, medal, tile } from './ui.js';
 import { sign } from './icons.js';
 import { lineup } from './gfx/teams.js';
 import { menu } from './menu.js';
@@ -49,7 +49,7 @@ export function gridSheet(t) {
   s.grid = null;
   if (!P) check({ race: G.race, me: G.race.me, pole: 1 });
   const v = el(
-      `<div class="veil end"><div class="sheet res two"><div class="big"><b>${ord(P + 1)}</b><span>on the grid at ${G.race.track.name}</span></div><div class="scroll"><table>${L.map((x, i) => `<tr class="${x.me ? 'me' : ''}"><td class="num">${i + 1}</td><td><i style="background:${T.find(q => q.name === x.name)?.main}"></i>${x.name}</td><td class="num">${i ? '+' + (x.t - L[0].t).toFixed(2) : fmt(x.t, 2)}</td></tr>`).join('')}</table></div><div class="acts"><button class="btn">${sign('door')}Menu</button><button class="btn">${sign('again')}Another lap</button><button class="btn hot">${sign('flag')}Race</button></div></div></div>`,
+      `<div class="veil end"><div class="sheet res two"><div class="big"><b>${ord(P + 1)}</b><span>on the grid at ${G.race.track.name}</span></div><div class="scroll"><table>${L.map((x, i) => `<tr class="${x.me ? 'me' : ''}"><td class="num">${i + 1}</td><td>${tile(T.find(q => q.name === x.name))}${x.name}</td><td class="num">${i ? '+' + (x.t - L[0].t).toFixed(2) : fmt(x.t, 2)}</td></tr>`).join('')}</table></div><div class="acts"><button class="btn">${sign('door')}Menu</button><button class="btn">${sign('again')}Another lap</button><button class="btn hot">${sign('flag')}Race</button></div></div></div>`,
     ),
     b = v.querySelectorAll('.btn');
   b[0].onclick = () => fade(menu);
@@ -95,7 +95,7 @@ export function results() {
   o.forEach((r, i) => {
     const T = proj(r),
       T0 = proj(lead);
-    html += `<tr class="${r.me ? 'me' : ''}"><td class="num">${i + 1}</td><td><i style="background:${r.team.main}"></i>${r.team.name}${G.race.dot(r) ? `<u class="cp ${G.race.dot(r)}"></u>` : ''}</td><td class="num">${i ? '+' + Math.max(0.01, T - T0).toFixed(2) : fmt(T, 2)}</td><td class="num${r.id === G.race.quickId ? ' fl' : ''}">${isFinite(r.best) ? fmt(r.best, 2) : ''}</td>${G.champ ? `<td class="num">+${POINTS[i] || 0}</td>` : ''}</tr>`;
+    html += `<tr class="${r.me ? 'me' : ''}"><td class="num">${i + 1}</td><td>${tile(r.team)}${r.team.name}${G.race.dot(r) ? `<u class="cp ${G.race.dot(r)}"></u>` : ''}</td><td class="num">${i ? '+' + Math.max(0.01, T - T0).toFixed(2) : fmt(T, 2)}</td><td class="num${r.id === G.race.quickId ? ' fl' : ''}">${isFinite(r.best) ? fmt(r.best, 2) : ''}</td>${G.champ ? `<td class="num">+${POINTS[i] || 0}</td>` : ''}</tr>`;
   });
   if (G.race.dare) {
     const d = G.race.dare,
@@ -310,7 +310,7 @@ function standings() {
     save();
   }
   const v = el(
-    `<div class="veil"><div class="sheet res two"><div class="big"><b>${P === 1 ? 'Champion' : 'P' + P}</b><span>after ${store.season.cal.length} rounds on the ${now}${next ? `<br>A ${next} team wants you for next season` : ''}</span></div><div class="scroll"><table>${L.map(([n, p], i) => `<tr class="${n === 'You' ? 'me' : ''}"><td>${i + 1}</td><td><i style="background:${lineup(store.team || 0, store.num).find(t => t.name === n)?.main}"></i>${n}</td><td class="num">${p}</td></tr>`).join('')}</table></div><div class="acts"><button class="btn${next ? '' : ' hot'}">Done</button>${next ? `<button class="btn hot">Move up to the ${next}</button>` : ''}</div></div></div>`,
+    `<div class="veil"><div class="sheet res two"><div class="big"><b>${P === 1 ? 'Champion' : 'P' + P}</b><span>after ${store.season.cal.length} rounds on the ${now}${next ? `<br>A ${next} team wants you for next season` : ''}</span></div><div class="scroll"><table>${L.map(([n, p], i) => `<tr class="${n === 'You' ? 'me' : ''}"><td>${i + 1}</td><td>${tile(lineup(store.team || 0, store.num).find(t => t.name === n))}${n}</td><td class="num">${p}</td></tr>`).join('')}</table></div><div class="acts"><button class="btn${next ? '' : ' hot'}">Done</button>${next ? `<button class="btn hot">Move up to the ${next}</button>` : ''}</div></div></div>`,
   );
   store.season = null;
   save();
