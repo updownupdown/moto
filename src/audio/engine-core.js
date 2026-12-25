@@ -221,7 +221,7 @@ export class EngineCore {
     if (K.pair && c > 1) a *= 1 - 0.685 * Math.min(1, (1 - ld) * 1.6) * (1 - co);
     // ignition cut: most of the spark goes for a gear change, some of the firings when traction control steps in
     // A gear change is one breath in the note and not a hole in it: the pipes are still full, so the engine sinks back by some five decibels.
-    if (this.cut > 0.03 && die() < this.cut * 1.02) a *= this.gearing ? 0.7 : 0.3;
+    if (this.cut > 0.03 && die() < this.cut * 1.02) a *= this.gearing ? 0.7 : 0.52;
     else if (this.kick > 0) {
       // sparks come back to pipes full of fuel: a soft thump as the gear goes in
       a *= 1 + 0.03 * this.kick;
