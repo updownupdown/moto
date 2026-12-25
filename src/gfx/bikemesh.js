@@ -479,38 +479,16 @@ export function buildBike(q = 1, wings = true, make = 'felsina') {
       cy,
     );
     if (mid)
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * 6.2832;
-        for (const da of [-0.12, 0.12])
-          b.tube(
-            [cx + Math.cos(a) * 0.035, cy + Math.sin(a) * 0.035, 0],
-            [cx + Math.cos(a + da) * (inner - 0.02), cy + Math.sin(a + da) * (inner - 0.02), 0],
-            0.011,
-            0.0065,
-            n(6),
-            'spoke',
-          );
+      // cast in one piece with the rim: five slim spokes that fork on their way out
+      for (let i = 0; i < 5; i++) {
+        const t = (i / 5) * 6.2832 + 0.3,
+          p = (r, a) => [cx + Math.cos(t + a) * r, cy + Math.sin(t + a) * r, 0],
+          fork = inner * 0.42;
+        b.tube(p(0.036, 0), p(fork + 0.006, 0), 0.0155, 0.0125, n(6), rimM);
+        for (const a of [-0.29, 0.29]) b.tube(p(fork, 0), p(inner - 0.014, a), 0.0105, 0.0075, n(6), rimM);
       }
     b.bone = blur;
-    if (mid) {
-      // spokes at speed: many thin blades, so that you see through them to the other side
-      const N = hi ? 28 : 20;
-      for (const z of [-0.014, 0.014])
-        for (let i = 0; i < N; i++) {
-          const t = ((i + (z > 0 ? 0.5 : 0)) / N) * 6.2832,
-            p = (r, a, m) => b.vert(cx + Math.cos(a) * r, cy + Math.sin(a) * r, z, m),
-            h = (6.2832 / N) * 0.24,
-            q = [
-              p(0.045, t - h, 'spoke'),
-              p(0.045, t + h, 'spoke'),
-              p(inner - 0.02, t + h * 0.8, 'spoke'),
-              p(inner - 0.02, t - h * 0.8, 'spoke'),
-            ];
-          b.tri(q[0], q[1], q[2]);
-          b.tri(q[0], q[2], q[3]);
-        }
-      return;
-    }
+    if (mid) return; // only from afar are the spokes one dark disc
     b.lathe(
       [
         [0.045, -0.012, 'spoke'],

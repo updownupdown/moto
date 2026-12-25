@@ -325,8 +325,10 @@ export class BikeView {
       const light = b.crashed || b.vx < 28 || b.thr < 0.5 || b.nf === undefined ? 0 : Math.max(0, 1 - b.nf / (b.S.m * 1.1));
       s.shake = k(s.shake || 0, light, light ? 3 : 7);
     }
-    this.spinF -= (b.vx / 0.3) * dt;
-    this.spinR -= b.w * dt;
+    // past a point the picture could not keep up with the spokes, and they would seem to jump about or turn backwards
+    const seen = w => 17 * Math.tanh(w / 17);
+    this.spinF -= seen(b.vx / 0.3) * dt;
+    this.spinR -= seen(b.w) * dt;
     if (b.vx > 30) {
       this.spinF %= 6.2832;
       this.spinR %= 6.2832;
