@@ -1547,19 +1547,24 @@ input[type='range'] {
 /* riding */
 .side {
   position: absolute;
-  top: 50%;
-  height: 21%;
-  width: 5px;
-  border-radius: 4px;
-  background: linear-gradient(180deg, rgba(255, 196, 60, 0), #ffc43c 45%, rgba(255, 196, 60, 0));
+  top: 46%;
   opacity: 0;
   transition: opacity 0.12s;
 }
+.side svg {
+  display: block;
+  width: 27px;
+  fill: none;
+  stroke: #ffc42e;
+  stroke-width: 4;
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.75));
+}
 .side.l {
-  left: calc(50% - 118px);
+  left: calc(12px + var(--sl));
+  transform: scaleX(-1);
 }
 .side.r {
-  left: calc(50% + 113px);
+  right: calc(12px + var(--sr));
 }
 .fps {
   position: absolute;

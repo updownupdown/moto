@@ -11,6 +11,7 @@ import { buildProps, shadeAt } from './gfx/props.js';
 import { RoadMap } from './gfx/roadmap.js';
 import { BikeView, NEAR, geometry } from './gfx/bikeview.js';
 import { SHAPES } from './gfx/bikemesh.js';
+import { Beside } from './gfx/beside.js';
 import { Particles, Skids, Guide, Rain, Motes, Drops, Ghosts, Contacts, Flags, PitBoard } from './gfx/fx.js';
 import { TEAMS } from './gfx/teams.js';
 import { Meter } from './meter.js';
@@ -143,6 +144,7 @@ export class World {
     this.fx = new Particles();
     this.skids = new Skids();
     this.guide = new Guide(tr);
+    this.beside = new Beside(tr);
     this.guide.mesh.visible = false;
     this.map = new RoadMap(tr);
     this.rain = new Rain();
@@ -158,6 +160,7 @@ export class World {
       this.contacts.mesh,
       this.skids.mesh,
       this.guide.mesh,
+      this.beside.mesh,
       this.map.g,
       this.fx.mesh,
       this.rain.mesh,
@@ -341,6 +344,7 @@ export class World {
       this.guide.update(race.advice, race.auto ? 0 : race.line, store.set.glow);
       this.guide.through.visible &&= !hide; // from the saddle nothing is in the way
     } else this.guide.mesh.visible = false;
+    this.beside.update(race, dt, mode === 'ride' && !hide);
     this.map.g.visible = mode === 'ride' && !me.crashed;
     if (this.map.g.visible) this.map.update(me, innerWidth, innerHeight, dt);
     if (mode === 'ride') this.ride(dt, me, race);

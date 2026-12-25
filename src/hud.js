@@ -1,6 +1,9 @@
 import { LAUNCH } from './classes.js';
 import { store, fmt, gap } from './store.js';
 import { score } from './school.js';
+import { beside } from './gfx/beside.js';
+const CHEVRONS = '<svg viewBox="0 0 27 40"><path d="M4 4l8 16-8 16M15 4l8 16-8 16"/></svg>',
+  NONE = [0, 0];
 const $ = h => {
   const t = document.createElement('template');
   t.innerHTML = h.trim();
@@ -39,7 +42,7 @@ export class Hud {
 <div class="pad st"><div class="kn"></div></div><div class="pad gb"><div class="kn"></div></div>
 <div class="gau st"><svg width="170" height="24" viewBox="-85 -12 170 24"><path class="case" d="M-${SWAY} 0H${SWAY}"/><path class="tr" d="M-${SWAY} 0H${SWAY}"/><path class="v" pathLength="1" d="M0 0H-${SWAY}"/><path class="v" pathLength="1" d="M0 0H${SWAY}"/><path class="mid" d="M0 -3V3"/><path class="tick" d="M0 -10V-5"/><path class="now" d="M0 -6V6"/></svg></div>
 <div class="gau gb"><svg width="40" height="180" viewBox="-20 -90 40 180"><path class="tr" d="M0 -${PULL}V${PULL}"/><path class="zone" d="M0 0"/><path class="a g" pathLength="1" d="M0 0V-${PULL}"/><path class="v g" pathLength="1" d="M0 0V-${PULL}"/><path class="a k" pathLength="1" d="M0 0V${PULL}"/><path class="v k" pathLength="1" d="M0 0V${PULL}"/><path class="mid" d="M-7 0H7"/><path class="lim g" d="M-10 0H10"/><path class="lim k" d="M-10 0H10"/></svg></div>
-<div class="phone"><i></i></div><div class="fps num"></div><div class="lights off"><i></i><i></i><i></i><i></i><i></i></div><div class="side l"></div><div class="side r"></div><div class="note"></div>
+<div class="phone"><i></i></div><div class="fps num"></div><div class="lights off"><i></i><i></i><i></i><i></i><i></i></div><div class="side l">${CHEVRONS}</div><div class="side r">${CHEVRONS}</div><div class="note"></div>
 <div class="coach off"><div><svg viewBox="0 0 92 40" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"><circle cx="46" cy="20" r="11"/><path d="M27 20H7m6-6-6 6 6 6M65 20h20m-6-6 6 6-6 6"/></svg><span></span></div><div><svg viewBox="0 0 92 92" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" style="width:70px"><circle cx="46" cy="46" r="11"/><path d="M46 27V7m-6 6 6-6 6 6M46 65v20m-6-6 6 6 6-6"/></svg><span></span></div></div><div class="fade"></div>`;
     this.pauseB = $(`<button id="pauseb" class="ic" aria-label="Pause">${ICON.pause}</button>`);
     this.camB = $(`<button id="camb" class="ic" aria-label="Change camera">${ICON.cam}</button>`);
@@ -418,35 +421,13 @@ export class Hud {
     }
     if (this.last < 0.06) return;
     this.last = 0;
-    if ((race.mode === 'race' && store.set.cam < 2) || this.t.nl > 0 || this.t.nr > 0) {
-      let l = 0,
-        r = 0;
-      const c = Math.cos(b.psi),
-        s = Math.sin(b.psi);
-      if (!b.crashed && race.phase === 'go')
-        for (const o of race.riders)
-          if (o !== m && !o.b.crashed) {
-            const x = o.b.x - b.x,
-              z = o.b.z - b.z,
-              f = x * c + z * s,
-              d = -x * s + z * c;
-            if (f > -9 && f < 1.6 && Math.abs(d) < 3.6) {
-              const k = Math.min(1, (f + 9) / 6) * (f > 0.4 ? (1.6 - f) / 1.2 : 1);
-              if (d < 0) l = Math.max(l, k);
-              else r = Math.max(r, k);
-            }
-          }
-      l = Math.round(l * 10) / 10;
-      r = Math.round(r * 10) / 10;
-      if (l !== this.t.nl) {
-        this.t.nl = l;
-        this.sL.style.opacity = l;
-      }
-      if (r !== this.t.nr) {
-        this.t.nr = r;
-        this.sR.style.opacity = r;
-      }
-    }
+    this.by ||= [0, 0];
+    // from the saddle the chevrons on the road are out of sight, so they show at the edge of the screen
+    const by = store.set.cam < 2 ? NONE : beside(race, this.by);
+    [this.sL, this.sR].forEach((el, i) => {
+      const k = Math.round(by[i] * 10) / 10;
+      if (k !== el._k) el.style.opacity = el._k = k;
+    });
     {
       const c = store.set.cam === 2 && !b.crashed;
       if (c !== this.t.cp) {
