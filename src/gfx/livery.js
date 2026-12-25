@@ -203,7 +203,47 @@ function bodywork(g, team, left) {
     },
   });
   // the joints between the panels
-  line('M-.05 .395L.47 .39M.46 .77L.52 .60L.64 .605', 'rgba(8,9,11,.4)', 0.004);
+  line(
+    'M-.05 .395L.47 .39M.46 .77L.52 .60L.64 .605M-.30 .40L-.05 .395M.47 .39L.60 .405M-.44 .95L-.52 1.09',
+    'rgba(8,9,11,.5)',
+    0.004,
+  );
+  line('M-.05 .3995L.47 .3945M.4645 .77L.5245 .604L.64 .6095', 'rgba(255,255,255,.16)', 0.0025);
+  // quarter-turn screws along the joints
+  for (const [x, y] of [
+    [0.0, 0.41],
+    [0.16, 0.408],
+    [0.32, 0.405],
+    [0.455, 0.404],
+    [0.485, 0.735],
+    [0.53, 0.62],
+    [-0.2, 0.41],
+    [-0.12, 0.62],
+    [-0.47, 1.0],
+    [-0.5, 1.075],
+    [0.56, 0.42],
+  ]) {
+    g.fillStyle = 'rgba(8,9,11,.7)';
+    g.beginPath();
+    g.arc(x, y, 0.0085, 0, 7);
+    g.fill();
+    g.fillStyle = 'rgba(190,190,195,.85)';
+    g.beginPath();
+    g.arc(x, y, 0.0058, 0, 7);
+    g.fill();
+    g.fillStyle = 'rgba(8,9,11,.8)';
+    g.fillRect(x - 0.0045, y - 0.0009, 0.009, 0.0018);
+  }
+  // road dirt low down behind the front wheel, and rubber thrown up at the back
+  const dirt = (x0, y0, x1, y1, k) => {
+    const q = g.createLinearGradient(x0, y0, x1, y1);
+    q.addColorStop(0, `rgba(20,17,14,${k})`);
+    q.addColorStop(1, 'rgba(20,17,14,0)');
+    g.fillStyle = q;
+    g.fillRect(-1, 0, 2.1, 0.8);
+  };
+  dirt(0, 0.17, 0, 0.34, 0.5);
+  dirt(0.62, 0.3, 0.42, 0.42, 0.35);
   g.restore();
   // words stay upright on both sides. px is their height on the sheet, w the room they have in metres
   const put = (x, y, tilt, f) => {
@@ -230,6 +270,8 @@ function bodywork(g, team, left) {
     g.fillText(team.sponsor, 0, 0);
   });
   put(0.17, 0.318, 0.02, () => brand(g, team.sponsor2, 104, 21, under, team.scheme === 'shards' && m));
+  // a small name low on the belly
+  put(-0.2, 0.3, 0.02, () => brand(g, team.sponsor.split(' ')[0], 34, 8, under));
   put(0.13, 0.955, 0, () => {
     g.font = 'italic 900 21px Arial, sans-serif';
     g.textAlign = 'center';
@@ -282,6 +324,78 @@ function bodywork(g, team, left) {
   g.restore();
 }
 
+// What makes painted leather look sewn: seams with stitches, ribbed stretch panels, creases, scuffs and small badges
+const sewing = g => ({
+  seam(d) {
+    const p = new Path2D(d);
+    g.lineCap = 'butt';
+    g.strokeStyle = 'rgba(0,0,0,.5)';
+    g.lineWidth = 1.5;
+    g.stroke(p);
+    g.save();
+    g.translate(1.6, 1.6);
+    g.strokeStyle = 'rgba(255,255,255,.2)';
+    g.lineWidth = 0.9;
+    g.setLineDash([2.2, 1.6]);
+    g.stroke(p);
+    g.restore();
+  },
+  // ribs run across x when `up` is false
+  stretch(x, y, w, h, up) {
+    g.fillStyle = '#17181c';
+    g.beginPath();
+    g.roundRect(x, y, w, h, 3);
+    g.fill();
+    for (let i = 1.5; i < (up ? h : w) - 1; i += 4.5) {
+      g.fillStyle = 'rgba(255,255,255,.17)';
+      up ? g.fillRect(x + 1, y + i, w - 2, 1.5) : g.fillRect(x + i, y + 1, 1.5, h - 2);
+    }
+  },
+  // a soft crease: shade in the valley, light along its upper edge
+  crease(d, w = 7, k = 1) {
+    const p = new Path2D(d);
+    g.save();
+    g.lineCap = 'round';
+    for (const [f, a] of [
+      [1, 0.035],
+      [0.6, 0.06],
+      [0.26, 0.11],
+    ]) {
+      g.strokeStyle = `rgba(0,0,0,${a * k})`;
+      g.lineWidth = w * f;
+      g.stroke(p);
+    }
+    g.translate(0, -w * 0.62);
+    for (const [f, a] of [
+      [0.7, 0.06],
+      [0.3, 0.1],
+    ]) {
+      g.strokeStyle = `rgba(255,255,255,${a * k})`;
+      g.lineWidth = w * f;
+      g.stroke(p);
+    }
+    g.restore();
+  },
+  scuff(x, y, r) {
+    for (let i = 0; i < 22; i++) {
+      const a = (i * 2.4) % 6.28,
+        q = r * (((i * 37) % 23) / 23);
+      g.fillStyle = i % 3 ? 'rgba(205,198,188,.30)' : 'rgba(10,10,12,.35)';
+      g.fillRect(x + Math.cos(a) * q, y + Math.sin(a) * q * 0.7, 3 + (i % 5) * 1.4, 0.8);
+    }
+  },
+  badge(name, x, y, w, back, fore) {
+    g.save();
+    g.translate(x, y);
+    g.fillStyle = back;
+    g.beginPath();
+    g.roundRect(-w / 2, -5.5, w, 11, 2.5);
+    g.fill();
+    brand(g, name, w - 5, 8, fore);
+    g.restore();
+  },
+});
+
 // Leathers: the back, a sleeve and a trouser leg for each side, and the patch on the chest
 function leathers(g, team) {
   const [m, s, a] = [team.suit, team.suit2, team.accent],
@@ -310,13 +424,31 @@ function leathers(g, team) {
       a,
       'M22 92H31C39 130 55 180 61 256H52C46 180 30 130 22 92ZM234 92H225C217 130 201 180 195 256H204C210 180 226 130 234 92Z',
     );
-    // a stretch panel across the small of the back, which opens as the rider crouches
-    g.fillStyle = '#121317';
-    g.fillRect(72, 226, 112, 30);
-    for (let i = 1; i < 30; i += 5) {
-      g.fillStyle = 'rgba(255,255,255,.17)';
-      g.fillRect(72, 226 + i, 112, 1.6);
+    const sew = sewing(g);
+    // a stretch panel across the small of the back, which opens as the rider crouches, and one behind each shoulder
+    sew.stretch(72, 226, 112, 32, true);
+    path('#17181c', 'M34 66L52 74L62 128L50 140L40 104Z');
+    path('#17181c', 'M222 66L204 74L194 128L206 140L216 104Z');
+    for (let i = 0; i < 14; i++) {
+      g.fillStyle = 'rgba(255,255,255,.15)';
+      g.fillRect(36 + i * 0.9, 72 + i * 4.6, 24 - i * 0.5, 1.4);
+      g.fillRect(196 - i * 0.4, 72 + i * 4.6, 24 - i * 0.5, 1.4);
     }
+    sew.seam('M62 128C70 170 74 200 72 226');
+    sew.seam('M194 128C186 170 182 200 184 226');
+    sew.seam('M52 74C80 98 100 100 128 100C156 100 176 98 204 74');
+    sew.crease('M74 214C96 204 112 206 122 210', 8);
+    sew.crease('M182 212C160 202 146 204 134 209', 8);
+    sew.crease('M66 178C78 172 84 170 92 172', 7, 0.8);
+    sew.crease('M190 176C178 170 172 168 164 170', 7, 0.8);
+    sew.crease('M60 200C74 192 82 190 92 193', 7, 0.8);
+    sew.crease('M196 198C182 190 174 188 164 191', 7, 0.8);
+    // the zip up the chest, where the drawing meets
+    g.fillStyle = 'rgba(0,0,0,.55)';
+    g.fillRect(0, 70, 2, 186);
+    g.fillRect(254, 70, 2, 186);
+    sew.badge(team.sponsor2, 22, 150, 34, on(s), s);
+    sew.badge(team.sponsor2, 234, 150, 34, on(s), s);
     g.fillStyle = ink;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
@@ -327,8 +459,9 @@ function leathers(g, team) {
     do g.font = `900 ${px--}px Arial`;
     while (g.measureText(nm).width > 118 && px > 9);
     g.fillText(nm, 128, 186);
-    g.translate(128, 52);
-    brand(g, team.sponsor, 118, 24, on(s));
+    g.translate(128, 50); // it just fits on the hump
+    g.scale(1, 1.25);
+    brand(g, team.sponsor, 58, 24, on(s));
   });
   for (const left of [false, true]) {
     // a sleeve: shoulder to wrist runs to the right on the right arm; the outside of the arm is a quarter of the way up
@@ -344,6 +477,17 @@ function leathers(g, team) {
       path(s, 'M33 0H86V40L36 30ZM33 128H86V122L34 116Z');
       path(s, 'M112 0L192 0V54L150 40Z');
       path(a, 'M150 40L192 54V62L142 46Z');
+      const sew = sewing(g);
+      sew.stretch(80, 0, 34, 17); // inside of the elbow
+      sew.stretch(80, 111, 34, 17);
+      sew.stretch(6, 18, 62, 26); // under the arm
+      sew.seam('M0 50H84C110 54 150 56 192 58');
+      sew.seam('M72 74C78 60 116 58 124 72');
+      sew.crease('M72 112C78 104 80 92 77 80', 7);
+      sew.crease('M118 110C112 102 111 92 114 82', 7);
+      sew.crease('M130 104C126 96 126 90 128 82', 5, 0.8);
+      sew.crease('M40 116C46 106 46 96 42 84', 6, 0.7);
+      sew.scuff(100, 92, 17);
       if (left) {
         g.translate(w, 0);
         g.scale(-1, 1);
@@ -366,6 +510,17 @@ function leathers(g, team) {
       path(s, 'M84 0H110V128H84Z');
       path(a, 'M80 0H84V128H80Z');
       path(s, 'M110 52L152 40V84L110 78Z');
+      const sew = sewing(g);
+      sew.stretch(60, 0, 20, 13, false); // above the knee, and in the bend behind it
+      sew.stretch(60, 115, 20, 13, false);
+      sew.stretch(84, 52, 24, 26, false);
+      sew.seam('M0 60C30 56 60 54 84 52');
+      sew.seam('M56 0C54 24 54 44 58 56');
+      sew.crease('M18 6C14 18 14 30 20 44', 9);
+      sew.crease('M34 48C44 42 58 44 72 52', 7);
+      sew.crease('M52 4C56 14 56 20 53 30', 6, 0.8);
+      sew.crease('M116 6C112 16 112 28 118 40', 6);
+      sew.scuff(97, 32, 18);
       if (left) {
         g.translate(w, 0);
         g.scale(-1, 1);

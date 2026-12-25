@@ -47,6 +47,10 @@ export class Builder {
       u1 = (x + w - 1) / AW,
       v0 = 1 - (y + h - 1) / AH,
       v1 = 1 - (y + 1) / AH;
+    // upright faces are painted a little darker towards the ground, where less of the sky reaches them
+    const high = Math.max(c[1], d[1]) - Math.min(a[1], b[1]),
+      low = !em && Math.abs(ny) < 0.3 && high > 0.3 && high < 12 ? 0.68 : 1;
+    let foot = 0;
     for (const [q, uu, vv] of [
       [a, u0, v0],
       [b, u1, v0],
@@ -55,7 +59,8 @@ export class Builder {
     ]) {
       this.p.push(q[0], q[1], q[2]);
       this.n.push(nx, ny, nz);
-      this.c.push(col[0], col[1], col[2], em);
+      const f = foot++ < 2 ? low : 1;
+      this.c.push(col[0] * f, col[1] * f, col[2] * f, em);
       this.u.push(uu, vv);
     }
     this.i.push(k, k + 1, k + 2, k, k + 2, k + 3);

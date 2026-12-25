@@ -78,16 +78,17 @@ export class BikeView {
       uPal: {
         value: [
           new T.Vector3(1, 1, 1),
+          lin(BAND.medium),
           cv(team.main),
           cv(team.second),
           cv(team.accent),
           cv(team.suit),
           cv(team.suit2),
           cv(team.boot || team.suit2),
+          cv(team.boot || team.suit2), // passed through where a boot meets painted leather
         ],
       },
       uHeat: { value: 0 },
-      uBand: { value: lin(BAND.medium) },
       uBrakeL: { value: 0 },
       uCock: { value: 0 },
       uMet: { value: team.metal || 0 },
@@ -243,7 +244,7 @@ export class BikeView {
     if (this.pre) this.pre.geometry = this.mesh.geometry;
   }
   shoe(kind) {
-    this.u.uBand.value = lin(BAND[kind] || BAND.medium);
+    this.u.uPal.value[1] = lin(BAND[kind] || BAND.medium);
   }
   // full detail for a rival close by is built ahead of time; until then the simpler one does
   shape(q) {

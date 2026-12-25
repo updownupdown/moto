@@ -41,19 +41,27 @@ export const DIM = {
 };
 // material table: [r,g,b, roughness, metalness]
 const M = {
-  tyre: [0.018, 0.018, 0.019, 0.72, 0],
+  tyre: [0.026, 0.025, 0.025, 0.6, 0],
+  scrub: [0.05, 0.046, 0.043, 0.9, 0], // the shoulder, roughened by leaning
+  edge: [0.012, 0.012, 0.013, 0.75, 0],
   rim: [0.05, 0.05, 0.055, 0.35, 0.8],
   rimG: [0.42, 0.27, 0.07, 0.32, 0.9],
   rimB: [0.03, 0.09, 0.3, 0.3, 0.85],
   rimS: [0.5, 0.51, 0.53, 0.3, 0.9],
   rimW: [0.78, 0.78, 0.76, 0.35, 0.1],
-  spoke: [0.045, 0.045, 0.05, 0.35, 0.7],
+  spoke: [0.07, 0.07, 0.075, 0.35, 0.7],
+  arm: [0.17, 0.172, 0.18, 0.4, 0.7],
+  frame: [0.27, 0.272, 0.28, 0.42, 0.8],
+  cast: [0.092, 0.09, 0.088, 0.55, 0.5],
   carbon: [0.025, 0.026, 0.028, 0.28, 0.2],
   alu: [0.52, 0.53, 0.55, 0.34, 1],
   dark: [0.03, 0.031, 0.034, 0.6, 0.1],
   black: [0.012, 0.012, 0.013, 0.8, 0],
   gold: [0.78, 0.44, 0.1, 0.32, 0.65],
   ti: [0.26, 0.235, 0.215, 0.32, 1],
+  tiS: [0.33, 0.22, 0.1, 0.32, 1], // titanium takes on these colours where it gets hot
+  tiP: [0.2, 0.08, 0.16, 0.32, 1],
+  tiB: [0.07, 0.11, 0.24, 0.32, 1],
   burnt: [0.13, 0.09, 0.085, 0.36, 1],
   glass: [0.015, 0.018, 0.022, 0.06, 0.3],
   disc: [0.1, 0.09, 0.085, 0.5, 0.4],
@@ -61,10 +69,11 @@ const M = {
   chain: [0.38, 0.33, 0.22, 0.4, 0.9],
   seat: [0.02, 0.02, 0.022, 0.9, 0],
   glove: [0.03, 0.03, 0.032, 0.7, 0],
-  puck: [0.75, 0.72, 0.66, 0.6, 0],
+  puck: [0.07, 0.067, 0.064, 0.7, 0],
+  worn: [0.32, 0.3, 0.27, 0.9, 0],
   light: [0.9, 0.04, 0.02, 0.4, 0],
 };
-const PAL = { main: 1, second: 2, accent: 3, suit: 4, suit2: 5, boot: 6 }; // team colours
+const PAL = { band: 1, main: 2, second: 3, accent: 4, suit: 5, suit2: 6, boot: 7 }; // the ring on the tyre, and the team's colours
 // What tells one make from another. Nose: metres longer, share of the width, metres higher at the tip.
 export const SHAPES = {
   felsina: { nose: [0, 1, 0], wing: 'pair', pipes: 'under', rim: 'rimG' },
@@ -429,26 +438,22 @@ export function buildBike(q = 1, wings = true, make = 'felsina') {
     for (let i = 0; i <= K * 2; i++) {
       const a = -1 + i / K,
         ang = a * 1.42;
-      pr.push([R - w + w * Math.cos(ang) * 1.0, ((w * Math.sin(ang)) / Math.sin(1.42)) * 1.0, 'tyre']);
+      pr.push([
+        R - w + w * Math.cos(ang),
+        (w * Math.sin(ang)) / Math.sin(1.42),
+        Math.abs(a) < 0.4 ? 'tyre' : Math.abs(a) < 0.86 ? 'scrub' : 'edge',
+      ]);
     }
     pr.push([inner, w * 0.62, 'black']);
     b.lathe(pr, Math.max(8, n(44)), cx, cy); // round enough even far off
     for (const s of [-1, 1])
-      if (hi)
-        b.lathe(
-          s > 0
-            ? [
-                [R - w * 0.95 - 0.012, w * 1.003, 'accent'],
-                [R - w * 0.95 - 0.02, w * 0.99, 'accent'],
-              ]
-            : [
-                [R - w * 0.95 - 0.02, -w * 0.99, 'accent'],
-                [R - w * 0.95 - 0.012, -w * 1.003, 'accent'],
-              ],
-          n(44),
-          cx,
-          cy,
-        );
+      if (mid) {
+        // the coloured ring that tells the compound, laid on the sidewall
+        const top = [R - w * 0.85, w],
+          on = f => [inner + (top[0] - inner) * f, s * (w * 0.62 + (top[1] - w * 0.62) * f + 0.0025), 'band'],
+          ring = [on(0.82), on(0.5)];
+        b.lathe(s > 0 ? ring : ring.reverse(), n(44), cx, cy);
+      }
     b.lathe(
       [
         [inner + 0.004, -w * 0.64, rimM],
@@ -480,13 +485,32 @@ export function buildBike(q = 1, wings = true, make = 'felsina') {
           b.tube(
             [cx + Math.cos(a) * 0.035, cy + Math.sin(a) * 0.035, 0],
             [cx + Math.cos(a + da) * (inner - 0.02), cy + Math.sin(a + da) * (inner - 0.02), 0],
-            0.013,
-            0.009,
+            0.011,
+            0.0065,
             n(6),
             'spoke',
           );
       }
     b.bone = blur;
+    if (mid) {
+      // spokes at speed: many thin blades, so that you see through them to the other side
+      const N = hi ? 28 : 20;
+      for (const z of [-0.014, 0.014])
+        for (let i = 0; i < N; i++) {
+          const t = ((i + (z > 0 ? 0.5 : 0)) / N) * 6.2832,
+            p = (r, a, m) => b.vert(cx + Math.cos(a) * r, cy + Math.sin(a) * r, z, m),
+            h = (6.2832 / N) * 0.24,
+            q = [
+              p(0.045, t - h, 'spoke'),
+              p(0.045, t + h, 'spoke'),
+              p(inner - 0.02, t + h * 0.8, 'spoke'),
+              p(inner - 0.02, t - h * 0.8, 'spoke'),
+            ];
+          b.tri(q[0], q[1], q[2]);
+          b.tri(q[0], q[2], q[3]);
+        }
+      return;
+    }
     b.lathe(
       [
         [0.045, -0.012, 'spoke'],
@@ -667,14 +691,23 @@ export function buildBike(q = 1, wings = true, make = 'felsina') {
         { c: [-0.13, 0.36, s * 0.12], a: [0.05, 0, 0], b: [0, 0, 0.02] },
       ],
       n(10),
-      'alu',
+      'frame',
       { sub: 2 },
     );
     if (q < 0.2) continue; // too far off to see the footrests
     b.tube([-0.15, 0.4, s * 0.12], [-0.27, 0.395, s * 0.16], 0.012, 0.012, n(8), 'alu');
     b.tube([-0.26, 0.395, s * 0.15], [-0.27, 0.395, s * 0.235], 0.013, 0.013, n(8), 'dark');
+    b.tube([-0.268, 0.395, s * 0.2], [-0.27, 0.395, s * 0.237], 0.0142, 0.0142, n(8), 'worn');
     b.box([-0.23, 0.46, s * 0.125], [0.045, 0.07, 0.005], 'carbon', 0.3);
   }
+  if (mid)
+    for (const s of [-1, 1]) {
+      // engine covers that show behind the side panel: the clutch on the right, the sprocket on the left
+      const [x, y] = [-0.075, 0.44];
+      b.tube([x, y, s * 0.14], [x, y, s * 0.172], 0.088, 0.08, n(18), 'cast');
+      b.tube([x, y, s * 0.17], [x, y, s * 0.18], 0.058, 0.052, n(16), s > 0 ? 'gold' : 'dark');
+      b.tube([x + 0.02, y - 0.13, s * 0.12], [x + 0.02, y - 0.13, s * 0.16], 0.06, 0.054, n(14), 'cast');
+    }
   b.bone = BONE.swing;
   for (const s of [-1, 1])
     b.rings(
@@ -685,9 +718,32 @@ export function buildBike(q = 1, wings = true, make = 'felsina') {
         { c: [-0.77, 0.325, s * 0.135], a: [0, 0.032, 0], b: [0, 0, 0.015], e: 3 },
       ],
       n(10),
-      'carbon',
+      'arm',
       { sub: 2 },
     );
+  if (mid) {
+    // a brace under each side of the arm, the block that holds the axle, and the brake caliper beneath it
+    for (const s of [-1, 1]) {
+      b.pipe(
+        [
+          [-0.14, 0.345, s * 0.095],
+          [-0.34, 0.262, s * 0.122],
+          [-0.56, 0.285, s * 0.134],
+          [-0.7, 0.325, s * 0.136],
+        ],
+        [0.017, 0.02, 0.017, 0.012],
+        n(8),
+        'arm',
+        2,
+      );
+      b.box([-0.765, 0.325, s * 0.142], [0.05, 0.024, 0.012], 'frame');
+      b.tube([DIM.rw[0], DIM.rw[1], s * 0.15], [DIM.rw[0], DIM.rw[1], s * 0.168], 0.027, 0.023, n(12), 'gold');
+    }
+    b.box([-0.63, 0.262, -0.122], [0.038, 0.022, 0.016], 'gold', 0.5);
+    // spring and damper behind the engine
+    b.tube([-0.2, 0.44, 0], [-0.155, 0.66, 0], 0.031, 0.031, n(12), 'dark');
+    b.tube([-0.21, 0.39, 0], [-0.145, 0.71, 0], 0.016, 0.016, n(8), 'gold');
+  }
   b.tube([DIM.rw[0], DIM.rw[1], -0.165], [DIM.rw[0], DIM.rw[1], 0.165], 0.018, 0.018, n(10), 'alu');
   b.lathe(
     [
@@ -868,6 +924,29 @@ export function buildBike(q = 1, wings = true, make = 'felsina') {
     { sub: 2 },
   );
   b.box([-0.878, 1.165, 0], [0.008, 0.008, 0.03], 'light');
+  if (wings && q > 0.2)
+    // small wings on the tail: a pair that lies flat, and in full detail a pair that stands up
+    for (const s of [-1, 1]) {
+      b.rings(
+        [
+          { c: [-0.735, 1.1, s * 0.07], a: [0.062, 0.012, 0], b: [0, 0.007, 0] },
+          { c: [-0.775, 1.115, s * 0.15], a: [0.045, 0.01, 0], b: [0, 0.005, 0] },
+          { c: [-0.8, 1.15, s * 0.178], a: [0.032, 0.008, 0], b: [0, 0.001, s * 0.004] },
+        ],
+        n(8),
+        'second',
+        { sub: hi ? 2 : 1 },
+      );
+      if (mid)
+        b.rings(
+          [
+            { c: [-0.71, 1.135, s * 0.045], a: [0.05, 0.014, 0], b: [0, 0, 0.004] },
+            { c: [-0.775, 1.215, s * 0.062], a: [0.028, 0.008, 0], b: [0, 0, 0.003] },
+          ],
+          n(8),
+          'second',
+        );
+    }
   // subframe under the seat, exhausts
   b.rings(
     [
@@ -883,7 +962,13 @@ export function buildBike(q = 1, wings = true, make = 'felsina') {
   const sub = hi ? 4 : 2,
     // a pipe with a dark mouth at its open end
     can = (pts, r, mat) => {
-      b.pipe(pts, r, n(12), mat, sub);
+      b.pipe(
+        pts,
+        r,
+        n(12),
+        mat === 'ti' ? f => (f < 0.18 ? 'tiB' : f < 0.34 ? 'tiP' : f < 0.55 ? 'tiS' : f > 0.93 ? 'burnt' : 'ti') : mat,
+        sub,
+      );
       if (hi) {
         const e = pts[pts.length - 1],
           d = pts[pts.length - 2],
