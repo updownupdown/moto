@@ -261,6 +261,7 @@ export class Hud {
   }
   tell(m) {
     this.told = m;
+    m.at = performance.now();
     this.note.innerHTML = (m.a ? `<b>${m.a}</b>` : '') + (m.b ? `<small>${m.b}</small>` : '');
     this.note.classList.toggle('good2', !!m.good);
     this.note.classList.add('on');
@@ -274,8 +275,15 @@ export class Hud {
     return true;
   }
   post(dt, race, b) {
-    const still = race.phase === 'grid' || !!race.me.done || !!b.crashed;
-    if (still !== this.t.still) this.el.classList.toggle('still', (this.t.still = still));
+    // big and in the middle only when there is no road to look at. A tip from before a fall has nothing left to say
+    const still = !!race.me.done || !!b.crashed;
+    if (still !== this.t.still) {
+      this.el.classList.toggle('still', (this.t.still = still));
+      if (still && this.told && performance.now() - this.told.at > 400) {
+        this.told.t = 0;
+        this.note.innerHTML = '';
+      }
+    }
     if (this.told) {
       if ((this.told.t -= dt) > 0) return;
       this.told = null;

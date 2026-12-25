@@ -65,7 +65,7 @@ export function calm() {
     l = 0.3 * E[0] + 0.6 * E[1] + 0.1 * E[2],
     [r, g, b] = E.map(x => l / x),
     late = Math.max(0, Math.min(1, (0.4 - S.z / S.x) * 5));
-  U.uCalm.value.set((0.97 - 0.14 * late) * r ** 0.7, (1 + 0.04 * late) * g ** 0.7, (1.04 - 0.05 * late) * b ** 0.7);
+  U.uCalm.value.set((0.97 - 0.23 * late) * r ** 0.7, (1 + 0.09 * late) * g ** 0.7, (1.04 + 0.06 * late) * b ** 0.7);
   U.uVerd.value.set(0.82 * r ** 0.4, 1.02 * g ** 0.4, 1.05 * b ** 0.4, 0.6 - 0.15 * late);
 }
 let ember = 0; // an evening sky has colour enough of its own, and would turn the grass to mustard
