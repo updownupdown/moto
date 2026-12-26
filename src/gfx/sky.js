@@ -86,6 +86,7 @@ export const night = th =>
         cloud: Math.min(0.32, th.cloud),
         hills: th.hills.map(([c, ...r]) => [shade(c, 0.17), ...r]),
         exp: 0.98,
+        ...th.dark, // what a circuit built for the night brings itself
       };
 export const dress = (th, hour) =>
   look.restyle(th.night ? { mid: '#0a1128', ...th } : hour === 'late' ? dusk(th) : hour === 'dawn' ? dawn(th) : noon(th));

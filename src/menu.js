@@ -7,7 +7,7 @@ import { ICON } from './hud.js';
 import { store, save, fmt, rank } from './store.js';
 import { SCHOOL, score, marks } from './school.js';
 import { DARES, today, dareKey, dareGoals } from './dares.js';
-import { TRACKS, ranking, season, dare, wx, machine, SKY } from './calendar.js';
+import { TRACKS, ranking, season, dare, where, wx, choice, machine, SKY } from './calendar.js';
 import { records } from './records.js';
 import { circuit } from './circuit.js';
 import { garage, setup } from './garage.js';
@@ -16,7 +16,7 @@ import { sign } from './icons.js';
 import { el, seg, step, ord, MEDALS, medal, outline, lay } from './ui.js';
 import { start } from './session.js';
 import { settings } from './settings.js';
-import { scene, backdrop, settled, where, on } from './scene.js';
+import { scene, backdrop, settled, on } from './scene.js';
 
 const KINDS = {
     race: ['flag', 'Race'],
@@ -159,6 +159,7 @@ function choose(k) {
   if (last[k] !== undefined) S.dare = last[k];
   // riding alone there are no tyres to gamble on, so no changing weather
   if ((k === 'trial' || k === 'free') && S.weather === 'mixed') S.weather = 'dry';
+  if ((k === 'trial' || k === 'free') && S.lit === 'mixed') S.lit = 'night';
   save();
   details();
   backdrop();
@@ -228,20 +229,18 @@ function plan(st, k) {
       }),
     ),
   );
-  if (k !== 'season')
-    rows.append(
-      line(
-        'Weather',
-        seg(
-          'weather',
-          SKIES.filter(s => k === 'race' || s[0] !== 'mixed').map(([v, i, t]) => [v, `${sign(i)}<small>${t}</small>`]),
-          () => {
-            fresh();
-            backdrop();
-          },
-        ),
+  // a circuit that races under lights remembers its own choice
+  const skies = () =>
+      seg(
+        choice(),
+        SKIES.filter(s => k === 'race' || s[0] !== 'mixed').map(([v, i, t]) => [v, `${sign(i)}<small>${t}</small>`]),
+        () => {
+          fresh();
+          backdrop();
+        },
       ),
-    );
+    air = k !== 'season' && line('Weather', skies());
+  if (air) rows.append(air);
   if (k === 'trial') rows.append(line('Medals', goals));
   else if (k !== 'free') {
     const laps = step(
@@ -320,8 +319,10 @@ function plan(st, k) {
           await settled(true);
           if (c.isConnected && world.id === id) circuit(world.track, machine(), ride);
         } else if (!sea) {
+          const was = choice();
           S.track = t.id;
           save();
+          if (choice() !== was) air.lastChild.replaceChildren(skies());
           fresh();
           backdrop();
         }

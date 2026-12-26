@@ -19,6 +19,7 @@ const KEY = 'moto.v1',
       glow: 'normal', // how strongly the racing line shows
       units: 'kmh',
       weather: 'dry',
+      lit: 'night', // the same choice for a circuit that races under lights
       gears: 'auto',
       fps: false,
       fpsCap: 60,

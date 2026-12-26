@@ -1325,7 +1325,7 @@ export function buildProps(track, theme, land, tex) {
   // ground, which it hides: the land behind it costs nothing any more
   const rows = [],
     line = [];
-  if (theme.dense >= 0.75 && !/dunes|texas|desertnight/.test(t.data.theme)) {
+  if (theme.dense >= 0.75 && !/dunes|texas|desert/.test(t.data.theme)) {
     const tall = theme.trees.filter(k => k[2] > 7),
       wt = tall.reduce((a, k) => a + k[3], 0),
       leaf = theme.leaf || [1, 1, 1],
@@ -1373,10 +1373,10 @@ export function buildProps(track, theme, land, tex) {
   const marks = land.marks.build(taken),
     near = t.over ? [...B, LB] : B; // the bridge at a crossing needs the light of the lamps
   if (!t.over) marks.push(LB);
-  // --- floodlights for the night race
+  // --- floodlights for a night race; where they are part of the circuit they stand unlit by day
   const lamps = [],
     aims = []; // where each one points
-  if (theme.night)
+  if (theme.night || theme.masts)
     for (let s = 0; s < t.len; s += 58)
       for (const sd of [-1, 1]) {
         const i = Math.round(s / t.ds) % t.n;
@@ -1393,10 +1393,11 @@ export function buildProps(track, theme, land, tex) {
         h[2] -= rr[1] * 1;
         const n0 = b.c.length;
         b.box(h, tt, rr, 5, 0.9, 0.5, [1, 1, 1]);
+        taken.push([p[0], p[2], 6]);
+        if (!theme.night) continue;
         for (let k = n0 + 3; k < b.c.length; k += 4) b.c[k] = 7;
         lamps.push(h);
         aims.push(at(s, sd * (hw * 0.5 + lim(i, sd) * 0.12)));
-        taken.push([p[0], p[2], 6]);
       }
   {
     const full = L => L.filter(b => b.i.length).map(b => b.geometry()),

@@ -123,7 +123,8 @@ export class World {
       dispose(this.env, this.r);
     }
     const tr = (this.track = new Track(d)),
-      th = (this.theme = hour === 'night' ? night(THEMES[d.theme]) : THEMES[d.theme]);
+      at = THEMES[d.theme],
+      th = (this.theme = hour === 'night' ? night(at) : { ...at, ...at[hour] });
     this.id = id;
     this.hour = hour;
     U.uSeed.value = ([...id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 97) / 97;

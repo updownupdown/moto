@@ -1,16 +1,14 @@
 // The picture behind the menu: the chosen bike at the chosen circuit, in the chosen light.
 // Choices settle for a moment before anything is loaded, and the old picture melts into the new one.
-import { G, S, world } from './game.js';
+import { G, world } from './game.js';
 import { Race } from './race.js';
 import { Pilot } from './pilot.js';
 import { store } from './store.js';
 import { mine } from './makes.js';
-import { season, dare, wx, hour, machine } from './calendar.js';
+import { wx, hour, where, machine } from './calendar.js';
 import { lineup } from './gfx/teams.js';
 import { $ } from './ui.js';
 
-// where the selected ride takes place
-export const where = () => (S.mode === 'dare' ? dare().track : S.mode === 'season' ? season().cal[season().round] : S.track);
 const wet = () => (wx() === 'wet' ? 1 : 0),
   tick = () => new Promise(requestAnimationFrame);
 let late = 0,

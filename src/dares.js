@@ -88,12 +88,14 @@ export const DARES = [
     track: 'lusail',
     from: 3370,
     to: 4420,
+    night: 1,
     about: 'Three fast rights and a sting on the end',
   },
   {
     id: 'night',
     name: 'Night sprint',
     track: 'lusail',
+    night: 1,
     race: 1,
     laps: 2,
     slot: 6,
@@ -279,9 +281,9 @@ export function today(ids, date = new Date()) {
   const track = ids[(R() * ids.length) | 0],
     w = R(),
     slot = 5 + ((R() * 7) | 0),
-    late = w > 0.7 && w < 0.8 && track !== 'lusail',
-    dawn = w >= 0.8 && w < 0.9 && track !== 'lusail',
-    night = w >= 0.9 && track !== 'lusail',
+    late = w > 0.7 && w < 0.8,
+    dawn = w >= 0.8 && w < 0.9,
+    night = w >= 0.9 || (track === 'lusail' && w >= 0.26 && w <= 0.7), // under lights a plain dry race is a night race
     wet = w < 0.26;
   const c = R(),
     cls = c < 0.4 ? '1000' : c < 0.7 ? '765' : '250';
