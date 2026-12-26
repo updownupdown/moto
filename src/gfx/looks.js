@@ -11,7 +11,7 @@ const mix = (a, b, k) =>
     )
     .join('');
 const hourOf = th => (th.night ? 'night' : th.dusk ? 'late' : th.dawn ? 'dawn' : 'day');
-// zenith, middle, horizon, air, air towards the sun, sunlight, skylight
+// zenith, middle, horizon, air, air towards the sun, sunlight, skylight, how high the sun stands
 const AIR = {
   day: ['#5f8fb4', '#dcc7a4', '#ffe4b4', '#efd3a4', '#ffe9b4', '#ffdfae', '#b4c6e4', 19],
   late: ['#4c5f94', '#dd8f68', '#ffc27a', '#e39c68', '#ffbe66', '#ffb673', '#9ea6d6', 10],
@@ -20,10 +20,12 @@ const AIR = {
 };
 // a theme in the colours of the look
 export function restyle(th) {
-  const [zen, mid0, hor0, fog0, fogS, sunCol, sky, up] = AIR[hourOf(th)],
+  const own = th.own?.[hourOf(th)], // a circuit can bring its own light for an hour, in the same order, and how strong sun and sky are
+    [zen, mid0, hor0, fog0, fogS, sunCol, sky, up, sunI = th.night ? 2.5 : 4.4, skyI = th.night ? 0.5 : 1.25] =
+      own || AIR[hourOf(th)],
     // each place has its own air: a little of it goes into the haze
     [tint, k] = th.air || ['#ffffff', 0],
-    [mid, hor, fogC] = th.night ? [mid0, hor0, fog0] : [mix(mid0, tint, k), mix(hor0, tint, k * 0.6), mix(fog0, tint, k)];
+    [mid, hor, fogC] = own || th.night ? [mid0, hor0, fog0] : [mix(mid0, tint, k), mix(hor0, tint, k * 0.6), mix(fog0, tint, k)];
   return {
     ...th,
     zen,
@@ -33,8 +35,8 @@ export function restyle(th) {
     fogS,
     sunCol,
     sky,
-    sunI: th.night ? 2.5 : 4.4,
-    skyI: th.night ? 0.5 : 1.25,
+    sunI,
+    skyI,
     fog: th.night ? 0.0014 : 0.0016,
     sun: [th.sun[0], up],
     dusk: th.night ? 0 : th.dusk,

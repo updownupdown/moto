@@ -230,6 +230,8 @@ export const THEMES = {
     city: [5.35, 1.3, 380, '#a4a8a8'],
     hills: [],
     exp: 1.02,
+    // the middle of the day is far from sunset here: a high white sun in a blue sky, paler low down with dust
+    own: { day: ['#4f8dc0', '#bccbc8', '#f6e2b6', '#e0cea6', '#ffeec2', '#ffe8c2', '#cfc6b8', 36, 3.8, 0.95] },
     late: { grass: ['#bd7e56', '#d69b72'], ground2: '#cf9a6c' }, // sand glows in the last sun, where grass would turn green
     // under its own lamps
     dark: {
@@ -241,7 +243,7 @@ export const THEMES = {
       fogC: '#151b29',
       fogS: '#1a2030',
       fog: 0.0008,
-      grass: ['#46573f', '#53654a'],
+      grass: ['#8d5843', '#a16b52'],
       ground2: '#7d6a4c',
       mid: '#0a1128',
       exp: 1.02,
