@@ -95,7 +95,7 @@ export class Tilt {
       this.drag = d;
     } else this.drag -= clamp(this.drag, -0.035 * dt, 0.035 * dt); // and creeps back to where you set it
     // steering hard tips most hands a little as well: the middle that does nothing gets wider with it
-    const rest = m.rest + 0.07 * min(abs(this.roll), 0.6);
+    const rest = m.rest + 0.07 * min(abs(this.roll || 0), 0.6);
     return sign(a) * bent(abs(a), { ...m, rest });
   }
 }

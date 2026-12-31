@@ -30,32 +30,32 @@ export class Sound {
       return;
     }
     const comp = c.createDynamicsCompressor();
-    // a light hand: slow enough to let the crack of a gear change through, and loud stays louder than quiet
-    comp.threshold.value = -13;
-    comp.knee.value = 14;
-    comp.ratio.value = 2;
-    comp.attack.value = 0.014;
-    comp.release.value = 0.22;
+    // a light hand: preserves dynamic punch between partial throttle, full gas and shift cracks
+    comp.threshold.value = -9;
+    comp.knee.value = 16;
+    comp.ratio.value = 1.75;
+    comp.attack.value = 0.018;
+    comp.release.value = 0.24;
     this.master = c.createGain();
     this.master.gain.value = 0;
     this.bus = c.createGain();
-    // a phone can't play the lowest notes, and they would only push everything else down
+    // roll off sub-audible rumble while keeping warm chest on headphones and desktop speakers
     const cutLow = c.createBiquadFilter(),
       shelf = c.createBiquadFilter();
     cutLow.type = 'highpass';
-    cutLow.frequency.value = 55;
+    cutLow.frequency.value = 36;
     shelf.type = 'lowshelf';
-    shelf.frequency.value = 170;
-    shelf.gain.value = -3.5;
+    shelf.frequency.value = 160;
+    shelf.gain.value = -1.5;
     this.bus.connect(cutLow);
     cutLow.connect(shelf);
     shelf.connect(comp);
     const lim = c.createDynamicsCompressor();
-    lim.threshold.value = -5;
-    lim.knee.value = 2;
-    lim.ratio.value = 20;
-    lim.attack.value = 0.001;
-    lim.release.value = 0.08;
+    lim.threshold.value = -2.5;
+    lim.knee.value = 4;
+    lim.ratio.value = 12;
+    lim.attack.value = 0.002;
+    lim.release.value = 0.09;
     comp.connect(lim);
     lim.connect(this.master);
     this.master.connect(c.destination);
@@ -89,31 +89,62 @@ export class Sound {
         g.connect(p);
       }
       (p || g).connect(this.bus);
-      return { d, g };
+      return { d, f, g };
     });
-    // open-air reverb: a few hard slaps off barriers and stands, then a soft dark tail
+    // tight overhead concrete/steel slap when passing under a bridge or start gantry
+    {
+      const d = c.createDelay(0.05),
+        f = c.createBiquadFilter(),
+        fb = c.createGain(),
+        g = c.createGain();
+      d.delayTime.value = 0.014;
+      f.type = 'bandpass';
+      f.frequency.value = 980;
+      f.Q.value = 0.55;
+      fb.gain.value = 0.34;
+      g.gain.value = 0;
+      this.engG.connect(d);
+      d.connect(f);
+      f.connect(fb);
+      fb.connect(d);
+      f.connect(g);
+      g.connect(this.bus);
+      this.roof = { d, g };
+    }
+    // open-air reverb: deterministic seeded IR with damped early wall slaps and a soft dark tail
     {
       const sr = c.sampleRate,
-        n = (sr * 0.6) | 0,
+        n = (sr * 0.65) | 0,
         ir = c.createBuffer(2, n, sr);
+      let seed = 0x51a7c3d1;
+      const irRnd = () => {
+        seed ^= seed << 13;
+        seed ^= seed >>> 17;
+        seed ^= seed << 5;
+        return seed / 2147483648;
+      };
       for (let ch = 0; ch < 2; ch++) {
         const d = ir.getChannelData(ch);
         let lp = 0;
         for (let i = 0; i < n; i++) {
           const t = i / sr,
-            k = 0.42 * Math.exp(-t * 3) + 0.05;
-          lp += (Math.random() * 2 - 1 - lp) * k;
-          d[i] = t < 0.018 ? 0 : lp * Math.exp(-t * 6.2) * 0.5 * Math.min(1, (0.6 - t) * 8);
+            k = 0.4 * Math.exp(-t * 3.2) + 0.045;
+          lp += (irRnd() - lp) * k;
+          d[i] = t < 0.018 ? 0 : lp * Math.exp(-t * 5.8) * 0.48 * Math.min(1, (0.65 - t) * 7);
         }
-        for (const [t, a] of [
-          [0.031, 0.5],
-          [0.047, 0.42],
-          [0.074, 0.34],
-          [0.118, 0.26],
-          [0.171, 0.18],
+        for (const [t, a, damp] of [
+          [0.031, 0.46, 0.32],
+          [0.047, 0.39, 0.27],
+          [0.074, 0.31, 0.22],
+          [0.118, 0.24, 0.17],
+          [0.171, 0.16, 0.13],
         ]) {
           const at = ((t + ch * 0.0043) * sr) | 0;
-          for (let j = 0; j < 90; j++) d[at + j] += (Math.random() * 2 - 1) * a * Math.exp(-j / 26);
+          let er = 0;
+          for (let j = 0; j < 110 && at + j < n; j++) {
+            er += (irRnd() - er) * damp;
+            d[at + j] += er * a * Math.exp(-j / 28);
+          }
         }
       }
       this.verb = c.createConvolver();
@@ -144,50 +175,61 @@ export class Sound {
     // a hiss at first, until the voices are ready
     const talk = new Babble(c.sampleRate);
     this.crowdLfo = 0;
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 2; i++) {
       const e = this.engine(true),
         g = c.createGain(),
+        rvSend = c.createGain(),
         p = c.createStereoPanner ? c.createStereoPanner() : null,
         f = c.createBiquadFilter();
       f.type = 'lowpass';
       f.frequency.value = 5000;
       g.gain.value = 0;
+      rvSend.gain.value = 0.4;
       e.connect(f);
       f.connect(g);
       if (p) {
         g.connect(p);
         p.connect(this.bus);
-        p.connect(this.verbIn);
-      } else g.connect(this.bus);
-      this.riv.push({ e, g, p, f, id: -1, free: 0 });
+        p.connect(rvSend);
+      } else {
+        g.connect(this.bus);
+        g.connect(rvSend);
+      }
+      rvSend.connect(this.verbIn);
+      this.riv.push({ e, g, rv: rvSend, p, f, id: -1, free: 0 });
     }
-    // The rest of the field: one engine heard as many, by way of copies that drift in pitch and time
+    // The rest of the field: stereo-decorrelated taps with gentle drift so it sounds like a wide pack rather than a mono chorus
     {
       const e = this.engine(true),
         g = c.createGain(),
         f = c.createBiquadFilter(),
+        merge = c.createChannelMerger(2),
         p = c.createStereoPanner?.();
       g.gain.value = 0;
       f.type = 'lowpass';
       f.frequency.value = 3800;
-      [0.011, 0.019, 0.031, 0.047].forEach((d, i) => {
-        const l = c.createDelay(0.12),
+      [0.009, 0.017, 0.029, 0.043].forEach((d, i) => {
+        const l = c.createDelay(0.1),
           o = c.createOscillator(),
-          m = c.createGain();
+          m = c.createGain(),
+          tg = c.createGain();
         l.delayTime.value = d;
-        o.frequency.value = [0.61, 0.43, 0.83, 0.29][i];
-        m.gain.value = [0.0042, 0.0068, 0.0051, 0.0093][i]; // a moving delay bends the pitch
+        o.frequency.value = [0.23, 0.17, 0.31, 0.13][i];
+        m.gain.value = [0.0014, 0.0021, 0.0017, 0.0024][i];
+        tg.gain.value = 0.52;
         o.connect(m);
         m.connect(l.delayTime);
         o.start();
         e.connect(l);
-        l.connect(f);
+        l.connect(tg);
+        tg.connect(merge, 0, i & 1);
       });
+      merge.connect(f);
       f.connect(g);
       if (p) g.connect(p);
       (p || g).connect(this.bus);
       (p || g).connect(this.verbIn);
-      this.pack = { e, g, p };
+      this.pack = { e, g, f, p };
     }
     // blows are made one at a time while nothing much is going on, three of each kind
     this.knocks = {};
@@ -210,7 +252,7 @@ export class Sound {
       next = f => (ctx ? f() : setTimeout(f, f === voices ? 25 : 40));
     make();
     // tone controls that move once a block and not once a sample cost far less and sound the same
-    for (const n of [this.engLP, this.crowd.b, ...this.riv.map(q => q.f)])
+    for (const n of [this.engLP, this.crowd.b, this.pack.f, ...this.side.map(s => s.f), ...this.riv.map(q => q.f)])
       for (const k of ['frequency', 'Q', 'gain', 'detune'])
         try {
           n[k].automationRate = 'k-rate';
@@ -231,30 +273,43 @@ export class Sound {
   }
   noise(type, f, q) {
     const c = this.ctx,
-      s = c.createBufferSource();
-    s.buffer = this.nb;
-    s.loop = true;
-    const b = c.createBiquadFilter();
+      b = c.createBiquadFilter();
     b.type = type;
     b.frequency.value = f;
     b.Q.value = q;
     const g = c.createGain();
     g.gain.value = 0;
     const p = c.createStereoPanner?.();
-    s.connect(b);
     b.connect(g);
     if (p) g.connect(p);
     (p || g).connect(this.bus);
-    s.start(0, Math.random() * 2);
+    let curS = c.createBufferSource(),
+      curG = c.createGain();
+    curS.buffer = this.nb;
+    curS.loop = true;
+    curS.connect(curG);
+    curG.connect(b);
+    curS.start(0, Math.random() * 2);
     const swap = to => {
-      const q = c.createBufferSource();
-      q.buffer = to;
-      q.loop = true;
-      q.connect(b);
-      q.start(0, Math.random() * 2);
-      s.stop();
+      const now = c.currentTime,
+        oldS = curS,
+        oldG = curG,
+        ns = c.createBufferSource(),
+        ng = c.createGain();
+      ns.buffer = to;
+      ns.loop = true;
+      ng.gain.setValueAtTime(0.0001, now);
+      ng.gain.linearRampToValueAtTime(1, now + 0.35);
+      ns.connect(ng);
+      ng.connect(b);
+      ns.start(now, Math.random() * 2);
+      oldG.gain.setValueAtTime(oldG.gain.value, now);
+      oldG.gain.linearRampToValueAtTime(0.0001, now + 0.35);
+      oldS.stop(now + 0.4);
+      curS = ns;
+      curG = ng;
     };
-    return { b, g, s, p, swap };
+    return { b, g, get s() { return curS; }, p, swap };
   }
   setVolume(v) {
     this.vol = v;
@@ -313,8 +368,6 @@ export class Sound {
   }
   // The sound clock falls behind the real one whenever the phone couldn't make the sound in time, and each time is a gap you hear. After a few
   // of them the field around you gets fewer voices of its own, which is the first thing to go unnoticed.
-  // The clock also jumps about while the sound starts up, after every pause, and that is no gap: so the first two seconds don't count, and
-  // a gap only does when the clock stays behind.
   watch() {
     const c = this.ctx,
       now = performance.now() / 1000;
@@ -343,12 +396,18 @@ export class Sound {
     m.from = now;
     if (w.length < 3) return;
     const base = w.shift();
-    if (Math.min(...w) - base > 0.012 && ++this.late >= 3 && this.voices > 1) {
-      this.voices--;
-      this.late = 0;
+    if (Math.min(...w) - base > 0.012) {
+      this.good = 0;
+      if (++this.late >= 3 && this.voices > 1) {
+        this.voices--;
+        this.late = 0;
+      }
+    } else if (this.voices < this.riv.length && ++this.good >= 12) {
+      this.voices++;
+      this.good = 0;
     }
   }
-  // b: player's bike; env: {rivals:[{dx,dz,vr,rpm,thr,id}], crowd, onboard, rain}
+  // b: player's bike; env: {rivals:[{dx,dz,vr,dop,rpm,thr,id}], crowd, onboard, rain}
   update(b, env) {
     if (!this.ok || this.out) return;
     const S = this.set.bind(this),
@@ -357,18 +416,20 @@ export class Sound {
     this.eng.port.postMessage(q.engine);
     this.ride.port.postMessage(q.ride);
     const gear = b.shiftT > 0 ? b.shiftDir : 0;
-    if (gear && gear !== this.gear) this.ride.port.postMessage('shift');
+    if (gear && gear !== this.gear) this.ride.port.postMessage(gear < 0 ? 'shift-' : 'shift+');
     this.gear = gear;
     S(this.rideG.gain, 0.5, 0.05); // well behind the engine
     // a bike on its side cuts its own engine
     S(this.engG.gain, env.engine === false || b.crashed ? 0 : env.onboard ? 0.8 : 0.7, b.crashed ? 0.28 : 0.03);
-    S(this.engLP.frequency, env.onboard ? 7000 : 9500);
+    S(this.engLP.frequency, env.onboard ? 7200 : 9800);
     (env.sides || [30, 30]).forEach((d, i) => {
       const q = this.side[i];
       S(q.d.delayTime, clamp((2 * d) / 340, 0.006, 0.4), 0.12);
+      S(q.f.frequency, clamp(2200 * Math.exp(-d * 0.018), 750, 2200), 0.15);
       S(q.g.gain, clamp(1.9 / (3 + d * 0.55), 0.02, 0.42) * (env.engine === false ? 0 : 1), 0.08);
     });
-    S(this.verbIn.gain, (env.onboard ? 0.07 : 0.11) + 0.1 * (env.walls || 0) + 0.12 * Math.min(1, env.crowd || 0), 0.25);
+    S(this.roof.g.gain, (env.engine === false ? 0 : 0.26) * (env.roof || 0), 0.04);
+    S(this.verbIn.gain, (env.onboard ? 0.07 : 0.11) + 0.09 * (env.walls || 0) + 0.12 * Math.min(1, env.crowd || 0), 0.25);
     this.crowdLfo += 0.016;
     this.joy = Math.max(0, (this.joy || 0) - 0.0028);
     const near = Math.max(env.crowd || 0, this.joy * 0.6);
@@ -376,14 +437,12 @@ export class Sound {
     S(this.crowd.b.frequency, 640 + this.joy * 420, 0.4);
     if (this.crowd.p) S(this.crowd.p.pan, env.crowdAt || 0, 0.08);
     if (near > 0.35 && Math.random() < 0.0022 + this.joy * 0.012) this.horn(near);
-    // The bikes around you change slowly, so half as many updates are enough for them, and each one wakes the sound thread
-    if ((this.odd = !this.odd)) return;
-    // The nearest get a voice each, and keep it until they are well out of it, or every pass would swap one engine for another. A voice that
-    // changes bikes goes quiet first: an engine that jumps to another's revs is a click.
+    // The nearest rivals get their own voice updated every frame for smooth Doppler & panning during overtakes.
     const near3 = env.rivals || [],
       nv = this.voices,
       t = this.ctx.currentTime,
-      keep = new Set();
+      keep = new Set(),
+      rainAir = 0.01 + 0.006 * (env.rain || 0);
     for (const [i, q] of this.riv.entries()) {
       const at = q.id < 0 ? -1 : near3.findIndex(r => r.id === q.id);
       q.r = null;
@@ -407,13 +466,14 @@ export class Sound {
     for (const q of this.riv) {
       const r = q.r;
       if (!r) continue;
-      const d = Math.hypot(r.dx, r.dz);
+      const d = Math.hypot(r.dx, r.dz),
+        dop = clamp(r.dop ?? 340 / (340 + r.vr), 0.6, 1.6);
       q.e.port.postMessage([
         r.rpm,
         r.thr,
         r.cut || 0,
-        300,
-        clamp(340 / (340 + r.vr), 0.6, 1.6),
+        380 + (r.v || 0) * 21,
+        dop,
         r.kind || 0,
         r.face || 0,
         r.blip || 0,
@@ -426,38 +486,65 @@ export class Sound {
       // pipes point backwards, so a bike gets louder the moment it has gone by
       const face = r.face || 0;
       const far = clamp(1 - d / (env.engine === false ? 225 : 132), 0, 1) ** 0.7;
-      S(q.g.gain, clamp((1.9 / (2.6 + d * 0.42)) * far * (1 - 0.3 * face) * (env.engine === false ? 1.8 : 1), 0, 1), 0.04);
-      S(q.f.frequency, clamp((9000 - d * 55) * (1 - 0.25 * face), 1200, 10000), 0.1);
-      if (q.p) S(q.p.pan, clamp(r.dx / (d + 3), -0.85, 0.85), 0.05);
+      S(q.g.gain, clamp((1.9 / (2.6 + d * 0.42)) * far * (1 - 0.3 * face) * (env.engine === false ? 1.8 : 1), 0, 1), 0.03);
+      S(q.rv.gain, 0.22 + 0.78 * clamp(d / 65, 0, 1), 0.12);
+      // exponential atmospheric HF absorption + forward-facing exhaust shading
+      S(q.f.frequency, clamp(10800 * Math.exp(-d * rainAir) * (1 - 0.24 * face), 1100, 10800), 0.06);
+      if (q.p) S(q.p.pan, clamp(r.dx / (d + 2.4), -0.88, 0.88), 0.03);
     }
-    // everyone else is one crowd of engines behind them
+    // everyone else is one stereo pack of engines behind them (updated at half rate)
+    if ((this.odd = !this.odd)) return;
     {
       const L = near3.filter(r => !keep.has(r.id)),
         q = this.pack;
       let k = 0,
         x = 0,
         rpm = 0,
-        thr = 0;
+        thr = 0,
+        vSum = 0,
+        dopSum = 0,
+        dSum = 0;
       for (const r of L) {
         const g = 1 / (4 + r.d * 0.5);
         k += g;
         x += g * clamp(r.dx / (r.d + 3), -1, 1);
         rpm += g * r.rpm;
         thr += g * r.thr;
+        vSum += g * (r.v || 0);
+        dopSum += g * clamp(r.dop ?? 340 / (340 + r.vr), 0.65, 1.5);
+        dSum += g * r.d;
       }
       // one kind of engine stands for all of them, and only changes while nobody hears it
       if (k > 0) {
-        if (!q.on) q.kind = L[0].kind || 0;
-        q.e.port.postMessage([rpm / k, thr / k, 0, 300, 1, q.kind, -0.3]);
+        const fresh = !q.on ? 1 : 0;
+        if (fresh) q.kind = L[0].kind || 0;
+        const avgV = vSum / k,
+          avgD = dSum / k;
+        q.e.port.postMessage([
+          rpm / k,
+          thr / k,
+          0,
+          380 + avgV * 21,
+          dopSum / k,
+          q.kind,
+          -0.3,
+          0,
+          avgV,
+          0,
+          fresh,
+          env.wet || 0,
+        ]);
+        S(q.f.frequency, clamp(6800 * Math.exp(-avgD * rainAir), 1200, 6800), 0.14);
       } else if (q.on) q.e.port.postMessage('rest');
       q.on = k > 0;
-      S(q.g.gain, Math.min(0.5, k * 0.75) * (env.engine === false ? 1.5 : 1), 0.12);
+      S(q.g.gain, Math.min(0.48, k * 0.72) * (env.engine === false ? 1.5 : 1), 0.12);
       if (q.p && k > 0) S(q.p.pan, clamp(x / k, -0.7, 0.7), 0.2);
     }
   }
   quiet(t = 0.08) {
     if (!this.ok) return;
-    for (const n of [this.engG, this.rideG, this.crowd.g, this.pack.g, ...this.riv.map(r => r.g)]) this.set(n.gain, 0, t);
+    for (const n of [this.engG, this.rideG, this.crowd.g, this.pack.g, this.roof.g, ...this.side.map(s => s.g), ...this.riv.map(r => r.g)])
+      this.set(n.gain, 0, t);
     for (const n of [this.eng, this.ride, this.pack.e, ...this.riv.map(r => r.e)]) n.port.postMessage('rest');
     for (const q of this.riv) q.id = -1;
     this.pack.on = false;
@@ -492,8 +579,8 @@ export class Sound {
       base = 330 + Math.random() * 150;
     this.hornT = t + 1.2 + Math.random() * 3;
     f.type = 'bandpass';
-    f.frequency.value = 1100;
-    f.Q.value = 0.7;
+    f.frequency.value = base * 2.4;
+    f.Q.value = 0.85;
     g.gain.value = 0;
     let e = t;
     for (let i = 0; i < n; i++) {
@@ -541,7 +628,7 @@ export class Sound {
     s.playbackRate.value = 1.16 - 0.26 * k + (Math.random() - 0.5) * 0.14;
     f.type = 'lowpass';
     f.frequency.value = 600 + 5000 * k * k;
-    g.gain.value = 0.22 + 0.85 * k ** 1.2;
+    g.gain.value = 0.18 + 0.68 * k ** 1.2;
     s.connect(f);
     f.connect(g);
     if (p) {

@@ -28,7 +28,6 @@ export const MILES = [
   ['middle', 'Win on the 765', c => win(c) && c.race.spec.id === '765'],
   ['soft', 'Win on soft tyres on Club or above', c => win(c) && c.race.choice && c.me.tyre === 'soft'],
   ['hard', 'Win on hard tyres on Club or above', c => win(c) && c.race.choice && c.me.tyre === 'hard'],
-  ['manual', 'Win with manual gears', c => win(c) && store.set.gears === 'manual'],
   ['helmet', 'Win in helmet view', c => win(c) && store.set.cam === 2 && !c.me.swapped],
   ['long', 'Finish a race of ten laps or more', c => c.end && c.race.laps >= 10],
   ['lean', 'Lean past 57 degrees', c => c.me.stat.lean > 0.9948],

@@ -42,7 +42,7 @@ export class Hud {
     this.el = el;
     // The gauges are straight and stand clear of the hands: gas and brake inwards of the right thumb, lean above the speed. Lengths go from 0 to 1
     el.innerHTML = `<div class="edge"></div><div class="tc"><div class="row num"><div class="lapn"></div><div class="pos"></div><div class="lt"></div><div class="best"></div></div><div class="sub num"><div class="dl"></div><div class="gv"></div></div></div>
-<div class="bc"><div class="gr num"></div><div class="sp num"><span></span><small></small></div><div class="rev"><i></i></div><div class="tow">Slipstream</div><div class="tyres"><i><b></b></i><i><b></b></i></div></div>
+<div class="bc"><div class="gr num"></div><div class="sp num"><span></span><small></small></div><div class="tow">Slipstream</div><div class="tyres"><i><b></b></i><i><b></b></i></div></div>
 <div class="pad st"><div class="kn"></div></div><div class="pad gb"><div class="kn"></div></div>
 <div class="gau st"><svg width="170" height="24" viewBox="-85 -12 170 24"><path class="case" d="M-${SWAY} 0H${SWAY}"/><path class="tr" d="M-${SWAY} 0H${SWAY}"/><path class="v" pathLength="1" d="M0 0H-${SWAY}"/><path class="v" pathLength="1" d="M0 0H${SWAY}"/><path class="mid" d="M0 -3V3"/><path class="tick" d="M0 -10V-5"/><path class="now" d="M0 -6V6"/></svg></div>
 <div class="gau gb"><svg width="40" height="180" viewBox="-20 -90 40 180"><path class="tr" d="M0 -${PULL}V${PULL}"/><path class="zone" d="M0 0"/><path class="a g" pathLength="1" d="M0 0V-${PULL}"/><path class="v g" pathLength="1" d="M0 0V-${PULL}"/><path class="a k" pathLength="1" d="M0 0V${PULL}"/><path class="v k" pathLength="1" d="M0 0V${PULL}"/><path class="mid" d="M-7 0H7"/><path class="lim g" d="M-10 0H10"/><path class="lim k" d="M-10 0H10"/></svg></div>
@@ -50,21 +50,12 @@ export class Hud {
 <div class="coach off"><div><svg viewBox="0 0 92 40" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"><circle cx="46" cy="20" r="11"/><path d="M27 20H7m6-6-6 6 6 6M65 20h20m-6-6 6 6-6 6"/></svg><span></span></div><div><svg viewBox="0 0 92 92" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" style="width:70px"><circle cx="46" cy="46" r="11"/><path d="M46 27V7m-6 6 6-6 6 6M46 65v20m-6-6 6 6 6-6"/></svg><span></span></div></div><div class="fade"></div>`;
     this.pauseB = $(`<button id="pauseb" class="ic" aria-label="Pause">${ICON.pause}</button>`);
     this.camB = $(`<button id="camb" class="ic" aria-label="Change camera">${ICON.cam}</button>`);
-    this.shifters = $(
-      '<div class="shifters"><button aria-label="Shift up">+</button><button aria-label="Shift down">−</button></div>',
-    );
     this.backB = $(`<button id="backb" aria-label="Rewind" hidden>${ICON.back}<span>Rewind</span><small></small></button>`);
     this.backB.addEventListener('pointerdown', e => {
       e.preventDefault();
       on.back();
     });
-    el.append(this.pauseB, this.camB, this.shifters, this.backB);
-    [1, -1].forEach((d, i) =>
-      this.shifters.children[i].addEventListener('pointerdown', e => {
-        e.preventDefault();
-        on.shift(d);
-      }),
-    );
+    el.append(this.pauseB, this.camB, this.backB);
     this.pauseB.onclick = on.pause;
     this.camB.onclick = on.cam;
     const q = s => el.querySelector(s);
@@ -74,8 +65,6 @@ export class Hud {
       gv: q('.gv'),
       lt: q('.lt'),
       dl: q('.dl'),
-      rev: q('.rev'),
-      revI: q('.rev i'),
       gr: q('.gr'),
       sp: q('.sp span'),
       unit: q('.sp small'),
@@ -125,10 +114,6 @@ export class Hud {
       this[k].innerHTML = v;
     }
   }
-  // Shifting by hand takes two buttons, and a bar that says when. The automatic box needs neither
-  gears(manual) {
-    this.shifters.hidden = this.rev.hidden = !manual;
-  }
   show(v) {
     this.el.hidden = !v;
   }
@@ -139,9 +124,7 @@ export class Hud {
     this.ty.dataset.t = race.dot(race.me) || '';
     this.place(input);
     this.el.classList.toggle('bare', !store.set.gauge);
-    this.gears(store.set.gears === 'manual');
     this.unit.textContent = store.set.units === 'mph' ? 'mph' : 'km/h';
-    this.shifters.classList.toggle('l', !store.set.swap);
     // a race needs your place and the gap to the next bike; riding alone, the clock
     this.el.classList.toggle('duel', race.mode === 'race');
     this.dl.textContent = '';
@@ -325,13 +308,6 @@ export class Hud {
     const m = race.me,
       b = m.b,
       mph = store.set.units === 'mph';
-    const rpm = (b.rpm * 18000) / race.spec.redline;
-    if (!this.rev.hidden) move(this.revI, `scaleX(${Math.max(0.02, Math.min(1, (rpm - 3000) / 15000)).toFixed(2)})`);
-    const hi = rpm > 16700 ? 'now' : rpm > 14800 ? 'soon' : ''; // time to shift
-    if (hi !== this.t.hi) {
-      this.t.hi = hi;
-      this.rev.dataset.shift = hi;
-    }
     this.controls(dt, race, input, b);
     const lc = b.usedF > 0.85 || b.usedR > 0.9 ? '#f4b740' : '#f3f1ec';
     if (lc !== this.t.lc) {
@@ -363,7 +339,7 @@ export class Hud {
       input.slot,
       !!input.R || (store.set.slider && !store.set.pitch),
       0,
-      input.R ? cl(input.R.y - input.R.y0, tr.y) : 0,
+      input.R ? Math.max(-tr.y, Math.min(input.R.dn || tr.y, input.R.y - input.R.y0)) : 0,
     );
     // a demonstration of tilting: a small phone, held the way yours would be
     {

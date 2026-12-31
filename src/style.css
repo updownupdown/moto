@@ -1680,29 +1680,6 @@ input[type='range'] {
     color: var(--hot);
   }
 }
-.shifters {
-  position: absolute;
-  bottom: calc(16px + var(--sb));
-  right: calc(47% - 196px);
-  display: grid;
-  gap: 8px;
-  pointer-events: auto;
-}
-.shifters[hidden] {
-  display: none;
-}
-.shifters button {
-  width: 48px;
-  height: 44px;
-  border-radius: var(--key);
-  background: rgba(14, 16, 20, 0.5);
-  font-size: 26px;
-  font-weight: 580;
-  touch-action: none;
-}
-.shifters button:active {
-  background: rgba(243, 241, 236, 0.3);
-}
 .sheet .acts {
   position: sticky;
   bottom: -16px;
@@ -1844,33 +1821,6 @@ input[type='range'] {
 #hud .gr {
   right: 89px;
 }
-#hud .rev {
-  position: absolute;
-  left: -75px;
-  bottom: -5px;
-  width: 150px;
-  height: 4px;
-  background: rgba(255, 255, 255, 0.35);
-  border-radius: 2px;
-  overflow: hidden;
-}
-#hud .rev i {
-  display: block;
-  height: 100%;
-  width: 100%;
-  transform-origin: 0 0;
-  background: var(--ink);
-  border-radius: 3px;
-}
-#hud .rev[data-shift='soon'] i {
-  background: var(--warn);
-}
-#hud .rev[data-shift='now'] i {
-  background: var(--hot);
-}
-#hud .rev[hidden] {
-  display: none;
-}
 .lights {
   position: absolute;
   top: 14px;
@@ -1906,7 +1856,7 @@ input[type='range'] {
 }
 #backb {
   position: absolute;
-  top: 63%;
+  bottom: calc(74px + var(--sb));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -1935,18 +1885,13 @@ input[type='range'] {
 #backb:active {
   background: rgba(243, 241, 236, 0.3);
 }
-/* on a free ride a small one waits under the camera button */
+/* on a free ride a compact rewind button stays in the same bottom-middle spot */
 #backb.mini {
-  top: 108px;
-  left: auto;
-  right: calc(10px + var(--sr));
-  transform: none;
   width: 44px;
   height: 44px;
   padding: 0;
   justify-content: center;
-  border-radius: var(--key);
-  background: rgba(14, 16, 20, 0.3);
+  background: rgba(14, 16, 20, 0.42);
 }
 #backb.mini span,
 #backb.mini small {
@@ -2407,7 +2352,6 @@ input[type='range'] {
 }
 
 /* helmet view: the bike's own display takes over */
-.cockpit .rev,
 .cockpit .gr,
 .cockpit .sp,
 .cockpit .tyres {

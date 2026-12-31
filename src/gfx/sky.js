@@ -1,5 +1,5 @@
 import * as T from '../../vendor/three.min.js';
-import { U, grade, calm, LIGHT, OUT, lin, fbm2 } from './common.js';
+import { U, grade, getGradeMode, calm, LIGHT, OUT, lin, fbm2 } from './common.js';
 import * as look from './looks.js';
 const mixHex = (a, b, k) =>
   '#' +
@@ -124,9 +124,15 @@ export function applyTheme(th0, hour, track) {
       e = 0.42;
     U.uMoon.value.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
   }
+  const mode = getGradeMode();
+  if (!th.night && (mode === 'film' || (mode === 'auto' && hour === 'late'))) {
+    U.uSunCol.value.multiply({ x: 1.03, y: 1.0, z: 0.94 });
+    U.uZen.value.multiply({ x: 0.9, y: 0.96, z: 1.06 });
+    U.uFogSun.value.multiply({ x: 1.04, y: 0.99, z: 0.91 });
+  }
   U.uNight.value = th.night ? 1 : 0;
   calm();
-  grade(U.uRain.value, U.uNight.value, hour === 'late' && !th.night ? 1 : 0);
+  grade(U.uRain.value, U.uNight.value, th.night ? 'night' : hour || 'day');
 }
 // Far hills, and a city's skyline by day
 // They stand just in front of the sky and are drawn before it, nearest first, so that no pixel is worked out twice. `n`: how far in front
@@ -138,7 +144,7 @@ const ridgeMat = n =>
     vertexColors: true,
     vertexShader:
       'uniform float uAhead; varying vec3 vC,vD; void main(){ vC=color; vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*(position-vec3(0.,cameraPosition.y*.9,0.)),1.); gl_Position=vec4(p.xy,p.w*uAhead,p.w); }',
-    fragmentShader: `precision highp float; ${LIGHT} uniform vec3 uTint; varying vec3 vC,vD; void main(){ float s=pow(max(dot(normalize(vD),uSun),0.),4.); vec3 c=mix(vC*uTint,uFogSun,s*.45); c=mix(c,uFogCol*vec3(.50,.56,.56),uRain*.85); if(uMist.x>0.) c=mix(c,uFogCol,.85*mist(normalize(vD),2600.)); gl_FragColor=vec4(c,1.); ${OUT} }`,
+    fragmentShader: `precision highp float; ${LIGHT} uniform vec3 uTint; varying vec3 vC,vD; void main(){ vec3 d=normalize(vD); float s=max(dot(d,uSun),0.), s4=s*s; s4*=s4; float peak=smoothstep(.02,.18,d.y); vec3 c=mix(vC*uTint,uFogCol,(1.-peak)*.24*(1.-uNight*.5)); c=mix(c,uFogSun,s4*(.38+.24*peak)*(1.-uNight*.85)); c=mix(c,uFogCol*vec3(.50,.56,.56),uRain*.85); if(uMist.x>0.) c=mix(c,uFogCol,.85*mist(d,2600.)); gl_FragColor=vec4(c,1.); ${OUT} }`,
   });
 export function buildSky(th) {
   const g = new T.Group(),

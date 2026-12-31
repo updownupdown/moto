@@ -2,20 +2,21 @@
 // drawn with the rest of the picture, in two small strips of triangles, so it costs next to nothing.
 import * as T from '../../vendor/three.min.js';
 import { U } from './common.js';
+import { store } from '../store.js';
 
 const N = 90, // steps along the road
-  BACK = 26, // metres shown behind the bike
-  REACH = 480, // and ahead of it
-  WIDE = 10, // half the width of the ribbon, wider than the road so that it reads at a glance
+  BACK = 22, // metres shown behind the bike
+  REACH = 440, // and ahead of it
+  WIDE = 7.2, // half the width of the ribbon, compact enough not to crowd the sky
   UP = 150, // where the drone flies: metres above the bike
   BEHIND = 95, // and behind it
   // On the screen, in shares of its height: where the bike stands (from the left edge and at most this far down), where the far end lands, how far the ribbon
   // may stray to the sides, and how far the held-back band reaches past it
-  X = 0.34,
-  Y = 0.475,
-  TOP = 0.045, // where its far end is
-  SIDE = 0.36,
-  BAND = 0.1;
+  X = 0.28,
+  Y = 0.41,
+  TOP = 0.08, // where its far end is
+  SIDE = 0.28,
+  BAND = 0.055;
 const TILT = Math.atan2(UP, BEHIND + REACH * 0.3),
   CT = Math.cos(TILT),
   ST = Math.sin(TILT),
@@ -39,6 +40,83 @@ const strip = (rows, across) => {
 };
 const FLAT = { transparent: true, depthTest: false, depthWrite: false, side: T.DoubleSide },
   VERT = 'attribute vec4 aM; varying vec2 v; void main(){ v=aM.zw; gl_Position=vec4(aM.xy,0.,1.); }';
+
+// Build a static closed loop in normalized circuit-local coords (-1..1 around center) for the flat overhead map.
+function buildFull(track) {
+  const n = track.n;
+  let minX = 1e9,
+    maxX = -1e9,
+    minZ = 1e9,
+    maxZ = -1e9;
+  for (let i = 0; i < n; i++) {
+    const x = track.x[i],
+      z = track.z[i];
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  }
+  const cx = (minX + maxX) / 2,
+    cz = (minZ + maxZ) / 2,
+    span = Math.max(maxX - minX, maxZ - minZ, 1),
+    sc = 2 / span,
+    step = Math.max(1, Math.floor(n / 200)),
+    idx = [];
+  for (let i = 0; i < n; i += step) idx.push(i);
+  const m = idx.length,
+    mkLoop = halfW => {
+      const g = new T.BufferGeometry(),
+        p = new Float32Array((m + 1) * 2 * 4),
+        ix = [];
+      for (let i = 0; i <= m; i++) {
+        const k = idx[i % m],
+          nx = (track.x[k] - cx) * sc,
+          ny = -(track.z[k] - cz) * sc,
+          // screen-space normal to tangent (tx, -tz)
+          rx = track.tz[k],
+          ry = track.tx[k];
+        for (let e = 0; e < 2; e++) {
+          const s = e ? 1 : -1,
+            o = (i * 2 + e) * 4;
+          p[o] = nx + rx * halfW * s;
+          p[o + 1] = ny + ry * halfW * s;
+          p[o + 2] = 1;
+          p[o + 3] = s;
+        }
+        if (i < m) {
+          const a = i * 2;
+          ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+        }
+      }
+      g.setAttribute('aM', new T.BufferAttribute(p, 4));
+      g.setIndex(ix);
+      return g;
+    };
+  // start/finish tick across index 0
+  const sx = (track.x[0] - cx) * sc,
+    sy = -(track.z[0] - cz) * sc,
+    srx = track.tz[0],
+    sry = track.tx[0],
+    stx = track.tx[0],
+    sty = -track.tz[0],
+    tg = new T.BufferGeometry(),
+    tp = new Float32Array(4 * 4);
+  for (const [k, u, w] of [
+    [0, -1, -1],
+    [1, -1, 1],
+    [2, 1, -1],
+    [3, 1, 1],
+  ]) {
+    tp[k * 4] = sx + stx * u * 0.018 + srx * w * 0.075;
+    tp[k * 4 + 1] = sy + sty * u * 0.018 + sry * w * 0.075;
+    tp[k * 4 + 2] = 1;
+    tp[k * 4 + 3] = 0;
+  }
+  tg.setAttribute('aM', new T.BufferAttribute(tp, 4));
+  tg.setIndex([0, 1, 2, 1, 3, 2]);
+  return { cx, cz, sc, w: (maxX - minX) * sc, h: (maxZ - minZ) * sc, edge: mkLoop(0.044), road: mkLoop(0.025), start: tg };
+}
+
 export class RoadMap {
   constructor(track) {
     this.t = track;
@@ -50,52 +128,132 @@ export class RoadMap {
     // whatever is darker than that, so it goes unseen over trees and road, and doesn't add up where the ribbon doubles back
     const dim = new T.ShaderMaterial({
         ...FLAT,
-        blending: 5,
-        blendEquation: 103, // the darker of the two
-        blendSrc: 201,
-        blendDst: 201,
+        blending: T.CustomBlending,
+        blendEquation: T.MinEquation,
+        blendSrc: T.OneFactor,
+        blendDst: T.OneFactor,
         uniforms: { uFogSun: U.uFogSun },
         vertexShader: VERT,
         fragmentShader:
-          'precision mediump float; uniform vec3 uFogSun; varying vec2 v; void main(){ float r=1.-abs(v.y); r*=r*(3.-2.*r); gl_FragColor=vec4(mix(vec3(1.),pow(uFogSun/max(max(uFogSun.r,uFogSun.g),max(uFogSun.b,.05)),vec3(.8))*.58,v.x*r),1.); }',
+          'precision mediump float; uniform vec3 uFogSun; varying vec2 v; void main(){ float r=1.-abs(v.y); r*=r*(3.-2.*r); gl_FragColor=vec4(mix(vec3(1.),pow(uFogSun/max(max(uFogSun.r,uFogSun.g),max(uFogSun.b,.05)),vec3(.8))*.62,v.x*r),1.); }',
       }),
       white = new T.ShaderMaterial({
         ...FLAT,
         vertexShader: VERT,
         fragmentShader:
-          'precision highp float; varying vec2 v; void main(){ float e=1.-abs(v.y); gl_FragColor=vec4(1.,1.,1.,smoothstep(0.,fwidth(v.y)*1.2,e)*v.x*.95); }',
+          'precision highp float; varying vec2 v; void main(){ float e=1.-abs(v.y); gl_FragColor=vec4(1.,1.,1.,smoothstep(0.,fwidth(v.y)*1.2,e)*v.x*.82); }',
       }),
       // which way you point
       me = new T.ShaderMaterial({
         ...FLAT,
-        uniforms: { uB: { value: new T.Vector4() }, uA: { value: 1 } },
+        uniforms: { uB: { value: new T.Vector4() }, uA: { value: 1 }, uCol: { value: new T.Vector3(0.08, 0.075, 0.08) } },
         vertexShader:
-          'uniform vec4 uB; uniform float uA; void main(){ vec2 p=position.xy; p=vec2(p.x*uB.z+p.y*uB.w,p.y*uB.z-p.x*uB.w)*.044; gl_Position=vec4(uB.x+p.x/uA,uB.y+p.y,0.,1.); }',
-        fragmentShader: 'void main(){ gl_FragColor=vec4(.08,.075,.08,1.); }',
+          'uniform vec4 uB; uniform float uA; void main(){ vec2 p=position.xy; p=vec2(p.x*uB.z+p.y*uB.w,p.y*uB.z-p.x*uB.w)*.038; gl_Position=vec4(uB.x+p.x/uA,uB.y+p.y,0.,1.); }',
+        fragmentShader: 'uniform vec3 uCol; void main(){ gl_FragColor=vec4(uCol,1.); }',
       }),
       arrow = new T.BufferGeometry()
         .setAttribute('position', new T.Float32BufferAttribute([0, 1.25, 0, -0.85, -0.95, 0, 0, -0.45, 0, 0.85, -0.95, 0], 3))
         .setIndex([0, 1, 2, 0, 2, 3]);
     this.u = me.uniforms;
     this.g = new T.Group();
+    this.ribbon = new T.Group();
     [
       [band, dim],
       [road, white],
-      [arrow, me],
     ].forEach(([g, m], i) => {
       const o = new T.Mesh(g, m);
       o.frustumCulled = false;
       o.renderOrder = 200 + i;
-      this.g.add(o);
+      this.ribbon.add(o);
     });
+    // Flat overhead circuit map group
+    const F = (this.F = buildFull(track));
+    this.full = new T.Group();
+    const uO = { uOff: { value: new T.Vector4(0, 0, 1, 1) } },
+      fVert = 'attribute vec4 aM; uniform vec4 uOff; void main(){ gl_Position=vec4(uOff.x+aM.x*uOff.z,uOff.y+aM.y*uOff.w,0.,1.); }',
+      fMat = (col, a) =>
+        new T.ShaderMaterial({
+          ...FLAT,
+          uniforms: { ...uO, uC: { value: new T.Vector4(...col, a) } },
+          vertexShader: fVert,
+          fragmentShader: 'precision mediump float; uniform vec4 uC; void main(){ gl_FragColor=uC; }',
+        });
+    this.fOff = uO.uOff;
+    [
+      [F.edge, fMat([0.04, 0.05, 0.06], 0.55)],
+      [F.road, fMat([1, 1, 1], 0.82)],
+      [F.start, fMat([1, 0.35, 0.25], 0.95)],
+    ].forEach(([g, m], i) => {
+      const o = new T.Mesh(g, m);
+      o.frustumCulled = false;
+      o.renderOrder = 200 + i;
+      this.full.add(o);
+    });
+    this.dotArr = new Float32Array(16 * 3);
+    const dg = (this.dotGeo = new T.BufferGeometry());
+    this.dotAttr = new T.BufferAttribute(this.dotArr, 3).setUsage(T.DynamicDrawUsage);
+    dg.setAttribute('position', this.dotAttr);
+    this.dots = new T.Points(
+      dg,
+      new T.ShaderMaterial({
+        ...FLAT,
+        uniforms: { uOff: uO.uOff },
+        vertexShader: 'uniform vec4 uOff; void main(){ gl_Position=vec4(uOff.x+position.x*uOff.z,uOff.y+position.y*uOff.w,0.,1.); gl_PointSize=6.; }',
+        fragmentShader: 'precision mediump float; void main(){ float r=length(gl_PointCoord-.5); if(r>.5) discard; gl_FragColor=vec4(.28,.62,1.,.9); }',
+      }),
+    );
+    this.dots.frustumCulled = false;
+    this.dots.renderOrder = 203;
+    this.full.add(this.dots);
+    this.arrow = new T.Mesh(arrow, me);
+    this.arrow.frustumCulled = false;
+    this.arrow.renderOrder = 204;
+    this.g.add(this.ribbon, this.full, this.arrow);
     this.yaw = null;
     this.floor = 1e9; // the lowest the arrow may stand, in pixels from the top: the gauge of the thumb below it needs its room
   }
   // w, h: the size of the screen
-  update(b, w, h, dt) {
+  update(b, w, h, dt, riders = null) {
+    const full = store.set.map === 'full',
+      asp = w / h;
+    this.ribbon.visible = !full;
+    this.full.visible = full;
+    if (full) {
+      const F = this.F,
+        padTop = 0.14,
+        maxH = Math.max(0.18, Math.min(0.32, this.floor / h - padTop)),
+        box = Math.min(maxH, 0.34 * asp),
+        sx = (box / asp),
+        sy = box,
+        // keep full circuit tucked neatly near top-left without touching the left edge
+        cx = -1 + sx * 1.15 + 0.04,
+        cy = 1 - (padTop + maxH * 0.5) * 2 + 0.06;
+      this.fOff.value.set(cx, cy, sx, sy);
+      this.u.uCol.value.set(1, 0.3, 0.22);
+      const px = cx + (b.x - F.cx) * F.sc * sx,
+        py = cy - (b.z - F.cz) * F.sc * sy;
+      this.u.uB.value.set(px, py, -Math.sin(b.psi), Math.cos(b.psi));
+      this.u.uA.value = asp;
+      let k = 0;
+      if (riders)
+        for (let i = 0; i < riders.length && k < 16; i++) {
+          const r = riders[i];
+          if (r.b === b || r.b.crashed) continue;
+          this.dotArr[k * 3] = (r.b.x - F.cx) * F.sc;
+          this.dotArr[k * 3 + 1] = -(r.b.z - F.cz) * F.sc;
+          this.dotArr[k * 3 + 2] = 0;
+          k++;
+        }
+      this.dots.visible = k > 0;
+      if (k > 0) {
+        this.dotGeo.setDrawRange(0, k);
+        this.dotAttr.needsUpdate = true;
+      }
+      return;
+    }
+    this.u.uCol.value.set(0.08, 0.075, 0.08);
     const { t } = this,
       p = this.a.array,
-      asp = w / h,
       n = t.n,
       s = b.p.s,
       y0 = Math.min(Y, this.floor / h),

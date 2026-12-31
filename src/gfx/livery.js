@@ -234,6 +234,18 @@ function bodywork(g, team, left) {
     g.fillStyle = 'rgba(8,9,11,.8)';
     g.fillRect(x - 0.0045, y - 0.0009, 0.009, 0.0018);
   }
+  // textured dark knee-grip pads on the sides of the tank
+  g.fillStyle = 'rgba(14,15,18,.68)';
+  g.fill(new Path2D('M-.05 .79C.04 .78 .14 .80 .20 .84L.18 .91C.10 .89 .02 .88 -.06 .87Z'));
+  g.fillStyle = 'rgba(255,255,255,.11)';
+  for (let gx = -0.04; gx <= 0.17; gx += 0.022)
+    for (let gy = 0.805; gy <= 0.885; gy += 0.02) g.fillRect(gx, gy, 0.009, 0.008);
+  // subtle hot-air shadow trail behind the side fairing gills
+  const vent = g.createLinearGradient(0.49, 0.38, 0.30, 0.42);
+  vent.addColorStop(0, 'rgba(8,9,12,.42)');
+  vent.addColorStop(1, 'rgba(8,9,12,0)');
+  g.fillStyle = vent;
+  g.fillRect(0.28, 0.29, 0.22, 0.2);
   // road dirt low down behind the front wheel, and rubber thrown up at the back
   const dirt = (x0, y0, x1, y1, k) => {
     const q = g.createLinearGradient(x0, y0, x1, y1);
@@ -443,6 +455,11 @@ function leathers(g, team) {
     sew.crease('M190 176C178 170 172 168 164 170', 7, 0.8);
     sew.crease('M60 200C74 192 82 190 92 193', 7, 0.8);
     sew.crease('M196 198C182 190 174 188 164 191', 7, 0.8);
+    // perforated ventilation zones along the lower flanks and upper back
+    g.fillStyle = 'rgba(8,9,12,.28)';
+    for (let y = 104; y < 210; y += 6)
+      for (let x = 68; x <= 188; x += 6)
+        if (Math.abs(x - 128) > 36) g.fillRect(x, y, 1.8, 1.8);
     // the zip up the chest, where the drawing meets
     g.fillStyle = 'rgba(0,0,0,.55)';
     g.fillRect(0, 70, 2, 186);
@@ -626,6 +643,17 @@ function paintHelmet(g, team, s, a, ink) {
   g.globalAlpha = 0.55; // dark, with only a breath of colour
   g.fillStyle = q;
   g.fill();
+  // subtle horizontal optical reflection streak & twin MotoGP visor tear-off posts
+  g.globalAlpha = 0.24;
+  g.fillStyle = '#ffffff';
+  g.fillRect(X(0.32), Y(0.505), X(0.68) - X(0.32), 4.5);
+  g.globalAlpha = 1;
+  for (const d of [-1, 1]) {
+    g.fillStyle = '#d4d8dc';
+    g.beginPath();
+    g.arc(X(0.5 + d * 0.175), Y(0.42), 2.4, 0, 7);
+    g.fill();
+  }
   // intakes: a slot in the chin, one at each side of it, and two above the brow
   const slot = (u, v, w, h) => {
     g.fillStyle = '#060708';

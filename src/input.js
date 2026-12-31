@@ -14,7 +14,6 @@ export class Input {
     this.thr = 0;
     this.brk = 0;
     this.key = {};
-    this.shift = 0;
     this.on = false;
     this.used = 'touch';
     this.h = innerHeight;
@@ -33,11 +32,7 @@ export class Input {
         o,
       );
     addEventListener('keydown', e => {
-      if (!e.repeat) {
-        this.key[e.code] = 1;
-        if (e.code === 'KeyE' || e.code === 'ShiftLeft') this.shift = 1;
-        if (e.code === 'KeyQ' || e.code === 'ControlLeft') this.shift = -1;
-      }
+      if (!e.repeat) this.key[e.code] = 1;
       if (this.on && /Arrow|Space/.test(e.code)) e.preventDefault();
     });
     addEventListener('keyup', e => {
@@ -111,8 +106,11 @@ export class Input {
       p.tx = Math.min(t.x, Math.max(36, Math.min(e.clientX - l, innerWidth - r - e.clientX) - 10));
       this.L = p;
     } else {
-      p.dn = Math.min(t.y, Math.max(34, this.h - b - 12 - e.clientY));
+      const avail = this.h - b - 12 - e.clientY;
+      p.dn = Math.min(t.y, Math.max(46, avail));
       this.R = store.set.slider ? Object.assign(p, this.slot, { dn: t.y }) : p;
+      // if the thumb lands very near the bottom edge, nudge the neutral point slightly upward so braking keeps usable travel
+      if (!store.set.slider && avail < 46) p.y0 = this.h - b - 12 - 46;
     }
   }
   move(e) {
@@ -162,29 +160,48 @@ export class Input {
       if (p > 0) th = p;
       else br = -p;
     }
-    const kx = (k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0);
-    this.ks = (this.ks || 0) + clamp(kx * 0.92 - (this.ks || 0), -4.2 * dt, 4.2 * dt);
+    const kx = (k.ArrowRight || k.KeyD ? 1 : 0) - (k.ArrowLeft || k.KeyA ? 1 : 0),
+      prev = this.ks || 0,
+      flip = kx && prev && Math.sign(kx) !== Math.sign(prev) ? 1.65 : 1,
+      rate = 4.6 * flip * dt;
+    this.ks = prev + clamp(kx * 0.96 - prev, -rate, rate);
     if (Math.abs(this.ks) > 0.001 && !this.L) s = this.ks;
     else if (store.set.lean && this.tilt.roll !== null && !this.L) s = this.tilt.turn(store.set.tsens);
     // a key is all or nothing, so the race turns it into the most the tyres can use
-    const ku = k.ArrowUp || k.KeyW,
-      kd = k.ArrowDown || k.KeyS || k.Space;
-    if (ku) th = 1;
-    if (kd) br = 1;
-    const g = navigator.getGamepads ? [...navigator.getGamepads()].find(p => p && p.connected) : null;
+    const ku = !!(k.ArrowUp || k.KeyW),
+      kd = !!(k.ArrowDown || k.KeyS || k.Space);
+    let keyedThr = false,
+      keyedBrk = false;
+    if (ku) {
+      th = 1;
+      keyedThr = true;
+    }
+    if (kd) {
+      br = 1;
+      keyedBrk = true;
+    }
+    let g = null;
+    if (navigator.getGamepads) {
+      const pads = navigator.getGamepads();
+      for (let i = 0; i < pads.length; i++)
+        if (pads[i]?.connected) {
+          g = pads[i];
+          break;
+        }
+    }
     if (g) {
       const x = g.axes[0] || 0;
       if (Math.abs(x) > 0.08) s = Math.sign(x) * Math.pow((Math.abs(x) - 0.08) / 0.92, 1.4);
       const a = g.buttons[7]?.value || 0,
         b = g.buttons[6]?.value || 0;
-      if (a > 0.03) th = a;
-      if (b > 0.03) br = b;
-      const up = g.buttons[5]?.pressed,
-        dn = g.buttons[4]?.pressed;
-      if (up && !this.gu) this.shift = 1;
-      if (dn && !this.gd) this.shift = -1;
-      this.gu = up;
-      this.gd = dn;
+      if (a > 0.03) {
+        th = a;
+        keyedThr = false;
+      }
+      if (b > 0.03) {
+        br = b;
+        keyedBrk = false;
+      }
     }
     this.steer = s;
     this.thr = th;
@@ -193,9 +210,9 @@ export class Input {
     o.steer = s;
     o.thr = th;
     o.brk = br;
-    o.keyed = !!(ku || kd);
-    o.shift = this.shift;
-    this.shift = 0;
+    o.keyed = keyedThr || keyedBrk;
+    o.keyedThr = keyedThr;
+    o.keyedBrk = keyedBrk;
     return o;
   }
 }

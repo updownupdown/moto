@@ -902,7 +902,16 @@ export function buildBike(q = 1, wings = true, make = 'felsina') {
     'seat',
     { sub: 2 },
   );
-  b.box([-0.878, 1.165, 0], [0.008, 0.008, 0.03], 'light');
+  // recessed carbon rain/brake-light bezel and MotoGP vertical LED bar (plus tail gyro camera & diffuser strakes on mid/hi)
+  b.box([-0.873, 1.162, 0], [0.011, 0.022, 0.036], 'carbon');
+  b.box([-0.881, 1.162, 0], [0.007, 0.017, 0.029], 'light');
+  if (mid) {
+    // tiny rear-facing MotoGP gyro camera pod on the tail crown
+    b.box([-0.825, 1.212, 0], [0.028, 0.014, 0.016], 'dark');
+    b.box([-0.84, 1.212, 0], [0.004, 0.009, 0.01], 'glass');
+    // twin subtle carbon under-tail diffuser fins
+    for (const s of [-1, 1]) b.box([-0.8, 1.085, s * 0.034], [0.055, 0.016, 0.004], 'carbon', 0.25);
+  }
   if (wings && q > 0.2)
     // small wings on the tail: a pair that lies flat, and in full detail a pair that stands up
     for (const s of [-1, 1]) {

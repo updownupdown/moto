@@ -80,6 +80,16 @@ export function makeAtlas(tex, theme) {
         g.stroke();
       }
     g.restore();
+    // subtle frame bevel & vertical lighting gradient so sponsor boards read as mounted panels
+    const bgG = g.createLinearGradient(0, y, 0, y + h);
+    bgG.addColorStop(0, 'rgba(255,255,255,.10)');
+    bgG.addColorStop(0.75, 'rgba(0,0,0,0)');
+    bgG.addColorStop(1, 'rgba(0,0,0,.22)');
+    g.fillStyle = bgG;
+    g.fillRect(x, y, w, h);
+    g.strokeStyle = 'rgba(20,22,26,.45)';
+    g.lineWidth = 4;
+    g.strokeRect(x + 2, y + 2, w - 4, h - 4);
   });
   let [x, y, w, h] = CELL.tyre;
   g.fillStyle = '#0c0c0d';
@@ -92,66 +102,113 @@ export function makeAtlas(tex, theme) {
       g.beginPath();
       g.roundRect(X - 20, Y - 14, 40, 28, 9);
       g.fill();
-      g.fillStyle = 'rgba(255,255,255,.10)';
+      g.fillStyle = 'rgba(255,255,255,.11)';
       g.fillRect(X - 16, Y - 12, 32, 4);
+      g.fillStyle = 'rgba(0,0,0,.28)';
+      g.fillRect(X - 16, Y + 8, 32, 4);
     }
   [x, y, w, h] = CELL.pad;
   for (let i = 0; i < 4; i++) {
     g.fillStyle = theme.pad[i % theme.pad.length];
     g.fillRect(x + i * 64, y, 64, h);
     const q = g.createLinearGradient(x + i * 64, 0, x + i * 64 + 64, 0);
-    q.addColorStop(0, 'rgba(0,0,0,.35)');
-    q.addColorStop(0.25, 'rgba(255,255,255,.12)');
-    q.addColorStop(1, 'rgba(0,0,0,.28)');
+    q.addColorStop(0, 'rgba(0,0,0,.42)');
+    q.addColorStop(0.22, 'rgba(255,255,255,.15)');
+    q.addColorStop(0.78, 'rgba(255,255,255,.04)');
+    q.addColorStop(1, 'rgba(0,0,0,.36)');
     g.fillStyle = q;
     g.fillRect(x + i * 64, y, 64, h);
+    // stitched vertical seam & retaining straps
+    g.fillStyle = 'rgba(0,0,0,.35)';
+    g.fillRect(x + i * 64 + 62, y, 2, h);
   }
+  const padDirt = g.createLinearGradient(0, y + h * 0.65, 0, y + h);
+  padDirt.addColorStop(0, 'rgba(18,16,14,0)');
+  padDirt.addColorStop(1, 'rgba(18,16,14,.38)');
+  g.fillStyle = padDirt;
+  g.fillRect(x, y + h * 0.65, w, h * 0.35);
   [x, y, w, h] = CELL.armco;
   for (let r = 0; r < 3; r++) {
     const q = g.createLinearGradient(0, y + (r * h) / 3, 0, y + ((r + 1) * h) / 3);
     [
-      ['0', '#5d6165'],
-      ['.2', '#c3c7ca'],
-      ['.45', '#8a8e92'],
-      ['.6', '#d2d5d7'],
-      ['.9', '#74787c'],
-      ['1', '#33363a'],
+      ['0', '#54585c'],
+      ['.2', '#c8cccf'],
+      ['.45', '#84888c'],
+      ['.6', '#d6d9db'],
+      ['.9', '#6e7276'],
+      ['1', '#2e3135'],
     ].forEach(([a, k]) => q.addColorStop(+a, k));
     g.fillStyle = q;
     g.fillRect(x, y + (r * h) / 3, w, h / 3);
   }
-  g.fillStyle = 'rgba(0,0,0,.4)';
-  g.fillRect(x, y, 5, h);
-  g.fillRect(x + w / 2, y, 5, h);
+  // splice plates, bolts, and trackside grime/tyre rubs along the bottom rail
+  for (const sx of [0, w / 2]) {
+    g.fillStyle = 'rgba(0,0,0,.42)';
+    g.fillRect(x + sx, y, 6, h);
+    g.fillStyle = 'rgba(220,224,228,.55)';
+    for (let by = 14; by < h; by += 28) {
+      g.fillRect(x + sx + 8, y + by, 4, 4);
+      g.fillRect(x + sx + 16, y + by, 4, 4);
+    }
+  }
+  g.fillStyle = 'rgba(18,16,15,.22)';
+  for (let s = 0; s < 5; s++) g.fillRect(x + 28 + s * 46, y + h * 0.64 + (s % 2) * 8, 32, 6);
+  const armDirt = g.createLinearGradient(0, y + h * 0.68, 0, y + h);
+  armDirt.addColorStop(0, 'rgba(22,20,16,0)');
+  armDirt.addColorStop(1, 'rgba(22,20,16,.44)');
+  g.fillStyle = armDirt;
+  g.fillRect(x, y + h * 0.68, w, h * 0.32);
   [x, y, w, h] = CELL.glass;
   const q = g.createLinearGradient(0, y, 0, y + h);
-  q.addColorStop(0, '#6f8ba3');
-  q.addColorStop(0.6, '#2c3b48');
-  q.addColorStop(1, '#1b242c');
+  q.addColorStop(0, '#7c9cb8');
+  q.addColorStop(0.35, '#466178');
+  q.addColorStop(0.65, '#253340');
+  q.addColorStop(1, '#161e26');
   g.fillStyle = q;
   g.fillRect(x, y, w, h);
-  g.fillStyle = '#d9dcde';
+  // subtle diagonal sky sheen across the pit-suite glass
+  g.fillStyle = 'rgba(255,255,255,.09)';
+  g.beginPath();
+  g.moveTo(x + w * 0.12, y);
+  g.lineTo(x + w * 0.34, y);
+  g.lineTo(x + w * 0.14, y + h);
+  g.lineTo(x, y + h);
+  g.fill();
+  g.fillStyle = '#d4d8dc';
   for (let i = 0; i <= 8; i++) g.fillRect(x + (i * w) / 8 - 2, y, 4, h);
   g.fillRect(x, y, w, 7);
+  g.fillRect(x, y + h * 0.52, w, 3);
   g.fillRect(x, y + h - 7, w, 7);
   [x, y, w, h] = CELL.garage;
-  g.fillStyle = '#d6d8d9';
+  g.fillStyle = '#d2d5d7';
   g.fillRect(x, y, w, h);
-  g.fillStyle = '#1a1c20';
+  const gIn = g.createLinearGradient(0, y + 30, 0, y + h);
+  gIn.addColorStop(0, '#101216');
+  gIn.addColorStop(0.6, '#1e2127');
+  gIn.addColorStop(1, '#2c3037');
+  g.fillStyle = gIn;
   g.fillRect(x + 14, y + 30, w - 28, h - 30);
-  g.fillStyle = '#e9ecee';
-  g.fillRect(x + 24, y + 40, w - 48, 3);
+  // recessed ceiling fluorescent tubes & garage toolboxes/tyre warmers
+  g.fillStyle = '#f4f7fb';
+  g.fillRect(x + 24, y + 38, w - 48, 4);
+  g.fillStyle = 'rgba(230,242,255,.22)';
+  g.fillRect(x + 20, y + 42, w - 40, 12);
   g.fillStyle = '#b3161b';
-  g.fillRect(x + 40, y + 92, 26, 36);
+  g.fillRect(x + 36, y + 90, 28, 38);
+  g.fillStyle = 'rgba(255,255,255,.22)';
+  g.fillRect(x + 38, y + 96, 24, 2);
+  g.fillRect(x + 38, y + 104, 24, 2);
   g.fillStyle = '#1d4fa3';
-  g.fillRect(x + 160, y + 88, 34, 40);
-  g.fillStyle = '#888';
-  g.fillRect(x + 90, y + 84, 40, 44);
+  g.fillRect(x + 158, y + 86, 36, 42);
+  g.fillStyle = '#242930';
+  g.fillRect(x + 86, y + 76, 48, 52);
+  g.fillStyle = '#55b8f0';
+  g.fillRect(x + 94, y + 82, 32, 16); // pit telemetry monitor
   [x, y, w, h] = CELL.roof;
   g.fillStyle = '#b9bdc0';
   g.fillRect(x, y, w, h);
   for (let i = 0; i < 32; i++) {
-    g.fillStyle = i % 2 ? '#a3a7ab' : '#c6cacd';
+    g.fillStyle = i % 2 ? '#a0a4a8' : '#c6cacd';
     g.fillRect(x + i * 8, y, 8, h);
   }
   [x, y, w, h] = CELL.check;
@@ -164,10 +221,16 @@ export function makeAtlas(tex, theme) {
     const [x, y, w, h] = CELL.n(i);
     g.fillStyle = '#f6f5ef';
     g.fillRect(x, y, w, h);
+    // GP-style high-contrast top accent bar (black / amber / red for 300 / 200 / 100m)
+    g.fillStyle = ['#18191e', '#e0961a', '#c91b18'][i];
+    g.fillRect(x, y, w, 12);
+    g.strokeStyle = '#14151a';
+    g.lineWidth = 3;
+    g.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
     g.fillStyle = '#14151a';
-    g.font = '900 52px Arial';
+    g.font = '900 48px Arial';
     g.textAlign = 'center';
-    g.fillText(n, x + w / 2, y + h / 2 + 4);
+    g.fillText(n, x + w / 2, y + h / 2 + 9);
   });
   [x, y, w, h] = CELL.crowd;
   g.drawImage(tex.crowd.image, x, y, w, h);
@@ -735,6 +798,8 @@ export function buildProps(track, theme, land, tex) {
       });
       b.box(up(base, 4.6), tt, rr, L, 3.6, 13, W, { front: CELL.glass, back: CELL.glass, top: CELL.roof, side: CELL.glass });
       b.box(up(base, 8.2), tt, rr, L + 0.1, 0.5, 16, [0.85, 0.86, 0.88]);
+      if (theme.night)
+        b.box([base[0] - rr[0] * 7.25, base[1] + 4.35, base[2] - rr[1] * 7.25], tt, rr, L - 0.8, 0.14, 0.22, [1, 0.88, 0.68], {}, 1.25);
       for (let j = 0; j < 3; j++) {
         // a team colour over every garage
         const c = lin(['#c9141c', '#1c4fa8', '#e9e6dc', '#0f8a6a', '#f0a21c', '#6a2f9c', '#20242c', '#e2571d'][(k * 3 + j) % 8]),
@@ -911,6 +976,13 @@ export function buildProps(track, theme, land, tex) {
       rr = [-o.tz, o.tx];
     ch(i).box(p, tt, rr, 2.2, 2.7, 2.0, [0.75, 0.3, 0.06]);
     ch(i).box(up(p, 2.7), tt, rr, 2.8, 0.15, 2.6, [0.8, 0.8, 0.8]);
+    // modern MotoGP trackside LED flag panel on a slim post facing approaching riders
+    {
+      const lp = at(s - 3.2, sd * (lim(i, sd) + 1.4));
+      ch(i).box(lp, tt, rr, 0.09, 2.1, 0.09, [0.16, 0.17, 0.19]);
+      ch(i).box(up(lp, 1.85), tt, rr, 0.14, 0.95, 0.72, [0.05, 0.05, 0.06]);
+      ch(i).box([lp[0] - tt[0] * 0.08, lp[1] + 1.94, lp[2] - tt[1] * 0.08], tt, rr, 0.04, 0.76, 0.56, [0.12, 0.88, 0.36], {}, theme.night ? 1.15 : 0.45);
+    }
     taken.push([p[0], p[2], 5]);
     t.posts.push(marshal(s + 4.2, sd * (lim(i, sd) + 1.1), [0.92, 0.32, 0.05]));
     if (R() < 0.6) marshal(s + 5.6, sd * (lim(i, sd) + 1.1), [0.92, 0.32, 0.05]);
@@ -1496,7 +1568,7 @@ function glows(ps) {
       depthWrite: false,
       blending: T.AdditiveBlending,
       vertexShader: `attribute vec3 iP; varying vec2 v; void main(){ v=position.xy; vec4 p=viewMatrix*vec4(iP,1.); p.xy+=position.xy*(6.5+length(p.xyz)*.016); p.z+=2.; gl_Position=projectionMatrix*p; }`,
-      fragmentShader: `varying vec2 v; void main(){ float r=length(v); float a=pow(max(0.,1.-r),3.)*.55+pow(max(0.,1.-r*2.6),2.)*.6; gl_FragColor=vec4(mix(vec3(1.,.62,.28),vec3(1.,.95,.84),min(1.,a*1.7))*a,1.); }`,
+      fragmentShader: `varying vec2 v; void main(){ float r=length(v); float a=pow(max(0.,1.-r),3.)*.55+pow(max(0.,1.-r*2.6),2.)*.65; gl_FragColor=vec4(mix(vec3(1.,.74,.44),vec3(1.,.97,.90),min(1.,a*1.8))*a,1.); }`,
     }),
   );
   m.frustumCulled = false;
@@ -1616,9 +1688,11 @@ void main(){ vec3 p; vCl=drift(iA.xz); vec2 q=position.xy; if(iB.x>11.5) q.y*=.5
 #endif
  float c=iB.x; vC=c; vec2 u=vec2((q.x*iB.z+.5)*.984+.008,q.y*.984+.008); vU=vec2((mod(c,4.)+u.x)/4.,1.-(floor(c/4.)+1.-u.y)/4.); vT=iB.y; vW=p; vSh=1.;
  // how far it runs across the picture while the shutter is open: close by and to the side, a blur; ahead and far off, nothing
- { vec3 e=vW-cameraPosition; float D=max(length(e),2.), z=dot(e,vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z))/D; vB=clamp(log2(1.+uMove*.8*sqrt(max(0.,1.-z*z))/D)-.5,0.,1.6); } ${sh ? '{ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float g=max(dot(vec3(t.x,-t.y,t.z),uSun),0.); g*=g*g; vSh=1.-(.42+.24*g*g*(1.-smoothstep(.45,.8,uCloud)))*max(0.,1.-1.12*uRain)*(1.-smoothstep(180.,310.,D)); }' : ''} ${look.AIR_AT} gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+ { vec3 e=vW-cameraPosition; float D=max(length(e),2.), z=dot(e,vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z))/D; vB=clamp(log2(1.+uMove*.8*sqrt(max(0.,1.-z*z))/D)-.5,0.,1.6); } ${sh ? '{ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float g=max(dot(vec3(t.x,-t.y,t.z),uSun),0.); g*=g*g; vSh=1.-(.42+.24*g*g*(1.-smoothstep(.45,.8,uCloud)))*max(0.,1.-1.12*uRain)*(1.-smoothstep(130.,220.,D)); }' : ''} ${look.AIR_AT} gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
       fragmentShader: sh
         ? `precision highp float; uniform sampler2D uMap; varying vec2 vU; varying float vH,vSh; void main(){
+ // skip texture fetch and blending once distant shadows have faded out
+ if(vSh>.995) discard;
  // the higher the branch, the softer its shadow. Coverage counts each sample once, so shadows that overlap don't add up
  float a=texture2D(uMap,vU,.5+vH*2.6).a, w=.10+.55*vH, k=clamp((a-.45)/max(fwidth(a),w)+.5,0.,1.); k+=(fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))))-.5)*.22*step(.02,k)*step(k,.98); if(k<.12) discard; gl_FragColor=vec4(vec3(vSh),k); }`
         : look.trees,

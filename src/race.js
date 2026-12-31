@@ -314,9 +314,16 @@ export class Race {
         for (const r of this.riders) r.lapStart = 0;
       }
     }
-    const go = this.phase !== 'grid',
-      n = max(1, Math.ceil(dt / STEP)),
-      h = dt / n;
+    const go = this.phase !== 'grid';
+    let n = 0;
+    if (go) {
+      this._acc = (this._acc || 0) + dt;
+      while (this._acc >= STEP - 1e-7) {
+        this._acc = max(0, this._acc - STEP);
+        n++;
+      }
+      if (n > 24) n = 24;
+    }
     // --- player
     const b = me.b;
     let I = inp;
@@ -333,8 +340,12 @@ export class Race {
     Object.assign(J, { lean: undefined }, I);
     if (!this.auto) J.brk = (I.brk || 0) * (b.a.deep || 1); // the thumb can ask for more than the bike can use
     if (I.keyed) {
-      J.brk = min(J.brk, b.best * 0.98);
-      J.thr = min(J.thr, b.gasMax);
+      if (I.keyedThr) J.thr = min(J.thr, b.gasMax);
+      if (I.keyedBrk) J.brk = min(J.brk, b.best * 0.98);
+      if (I.keyedThr === undefined && I.keyedBrk === undefined) {
+        J.brk = min(J.brk, b.best * 0.98);
+        J.thr = min(J.thr, b.gasMax);
+      }
     }
     // back on the bike after a fall, often in mid-corner: for a moment the gas is held to what the rear tyre can take
     if (go && me.safe > 0 && b.a.deep) J.thr = min(J.thr, b.gasMax);
@@ -352,16 +363,16 @@ export class Race {
     b.legHint = b.brk > 0.4 ? sign(this.track.lerp(this.track.kl, b.p.s + 60 + b.vx)) : 0;
     b.lookYaw = clamp(this.track.lerp(this.track.k, b.p.s + 12 + b.vx * 0.5) * 26, -0.6, 0.6);
     if (go) {
-      for (let i = 0; i < n; i++) b.step(h, J);
+      for (let i = 0; i < n; i++) b.step(STEP, J);
       b.post(dt);
-      if (b.a.deep) b.room();
+      if (b.a.deep) b.room(dt);
     } else {
       b.thr += (J.thr - b.thr) * min(1, dt * 9);
       b.rpm += (b.k * (3600 + b.thr * 8400 + (b.thr > 0.7 ? sin(this.count * 60) * 500 : 0)) - b.rpm) * min(1, dt * 7);
     }
     // --- rivals
-    const n2 = max(1, Math.ceil(dt / STEP / 2)),
-      h2 = dt / n2;
+    const n2 = max(0, Math.floor(n / 2)),
+      rem = n & 1;
     for (const r of this.riders)
       if (!r.me) {
         const q = r.b;
@@ -377,7 +388,8 @@ export class Race {
           continue;
         }
         const c = r.pilot.control(dt);
-        for (let i = 0; i < n2; i++) q.step(h2, c);
+        for (let i = 0; i < n2; i++) q.step(STEP * 2, c);
+        if (rem) q.step(STEP, c);
         q.post(dt);
         q.legHint = q.brk > 0.4 ? sign(this.track.lerp(this.track.kl, q.p.s + 60 + q.vx)) : 0;
         q.lookYaw = clamp(this.track.lerp(this.track.k, q.p.s + 12 + q.vx * 0.5) * 26, -0.6, 0.6);
@@ -388,7 +400,7 @@ export class Race {
     if (this.mode === 'race' && !me.done && !this.auto) this.matchPace(dt);
     if (this.mode === 'race') this.limits(dt);
     this.contacts(dt);
-    this.tow();
+    this.tow(dt);
     for (const r of this.riders) {
       this.book(r);
       if (r.b.crashed) this.recover(r, dt);
@@ -817,9 +829,10 @@ export class Race {
       p.offset = clamp(ln + p.offset, -m, m) - ln;
     }
   }
-  tow() {
+  tow(dt = 1 / 60) {
     const R = this.riders,
-      L = this.track.len;
+      L = this.track.len,
+      k = 1 - Math.exp(-dt * 7.67);
     for (const a of R) {
       let d = 1;
       for (const b of R)
@@ -831,7 +844,7 @@ export class Race {
             if (lat < 1.5) d = min(d, 1 - this.spec.tow * (1 - ds / 38) * (1 - lat / 1.5));
           }
         }
-      a.b.drag += (d - a.b.drag) * 0.12;
+      a.b.drag += (d - a.b.drag) * k;
     }
   }
   // Bikes that come too close lean on each other. It is a push that builds up and dies away, never a jump: nobody changes speed or

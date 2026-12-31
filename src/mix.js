@@ -13,28 +13,41 @@ function sides(p) {
 }
 // under a bridge or a gantry the sound closes in for a moment
 let roof = 0;
-function over(s, v) {
+function over(s, v, dt = 1 / 60) {
   const t = G.race.track;
   let k = 0;
   for (const g of t.gates || []) {
     const d = Math.abs(s - g);
     if (Math.min(d, t.len - d) < 5 + v * 0.05) k = 1;
   }
-  roof += (k - roof) * 0.35;
-  return 0.25 * (Math.min(...sides(G.race.me.b.p)) < 14 ? 1 : 0) + 1.2 * roof;
+  roof += (k - roof) * (1 - Math.exp(-dt * 24));
+  return { walls: 0.25 * (Math.min(...sides(G.race.me.b.p)) < 14 ? 1 : 0) + 1.1 * roof, roof };
 }
+// two-velocity Doppler factor: (c - vListenerAlong) / (c + vSourceAlong) where axis points listener -> source
+const doppler = (vxS, vzS, vxL, vzL, x, z, d) => {
+  if (d <= 0.5) return 1;
+  const inv = 1 / d,
+    vS = (vxS * x + vzS * z) * inv,
+    vL = (vxL * x + vzL * z) * inv;
+  return (340 + vL) / Math.max(120, 340 + vS);
+};
 
 export function sounds(dt) {
   const b = G.race.me.b,
     c = Math.cos(world.sm.yaw),
-    s = Math.sin(world.sm.yaw);
+    s = Math.sin(world.sm.yaw),
+    vxL = b.vx * Math.cos(b.psi),
+    vzL = b.vx * Math.sin(b.psi);
   near.length = 0;
   for (const r of G.race.riders)
     if (!r.me && !r.b.crashed) {
       const x = r.b.x - b.x,
         z = r.b.z - b.z,
         d = Math.hypot(x, z);
-      if (d < 130)
+      if (d < 130) {
+        const vxS = r.b.vx * Math.cos(r.b.psi),
+          vzS = r.b.vx * Math.sin(r.b.psi),
+          blip = r.b.shiftT > 0.035 && r.b.shiftDir < 0 ? 1 : 0;
         near.push({
           d,
           id: G.race.riders.indexOf(r),
@@ -42,19 +55,16 @@ export function sounds(dt) {
           brk: r.b.brk,
           dx: -x * s + z * c,
           dz: x * c + z * s,
-          vr:
-            d > 0.5
-              ? ((r.b.vx * Math.cos(r.b.psi) - b.vx * Math.cos(b.psi)) * x +
-                  (r.b.vx * Math.sin(r.b.psi) - b.vx * Math.sin(b.psi)) * z) /
-                d
-              : 0,
+          vr: d > 0.5 ? ((vxS - vxL) * x + (vzS - vzL) * z) / d : 0,
+          dop: doppler(vxS, vzS, vxL, vzL, x, z, d),
           rpm: r.b.rpm,
-          thr: r.b.shiftT > 0.035 && r.b.shiftDir < 0 ? 0.55 : r.b.thr,
-          blip: r.b.shiftT > 0.035 && r.b.shiftDir < 0 ? 1 : 0,
+          thr: blip ? 0.85 : r.b.thr,
+          blip,
           kind: voice(r, G.race.spec),
           cut: r.b.shiftT > 0 && r.b.shiftDir > 0 ? 1 : 0,
           face: d > 0.5 ? -(Math.cos(r.b.psi) * x + Math.sin(r.b.psi) * z) / d : 0,
         });
+      }
     }
   near.sort((a, q) => a.d - q.d);
   // the crowd comes from where the stand is: from ahead at first, then from the side as you go by
@@ -77,6 +87,7 @@ export function sounds(dt) {
     const k = Math.min(1, r.v / 60) * (r.dz > -1 ? 1 : 0);
     mist += k * Math.max(0, 1 - r.d / 24) * (r.dz > 1 ? 1 : 0.3);
   }
+  const ov = over(b.p.s, b.vx, dt);
   snd.update(b, {
     kind: voice(G.race.me, G.race.spec),
     rivals: near,
@@ -84,8 +95,9 @@ export function sounds(dt) {
     crowdAt: at,
     mist: world.wet * Math.min(1, mist),
     onboard: S.cam >= 2,
-    face: [-0.55, -0.55, 0.15, 0.55][S.cam] ?? -0.55,
-    walls: over(b.p.s, b.vx),
+    face: [-0.55, -0.55, 0.25, 0.65][S.cam] ?? -0.55,
+    walls: ov.walls,
+    roof: ov.roof,
     sides: sides(b.p),
     rain: world.rainAmt,
     wet: world.wet,
@@ -128,7 +140,9 @@ export function repSounds(d) {
       z = r.b.z - C.z,
       q = Math.hypot(x, z);
     if (q < 220) {
-      const g = drop(r);
+      const g = drop(r),
+        vxS = r.b.vx * Math.cos(r.b.psi),
+        vzS = r.b.vx * Math.sin(r.b.psi);
       near.push({
         d: q,
         id: G.rep.riders.indexOf(r),
@@ -136,9 +150,10 @@ export function repSounds(d) {
         brk: r.b.brk,
         dx: -x * s + z * c,
         dz: x * c + z * s,
-        vr: q > 0.5 ? ((r.b.vx * Math.cos(r.b.psi) - cx) * x + (r.b.vx * Math.sin(r.b.psi) - cz) * z) / q : 0,
+        vr: q > 0.5 ? ((vxS - cx) * x + (vzS - cz) * z) / q : 0,
+        dop: doppler(vxS, vzS, cx, cz, x, z, q),
         rpm: r.b.rpm,
-        thr: g < 0 ? 0.55 : r.b.thr,
+        thr: g < 0 ? 0.85 : r.b.thr,
         blip: g < 0 ? 1 : 0,
         kind: voice(r, G.race.spec),
         cut: g > 0 ? 1 : 0,
@@ -150,20 +165,21 @@ export function repSounds(d) {
   const g = drop(G.rep.me);
   Object.assign(px, {
     rpm: b.rpm,
-    thr: b.thr,
+    thr: g < 0 ? 0.85 : b.thr,
     brk: on ? b.brk : 0,
     vx: on ? b.vx : 0,
-    usedR: on ? b.usedR : 0,
-    usedF: 0,
+    phi: b.phi || 0,
+    usedR: on ? b.usedR || 0 : 0,
+    usedF: on ? b.usedF || 0 : 0,
     surf: b.surf,
     crashed: b.crashed,
     cv: b.cv || 0,
-    slipR: 0,
+    slipR: on ? b.slipR || 0 : 0,
     shiftT: g ? 0.05 : 0,
     shiftDir: g || 1,
-    tcCut: 0,
+    tcCut: on ? b.tcCut || 0 : 0,
     time: 0,
-    limiter: 0,
+    limiter: on && b.rpm > G.race.spec.redline * 0.995 ? 1 : 0,
   });
   snd.update(px, {
     kind: voice(G.rep.me, G.race.spec),
@@ -171,8 +187,9 @@ export function repSounds(d) {
     crowd: 0.25,
     onboard: kind === 'nose',
     engine: on,
-    face: kind === 'chase' ? -0.55 : kind === 'nose' ? 0.55 : 0.8,
+    face: kind === 'chase' ? -0.55 : kind === 'nose' ? 0.65 : 0.8,
     walls: 0.1,
+    roof: 0,
     rain: world.rainAmt,
     wet: world.wet,
     steel: G.race.spec.id !== '1000',

@@ -66,18 +66,18 @@ export class Builder {
     this.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
   }
   // oriented box: centre-bottom o, axes t (length) and r (depth), size l,h,w
-  box(o, t, r, l, h, w, col, cells = {}) {
+  box(o, t, r, l, h, w, col, cells = {}, em = 0) {
     const P = (a, b, c) => [
       o[0] + (t[0] * a * l) / 2 + (r[0] * c * w) / 2,
       o[1] + b * h,
       o[2] + (t[1] * a * l) / 2 + (r[1] * c * w) / 2,
     ];
-    this.quad(P(1, 0, -1), P(-1, 0, -1), P(-1, 1, -1), P(1, 1, -1), col, cells.front);
-    this.quad(P(-1, 0, 1), P(1, 0, 1), P(1, 1, 1), P(-1, 1, 1), col, cells.back);
-    this.quad(P(-1, 0, -1), P(-1, 0, 1), P(-1, 1, 1), P(-1, 1, -1), col, cells.side);
-    this.quad(P(1, 0, 1), P(1, 0, -1), P(1, 1, -1), P(1, 1, 1), col, cells.side);
-    this.quad(P(1, 1, -1), P(-1, 1, -1), P(-1, 1, 1), P(1, 1, 1), col, cells.top);
-    this.quad(P(1, 0, 1), P(-1, 0, 1), P(-1, 0, -1), P(1, 0, -1), col);
+    this.quad(P(1, 0, -1), P(-1, 0, -1), P(-1, 1, -1), P(1, 1, -1), col, cells.front, em);
+    this.quad(P(-1, 0, 1), P(1, 0, 1), P(1, 1, 1), P(-1, 1, 1), col, cells.back, em);
+    this.quad(P(-1, 0, -1), P(-1, 0, 1), P(-1, 1, 1), P(-1, 1, -1), col, cells.side, em);
+    this.quad(P(1, 0, 1), P(1, 0, -1), P(1, 1, -1), P(1, 1, 1), col, cells.side, em);
+    this.quad(P(1, 1, -1), P(-1, 1, -1), P(-1, 1, 1), P(1, 1, 1), col, cells.top, em);
+    this.quad(P(1, 0, 1), P(-1, 0, 1), P(-1, 0, -1), P(1, 0, -1), col, CELL.white, em);
   }
   // a smooth tube through rings [centre, radius, radius across]; `side` is the direction across, and the ends are closed
   tube(rings, side, col, sides = 7) {

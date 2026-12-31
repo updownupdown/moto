@@ -113,7 +113,7 @@ export function knock(kind, sr) {
   let top = 0;
   for (const x of o) top = Math.max(top, Math.abs(x));
   // round off the highest peaks and leave the end silent
-  const g = 1.5 / top,
+  const g = top > 1e-6 ? 1.5 / top : 1,
     n = o.length;
   for (let i = 0; i < n; i++) o[i] = Math.tanh(o[i] * g) * Math.min(1, (n - i) / 900);
   return o;
@@ -144,8 +144,9 @@ export class Babble {
     while (this.left-- > 0) yield* this.voice();
     {
       let e = 0;
-      for (const x of ear[0]) e += x * x;
-      const g = 0.17 / Math.sqrt(e / n);
+      for (let i = 0; i < n; i++) e += ear[0][i] * ear[0][i] + ear[1][i] * ear[1][i];
+      const rms = Math.sqrt(e / Math.max(1, 2 * n)),
+        g = rms > 1e-6 ? 0.17 / rms : 1;
       yield;
       for (const o of ear) {
         for (let i = 0; i < n; i++) o[i] = Math.tanh(o[i] * g);

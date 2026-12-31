@@ -134,23 +134,6 @@ function controls(g) {
     [true, 'Right'],
   ];
   line(g, 'swap', 'Steering side', seg('swap', SIDE, layout), 'Gas and brake take the other side');
-  line(
-    g,
-    'gears',
-    'Gears',
-    seg(
-      'gears',
-      [
-        ['auto', 'Automatic'],
-        ['manual', 'Manual'],
-      ],
-      x => {
-        if (G.race?.me) G.race.me.b.manual = x === 'manual';
-        hud.gears(x === 'manual');
-      },
-    ),
-    'Manual adds two buttons and a bar for the revs',
-  );
 }
 
 function helping(g) {
@@ -189,6 +172,31 @@ function view(g) {
       [2, 'High'],
     ]),
     'How far the picture leans with the bike',
+  );
+  line(
+    g,
+    'map',
+    'Track map',
+    seg('map', [
+      ['ribbon', 'Ahead'],
+      ['full', 'Full circuit'],
+    ]),
+    'The road ribbon ahead, or the whole circuit flat overhead',
+  );
+  line(
+    g,
+    'film',
+    'Colour grade',
+    seg(
+      'grade',
+      [
+        ['broadcast', 'Broadcast'],
+        ['film', 'Kodachrome'],
+        ['auto', 'By hour'],
+      ],
+      () => world.setGrade(S.grade),
+    ),
+    'Broadcast clarity, subtle 35mm film warmth, or tuned per time of day, night and rain',
   );
   line(
     g,

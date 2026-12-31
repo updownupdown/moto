@@ -9,6 +9,7 @@ export class Particles {
     this.a = new Float32Array(n * 4);
     this.c = new Float32Array(n * 4);
     this.v = new Float32Array(n * 5);
+    this.life = new Float32Array(n * 2);
     const g = (this.geo = new T.BufferGeometry());
     // a number of its own for each puff: which way round it lies and how it curls
     g.setAttribute('position', new T.BufferAttribute(Float32Array.from({ length: n * 3 }, Math.random), 3));
@@ -37,42 +38,59 @@ export class Particles {
     this.mesh.visible = false;
   }
   add(x, y, z, vx, vy, vz, size, grow, life, r, g, b, al) {
-    const i = (this.i = (this.i + 1) % this.n);
-    this.a.set([x, y, z, size], i * 4);
-    this.c.set([r, g, b, al], i * 4);
-    this.v.set([vx, vy, vz, grow, life], i * 5);
-    this['l' + i] = [life, al];
+    const i = (this.i = (this.i + 1) % this.n),
+      o = i * 4,
+      p = i * 5,
+      q = i * 2;
+    this.a[o] = x;
+    this.a[o + 1] = y;
+    this.a[o + 2] = z;
+    this.a[o + 3] = size;
+    this.c[o] = r;
+    this.c[o + 1] = g;
+    this.c[o + 2] = b;
+    this.c[o + 3] = al;
+    this.v[p] = vx;
+    this.v[p + 1] = vy;
+    this.v[p + 2] = vz;
+    this.v[p + 3] = grow;
+    this.v[p + 4] = life;
+    this.life[q] = life;
+    this.life[q + 1] = al;
   }
   update(dt) {
-    const { a, c, v } = this;
+    const { a, c, v, life } = this;
     let lo = this.n,
       hi = -1;
     for (let i = 0; i < this.n; i++) {
-      if (c[i * 4 + 3] <= 0) continue;
+      const o = i * 4;
+      if (c[o + 3] <= 0) continue;
       if (i < lo) lo = i;
       hi = i;
-      const L = this['l' + i];
-      L[0] -= dt;
-      if (L[0] <= 0) {
-        c[i * 4 + 3] = 0;
+      const q = i * 2,
+        rem = (life[q] -= dt);
+      if (rem <= 0) {
+        c[o + 3] = 0;
         continue;
       }
-      const sp = L[1] > 1.5;
-      a[i * 4] += v[i * 5] * dt;
-      a[i * 4 + 1] += v[i * 5 + 1] * dt;
-      a[i * 4 + 2] += v[i * 5 + 2] * dt;
-      a[i * 4 + 3] += v[i * 5 + 3] * dt;
-      if (sp || L[1] === 0.998)
-        v[i * 5 + 1] -= 9.8 * dt; // sparks, stones and turf fall
-      else if (L[1] === 0.999)
-        a[i * 4] += Math.sin(L[0] * 5 + i) * 0.5 * dt; // confetti flutters down at its own pace
+      const p = i * 5,
+        al0 = life[q + 1],
+        sp = al0 > 1.5;
+      a[o] += v[p] * dt;
+      a[o + 1] += v[p + 1] * dt;
+      a[o + 2] += v[p + 2] * dt;
+      a[o + 3] += v[p + 3] * dt;
+      if (sp || al0 === 0.998)
+        v[p + 1] -= 9.8 * dt; // sparks, stones and turf fall
+      else if (al0 === 0.999)
+        a[o] += Math.sin(rem * 5 + i) * 0.5 * dt; // confetti flutters down at its own pace
       else {
-        a[i * 4 + 1] += v[i * 5 + 3] * dt * 0.38; // it swells upwards from the road, which would cut it off in a straight line
+        a[o + 1] += v[p + 3] * dt * 0.38; // it swells upwards from the road, which would cut it off in a straight line
         const f = Math.exp(-dt * 1.8);
-        v[i * 5] *= f;
-        v[i * 5 + 1] *= f;
-        v[i * 5 + 2] *= f;
-        c[i * 4 + 3] = (L[1] * L[0]) / v[i * 5 + 4];
+        v[p] *= f;
+        v[p + 1] *= f;
+        v[p + 2] *= f;
+        c[o + 3] = (al0 * rem) / v[p + 4];
       }
     }
     // only the stretch of the list with something alive in it is sent and drawn, which on most of a dry lap is nothing
@@ -255,15 +273,27 @@ export class Skids {
       const d = Math.hypot(x - (L[0] + L[3]) / 2, z - (L[2] + L[5]) / 2);
       if (d < (rut ? 0.28 : 0.35)) return;
       if (d < 6 && L[6] < 0 === a < 0) {
-        const i = this.k;
+        const i = this.k,
+          o = i * 12,
+          oa = i * 4;
         this.k = (this.k + 1) % this.n;
-        this.p.set([...L.slice(0, 6), ...cur.slice(0, 6)], i * 12);
-        this.al.set([L[6], L[6], a, a], i * 4);
+        const p = this.p,
+          al = this.al;
+        for (let m = 0; m < 6; m++) {
+          p[o + m] = L[m];
+          p[o + 6 + m] = cur[m];
+        }
+        al[oa] = L[6];
+        al[oa + 1] = L[6];
+        al[oa + 2] = a;
+        al[oa + 3] = a;
         this.used = Math.max(this.used, i + 1);
         this.mesh.visible = true;
         this.mesh.geometry.setDrawRange(0, this.used * 6);
-        this.pa.addUpdateRange(i * 12, 12);
-        this.aa.addUpdateRange(i * 4, 4);
+        if (!this.pa.needsUpdate) this.pa.clearUpdateRanges();
+        if (!this.aa.needsUpdate) this.aa.clearUpdateRanges();
+        this.pa.addUpdateRange(o, 12);
+        this.aa.addUpdateRange(oa, 4);
         this.pa.needsUpdate = this.aa.needsUpdate = true;
       }
     }
@@ -271,6 +301,8 @@ export class Skids {
   }
   clear() {
     this.used = this.k = 0;
+    this.pa.clearUpdateRanges();
+    this.aa.clearUpdateRanges();
     this.mesh.visible = false;
     this.last.clear();
   }

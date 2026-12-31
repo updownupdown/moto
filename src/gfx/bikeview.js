@@ -45,7 +45,7 @@ const shadowMat = () =>
       // In the rain there is no sun to cast it. The same shape is then laid down as what the wet road mirrors: each point as far below the
       // road as it stands above, moved along the line to the eye until it meets the surface. It fades from the wheels upwards
       `vec3 w=(modelMatrix*vec4(q,1.)).xyz; float up=max(dot(w,uPl.xyz)-uPl.w,0.); if(uMirror>0.){ float e=max(dot(cameraPosition,uPl.xyz)-uPl.w,.2); up*=1.15; vec3 m=w-uPl.xyz*(dot(w,uPl.xyz)-uPl.w+up); vW=m+(cameraPosition-m)*(up/(up+e)); vK=e; } else { float k=up/max(.2,dot(uSun,uPl.xyz)); vW=w-uSun*k; vK=0.; } vAt=modelMatrix[3].xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW+uPl.xyz*.015,1.); gl_Position.z-=.075/max(gl_Position.w,.5); }`, // nudged towards the eye, so that it also falls across raised kerbs
-    fragmentShader: `precision highp float; uniform float uSh,uMirror; varying float vK; varying vec3 vW,vAt; void main(){ float a=uSh; if(vK>0.){ float h=vK*distance(vW.xz,vAt.xz)/max(distance(vW.xz,cameraPosition.xz),.5); a=.62*uMirror*(1.-smoothstep(.0,1.35,h)); } gl_FragColor=vec4(.01,.012,.02,a); }`,
+    fragmentShader: `precision highp float; uniform float uSh,uMirror; varying float vK; varying vec3 vW,vAt; void main(){ float a=uSh; if(vK>0.){ float h=vK*distance(vW.xz,vAt.xz)/max(distance(vW.xz,cameraPosition.xz),.5); a=.58*uMirror*pow(1.-smoothstep(.0,1.65,h),1.6); } gl_FragColor=vec4(.01,.012,.02,a); }`,
   });
 // Detail of a bike right in front of you while riding. In golden haze it covers so few pixels that a quarter of its triangles can go unnoticed;
 // replays, the podium, the front page and the helmet view still get all of it
@@ -108,7 +108,11 @@ export class BikeView {
     };
     this.u = u;
     const mm = mainMat();
-    if (ghost) mm.defines = { GHOST: 1 };
+    if (ghost) {
+      mm.defines = { GHOST: 1 };
+      mm.transparent = true;
+      mm.depthWrite = false;
+    }
     mm.uniforms = u;
     const sm = shadowMat();
     sm.vertexShader =
@@ -126,7 +130,7 @@ export class BikeView {
       }
       this.mats[2].colorWrite = false;
     }
-    this.mesh.renderOrder = -2; // first of all, so that the road behind the bikes is never worked out
+    this.mesh.renderOrder = ghost ? 85 : -2; // solid bikes first so the road behind them is never worked out
     this.sh = new T.Mesh(geometry(0.25, this.wings, this.make), sm);
     this.sh.renderOrder = 8;
     this.hero = hero;
@@ -145,6 +149,7 @@ export class BikeView {
       const c = (this.dc = document.createElement('canvas'));
       c.width = 384;
       c.height = 200;
+      this.dctx = c.getContext('2d');
       this.dt = new T.CanvasTexture(c);
       this.dt.colorSpace = T.SRGBColorSpace;
       const pg = new T.PlaneGeometry(0.2, 0.104),
@@ -184,7 +189,7 @@ export class BikeView {
     if ((this.dT -= dt) > 0) return;
     this.dT = 0.07;
     const rpm = (b.rpm * 18000) / this.spec.redline,
-      g = this.dc.getContext('2d'),
+      g = this.dctx,
       k = Math.max(0, Math.min(1, (rpm - 3000) / 15000)),
       F = (w, px) => {
         g.font = `${w} ${px}px Saira, Arial`;
@@ -199,27 +204,38 @@ export class BikeView {
       hot = rpm > 16900;
     g.fillStyle = '#15181c';
     g.fillRect(0, 0, 384, 200);
+    g.strokeStyle = 'rgba(255,255,255,.14)';
+    g.lineWidth = 2;
+    g.strokeRect(4, 4, 376, 192);
     g.fillStyle = '#06080a';
     g.beginPath();
     g.roundRect(12, 12, 360, 176, 12);
     g.fill();
+    // top shift-light LED row (flashes blue/red near redline)
+    for (let i = 0; i < 7; i++) {
+      const lit = k > 0.72 + i * 0.036;
+      g.fillStyle = lit ? (hot ? '#58b8ff' : i > 4 ? '#ff3824' : '#f4b740') : '#161b20';
+      g.beginPath();
+      g.arc(96 + i * 32, 19, 3.6, 0, 6.283);
+      g.fill();
+    }
     g.textBaseline = 'alphabetic';
     for (let i = 0; i < 24; i++) {
       const on = i / 24 < k;
       g.fillStyle = on ? (hot ? '#ff4b2e' : i > 20 ? '#ff4b2e' : i > 16 ? '#f4b740' : '#5fd08a') : '#1b2127';
-      g.fillRect(24 + i * 14.1, 24, 11.5, 22);
+      g.fillRect(24 + i * 14.1, 30, 11.5, 20);
     }
-    F('750 semi-expanded', 104);
-    tx(b.gear, 192, 158, 'center', ink);
+    F('750 semi-expanded', 102);
+    tx(b.gear, 192, 160, 'center', ink);
     F('700 semi-expanded', 56);
-    tx(Math.round(b.vx * (mph ? 2.23694 : 3.6)), 146, 116, 'right', ink);
+    tx(Math.round(b.vx * (mph ? 2.23694 : 3.6)), 146, 120, 'right', ink);
     F('500', 24);
-    tx(mph ? 'mph' : 'km/h', 146, 142, 'right', dim);
+    tx(mph ? 'mph' : 'km/h', 146, 146, 'right', dim);
     F('600', 38);
-    tx(`${(Math.abs(b.phi) * 57.3).toFixed(0)}°`, 360, 98, 'right', ink);
+    tx(`${(Math.abs(b.phi) * 57.3).toFixed(0)}°`, 360, 102, 'right', ink);
     F('500', 24);
     tx(time, 360, 176, 'right', dim);
-    tx('TC', 360, 134, 'right', b.tcCut > 0.1 ? '#f4b740' : '#2b333b');
+    tx('TC', 360, 138, 'right', b.tcCut > 0.1 ? '#f4b740' : '#2b333b');
     if (b.ty)
       for (let i = 0; i < 2; i++) {
         const T = i ? b.ty.tr : b.ty.tf;
@@ -246,7 +262,7 @@ export class BikeView {
       this.mesh.geometry = g;
       this.sh.geometry = geometry(k, this.wings, this.make);
     }
-    this.sh.visible = d < 140;
+    this.sh.visible = d < 95;
     if (this.pre) this.pre.geometry = this.mesh.geometry;
   }
   shoe(kind) {
@@ -384,10 +400,8 @@ export class BikeView {
     }
     // placement: roll on the round tyre, pitch about the loaded wheel
     const rt = 0.085,
-      cph = Math.cos(ph),
       sph = Math.sin(ph),
-      pit = b.pitch,
-      dv = b.squat * 0.022 + b.slopeP;
+      pit = b.pitch;
     const m = this.m4;
     // slides are drawn a little wider than they are, or a phone screen would hide the start of one
     const psi = b.psi + s.out * side * 0.45;
@@ -395,14 +409,14 @@ export class BikeView {
     const el = m.elements,
       sz = this.spec.size;
     if (sz !== 1) for (let i = 0; i < 11; i++) el[i] *= i < 8 ? sz : sz * this.spec.slim; // the smaller classes are shorter and slimmer
-    const px = pit > 0 ? -0.715 : pit < 0 ? 0.735 : 0;
+    const px = pit > 0 ? -this.spec.lr / sz : pit < 0 ? this.spec.lf / sz : 0;
     const ox = el[0] * px + el[4] * rt,
       oy = el[1] * px + el[5] * rt,
       oz = el[2] * px + el[6] * rt;
     const c = Math.cos(psi),
       sn = Math.sin(psi);
     el[12] = b.x + px * sz * c - ox;
-    el[13] = gy + rt * sz + px * sz * (b.slope || 0) - oy + (b.crashed ? 0.16 * Math.abs(sph) : 0) - Math.abs(b.heave) * 0.0;
+    el[13] = gy + rt * sz + px * sz * (b.slope || 0) - oy + (b.crashed ? 0.16 * Math.abs(sph) : 0);
     el[14] = b.z + px * sz * sn - oz;
     if (b.crashed && b.rider) {
       const r = b.rider,
@@ -416,7 +430,7 @@ export class BikeView {
       poseLoose(this.pose, q.elements, r.t, Math.min(1, Math.max(0, 1 - Math.hypot(r.vx, r.vz) / 12)));
       this.u.uB.value = this.pose.m;
     }
-    {
+    if (this.u.uFar.value < 1) {
       // blockers for soft self-shadowing: wheels, tank, screen, hips, chest, head, thighs
       const o = this.u.uOc.value,
         B = this.pose.m,
@@ -460,6 +474,7 @@ export class BikeView {
       ? 0.42
       : 0.6 * (1 - U.uCloud.value * 0.45) * (1 - U.uRain.value * 0.7) * (1 - 0.8 * this.u.uShade.value); // in the shade of a stand or a tree there is little sun left to block
     this.u.uHeat.value = k(this.u.uHeat.value, b.brk > 0.3 && b.vx > 20 ? 1 : 0, b.brk > 0.3 ? 0.9 : 0.45);
-    this.u.uBrakeL.value = b.brk > 0.05 ? 1.4 : U.uWet.value > 0.3 ? 0.8 : 0; // rain light
+    const brkL = b.brk > 0.03 ? 1.25 + Math.min(1, b.brk) * 0.95 : 0;
+    this.u.uBrakeL.value = Math.max(brkL, U.uWet.value > 0.25 ? 1.25 : 0, U.uNight.value > 0.5 ? 0.38 : 0); // brake, rain, and night tail LED
   }
 }

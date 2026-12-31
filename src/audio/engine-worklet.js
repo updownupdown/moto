@@ -17,14 +17,16 @@ registerProcessor(
           this.rest = true;
           return;
         }
-        if (!d.every(Number.isFinite)) return; // one bad number would echo in the pipes for ever
+        if (!Array.isArray(d) || !d.every(Number.isFinite)) return; // one bad number would echo in the pipes for ever
         this.rest = false;
         this.left = sampleRate * 0.4;
-        // a voice that starts on another bike starts at that bike's revs
+        // a voice that starts on another bike clears old pipe/filter tails and starts at that bike's revs
         if (d[10]) {
-          e.rpm = d[0];
-          e.load = d[1];
-          e.pitch = d[4];
+          e.reset(d[0], d[1], d[4]);
+          if (this.p) {
+            this.p.v = this.p.tv = d[8] || 0;
+            this.p.tyre.a = this.p.tyre.b = 0;
+          }
         }
         e.trpm = d[0];
         e.tload = d[1];

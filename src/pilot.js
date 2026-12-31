@@ -61,7 +61,8 @@ export class Pilot {
       D = (0.59 * b.S.cda * v * v) / b.S.m;
     const want = a + e * 2.2 + D;
     if (want > 0) {
-      o.thr = clamp((want * b.S.m * max(v, 14)) / (0.967 * b.S.power) + 0.05 + (e > 2 ? 1 : 0), 0, 1);
+      const leanRoom = 1 - 0.35 * clamp((abs(b.phi) - 0.45) / 0.5, 0, 1);
+      o.thr = clamp(((want * b.S.m * max(v, 14)) / (0.967 * b.S.power) + 0.05 + clamp(e / 4, 0, 0.7)) * leanRoom, 0, 1);
       o.brk = 0;
       // some like to open the gas early and steer with the rear
       if (this.loose && abs(b.phi) > 0.35 && abs(b.phi) < 0.85 && v > 18) o.thr = min(1, o.thr * (1 + this.loose));

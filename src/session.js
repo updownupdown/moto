@@ -97,7 +97,6 @@ export async function start(intro = 0, show = false) {
     input.tap = G.show ? () => start() : null;
     G.race.coach = trial && !D && !free ? new Coach(G.race) : null;
     G.race.study = !solo && !D ? new Coach(G.race) : null; // says nothing during a race, only afterwards
-    G.race.me.b.manual = S.gears === 'manual' && !G.show;
     G.tape = new Tape(G.race);
     G.back = free
       ? new Rewind(G.race, Infinity, 60)

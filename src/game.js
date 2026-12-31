@@ -1,6 +1,6 @@
 // What every screen shares: the world, the sound, the controls, and the state of the game in G.
 import { World, CAMS } from './world.js';
-import { Input, buzz } from './input.js';
+import { Input } from './input.js';
 import { Hud } from './hud.js';
 import { Sound } from './audio/audio.js';
 import { store, save } from './store.js';
@@ -31,10 +31,6 @@ export const world = new World($('#gl')),
   input = new Input($('#touch')),
   snd = new Sound();
 export const hud = new Hud($('#hud'), {
-  shift: d => {
-    input.shift = d;
-    buzz(10);
-  },
   pause: () => pause(true),
   back: () => rewind(),
   cam: () => {

@@ -9,9 +9,11 @@ export function params(b, env = {}) {
     cut = cutOf(b) || held || (b.tcCut > 0.12 ? Math.min(0.85, b.tcCut * 1.4) : 0),
     // going down a gear, the gas is stabbed open for a moment to bring the revs up
     blip = b.shiftT > 0.035 && b.shiftDir < 0 && !b.crashed ? 1 : 0,
-    brk = v > 1 && !b.crashed ? b.brk : 0;
+    brk = v > 1 && !b.crashed ? b.brk : 0,
+    tow = b.drag != null ? clamp((1 - b.drag) * 3.2, 0, 1) : 0,
+    tuck = b.crashed ? 0 : b.vx > 40 && Math.abs(b.phi || 0) < 0.35 && brk < 0.05 ? 1 : 0;
   return {
-    engine: [b.rpm, b.crashed ? 0.02 : Math.max(b.thr, 0.55 * blip), cut, 380 + v * 21, 1, env.kind || 0, env.face ?? -0.5, blip],
+    engine: [b.rpm, b.crashed ? 0.02 : Math.max(b.thr, 0.85 * blip), cut, 380 + v * 21, 1, env.kind || 0, env.face ?? -0.5, blip],
     // in the order of RIDE in ride-core.js
     ride: [
       b.crashed ? b.cv || 0 : v,
@@ -32,6 +34,8 @@ export function params(b, env = {}) {
       clamp(b.phi || 0, -1.1, 1.1),
       b.crashed ? 0 : b.thr,
       env.mist || 0,
+      tow,
+      tuck,
     ],
   };
 }

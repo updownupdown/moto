@@ -20,7 +20,8 @@ const KEY = 'moto.v1',
       units: 'kmh',
       weather: 'dry',
       lit: 'night', // the same choice for a circuit that races under lights
-      gears: 'auto',
+      map: 'ribbon', // 'ribbon' ahead view or 'full' flat overhead circuit
+      grade: 'broadcast', // 'broadcast', 'film' (Kodachrome), or 'auto' (by hour/night/rain)
       fps: false,
       fpsCap: 60,
       lean: false, // steer by tilting the phone
@@ -65,7 +66,7 @@ try {
   if (r.set?.sens && r.set.gsens === undefined) d.set.gsens = r.set.slider ? 1 : Math.sqrt(r.set.sens);
   // there used to be other looks: a phone that comes from one of them finds its sharpness anew, and what they saved is forgotten
   if (r.set && r.set.look !== 'dust') d.scale = 1;
-  for (const k of ['look', 'gfx', 'tell', 'guide', 'touch', 'tone', 'rub', 'ears']) delete d.set[k];
+  for (const k of ['look', 'gfx', 'tell', 'guide', 'touch', 'tone', 'rub', 'ears', 'gears']) delete d.set[k];
   delete d.lite;
   delete d.press;
   delete d.lookV;

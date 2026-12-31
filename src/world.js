@@ -3,7 +3,7 @@ import * as T from '../vendor/three.min.js';
 import { Track } from './track.js';
 import { dryLine } from './race.js';
 import { THEMES } from './gfx/themes.js';
-import { U, lin, grade, loadTextures, refused } from './gfx/common.js';
+import { U, lin, grade, setGradeMode, loadTextures, refused } from './gfx/common.js';
 import { Land, buildLand } from './gfx/land.js';
 import { Landmarks } from './gfx/landmarks.js';
 import { applyTheme, buildSky, dress, night } from './gfx/sky.js';
@@ -85,13 +85,14 @@ export class World {
     this.scene = new T.Scene();
     this.scene.matrixWorldAutoUpdate = true;
     this.cam = new T.PerspectiveCamera(62, 2, 0.18, 9000);
-    this.q = { scale: clamp(store.scale || 1, 0.7, 1), n: 0, hz: 16.9, good: 0, slow: 0, hold: 0, top: 1 };
+    this.q = { scale: clamp(store.scale || 1, 0.6, 1), n: 0, hz: 16.9, good: 0, slow: 0, hold: 0, top: 1 };
     this.views = [];
     this.lag = 0.06; // seconds from picture to sound, as the phone reports it
     this.sm = { x: 0, y: 0, z: 0, yaw: 0, roll: 0, fov: 60, shake: 0, h: 0 };
     this.orbit = 0;
     this.aside = this.side = 0; // 1 moves the bike over to the right, beside a page
     this.cache = new Map();
+    setGradeMode(store.set.grade);
     this.resize();
   }
   async init() {
@@ -102,13 +103,17 @@ export class World {
     const w = innerWidth,
       h = innerHeight,
       c = this.q,
-      cap = 1.25; // soft air has no fine detail to lose, so it is drawn at less than half the pixels, with smoothed edges
+      cap = 1.75; // crisp on desktop and flagship OLEDs; pace() scales down automatically on weaker GPUs
     this.dpr = min(devicePixelRatio || 1, cap) * c.scale;
     this.r.setPixelRatio(this.dpr);
     this.r.setSize(w, h, false);
     this.cam.aspect = w / h;
     this.cam.updateProjectionMatrix();
+    this.vo = null;
     this.px = h * this.dpr;
+    U.uVig.value.x = 1 / max(1, w * this.dpr);
+    U.uVig.value.y = 1 / max(1, h * this.dpr);
+    U.uDetail.value = c.scale >= 0.78 ? 1 : 0;
   }
   async load(id, wet = 0, hour = 'day') {
     if (this.id === id && this.hour === hour) {
@@ -133,7 +138,8 @@ export class World {
     const g = (this.env = new T.Group()),
       land = (this.land = new Land(tr, th));
     land.marks = new Landmarks(tr, th, land);
-    g.add(buildLand(tr, th, land));
+    const landG = buildLand(tr, th, land);
+    g.add(landG);
     await breathe();
     const props = buildProps(tr, th, land, this.tex);
     g.add(props);
@@ -171,9 +177,18 @@ export class World {
     );
     this.scene.add(g);
     g.updateMatrixWorld(true);
+    for (const s of [landG, props, this.sky])
+      s.traverse(o => {
+        o.matrixAutoUpdate = false;
+        o.matrixWorldAutoUpdate = false;
+      });
     this.setWet(wet);
     this.loading = false;
     return tr;
+  }
+  setGrade(mode) {
+    setGradeMode(mode);
+    if (this.theme) this.setWet(this.wet || 0, this.rainAmt ?? (this.wet || 0));
   }
   // w: how wet the road is, rain: how hard it falls (both 0 to 1)
   setWet(w, rain = w) {
@@ -189,26 +204,26 @@ export class World {
     this.env?.traverse(o => (o.userData.cast || o.material?.defines?.SH) && (o.visible = rain < 0.9));
     U.uWet.value = w;
     U.uRain.value = rain;
-    grade(rain, U.uNight.value);
+    grade(rain, U.uNight.value, this.theme.night ? 'night' : this.hour || 'day');
     if (!rain) return;
     const mx = (u, x, y, z) => {
       const c = u.value;
       c.set(lerp(c.x, x, rain), lerp(c.y, y, rain), lerp(c.z, z, rain));
     };
     U.uCloud.value = lerp(U.uCloud.value, 0.95, min(1, rain * 1.6));
-    U.uSunCol.value.multiplyScalar(lerp(1, this.theme.night ? 0.82 : 0.4, rain));
-    U.uSky.value.multiplyScalar(lerp(1, 0.8, rain));
-    U.uGnd.value.multiplyScalar(lerp(1, 0.7, rain));
+    U.uSunCol.value.multiplyScalar(lerp(1, this.theme.night ? 0.84 : 0.42, rain));
+    U.uSky.value.multiplyScalar(lerp(1, 0.82, rain));
+    U.uGnd.value.multiplyScalar(lerp(1, 0.72, rain));
     if (!this.theme.night) {
-      // a low grey lid of cloud: no sun, only light from everywhere, and a road that throws the grey back
-      mx(U.uHor, 0.4, 0.44, 0.465);
-      mx(U.uMid, 0.215, 0.243, 0.262);
-      mx(U.uZen, 0.12, 0.137, 0.15);
-      mx(U.uFogCol, 0.33, 0.372, 0.395);
-      mx(U.uFogSun, 0.4, 0.44, 0.46);
-      mx(U.uSunCol, 0.62, 0.66, 0.68);
-      mx(U.uSky, 0.66, 0.72, 0.76);
-      mx(U.uGnd, 0.2, 0.215, 0.21);
+      // a cool slate lid of raincloud: soft diffuse light and crisp sky contrast on wet tarmac
+      mx(U.uHor, 0.44, 0.48, 0.52);
+      mx(U.uMid, 0.23, 0.27, 0.31);
+      mx(U.uZen, 0.12, 0.15, 0.18);
+      mx(U.uFogCol, 0.34, 0.39, 0.43);
+      mx(U.uFogSun, 0.43, 0.47, 0.5);
+      mx(U.uSunCol, 0.62, 0.67, 0.71);
+      mx(U.uSky, 0.68, 0.75, 0.81);
+      mx(U.uGnd, 0.19, 0.21, 0.215);
     }
     U.uMist.value.x *= 1 - rain;
   }
@@ -236,19 +251,21 @@ export class World {
     });
     // one make at a time, while nothing much is moving
     clearTimeout(this.warm);
-    const todo = [...new Set(this.views.map(v => v.make))].flatMap(m => [
-        [1, m],
+    const seen = new Map();
+    for (const v of this.views) seen.set(v.make + (v.wings ? 'w' : ''), [v.make, v.wings]);
+    const todo = [...seen.values()].flatMap(([m, w]) => [
+        [1, m, w],
         ...(NEAR < 1
           ? [
-              [0.08, m],
-              [NEAR, m],
+              [0.08, m, w],
+              [NEAR, m, w],
             ]
           : []),
       ]),
       next = () => {
         if (!todo.length) return;
-        const [q, make] = todo.pop();
-        geometry(q, this.views[0].wings, make);
+        const [q, make, wings] = todo.pop();
+        geometry(q, wings, make);
         this.warm = setTimeout(next, 220);
       };
     this.warm = setTimeout(next, 400);
@@ -349,7 +366,7 @@ export class World {
     } else this.guide.mesh.visible = false;
     this.beside.update(race, dt, mode === 'ride' && !hide);
     this.map.g.visible = mode === 'ride' && !me.crashed;
-    if (this.map.g.visible) this.map.update(me, innerWidth, innerHeight, dt);
+    if (this.map.g.visible) this.map.update(me, innerWidth, innerHeight, dt, race.riders);
     if (mode === 'ride') this.ride(dt, me, race);
     else if (mode === 'orbit') this.orbitCam(dt, me);
     else if (mode === 'replay') this.replayCam(dt, me, race);
@@ -361,8 +378,12 @@ export class World {
       const w = innerWidth,
         h = innerHeight,
         ox = mode === 'orbit' ? -w * (0.19 + 0.14 * (this.side += (this.aside - this.side) * min(1, dt * 5))) : 0,
-        oy = mode === 'ride' ? (store.set.cam < 2 ? h * 0.12 : 0) : mode === 'orbit' ? h * 0.05 : 0;
-      this.cam.setViewOffset(w, h, ox, oy, w, h);
+        oy = mode === 'ride' ? (store.set.cam < 2 ? h * 0.12 : 0) : mode === 'orbit' ? h * 0.05 : 0,
+        vo = this.vo;
+      if (!vo || vo[0] !== w || vo[1] !== h || abs(vo[2] - ox) > 0.25 || abs(vo[3] - oy) > 0.25) {
+        this.vo = [w, h, ox, oy];
+        this.cam.setViewOffset(w, h, ox, oy, w, h);
+      }
     }
     this.drops.mesh.visible = mode === 'ride' && !me.crashed && this.rainAmt > 0.05;
     this.drops.asp.value = this.cam.aspect;
@@ -1006,9 +1027,12 @@ export class World {
     C.up.set(0, 1, 0);
     C.lookAt(b.x + cos(b.psi) * b.vx * 0.06, b.y + 0.7, b.z + sin(b.psi) * b.vx * 0.06);
     const d = hypot(b.x - t.x, b.z - t.z),
-      f = clamp(344 / max(d, 7), 3.4, 46); // about six metres of height in the frame, as a cameraman would
-    C.fov = cut ? f : lerp(C.fov, f, 0.12);
-    C.updateProjectionMatrix();
+      f = clamp(344 / max(d, 7), 3.4, 46), // about six metres of height in the frame, as a cameraman would
+      nf = cut ? f : lerp(C.fov, f, 0.12);
+    if (abs(C.fov - nf) > 0.05) {
+      C.fov = nf;
+      C.updateProjectionMatrix();
+    }
   }
   // one sharp still of the current view
   photo() {
@@ -1019,8 +1043,14 @@ export class World {
     this.px = h * this.r.getPixelRatio();
     this.r.render(this.scene, this.cam);
     return new Promise(ok => {
-      this.r.domElement.toBlob(b => ok(b), 'image/jpeg', 0.93);
-      this.resize();
+      this.r.domElement.toBlob(
+        b => {
+          this.resize();
+          ok(b);
+        },
+        'image/jpeg',
+        0.93,
+      );
     });
   }
   // Keeps the picture smooth: sharpness steps down when frames are missed, creeps back up when there is room, and remembers what
@@ -1038,7 +1068,8 @@ export class World {
     for (const x of b) a += x / N;
     b.sort();
     q.avg = a;
-    q.hz = Math.min(q.hz, clamp(b[8], 6.5, 16.9));
+    const hz = clamp(b[8], 6.5, 16.9);
+    q.hz = hz < q.hz ? hz : lerp(q.hz, hz, 0.25);
     if (cap) q.hz = cap;
     let miss = 0;
     for (const x of b) if (x > q.hz * 1.45) miss++;
@@ -1053,7 +1084,7 @@ export class World {
     // it, so sharpness only goes up while there is plenty of room.
     const busy = this.meter.gpu / Math.max(q.hz, a);
     q.hold = Math.max(0, q.hold - 1);
-    const floor = 0.7;
+    const floor = 0.6;
     if ((miss > 0.12 || a > Math.max(19.5, cap * 1.12) || busy > 0.9) && s > floor) {
       if (++q.slow > 1 || a > Math.max(24, cap * 1.4)) {
         q.top = s * 0.97;
@@ -1069,7 +1100,7 @@ export class World {
       }
     }
     s = clamp(s, floor, 1);
-    if (abs(s - q.scale) > 0.02) {
+    if (abs(s - q.scale) > 0.03) {
       q.scale = s;
       store.scale = s;
       save();
