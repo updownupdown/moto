@@ -128,10 +128,10 @@ export class RoadMap {
     // whatever is darker than that, so it goes unseen over trees and road, and doesn't add up where the ribbon doubles back
     const dim = new T.ShaderMaterial({
         ...FLAT,
-        blending: T.CustomBlending,
-        blendEquation: T.MinEquation,
-        blendSrc: T.OneFactor,
-        blendDst: T.OneFactor,
+        blending: 5,
+        blendEquation: 103, // MinEquation (not exported by slim three.min.js): keeps only the darker of dst and src
+        blendSrc: 201, // OneFactor
+        blendDst: 201, // OneFactor
         uniforms: { uFogSun: U.uFogSun },
         vertexShader: VERT,
         fragmentShader:
@@ -220,14 +220,13 @@ export class RoadMap {
     this.full.visible = full;
     if (full) {
       const F = this.F,
-        padTop = 0.14,
-        maxH = Math.max(0.18, Math.min(0.32, this.floor / h - padTop)),
-        box = Math.min(maxH, 0.34 * asp),
-        sx = (box / asp),
+        maxH = Math.max(0.16, Math.min(0.28, this.floor / h - 0.16)),
+        box = Math.min(maxH, 0.30 * asp),
+        sx = box / asp,
         sy = box,
-        // keep full circuit tucked neatly near top-left without touching the left edge
-        cx = -1 + sx * 1.15 + 0.04,
-        cy = 1 - (padTop + maxH * 0.5) * 2 + 0.06;
+        // anchor strictly in upper-left, clear of both the top-center clock and bottom-left steering thumb
+        cx = -1 + sx * (F.w * 0.5 + 0.12) + 0.035,
+        cy = 1 - 0.10 - sy * (F.h * 0.5 + 0.12);
       this.fOff.value.set(cx, cy, sx, sy);
       this.u.uCol.value.set(1, 0.3, 0.22);
       const px = cx + (b.x - F.cx) * F.sc * sx,

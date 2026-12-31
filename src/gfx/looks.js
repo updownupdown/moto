@@ -69,7 +69,7 @@ void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float d=vG.x,s=v
   if(!land&&D<160.){ vec4 z=texture2D(uNoi,vec2(d*.9,s*.0045)); str=z.b; mark=z.r; }
   // grass: green, with sweeps of gold where the light catches it, more of them towards the sun; mown in bands across, which rush by. Most of the
   // screen is road, so this is worked out only where there is any
-  vec3 g=vec3(0.); if(e>-.4||land){ float to=max(t.x*uSun.x+t.z*uSun.z,0.)*(1.-uRain)*(1.-uNight); to*=to; float mow=land?.5:mix(edge(sin(s*.2618),fs*.27),.5,clamp(fs*.09,0.,1.)), w0=smoothstep(.38,.72,vPool*.75+vS.x*.25+.14*to)*(1.-.75*uRain)*uVerd.w;
+  vec3 g=vec3(0.); if(e>-.25||(land&&uLandM<.5)){ float to=max(t.x*uSun.x+t.z*uSun.z,0.)*(1.-uRain)*(1.-uNight); to*=to; float mow=land?.5:mix(edge(sin(s*.2618),fs*.27),.5,clamp(fs*.09,0.,1.)), w0=smoothstep(.38,.72,vPool*.75+vS.x*.25+.14*to)*(1.-.75*uRain)*uVerd.w;
   g=mix(mix(uG1,uG2,.35)*vec3(.93,.87,.90),mix(uG2*vec3(1.0,.94,.66),uFogCol*vec3(.37,.335,.13),.30),w0)*(.66+.9*tf)*(.88+.24*mow)*(1.+.6*to*w0); g*=1.+(1.-uTint.y)*vec3(-1.05,.55,-.1); g=mix(g,vec3(dot(g,vec3(.3,.6,.1)))*vec3(.95,1.,.80),.45*uNight+.12*uRain)*mix(uVerd.rgb,vec3(.68,.86,.74),uRain); g*=mix(1.,min(1.,.12/dot(g,vec3(.3,.6,.1))),uRain); }
   float grit=clamp((tf-.5)*1.45+.5,0.,1.), spark=grit*grit;
   if(land) a=uLandM>.5?uLand*(.7+.5*tf):g;
@@ -119,7 +119,7 @@ export const marks = /* glsl */ `precision highp float; ${LIGHT} varying vec4 vF
 
 // --- trees and people: vH up the crown, vL which side of it the sun is on, vC which picture
 export const trees = /* glsl */ `${HEAD} uniform sampler2D uMap; uniform vec3 uLeaf; varying vec2 vU,vL; varying float vT,vH,vC,vCl,vB;
-void main(){ vec4 x=texture2D(uMap,vU,vB); float a=clamp((x.a-.42-vB*.05)/max(fwidth(x.a),.0001)+.5,0.,1.); if(a<.02) discard; vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 c; bool folk=vC>11.5;
+void main(){ vec4 x=texture2D(uMap,vU,vB); float a=clamp((x.a-.42-vB*.05)/max(fwidth(x.a),.0001)+.5,0.,1.); if(a<.08) discard; vec3 t=vW-cameraPosition; float D=length(t); t/=D; vec3 c; bool folk=vC>11.5;
   float back=max(dot(t,uSun),0.); back*=back; back*=back;
   c=folk?x.rgb*vT*(uSunCol*.3+uSky*.7):x.rgb*vT*(uSunCol*(.10+.44*clamp(vL.x+.2,0.,1.)+.42*back*(1.15-a*.35)*(1.-uNight))+uSky*.44)*vec3(1.04,.96,.82);
   c*=mix(.52,1.06,vH);

@@ -103,7 +103,8 @@ export class World {
     const w = innerWidth,
       h = innerHeight,
       c = this.q,
-      cap = 1.75; // crisp on desktop and flagship OLEDs; pace() scales down automatically on weaker GPUs
+      mobile = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches,
+      cap = mobile ? 1.35 : 1.6; // cuts ~40% GPU fill-rate on high-DPR phones vs 1.75x while staying crisp with MSAA
     this.dpr = min(devicePixelRatio || 1, cap) * c.scale;
     this.r.setPixelRatio(this.dpr);
     this.r.setSize(w, h, false);
@@ -1086,10 +1087,10 @@ export class World {
     q.hold = Math.max(0, q.hold - 1);
     const floor = 0.6;
     if ((miss > 0.12 || a > Math.max(19.5, cap * 1.12) || busy > 0.9) && s > floor) {
-      if (++q.slow > 1 || a > Math.max(24, cap * 1.4)) {
+      if (++q.slow > 1 || a > Math.max(20.5, cap * 1.25)) {
         q.top = s * 0.97;
         q.hold = 60;
-        s = Math.max(floor, s * (a > Math.max(26, cap * 1.5) ? 0.82 : 0.9));
+        s = Math.max(floor, s * (a > Math.max(24, cap * 1.45) ? 0.84 : 0.9));
         q.good = q.slow = 0;
       }
     } else {

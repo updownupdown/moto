@@ -255,7 +255,7 @@ export class BikeView {
       return;
     }
     // how finely the bike and its shadow are built, by distance in metres
-    const [q, k] = d < 3 ? [near, 0.25] : d < 7 ? [0.5, 0.25] : d < 18 ? [0.25, 0.08] : [0.08, 0.08],
+    const [q, k] = d < 3 ? [near, 0.16] : d < 5 ? [0.5, 0.16] : d < 16 ? [0.25, 0.08] : [0.08, 0.08],
       g = this.shape(q);
     this.u.uFar.value = Math.max(0, Math.min(1, d * 0.5 - 2.5)); // fades out from 5 to 7 metres
     if (this.mesh.geometry !== g) {
