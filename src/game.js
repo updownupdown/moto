@@ -94,7 +94,13 @@ export function hold(fresh) {
 // the road map stands above the gauge of the thumb on its side
 export const layout = () => {
   hud.place(input);
-  if (world.map) world.map.floor = input.rest(S.swap ? 1 : 0).y0 - (S.swap ? 122 : 92);
+  if (world.map) {
+    const leftSide = S.swap ? 1 : 0,
+      rails = S.ctrlStyle === 'rails',
+      rh = input.railHalf;
+    world.map.insetL = input.inset.l;
+    world.map.floor = input.rest(leftSide).y0 - (leftSide ? (rails ? rh.y + 42 : 122) : rails ? 52 : 92);
+  }
 };
 export async function fade(fn) {
   G.busy = true;

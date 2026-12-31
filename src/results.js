@@ -85,10 +85,7 @@ export function results() {
     P = o.indexOf(me) + 1,
     lead = o[0];
   const st = me.stat;
-  let stats = st
-    ? `<br>${Math.round(st.v * (S.units === 'mph' ? 2.23694 : 3.6))} ${S.units === 'mph' ? 'mph' : 'km/h'} top speed, ${Math.round(st.lean * 57.3)}° of lean${st.up ? `, ${st.up} overtake${st.up > 1 ? 's' : ''}` : ''}`
-    : '';
-  if (G.back?.used) stats += `, ${G.back.used} rewind${G.back.used > 1 ? 's' : ''} used`;
+  let stats = '';
   if (me.pen) stats += `<br>${me.pen} second penalty for track limits`;
   let html = '',
     pts = null;
@@ -171,9 +168,12 @@ export function results() {
     stats += `<br>Most to gain: ${top.text.replace(' here', '').toLowerCase()} ${at ? `at ${at}` : `in turn ${G.race.track.data.corners.findIndex(c => c.s === top.s) + 1}`} <button class="lnk">Practise it</button>`;
   }
   if (got.paint.length) stats += `<br><em>New paint: ${got.paint.join(' and ')}</em>`;
-  let next = 'Race again';
+  let next = 'Race again',
+    nextSub = G.race.track.name,
+    champBadge = '';
   if (G.champ) {
-    const s = store.season;
+    const s = store.season,
+      earned = POINTS[P - 1] || 0;
     o.forEach((r, i) => {
       s.pts[r.team.name] = (s.pts[r.team.name] || 0) + (POINTS[i] || 0);
       (s.best ||= {})[r.team.name] = (s.best[r.team.name] || 0) + 30 ** -i; // settles a tie: one win outweighs any number of seconds
@@ -181,18 +181,70 @@ export function results() {
     s.round++;
     s.grid = null;
     save();
-    next = s.round >= s.cal.length ? 'Final standings' : 'Next round';
+    const L = ranking(s),
+      rankIdx = L.findIndex(x => x[0] === 'You');
+    if (rankIdx >= 0) champBadge = `<div class="rchamp num"><b>${ord(rankIdx + 1)} · ${L[rankIdx][1]} pts</b>${earned ? ` <em>(+${earned})</em>` : ''}</div>`;
+    if (s.round >= s.cal.length) {
+      next = 'Final standings';
+      nextSub = `${s.cal.length} rounds complete`;
+    } else {
+      const nt = TRACKS.find(t => t.id === s.cal[s.round]);
+      next = 'Next race';
+      nextSub = `Round ${s.round + 1} · ${nt ? nt.name : ''}`;
+    }
   }
+  const mph = S.units === 'mph',
+    topSpd = st ? Math.round(st.v * (mph ? 2.23694 : 3.6)) : 0,
+    maxLean = st ? Math.round(st.lean * 57.3) : 0,
+    isFL = me.id === G.race.quickId,
+    hrName = world.theme.night ? 'Night' : world.hour === 'late' ? 'Sunset' : world.hour === 'dawn' ? 'Morning' : world.wet > 0.5 ? 'Rain' : 'Day',
+    subLine = `${hrName} · ${LEVELS[G.race.level]?.name || G.race.level} · ${G.race.laps} lap${G.race.laps === 1 ? '' : 's'}`,
+    cleanTxt = G.falls === 0 && !me.pen ? 'Clean race · 0 falls' : `${G.falls} fall${G.falls === 1 ? '' : 's'}${me.pen ? ` · +${me.pen}s pen` : ''}`,
+    medalTag = P === 1 ? '<i class="rmed gold">GOLD</i>' : P === 2 ? '<i class="rmed silver">SILVER</i>' : P === 3 ? '<i class="rmed bronze">BRONZE</i>' : '';
+  const extraHtml = stats.replace(/^<br>/, '');
   const v = el(
-      `<div class="veil end"><div class="sheet res two"><div class="big"><b>${ord(P)}</b><span>${G.race.track.name}, best lap <em class="num">${fmt(me.best, 2)}</em>${stats}</span></div><div class="scroll"><table>${html}</table></div><div class="acts"><button class="btn">${sign('door')}Menu</button><button class="btn">${sign('film')}Replay</button><button class="btn hot">${sign(G.champ ? 'flag' : 'again')}${next}</button></div></div></div>`,
+      `<div class="veil end"><div class="sheet res bt-res">
+        <div class="rhead">
+          <div class="rtitle">
+            <div class="rbadge num">${ord(P)}</div>
+            <div><h2>${G.race.track.name}</h2><small>${subLine}</small></div>
+          </div>
+          ${champBadge}
+        </div>
+        <div class="rbody">
+          <div class="scroll rtable"><table>${html}</table></div>
+          <div class="rcard">
+            <div class="rmetrics">
+              <div><small>Best lap</small><b class="num${isFL ? ' fl' : ''}">${fmt(me.best, 2)}</b></div>
+              <div><small>Top speed</small><b class="num">${topSpd || '–'}</b></div>
+            </div>
+            <div class="rchips">
+              <div><small>Lean</small><b class="num">${maxLean}°</b></div>
+              <div><small>Passes</small><b class="num">${st?.up || 0}</b></div>
+              <div><small>Rewinds</small><b class="num">${G.back?.used || 0}</b></div>
+            </div>
+            ${extraHtml ? `<div class="rnotes">${extraHtml}</div>` : ''}
+            <div class="rclean"><span>${cleanTxt}</span>${medalTag}</div>
+          </div>
+        </div>
+        <div class="racts">
+          <div class="rbtns">
+            <button class="btn" data-a="replay">${sign('film')}Replay</button>
+            <button class="btn" data-a="retry">${sign('again')}Retry</button>
+            <button class="btn" data-a="menu">${sign('door')}Menu</button>
+          </div>
+          <button class="btn hot rnext" data-a="next"><span><small>${nextSub}</small><b>${next}</b></span><i class="rarr">→</i></button>
+        </div>
+      </div></div>`,
     ),
-    b = v.querySelectorAll('.btn');
-  b[0].onclick = () => (G.champ && store.season.round >= store.season.cal.length ? standings() : fade(menu));
-  b[1].onclick = () => replay();
+    act = k => v.querySelector(`[data-a="${k}"]`);
+  act('menu').onclick = () => (G.champ && store.season.round >= store.season.cal.length ? standings() : fade(menu));
+  act('replay').onclick = () => replay();
+  act('retry').onclick = () => start();
   const lnk = v.querySelector('.lnk'),
     ridden = G.race;
   if (lnk) lnk.onclick = () => (learn ? lesson(learn) : drill(ridden.track, top.s, ridden.wet > 0.5, ridden.spec.id));
-  b[2].onclick = () => {
+  act('next').onclick = () => {
     if (!G.champ) return start();
     G.champ && store.season.round >= store.season.cal.length ? standings() : start(1.6);
   };

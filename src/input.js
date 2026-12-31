@@ -59,19 +59,38 @@ export class Input {
   }
   // how far each thumb slides from its neutral point to everything there is
   get travel() {
-    return { x: 66 / store.set.sens, y: (store.set.slider ? 74 : 66) / store.set.gsens };
+    const span = store.set.railSpan || 1,
+      rails = store.set.ctrlStyle === 'rails';
+    return {
+      x: ((rails ? 72 : 66) * span) / store.set.sens,
+      y: ((rails || store.set.slider ? 76 : 66) * span) / store.set.gsens,
+    };
+  }
+  // visual half-span of the precision rails in CSS pixels (scales directly with railSpan)
+  get railHalf() {
+    const span = store.set.railSpan || 1;
+    return { x: Math.round(72 * span), y: Math.round(76 * span) };
   }
   // Where a thumb rests, close to the corner: `side` is 0 for steering, 1 for gas and brake. Full brake still has to fit under it, clear of the
   // strip along the edge that belongs to the phone
   rest(side) {
-    const [dx, dy] = HOLD[store.set.reach] || HOLD.low,
+    const [dx0, dy0] = HOLD[store.set.reach] || HOLD.low,
       { l, r, b } = this.inset,
+      rails = store.set.ctrlStyle === 'rails',
+      rh = this.railHalf;
+    // In rails mode, steer rail sits horizontally low in the left thumb zone; gas/brake rail sits vertically with generous bottom clearance
+    const dx = rails ? (side === 0 ? Math.max(dx0, rh.x + 34) : Math.max(46, Math.min(dx0, 62))) : dx0,
+      dy = rails ? (side === 0 ? Math.max(54, Math.min(dy0, 74)) : Math.max(dy0, rh.y + 34)) : dy0,
       y0 = Math.round(this.h - b - dy);
-    return !side !== store.set.swap ? { x0: l + dx, y0 } : { x0: innerWidth - r - dx, y0 };
+    return !side !== store.set.swap ? { x0: Math.round(l + dx), y0 } : { x0: Math.round(innerWidth - r - dx), y0 };
   }
   // the fixed slider for gas and brake: always in the same place, so the thumb learns it like a real grip
   get slot() {
     return { ...this.rest(1), fixed: 1 };
+  }
+  // fixed horizontal steering rail center
+  get steerSlot() {
+    return { ...this.rest(0), fixed: 1 };
   }
   // a demonstration: the thumbs on screen, or a small phone, follow the controls given
   play(o) {
@@ -94,6 +113,7 @@ export class Input {
     if (this.tap) return this.tap();
     this.used = e.pointerType === 'mouse' ? 'mouse' : 'touch';
     const left = this.left(e),
+      rails = store.set.ctrlStyle === 'rails',
       p = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
     try {
       this.el.setPointerCapture(e.pointerId);
@@ -101,16 +121,24 @@ export class Input {
     const t = this.travel,
       { l, r, b } = this.inset;
     // A thumb that lands close to an edge has less room to slide, so there it takes less of a slide to get everything. Steering stays the
-    // same both ways.
+    // same both ways. In rails mode, both controls anchor cleanly to their visible rail bounds for predictable edge-to-edge precision.
     if (left) {
-      p.tx = Math.min(t.x, Math.max(36, Math.min(e.clientX - l, innerWidth - r - e.clientX) - 10));
+      if (rails) {
+        const s = this.steerSlot;
+        p.x0 = s.x0;
+        p.y0 = s.y0;
+        p.tx = t.x;
+        p.fixed = 1;
+      } else {
+        p.tx = Math.min(t.x, Math.max(36, Math.min(e.clientX - l, innerWidth - r - e.clientX) - 10));
+      }
       this.L = p;
     } else {
       const avail = this.h - b - 12 - e.clientY;
       p.dn = Math.min(t.y, Math.max(46, avail));
-      this.R = store.set.slider ? Object.assign(p, this.slot, { dn: t.y }) : p;
+      this.R = rails || store.set.slider ? Object.assign(p, this.slot, { dn: t.y }) : p;
       // if the thumb lands very near the bottom edge, nudge the neutral point slightly upward so braking keeps usable travel
-      if (!store.set.slider && avail < 46) p.y0 = this.h - b - 12 - 46;
+      if (!rails && !store.set.slider && avail < 46) p.y0 = this.h - b - 12 - 46;
     }
   }
   move(e) {
@@ -125,35 +153,57 @@ export class Input {
     p.y = e.clientY;
     const t = this.travel;
     if (p === this.L) {
-      if (p.x - p.x0 > p.tx) p.x0 = p.x - p.tx;
-      if (p.x0 - p.x > p.tx) p.x0 = p.x + p.tx;
+      if (!p.fixed) {
+        if (p.x - p.x0 > p.tx) p.x0 = p.x - p.tx;
+        if (p.x0 - p.x > p.tx) p.x0 = p.x + p.tx;
+      }
     } else if (!p.fixed) {
       if (p.y - p.y0 > p.dn) p.y0 = p.y - p.dn;
       if (p.y0 - p.y > t.y) p.y0 = p.y + t.y;
     }
   }
   up(e) {
-    if (this.L?.id === e.pointerId) this.L = null;
-    if (this.R?.id === e.pointerId) this.R = null;
+    if (this.L?.id === e.pointerId) {
+      this.L = null;
+      this._sz = 0;
+    }
+    if (this.R?.id === e.pointerId) {
+      this.R = null;
+      this._gz = 0;
+    }
   }
   read(dt) {
     this.pose = null;
     const t = this.travel,
-      k = this.key;
+      k = this.key,
+      dz = clamp(store.set.deadzone ?? 0.06, 0, 0.18),
+      gdz = Math.max(0.02, dz * 1.15);
     let s = 0,
       th = 0,
       br = 0;
     if (this.L) {
       const u = clamp((this.L.x - this.L.x0) / (this.L.tx || t.x), -1, 1),
-        a = Math.abs(u),
-        z = 0.04;
-      s = a < z ? 0 : Math.sign(u) * Math.pow((a - z) / (1 - z), 1.3);
+        a = Math.abs(u);
+      s = a < dz ? 0 : Math.sign(u) * Math.pow((a - dz) / (1 - dz), 1.3);
+      // Optional crisp haptic tick when crossing center neutral or reaching full lock
+      const sz = a < dz ? 0 : a >= 0.97 ? Math.sign(u) * 2 : Math.sign(u);
+      if (this._sz !== undefined && sz !== this._sz && this.L.id !== -1) {
+        if (sz === 0 || (this._sz !== 0 && Math.sign(sz) !== Math.sign(this._sz))) tickBuzz(7);
+        else if (Math.abs(sz) === 2) tickBuzz(11);
+      }
+      this._sz = sz;
     }
     if (this.R) {
       const q = this.R.y0 - this.R.y,
         u = clamp(q / (q < 0 ? this.R.dn || t.y : t.y), -1, 1);
-      if (u > 0.08) th = Math.pow((u - 0.08) / 0.92, 1.12);
-      else if (u < -0.08) br = Math.pow((-u - 0.08) / 0.92, 1.15);
+      if (u > gdz) th = Math.pow((u - gdz) / (1 - gdz), 1.12);
+      else if (u < -gdz) br = Math.pow((-u - gdz) / (1 - gdz), 1.15);
+      const gz = Math.abs(u) <= gdz ? 0 : Math.abs(u) >= 0.97 ? Math.sign(u) * 2 : Math.sign(u);
+      if (this._gz !== undefined && gz !== this._gz && this.R.id !== -1) {
+        if (gz === 0 || (this._gz !== 0 && Math.sign(gz) !== Math.sign(this._gz))) tickBuzz(7);
+        else if (Math.abs(gz) === 2) tickBuzz(11);
+      }
+      this._gz = gz;
     } else if (this.tipping) {
       // a thumb on that side still wins
       const p = this.tilt.pull(store.set.tsens, dt);
@@ -223,4 +273,14 @@ export const buzz = p => {
     try {
       navigator.vibrate(p);
     } catch {}
+};
+let lastTick = 0;
+export const tickBuzz = (ms = 8) => {
+  if (!store.set.hapticTick || !navigator.vibrate) return;
+  const now = performance.now();
+  if (now - lastTick < 48) return;
+  lastTick = now;
+  try {
+    navigator.vibrate(ms);
+  } catch {}
 };

@@ -2,12 +2,14 @@ import { LAUNCH } from './classes.js';
 import { store, fmt, gap } from './store.js';
 import { score } from './school.js';
 import { beside } from './gfx/beside.js';
+import { tickBuzz } from './input.js';
 // the arrow that floats over the road beside the back wheel, seen from the saddle: the same outline several times, one on top of the other, makes it solid
 const CHEVRONS =
     '<b>' +
     '<svg viewBox="-23 -23 46 46"><path d="M-22-19h15L6 0-7 19h-15L-9 0zM-5-19h15L23 0 10 19H-5L8 0z"/></svg>'.repeat(4) +
     '</b>',
-  NONE = [0, 0, 0, 0];
+  NONE = [0, 0, 0, 0],
+  N_LEDS = 12;
 const $ = h => {
   const t = document.createElement('template');
   t.innerHTML = h.trim();
@@ -30,7 +32,7 @@ const move = (e, v) => {
   if (e._m !== v) e.style.transform = e._m = v;
 };
 const PULL = 74, // pixels from rest to full gas or full brake
-  SWAY = 75; // and from upright to full lean
+  SWAY = 66; // lean bar half-width inside bottom telemetry pod
 // attributes, like move() below: written only when they change
 const put = (e, k, v) => {
   if (e['_' + k] !== v) e.setAttribute(k, (e['_' + k] = v));
@@ -40,17 +42,20 @@ const fill = (e, v) => put(e, 'stroke-dasharray', `${v < 0.012 ? 0 : v.toFixed(2
 export class Hud {
   constructor(el, on) {
     this.el = el;
-    // The gauges are straight and stand clear of the hands: gas and brake inwards of the right thumb, lean above the speed. Lengths go from 0 to 1
-    el.innerHTML = `<div class="edge"></div><div class="tc"><div class="row num"><div class="lapn"></div><div class="pos"></div><div class="lt"></div><div class="best"></div></div><div class="sub num"><div class="dl"></div><div class="gv"></div></div></div>
-<div class="bc"><div class="gr num"></div><div class="sp num"><span></span><small></small></div><div class="tow">Slipstream</div><div class="tyres"><i><b></b></i><i><b></b></i></div></div>
-<div class="pad st"><div class="kn"></div></div><div class="pad gb"><div class="kn"></div></div>
-<div class="gau st"><svg width="170" height="24" viewBox="-85 -12 170 24"><path class="case" d="M-${SWAY} 0H${SWAY}"/><path class="tr" d="M-${SWAY} 0H${SWAY}"/><path class="v" pathLength="1" d="M0 0H-${SWAY}"/><path class="v" pathLength="1" d="M0 0H${SWAY}"/><path class="mid" d="M0 -3V3"/><path class="tick" d="M0 -10V-5"/><path class="now" d="M0 -6V6"/></svg></div>
+    const leds = Array.from({ length: N_LEDS }, (_, i) => `<i class="${i < 6 ? 'lg' : i < 10 ? 'la' : 'lr'}"></i>`).join('');
+    // Broadcast Telemetry HUD: label-free top timing pill (no bottom red line), bottom compact telemetry pod with shift LEDs,
+    // Style 3 vertical gas/brake precision rail + matching horizontal steering rail + mirrored peripheral grip strip
+    el.innerHTML = `<div class="edge"></div>
+<div class="tc"><div class="row num"><div class="pos"></div><div class="lapn"></div><div class="lt"></div><div class="gapbox"><span class="dl"></span><span class="gv"></span><span class="best"></span></div></div></div>
+<div class="bc"><div class="gr num"></div><div class="midpod"><div class="gau st"><svg width="144" height="16" viewBox="-72 -8 144 16"><path class="case" d="M-${SWAY} 0H${SWAY}"/><path class="tr" d="M-${SWAY} 0H${SWAY}"/><path class="v" pathLength="1" d="M0 0H-${SWAY}"/><path class="v" pathLength="1" d="M0 0H${SWAY}"/><path class="mid" d="M0 -4V4"/><path class="tick" d="M0 -7V-3"/><path class="now" d="M0 -5V5"/></svg></div><div class="leds">${leds}</div></div><div class="sp num"><span></span></div><div class="tyres"><i><b></b></i><i><b></b></i></div><div class="tow">Slipstream</div></div>
+<div class="pad st"><div class="rail st-rail"><div class="r-dz"></div><div class="r-fill fl"></div><div class="r-fill fr"></div><i class="r-end e0"></i><i class="r-tk t1"></i><i class="r-tk t2"></i><i class="r-tk t3"></i><i class="r-mid"></i><i class="r-tk t4"></i><i class="r-tk t5"></i><i class="r-tk t6"></i><i class="r-end e1"></i></div><div class="kn"></div></div>
+<div class="pad gb"><div class="rail gb-rail"><div class="r-gzone"></div><div class="r-bzone"></div><div class="r-dz"></div><div class="r-fill fg"></div><div class="r-fill fk"></div><i class="r-cap cg"></i><i class="r-tk t1"></i><i class="r-tk t2"></i><i class="r-tk t3"></i><i class="r-mid"></i><i class="r-tk t4"></i><i class="r-tk t5"></i><i class="r-tk t6"></i><i class="r-cap ck"></i></div><div class="kn"></div></div>
 <div class="gau gb"><svg width="40" height="180" viewBox="-20 -90 40 180"><path class="tr" d="M0 -${PULL}V${PULL}"/><path class="zone" d="M0 0"/><path class="a g" pathLength="1" d="M0 0V-${PULL}"/><path class="v g" pathLength="1" d="M0 0V-${PULL}"/><path class="a k" pathLength="1" d="M0 0V${PULL}"/><path class="v k" pathLength="1" d="M0 0V${PULL}"/><path class="mid" d="M-7 0H7"/><path class="lim g" d="M-10 0H10"/><path class="lim k" d="M-10 0H10"/></svg></div>
 <div class="phone"><i></i></div><div class="fps num"></div><div class="lights off"><i></i><i></i><i></i><i></i><i></i></div><div class="side l">${CHEVRONS}</div><div class="side r">${CHEVRONS}</div><div class="note"></div>
 <div class="coach off"><div><svg viewBox="0 0 92 40" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"><circle cx="46" cy="20" r="11"/><path d="M27 20H7m6-6-6 6 6 6M65 20h20m-6-6 6 6-6 6"/></svg><span></span></div><div><svg viewBox="0 0 92 92" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" style="width:70px"><circle cx="46" cy="46" r="11"/><path d="M46 27V7m-6 6 6-6 6 6M46 65v20m-6-6 6 6 6-6"/></svg><span></span></div></div><div class="fade"></div>`;
     this.pauseB = $(`<button id="pauseb" class="ic" aria-label="Pause">${ICON.pause}</button>`);
     this.camB = $(`<button id="camb" class="ic" aria-label="Change camera">${ICON.cam}</button>`);
-    this.backB = $(`<button id="backb" aria-label="Rewind" hidden>${ICON.back}<span>Rewind</span><small></small></button>`);
+    this.backB = $(`<button id="backb" aria-label="Rewind" hidden>${ICON.back}<small class="num"></small></button>`);
     this.backB.addEventListener('pointerdown', e => {
       e.preventDefault();
       on.back();
@@ -67,11 +72,11 @@ export class Hud {
       dl: q('.dl'),
       gr: q('.gr'),
       sp: q('.sp span'),
-      unit: q('.sp small'),
       best: q('.best'),
       tow: q('.tow'),
       ty: q('.tyres'),
       tyB: [...el.querySelectorAll('.tyres b')],
+      leds: [...el.querySelectorAll('.leds i')],
       fps: q('.fps'),
       lights: q('.lights'),
       note: q('.note'),
@@ -82,6 +87,11 @@ export class Hud {
       fade: q('.fade'),
       st: q('.pad.st'),
       gb: q('.pad.gb'),
+      stFillL: q('.st-rail .fl'),
+      stFillR: q('.st-rail .fr'),
+      gbFillG: q('.gb-rail .fg'),
+      gbFillK: q('.gb-rail .fk'),
+      gbGzone: q('.gb-rail .r-gzone'),
       stB: q('.gau.st'),
       gbB: q('.gau.gb'),
       asked: [q('.gau.gb .a.k'), q('.gau.gb .a.g')],
@@ -98,6 +108,19 @@ export class Hud {
     this.mail = []; // messages that wait for a straight
     this.gone = 0;
     this.last = 0;
+  }
+  syncStyle(input) {
+    const rails = store.set.ctrlStyle === 'rails';
+    this.el.classList.toggle('rails', rails);
+    if (input) {
+      const rh = input.railHalf,
+        dz = Math.max(0, Math.min(0.18, store.set.deadzone ?? 0.06)),
+        gdz = Math.max(0.02, dz * 1.15);
+      this.el.style.setProperty('--rx', `${rh.x}px`);
+      this.el.style.setProperty('--ry', `${rh.y}px`);
+      this.el.style.setProperty('--dz', `${(dz * 100).toFixed(1)}%`);
+      this.el.style.setProperty('--gdz', `${(gdz * 100).toFixed(1)}%`);
+    }
   }
   gapLine(h) {
     if (this.dl._h !== h || !this.dl.firstChild) this.dl.innerHTML = this.dl._h = h;
@@ -122,9 +145,9 @@ export class Hud {
     this.t = {};
     this.ty.hidden = race.level === 'rookie';
     this.ty.dataset.t = race.dot(race.me) || '';
+    this.syncStyle(input);
     this.place(input);
     this.el.classList.toggle('bare', !store.set.gauge);
-    this.unit.textContent = store.set.units === 'mph' ? 'mph' : 'km/h';
     // a race needs your place and the gap to the next bike; riding alone, the clock
     this.el.classList.toggle('duel', race.mode === 'race');
     this.dl.textContent = '';
@@ -149,14 +172,17 @@ export class Hud {
   }
   // gas and brake stand beside the thumb that works them, towards the middle of the screen, a good way off from where the hand lies
   place(input) {
+    this.syncStyle(input);
     {
       const { x0, y0 } = input.rest(0);
       move(this.phone, `translate(${Math.max(8, x0 - 50)}px,${y0 - 34}px)`);
     }
     const { x0, y0 } = input.rest(1),
-      { b } = input.inset;
-    this.gx = x0 + (store.set.swap ? 1 : -1) * 122;
-    this.gy = Math.min(y0, input.h - b - PULL - 14);
+      { b } = input.inset,
+      rails = store.set.ctrlStyle === 'rails',
+      off = rails ? 48 : 122;
+    this.gx = x0 + (store.set.swap ? 1 : -1) * off;
+    this.gy = rails ? y0 : Math.min(y0, input.h - b - PULL - 14);
   }
   // What the thumbs ask for, and what the bike makes of it. Green is gas, red is brake, amber is grip running out, and blue is
   // help: electronics holding gas or brake back, or a hand on the steering.
@@ -185,6 +211,7 @@ export class Hud {
       this.bk = on ? (this.bk || 0.6) + (Math.min(1, b.best / b.a.deep) - (this.bk || 0.6)) * Math.min(1, dt * 14) : 0.6;
       const w = on ? (b.snatch > 0.12 ? 'over' : 'on') : '';
       if (w !== this.t.bw) {
+        if (w === 'over' && this.t.bw !== 'over') tickBuzz(12);
         this.t.bw = w;
         this.el.dataset.brake = w;
       }
@@ -193,13 +220,23 @@ export class Hud {
     // and the most gas the rear can use: little while leaned over, more as the bike stands up
     {
       const on = go && !down && b.a.deep && b.brk < 0.03 && b.vx > 7 && b.gasMax < 0.97 && (o.thr || 0) > 0.03;
-      this.gk0 = on ? (this.gk0 || b.gasMax) + (b.gasMax - (this.gk0 || b.gasMax)) * Math.min(1, dt * 14) : 0;
+      const gCap = go && !down && b.vx > 7 ? Math.max(0.18, Math.min(1, b.gasMax)) : 1;
+      this.gk0 = (this.gk0 ?? 1) + (gCap - (this.gk0 ?? 1)) * Math.min(1, dt * 14);
       const w = on ? (b.greed > 0.15 ? 'over' : 'on') : '';
       if (w !== this.t.gw) {
+        if (w === 'over' && this.t.gw !== 'over') tickBuzz(12);
         this.t.gw = w;
         this.el.dataset.gas = w;
       }
       if (on) shift(this.limG, 0, -this.gk0 * PULL);
+      // Style 3 live traction-ceiling amber zone at the top of the gas rail
+      const gzH = Math.max(0, Math.min(50, (1 - this.gk0) * 50));
+      const gzKey = gzH.toFixed(1);
+      if (this.t.gzH !== gzKey) {
+        this.t.gzH = gzKey;
+        this.gbGzone.style.height = `${gzKey}%`;
+        this.gbGzone.style.opacity = gzH > 2.5 ? '1' : '0';
+      }
     }
     for (let i = 0; i < 2; i++) {
       s[i] += (give[i] - s[i]) * k;
@@ -210,6 +247,21 @@ export class Hud {
         this.t['hd' + i] = held;
         this.gbB.classList.toggle(i ? 'heldg' : 'heldk', !!held);
       }
+    }
+    // Rail live fills (horizontal steering + vertical gas/brake)
+    const stU = Math.max(-1, Math.min(1, o.steer || 0));
+    const flW = stU < -0.01 ? (-stU * 50).toFixed(1) : '0',
+      frW = stU > 0.01 ? (stU * 50).toFixed(1) : '0';
+    if (this.t.flW !== flW) this.stFillL.style.width = `${(this.t.flW = flW)}%`;
+    if (this.t.frW !== frW) this.stFillR.style.width = `${(this.t.frW = frW)}%`;
+    const fgH = (Math.max(0, Math.min(1, ask[1])) * 50).toFixed(1),
+      fkH = (Math.max(0, Math.min(1, ask[0])) * 50).toFixed(1);
+    if (this.t.fgH !== fgH) this.gbFillG.style.height = `${(this.t.fgH = fgH)}%`;
+    if (this.t.fkH !== fkH) this.gbFillK.style.height = `${(this.t.fkH = fkH)}%`;
+    const gbMode = ask[1] > 0.03 ? 'gas' : ask[0] > 0.03 ? 'brk' : '';
+    if (this.t.gbMode !== gbMode) {
+      this.t.gbMode = gbMode;
+      this.gb.dataset.act = gbMode;
     }
     // how far the bike leans, and a mark at the lean the thumb asks for
     const lm = 1.12,
@@ -284,18 +336,18 @@ export class Hud {
     this.mail = this.mail.filter(m => m.till > now);
     if (this.mail.length) this.tell(this.mail.shift());
   }
-  // show the rewind button with the number left, or hide it with 0. On a free ride a small one stays in the corner
+  // show the rewind button with the count, or hide it with 0. On a free ride a compact icon stays top-right under camera
   offer(n, stay = false) {
     const k = `${n}${stay}`;
     if (this.offered === k) return;
     this.offered = k;
     this.backB.hidden = !n && !stay;
     this.backB.classList.toggle('mini', !n);
-    this.backB.lastChild.textContent = n && n < 99 ? `${n} left` : '';
+    this.backB.lastChild.textContent = n && n < 99 ? String(n) : '';
   }
-  delta(d, pre = '') {
+  delta(d) {
     this.dl._h = '';
-    this.dl.innerHTML = `<span class="soft">${pre}</span> ${d == null ? '' : `<span class="${d <= 0 ? 'good' : 'bad'}">${gap(d)}</span>`}`;
+    this.dl.innerHTML = d == null ? '' : `<span class="${d <= 0 ? 'good' : 'bad'}">${gap(d)}</span>`;
     this.dlT = 3.2;
   }
   update(dt, race, input) {
@@ -318,9 +370,11 @@ export class Hud {
       this.t.lit = 1;
       this.setLights(race.lights);
     }
-    // a knob goes where its thumb is, and waits near the corner when there is none
+    // a knob goes where its thumb is, and waits in the rail (or near the corner in Classic) when there is none
+    const rails = store.set.ctrlStyle === 'rails',
+      rh = input.railHalf;
     const pad = (el, p, rest, knob, kx, ky) => {
-      const q = p || rest,
+      const q = rails ? rest : p || rest,
         on = p ? (knob ? 'on' : 'on tilt') : `on rest${knob ? '' : ' tilt'}`;
       if (on !== el._on) {
         el.classList.remove('on', 'rest', 'tilt');
@@ -332,15 +386,22 @@ export class Hud {
     const o = input.o || {},
       tr = input.travel,
       cl = (v, l) => Math.max(-l, Math.min(l, v));
-    pad(this.st, input.L, input.rest(0), !!input.L, input.L ? cl(input.L.x - input.L.x0, tr.x) : 0, 0);
-    pad(
-      this.gb,
-      input.R,
-      input.slot,
-      !!input.R || (store.set.slider && !store.set.pitch),
-      0,
-      input.R ? Math.max(-tr.y, Math.min(input.R.dn || tr.y, input.R.y - input.R.y0)) : 0,
-    );
+    const stKx = rails
+        ? input.L
+          ? cl(((input.L.x - input.L.x0) / (input.L.tx || tr.x)) * rh.x, rh.x)
+          : 0
+        : input.L
+          ? cl(input.L.x - input.L.x0, tr.x)
+          : 0,
+      gbKy = rails
+        ? input.R
+          ? cl(((input.R.y - input.R.y0) / (input.R.y > input.R.y0 ? input.R.dn || tr.y : tr.y)) * rh.y, rh.y)
+          : 0
+        : input.R
+          ? Math.max(-tr.y, Math.min(input.R.dn || tr.y, input.R.y - input.R.y0))
+          : 0;
+    pad(this.st, input.L, input.rest(0), rails ? !store.set.lean : !!input.L, stKx, 0);
+    pad(this.gb, input.R, input.slot, rails ? !store.set.pitch : !!input.R || (store.set.slider && !store.set.pitch), 0, gbKy);
     // a demonstration of tilting: a small phone, held the way yours would be
     {
       const p = input.pose,
@@ -363,10 +424,10 @@ export class Hud {
       this.t.idle = idle;
       this.gbB.classList.toggle('idle', idle);
     }
-    // a thumb that lands close to the gas gauge pushes it further in
+    // in Classic mode a thumb landing close to the gas gauge pushes it further in; in Rails mode it stays neatly mirrored beside the rail
     {
       const d = store.set.swap ? 1 : -1,
-        x = input.R && (input.R.x0 - this.gx) * -d < 100 ? input.R.x0 + d * 122 : this.gx;
+        x = !rails && input.R && (input.R.x0 - this.gx) * -d < 100 ? input.R.x0 + d * 122 : this.gx;
       this.gxs = this.gxs === undefined || Math.abs(x - this.gxs) < 1 ? x : this.gxs + (x - this.gxs) * Math.min(1, dt * 12);
       move(this.gbB, `translate(${this.gxs.toFixed(1)}px,${this.gy}px)`);
     }
@@ -427,6 +488,18 @@ export class Hud {
     }
     this.txt('sp', String(Math.round(b.vx * (mph ? 2.23694 : 3.6))));
     this.txt('gr', race.phase === 'grid' ? 'N' : String(b.gear));
+    // Live RPM shift LEDs (55%..98% of redline)
+    {
+      const red = b.spec?.redline || 14500,
+        f = Math.max(0, Math.min(1, (b.rpm / red - 0.52) / 0.46)),
+        lit = Math.round(f * N_LEDS),
+        flash = b.rpm > red * 0.965 && Math.floor(now * 16) % 2 === 0;
+      const lk = `${lit}${flash ? 'f' : ''}`;
+      if (this.t.leds !== lk) {
+        this.t.leds = lk;
+        for (let i = 0; i < N_LEDS; i++) this.leds[i].classList.toggle('on', flash ? true : i < lit);
+      }
+    }
     {
       const y = b.ty;
       if (y && !this.ty.hidden)
@@ -440,9 +513,7 @@ export class Hud {
             const e = this.tyB[i];
             const [a, c] = k.split(' ');
             e.className = `l${a} r${c}`; // left half and right half of the tyre
-            this.t['tq' + i] = a !== 'ok' || c !== 'ok' || w > 0.5;
             e.style.height = `${Math.round((1 - w * 0.9) * 20) * 5}%`;
-            this.ty.classList.toggle('quiet', !this.t.tq0 && !this.t.tq1); // seen only when there is something to say
           }
         }
     }
@@ -452,13 +523,14 @@ export class Hud {
       this.tow.classList.toggle('on', tw);
     }
     const lap = Math.max(1, m.lap);
+    // Label-free lap counter: "2/3" in races, bare "2" in solo
     this.html(
       'lapn',
       race.mode === 'race'
-        ? `${Math.min(lap, race.laps)}/${race.laps} <small>laps</small>`
+        ? `${Math.min(lap, race.laps)}<small>/${race.laps}</small>`
         : race.stretch
           ? ''
-          : `<small>Lap</small> ${lap}`,
+          : `${lap}`,
     );
     const st = race.stretch;
     this.txt(
@@ -470,8 +542,8 @@ export class Hud {
         : st
           ? (st.t || 0).toFixed(1)
           : m.lap < 1
-            ? '0:00.0'
-            : fmt(race.t - m.lapStart, 1),
+            ? '0:00.00'
+            : fmt(race.t - m.lapStart, 2),
     );
     if (race.mode === 'race') {
       const o = race.order,
@@ -484,37 +556,40 @@ export class Hud {
           void this.pos.offsetWidth;
           this.pos.classList.add(P < was ? 'up' : 'down');
         }
+        // Label-free position: "3/12" (no "P")
         this.pos.innerHTML = `${P}<sup>/${o.length}</sup>`;
       }
-      // the bike that matters now: the one ahead when it is within reach, or the one closing in from behind
+      // Simplified live gap to nearest rival ahead/behind
       const ah = o[P - 2],
         bh = o[P],
         go = race.phase !== 'grid' && !m.done,
         T = ah && !ah.done ? (ah.prog - m.prog) / Math.max(12, b.vx) : 99,
         U = bh ? (m.prog - bh.prog) / Math.max(12, bh.b.vx) : 99;
-      this.txt(
-        'gv',
-        !go || Math.min(T, U) > 9.9 ? '' : T < 3 || T < U ? `+${Math.max(0, T).toFixed(1)}` : `-${Math.max(0, U).toFixed(1)}`,
-      );
+      if (!go || Math.min(T, U) > 9.9) this.html('gv', '');
+      else {
+        const ahead = T < 3 || T < U,
+          val = ahead ? `+${Math.max(0, T).toFixed(2)}` : `−${Math.max(0, U).toFixed(2)}`;
+        this.html('gv', `<span class="${ahead ? 'bad' : 'good'}">${val}</span>`);
+      }
     } else if (st) {
       const G = st.done ? null : st.gap(),
         b = store.dares[`${race.dare.id}.${race.level}`];
       this.gapLine(
         G == null || Math.abs(G) > 20
           ? st.marks && !st.done
-            ? `<span class="soft">Gold</span> <span class="num">${score(race.dare, st.marks[2], mph)}</span>`
+            ? `<span class="num soft">${score(race.dare, st.marks[2], mph)}</span>`
             : ''
-          : `<span class="soft">Gold</span> <span class="num ${G <= 0 ? 'good' : 'bad'}">${gap(G)}</span>`,
+          : `<span class="num ${G <= 0 ? 'good' : 'bad'}">${gap(G)}</span>`,
       );
-      this.html('best', b ? `<small>Best</small> ${score(race.dare, b.x, store.set.units === 'mph')}` : '');
+      this.html('best', b ? score(race.dare, b.x, store.set.units === 'mph') : '');
     } else {
       const G = this.q?.ghostGap?.(race);
       if (G != null && this.dlT <= 0.01) {
         const w = Math.abs(G) < 9.95 ? gap(G) : '';
-        this.gapLine(`<span class="num ${G <= 0 ? 'good' : 'bad'}">${w}</span>`);
+        this.gapLine(w ? `<span class="num ${G <= 0 ? 'good' : 'bad'}">${w}</span>` : '');
       }
       const best = store.best[race.key()];
-      this.html('best', best ? `<small>Best</small> ${fmt(best.t, 2)}` : '');
+      this.html('best', best ? fmt(best.t, 2) : '');
     }
   }
 }

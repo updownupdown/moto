@@ -28,6 +28,10 @@ const KEY = 'moto.v1',
       pitch: false, // gas and brake by tipping it away and back
       tsens: 1, // how much either tilt does
       slider: false, // gas and brake on a slider that stays in one place
+      ctrlStyle: 'rails', // 'rails' rounded-rectangle precision rails or 'classic' floating circles
+      railSpan: 1, // 0.75..1.35 scale for steering rail width and gas/brake rail height
+      deadzone: 0.06, // 0..0.15 center deadzone for steering and gas/brake
+      hapticTick: true, // subtle haptic tick when crossing neutral, full lock, or grip ceiling
       reach: 'low', // how high above the corner a thumb rests
       gauge: true, // bars that show gas, brake and lean
       aBrake: 'auto',

@@ -92,7 +92,7 @@ function buildFull(track) {
       g.setIndex(ix);
       return g;
     };
-  // start/finish tick across index 0
+  // start/finish black-and-white checkerboard bar across index 0
   const sx = (track.x[0] - cx) * sc,
     sy = -(track.z[0] - cz) * sc,
     srx = track.tz[0],
@@ -101,20 +101,21 @@ function buildFull(track) {
     sty = -track.tz[0],
     tg = new T.BufferGeometry(),
     tp = new Float32Array(4 * 4);
-  for (const [k, u, w] of [
-    [0, -1, -1],
-    [1, -1, 1],
-    [2, 1, -1],
-    [3, 1, 1],
+  for (const [k, u, w, uu, vv] of [
+    [0, -1, -1, 0, 0],
+    [1, -1, 1, 0, 1],
+    [2, 1, -1, 1, 0],
+    [3, 1, 1, 1, 1],
   ]) {
-    tp[k * 4] = sx + stx * u * 0.018 + srx * w * 0.075;
-    tp[k * 4 + 1] = sy + sty * u * 0.018 + sry * w * 0.075;
-    tp[k * 4 + 2] = 1;
-    tp[k * 4 + 3] = 0;
+    tp[k * 4] = sx + stx * u * 0.032 + srx * w * 0.072;
+    tp[k * 4 + 1] = sy + sty * u * 0.032 + sry * w * 0.072;
+    tp[k * 4 + 2] = uu;
+    tp[k * 4 + 3] = vv;
   }
   tg.setAttribute('aM', new T.BufferAttribute(tp, 4));
   tg.setIndex([0, 1, 2, 1, 3, 2]);
-  return { cx, cz, sc, w: (maxX - minX) * sc, h: (maxZ - minZ) * sc, edge: mkLoop(0.044), road: mkLoop(0.025), start: tg };
+  // Subtle half-thickness dark outline (0.0095 around 0.025 white road) so track stays crisp over sky without heavy borders
+  return { cx, cz, sc, w: (maxX - minX) * sc, h: (maxZ - minZ) * sc, edge: mkLoop(0.0345), road: mkLoop(0.025), start: tg };
 }
 
 export class RoadMap {
@@ -148,7 +149,7 @@ export class RoadMap {
         ...FLAT,
         uniforms: { uB: { value: new T.Vector4() }, uA: { value: 1 }, uCol: { value: new T.Vector3(0.08, 0.075, 0.08) } },
         vertexShader:
-          'uniform vec4 uB; uniform float uA; void main(){ vec2 p=position.xy; p=vec2(p.x*uB.z+p.y*uB.w,p.y*uB.z-p.x*uB.w)*.038; gl_Position=vec4(uB.x+p.x/uA,uB.y+p.y,0.,1.); }',
+          'uniform vec4 uB; uniform float uA; void main(){ vec2 p=position.xy; p=vec2(p.x*uB.z+p.y*uB.w,p.y*uB.z-p.x*uB.w)*.042; gl_Position=vec4(uB.x+p.x/uA,uB.y+p.y,0.,1.); }',
         fragmentShader: 'uniform vec3 uCol; void main(){ gl_FragColor=vec4(uCol,1.); }',
       }),
       arrow = new T.BufferGeometry()
@@ -166,23 +167,30 @@ export class RoadMap {
       o.renderOrder = 200 + i;
       this.ribbon.add(o);
     });
-    // Flat overhead circuit map group
+    // Flat overhead circuit map group (box-free, crisp subtle black outline, checkerboard start/finish)
     const F = (this.F = buildFull(track));
     this.full = new T.Group();
     const uO = { uOff: { value: new T.Vector4(0, 0, 1, 1) } },
-      fVert = 'attribute vec4 aM; uniform vec4 uOff; void main(){ gl_Position=vec4(uOff.x+aM.x*uOff.z,uOff.y+aM.y*uOff.w,0.,1.); }',
+      fVert = 'attribute vec4 aM; uniform vec4 uOff; varying vec2 v; void main(){ v=aM.zw; gl_Position=vec4(uOff.x+aM.x*uOff.z,uOff.y+aM.y*uOff.w,0.,1.); }',
       fMat = (col, a) =>
         new T.ShaderMaterial({
           ...FLAT,
           uniforms: { ...uO, uC: { value: new T.Vector4(...col, a) } },
           vertexShader: fVert,
           fragmentShader: 'precision mediump float; uniform vec4 uC; void main(){ gl_FragColor=uC; }',
-        });
+        }),
+      chkMat = new T.ShaderMaterial({
+        ...FLAT,
+        uniforms: { ...uO },
+        vertexShader: fVert,
+        fragmentShader:
+          'precision mediump float; varying vec2 v; void main(){ float b=step(.08,v.x)*step(v.x,.92)*step(.06,v.y)*step(v.y,.94); float ck=mod(floor(v.x*2.)+floor(v.y*4.),2.); gl_FragColor=vec4(vec3(mix(.05,mix(.06,.98,ck),b)),.98); }',
+      });
     this.fOff = uO.uOff;
     [
-      [F.edge, fMat([0.04, 0.05, 0.06], 0.55)],
-      [F.road, fMat([1, 1, 1], 0.82)],
-      [F.start, fMat([1, 0.35, 0.25], 0.95)],
+      [F.edge, fMat([0.04, 0.05, 0.07], 0.84)],
+      [F.road, fMat([1, 1, 1], 0.94)],
+      [F.start, chkMat],
     ].forEach(([g, m], i) => {
       const o = new T.Mesh(g, m);
       o.frustumCulled = false;
@@ -198,8 +206,8 @@ export class RoadMap {
       new T.ShaderMaterial({
         ...FLAT,
         uniforms: { uOff: uO.uOff },
-        vertexShader: 'uniform vec4 uOff; void main(){ gl_Position=vec4(uOff.x+position.x*uOff.z,uOff.y+position.y*uOff.w,0.,1.); gl_PointSize=6.; }',
-        fragmentShader: 'precision mediump float; void main(){ float r=length(gl_PointCoord-.5); if(r>.5) discard; gl_FragColor=vec4(.28,.62,1.,.9); }',
+        vertexShader: 'uniform vec4 uOff; void main(){ gl_Position=vec4(uOff.x+position.x*uOff.z,uOff.y+position.y*uOff.w,0.,1.); gl_PointSize=7.; }',
+        fragmentShader: 'precision mediump float; void main(){ float r=length(gl_PointCoord-.5); if(r>.5) discard; gl_FragColor=r>.34?vec4(.04,.05,.07,.9):vec4(.28,.66,1.,.96); }',
       }),
     );
     this.dots.frustumCulled = false;
@@ -211,6 +219,7 @@ export class RoadMap {
     this.g.add(this.ribbon, this.full, this.arrow);
     this.yaw = null;
     this.floor = 1e9; // the lowest the arrow may stand, in pixels from the top: the gauge of the thumb below it needs its room
+    this.insetL = 0;
   }
   // w, h: the size of the screen
   update(b, w, h, dt, riders = null) {
@@ -220,15 +229,18 @@ export class RoadMap {
     this.full.visible = full;
     if (full) {
       const F = this.F,
-        maxH = Math.max(0.16, Math.min(0.28, this.floor / h - 0.16)),
-        box = Math.min(maxH, 0.30 * asp),
+        gapPx = 12,
+        // 2x larger box-free overhead map anchored with equal gap on left (plus safe-area inset) and top
+        availH = Math.max(0.24, Math.min(0.42, ((this.floor - gapPx - 14) / Math.max(1, h)) * 0.92)),
+        box = Math.min(availH, 0.27 * asp),
         sx = box / asp,
         sy = box,
-        // anchor strictly in upper-left, clear of both the top-center clock and bottom-left steering thumb
-        cx = -1 + sx * (F.w * 0.5 + 0.12) + 0.035,
-        cy = 1 - 0.10 - sy * (F.h * 0.5 + 0.12);
+        leftNDC = -1 + (2 * (gapPx + (this.insetL || 0))) / Math.max(1, w),
+        topNDC = 1 - (2 * gapPx) / Math.max(1, h),
+        cx = leftNDC + sx * (F.w * 0.5 + 0.045),
+        cy = topNDC - sy * (F.h * 0.5 + 0.045);
       this.fOff.value.set(cx, cy, sx, sy);
-      this.u.uCol.value.set(1, 0.3, 0.22);
+      this.u.uCol.value.set(1, 0.27, 0.2);
       const px = cx + (b.x - F.cx) * F.sc * sx,
         py = cy - (b.z - F.cz) * F.sc * sy;
       this.u.uB.value.set(px, py, -Math.sin(b.psi), Math.cos(b.psi));

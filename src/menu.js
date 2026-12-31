@@ -96,7 +96,7 @@ function ride() {
   start(1.6);
 }
 const goBtn = (what, why) => {
-  const b = el(`<button class="go"><b>Ride</b><small>${what}</small><small>${why}</small></button>`);
+  const b = el(`<button class="go"><span><b>Ride</b><small>${what}</small><small>${why}</small></span><i class="gplay">${ICON.play}</i></button>`);
   b.onclick = ride;
   return b;
 };
@@ -127,30 +127,45 @@ function home(open = true) {
     s = store.season,
     gold = TRACKS.reduce((n, t) => n + !!store.best[`${t.id}.${rank(S.level, S.cls)}`]?.m, 0),
     fresh = !store.miles.first && !SCHOOL.some(d => store.dares[dareKey(d, S.level)]),
+    curK = kind(),
     say = {
-      race: `Up to 11 rivals on any of ${TRACKS.length} circuits`,
-      trial: gold ? `Medals on ${gold} of ${TRACKS.length} circuits` : 'You against the clock and a ghost',
-      free: 'No clock to beat, and rewinds without end',
+      race: `12 riders · ${TRACKS.length} circuits`,
+      trial: gold ? `Medals on ${gold} of ${TRACKS.length} circuits` : 'Beat medals & ghosts',
+      free: 'Open laps · unlimited rewind',
       season:
         under() && s.cal
-          ? `Round ${s.round + 1} of ${s.cal.length}${standing(s) ? `, ${standing(s).split(',')[0]}` : ''}`
+          ? `Round ${s.round + 1} of ${s.cal.length}${standing(s) ? ` · ${standing(s).split(',')[0]}` : ''}`
           : 'Points over 4 to 24 rounds',
-      dare: `${won(all)} of ${all.length} won, and a new race every day`,
-      school: fresh ? 'New here? Start with these six' : `${won(SCHOOL)} of ${SCHOOL.length} lessons passed`,
+      dare: `${won(all)} of ${all.length} won · daily race`,
+      school: fresh ? 'Start here · 6 lessons' : `${won(SCHOOL)} of ${SCHOOL.length} passed`,
     };
-  m.querySelector('.lead').innerHTML = '<div class="mark">Moto</div>';
+  m.querySelector('.lead').innerHTML = '<div class="mark">Moto<i class="slash"></i></div>';
   const st = m.querySelector('.stage'),
     list = el('<div class="kinds"></div>');
   st.className = 'stage home';
   st.innerHTML = '';
   for (const k in KINDS) {
-    const b = el(
-      `<button class="${k === 'school' && fresh ? 'new' : ''}">${sign(KINDS[k][0])}<span><b>${KINDS[k][1]}</b><small>${say[k]}</small></span></button>`,
-    );
+    const active = k === curK,
+      b = el(
+        `<button class="${active ? 'on' : ''} ${k === 'school' && fresh ? 'new' : ''}"><i class="kic">${sign(KINDS[k][0])}</i><span><b>${KINDS[k][1]}</b><small>${say[k]}</small></span><i class="karr">›</i></button>`,
+      );
     b.onclick = () => choose(k);
     list.append(b);
   }
-  st.append(list, goBtn(...summary()));
+  const t = track(where()),
+    best = store.best[`${t.id}.${rank(S.level, machine())}${{ wet: '.wet', mixed: '.mix' }[wx()] || ''}`],
+    lv = LEVELS[S.level].name,
+    sky = SKIES.find(x => x[0] === wx())[2],
+    sub = `${lv}${curK === 'race' || curK === 'season' ? ` · ${many(S.laps, 'lap')}` : ''} · ${sky}`,
+    card = el(
+      `<button class="curcard">${outline(t)}<span><b>${t.name}</b><small>${sub}</small>${best ? `<em class="num">${fmt(best.t, 2)}</em>` : ''}</span></button>`,
+    );
+  card.onclick = () => details();
+  const [a] = summary(),
+    go = goBtn(`${KINDS[curK][1]} · ${t.name}`, curK === 'season' ? a.split(',')[0] : '');
+  const foot = el('<div class="home-foot"></div>');
+  foot.append(card, go);
+  st.append(list, foot);
   if (open) st.classList.add('in');
 }
 function choose(k) {
@@ -207,9 +222,10 @@ function plan(st, k) {
     };
   let tyre = null;
   const fresh = () => {
-    const [a, b] = summary();
-    go.children[1].textContent = a.split(', ').pop();
-    go.children[2].textContent = b;
+    const [a, b] = summary(),
+      sm = go.querySelectorAll('small');
+    sm[0].textContent = a.split(', ').pop();
+    sm[1].textContent = b;
     if (tyre) tyre.classList.toggle('gone', S.level === 'rookie' || wx() === 'wet' || wx() === 'mixed');
     aims();
     cards();
@@ -394,9 +410,10 @@ function tasks(st, k) {
   const show = () => {
       const d = dare();
       card.innerHTML = '';
-      const go = goBtn('', '');
-      go.children[1].textContent = track(d.track).name;
-      go.children[2].textContent = [SKIES.find(s => s[0] === wx())[2], d.race ? many(d.laps || S.laps, 'lap') : '']
+      const go = goBtn('', ''),
+        sm = go.querySelectorAll('small');
+      sm[0].textContent = track(d.track).name;
+      sm[1].textContent = [SKIES.find(s => s[0] === wx())[2], d.race ? many(d.laps || S.laps, 'lap') : '']
         .filter(Boolean)
         .join(', ');
       card.append(

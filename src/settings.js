@@ -65,17 +65,68 @@ const AUTO = [
     [false, 'Off'],
     [true, 'On'],
   ];
-const range = (k, a, b, on) => {
-  const r = el(`<input type="range" min="${a}" max="${b}" step=".05" value="${S[k]}">`);
+const range = (k, a, b, on, step = 0.05, fmtVal = null) => {
+  const wrap = el('<div class="rng"></div>'),
+    r = el(`<input type="range" min="${a}" max="${b}" step="${step}" value="${S[k]}">`),
+    val = fmtVal ? el(`<em class="num">${fmtVal(S[k])}</em>`) : null;
   r.oninput = () => {
     S[k] = +r.value;
+    if (val) val.textContent = fmtVal(S[k]);
     save();
     on && on();
   };
-  return r;
+  wrap.append(r);
+  if (val) wrap.append(val);
+  return wrap;
 };
 
 function controls(g) {
+  const syncRails = () => {
+    const isRails = S.ctrlStyle === 'rails';
+    spanRow.classList.toggle('dim', !isRails);
+    spanRow.querySelector('input').disabled = !isRails;
+    startRow.classList.toggle('dim', isRails);
+    hud.syncStyle?.(input);
+    layout();
+  };
+  line(
+    g,
+    'arcs',
+    'Touch controls',
+    seg(
+      'ctrlStyle',
+      [
+        ['rails', 'Rails'],
+        ['classic', 'Classic'],
+      ],
+      syncRails,
+    ),
+    'Slotted rounded rails with clear edges and grip limit, or floating circles',
+  );
+  const spanRow = line(
+    g,
+    'reach',
+    'Rail span',
+    range('railSpan', 0.75, 1.35, () => {
+      hud.syncStyle?.(input);
+      layout();
+    }, 0.05, v => `${Math.round(v * 100)}%`),
+    'Adjust steering rail width and gas/brake rail height for your thumb',
+  );
+  line(
+    g,
+    'aim',
+    'Center deadzone',
+    range('deadzone', 0, 0.15, () => hud.syncStyle?.(input), 0.01, v => (v < 0.005 ? 'Off' : `${Math.round(v * 100)}%`)),
+    'Neutral band in the middle for straight-line stability and coasting',
+  );
+  line(
+    g,
+    'buzz',
+    'Control haptic ticks',
+    seg('hapticTick', SWITCH),
+    'Subtle tick when crossing center neutral, full lock, or traction ceiling',
+  );
   // tilt needs the phone to say how it is held, and some don't
   const WAY = [
       [false, 'Thumb'],
@@ -106,34 +157,35 @@ function controls(g) {
     }),
     'With tilt, tip the top away for gas and towards you to brake',
   );
-  const far = line(g, 'sliders', 'Tilt sensitivity', range('tsens', 0.5, 1.8), 'For steering and for gas');
+  const far = line(g, 'sliders', 'Tilt sensitivity', range('tsens', 0.5, 1.8, null, 0.05, v => `${Math.round(v * 100)}%`), 'For steering and for gas');
   if (!(S.lean || S.pitch)) {
     far.classList.add('dim'); // it keeps its place, so nothing moves when tilt goes on
     far.querySelector('input').disabled = true;
   }
-  line(g, 'thumb', 'Steering sensitivity', range('sens', 0.6, 1.6), 'For the thumb: more means a shorter slide');
-  line(g, 'pedals', 'Gas sensitivity', range('gsens', 0.6, 3), 'For the thumb, and for braking too');
-  line(
+  line(g, 'thumb', 'Steering sensitivity', range('sens', 0.6, 1.6, layout, 0.05, v => `${Math.round(v * 100)}%`), 'For the thumb: more means a shorter slide');
+  line(g, 'pedals', 'Gas sensitivity', range('gsens', 0.6, 3, layout, 0.05, v => `${Math.round(v * 100)}%`), 'For the thumb, and for braking too');
+  const startRow = line(
     g,
     'aim',
-    'Gas thumb starts',
+    'Classic gas starts',
     seg('slider', [
       [false, 'Anywhere'],
       [true, 'Fixed slider'],
     ]),
-    'Wherever the thumb lands, or always in the same place',
+    'In Classic mode: wherever the thumb lands, or fixed near the corner',
   );
   const HIGH = [
     ['low', 'Low'],
     ['mid', 'Middle'],
     ['high', 'High'],
   ];
-  line(g, 'reach', 'Thumb height', seg('reach', HIGH, layout), 'How far above the corner the fixed slider sits');
+  line(g, 'reach', 'Thumb height', seg('reach', HIGH, layout), 'How far above the corner the controls sit');
   const SIDE = [
     [false, 'Left'],
     [true, 'Right'],
   ];
   line(g, 'swap', 'Steering side', seg('swap', SIDE, layout), 'Gas and brake take the other side');
+  syncRails();
 }
 
 function helping(g) {
@@ -258,7 +310,7 @@ function phone(g) {
     g,
     'sound',
     'Volume',
-    range('vol', 0, 1, () => snd.setVolume(S.vol)),
+    range('vol', 0, 1, () => snd.setVolume(S.vol), 0.05, v => `${Math.round(v * 100)}%`),
     'Everything you hear',
   );
   line(g, 'buzz', 'Vibration', seg('vib', SWITCH), 'Kerbs, slides and the limit of the tyres');

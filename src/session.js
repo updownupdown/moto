@@ -1,5 +1,6 @@
 // A race from start to finish: setting it up, pausing, tyre choice, rewinding, and what happens as each lap is done.
 import { G, ui, S, world, input, snd, hud, guard, immersive, fade, layout, hold } from './game.js';
+import { CAMS } from './world.js';
 import { Race, paceFor, paceOf, fieldPace, targets, medalFor } from './race.js';
 import { LEVELS } from './bike.js';
 import { sign } from './icons.js';
@@ -16,7 +17,7 @@ import { compare, rivals } from './laps.js';
 import { check } from './miles.js';
 import { cornerAt, turns } from './corners.js';
 import { TRACKS, ranking, dare, where, wx, hour, machine } from './calendar.js';
-import { el, ord, MEDALS, medal } from './ui.js';
+import { el, seg, ord, MEDALS, medal } from './ui.js';
 import { lineup } from './gfx/teams.js';
 import { menu } from './menu.js';
 import { settled } from './scene.js';
@@ -174,47 +175,113 @@ export function pause(p) {
   if (p) {
     input.L = input.R = null;
     snd.pause(true);
-    const item = (i, t, hot) => `<button class="btn${hot ? ' hot' : ''}">${sign(i)}${t}</button>`,
-      v = el(
-        `<div class="veil"><div class="sheet pause"><h2>Paused</h2>${item('play', 'Resume', 1)}${G.race.quali ? item('skip', 'Skip to the race') : item('again', 'Restart')}${item('back', `Rewind${G.back && !G.free ? ` <small>${G.back.left} left</small>` : ''}`)}${item('film', 'Replay')}${item('study', 'Study the lap')}${item('eye', 'Show me how')}${S.pitch ? item('flat', 'Level the tilt') : ''}${item('sliders', 'Settings')}${item('door', 'Quit to menu')}</div></div>`,
+    const r = G.race,
+      me = r.me,
+      lap = Math.max(1, me.lap),
+      lapInfo = r.mode === 'race' ? `${Math.min(lap, r.laps)}/${r.laps}` : r.stretch ? r.dare?.name || '' : `Lap ${lap}`,
+      posInfo = r.mode === 'race' ? `${me.pos}/${r.order.length}` : '',
+      clk = me.lap < 1 ? '0:00.00' : fmt(r.t - me.lapStart, 2),
+      laps = r.coach && rivals(r, r.lastLap),
+      hasReplay = G.tape?.length > 3,
+      hasShow = !!r.stretch && !G.show,
+      hasRewind = !!G.back?.ready;
+    const v = el(
+      `<div class="veil"><div class="sheet pause bt-pause">
+        <div class="phead">
+          <div class="ptitle"><i class="slash"></i><h2>Paused</h2><span class="psub">${r.track.name}${lapInfo ? ` · ${lapInfo}` : ''}</span></div>
+          <div class="pstat num">${posInfo ? `<b>${posInfo}</b>` : ''}<span class="pclk">${clk}</span></div>
+        </div>
+        <div class="pgrid">
+          <div class="pleft">
+            <div class="qrows"></div>
+            <div class="putils">
+              <button class="btn util" data-a="replay"${hasReplay ? '' : ' hidden'}>Replay</button>
+              <button class="btn util" data-a="study"${laps ? '' : ' hidden'}>Study lap</button>
+              <button class="btn util" data-a="settings">Settings</button>
+              <button class="btn util" data-a="quit">Quit</button>
+            </div>
+          </div>
+          <div class="pright">
+            <button class="btn pact" data-a="rewind"${hasRewind ? '' : ' hidden'}>${sign('back')}<span>Rewind</span>${G.back && !G.free ? `<small class="num">${G.back.left} left</small>` : ''}</button>
+            <button class="btn pact" data-a="restart">${sign(r.quali ? 'skip' : 'again')}<span>${r.quali ? 'Skip to race' : 'Restart'}</span></button>
+            <button class="btn pact" data-a="show"${hasShow ? '' : ' hidden'}>${sign('eye')}<span>Show me how</span></button>
+            <button class="btn pact" data-a="level"${S.pitch ? '' : ' hidden'}>${sign('flat')}<span>Level tilt</span></button>
+            <button class="btn hot resume-btn" data-a="resume"><span><b>Resume</b><small>Back to race</small></span><i class="rplay">${sign('play')}</i></button>
+          </div>
+        </div>
+      </div></div>`,
+    );
+    const qr = v.querySelector('.qrows'),
+      qrow = (label, ctrl) => {
+        const d = el(`<div class="qrow"><span>${label}</span></div>`);
+        d.append(ctrl);
+        qr.append(d);
+      };
+    qrow(
+      'Track map',
+      seg('map', [
+        ['ribbon', 'Ahead'],
+        ['full', 'Full circuit'],
+      ]),
+    );
+    qrow(
+      'Colour grade',
+      seg(
+        'grade',
+        [
+          ['broadcast', 'Broadcast'],
+          ['film', 'Kodachrome'],
+          ['auto', 'By hour'],
+        ],
+        () => world.setGrade(S.grade),
       ),
-      b = v.querySelectorAll('button');
-    b[0].onclick = () => {
+    );
+    qrow(
+      'Camera',
+      seg(
+        'cam',
+        CAMS.map((c, i) => [i, c]),
+        () => (world.snap = true),
+      ),
+    );
+    const volWrap = el(`<div class="rng"><input type="range" min="0" max="1" step=".02" value="${S.vol}"><em class="num">${Math.round(S.vol * 100)}%</em></div>`);
+    volWrap.firstChild.oninput = e => {
+      S.vol = +e.target.value;
+      volWrap.lastChild.textContent = `${Math.round(S.vol * 100)}%`;
+      snd.setVolume(S.vol);
+      save();
+    };
+    qrow('Volume', volWrap);
+    const act = k => v.querySelector(`[data-a="${k}"]`);
+    act('resume').onclick = () => {
       guard();
       immersive();
       pause(false);
     };
-    b[1].onclick = () => {
+    act('restart').onclick = () => {
       ui.innerHTML = '';
-      if (G.race.quali) store.season.grid = { slot: null };
+      if (r.quali) store.season.grid = { slot: null };
       start();
     };
-    b[2].hidden = !G.back?.ready;
-    b[2].onclick = () => {
+    act('rewind').onclick = () => {
       pause(false);
       rewind();
     };
-    b[3].onclick = () => replay();
-    b[3].hidden = !(G.tape?.length > 3);
-    const laps = G.race.coach && rivals(G.race, G.race.lastLap);
-    b[4].hidden = !laps;
-    b[4].onclick = () =>
-      compare(G.race.track, laps.mine, laps.out, s => drill(G.race.track, s, G.race.wet > 0.5, G.race.spec.id));
-    b[5].hidden = !G.race.stretch || !!G.show;
-    b[5].onclick = () => {
+    act('replay').onclick = () => replay();
+    act('study').onclick = () =>
+      laps && compare(r.track, laps.mine, laps.out, s => drill(r.track, s, r.wet > 0.5, r.spec.id));
+    act('show').onclick = () => {
       ui.innerHTML = '';
       start(0, true);
     };
-    // hold the phone as you want to ride, tap, and that is neither gas nor brake
-    if (S.pitch)
-      b[6].onclick = () => {
-        guard();
-        immersive();
-        input.level();
-        pause(false);
-      };
-    b[b.length - 2].onclick = () => settings();
-    b[b.length - 1].onclick = () => fade(menu);
+    act('level').onclick = () => {
+      guard();
+      immersive();
+      input.level();
+      pause(false);
+    };
+    act('settings').onclick = () => settings();
+    act('quit').onclick = () => fade(menu);
     ui.innerHTML = '';
     ui.append(v);
   } else {
