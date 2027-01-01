@@ -1,6 +1,6 @@
 // How fast the road ahead can be taken. The racing line on the road reads this for its colours.
-export const STEP = 4, // metres between marks on the line
-  MARKS = 46,
+export const STEP = 3.2, // metres between marks on the line
+  MARKS = 58,
   LATE = 0.22; // from here on the marks are red and it is time to brake
 export class Advice {
   constructor(race) {
