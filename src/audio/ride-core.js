@@ -290,14 +290,18 @@ export class RideCore {
       this.road[1].tune(wantRoadF * 1.1, 0.8);
     }
     this.gSpray = roll * p.wet * w * 0.36 + p.rain * 0.03 + p.mist * 0.1;
-    // subtle wind rush + upright braking wind blast + slipstream buffeting (kept well under the engine)
+    // #7: subtle wind rush + upright braking wind blast + slipstream air-drop (wind hushes & deepens in draft, snaps crisp on pop-out)
     const upright = 1 - 0.45 * p.tuck + 0.55 * ease(0.2, 0.7, q),
-      dirty = p.tow * 0.85 + p.mist * 0.4;
-    this.gWind = p.fall > 0.5 ? 0 : ease(22, 90, v) ** 1.6 * (0.045 + 0.025 * p.onboard) * upright * (1 + dirty);
-    this.bufDepth = clamp(0.18 + dirty * 0.55 + ease(0.25, 0.8, q) * 0.35, 0, 0.85);
-    this.bufRate = (14 + 14 * w + 8 * dirty) / sr;
-    const wantWindF = 380 + 780 * w + 260 * dirty;
-    if (Math.abs(wantWindF - this.windF) > 30) {
+      draft = p.tow,
+      dirty = draft * 0.75 + p.mist * 0.4;
+    this.gWind =
+      p.fall > 0.5
+        ? 0
+        : ease(22, 90, v) ** 1.6 * (0.046 + 0.025 * p.onboard) * upright * (1 - 0.28 * draft + 0.32 * p.mist);
+    this.bufDepth = clamp(0.18 + dirty * 0.65 + ease(0.25, 0.8, q) * 0.35, 0, 0.88);
+    this.bufRate = (14 + 14 * w - 4 * draft + 6 * p.mist) / sr;
+    const wantWindF = Math.max(220, 390 + 780 * w - 210 * draft + 140 * p.mist);
+    if (Math.abs(wantWindF - this.windF) > 25) {
       this.windF = wantWindF;
       this.wind[0].tune(wantWindF, 0.65);
       this.wind[1].tune(wantWindF * 1.12, 0.65);
@@ -311,6 +315,15 @@ export class RideCore {
     }
     this.edge = s;
     this.kerb = s === 1 && v > 3 && !(t.fall > 0.5) ? 1 : 0;
+    // #7: speed-scaled kerb pitch (high-speed chicane kerbs buzz higher & crisper than slow hairpins)
+    if (this.kerb) {
+      const wantKerb = 105 + 95 * w;
+      if (Math.abs(wantKerb - (this.kerbF || 150)) > 8) {
+        this.kerbF = wantKerb;
+        this.thud.tune(wantKerb, 2.2);
+        this.box.tune(275 + 235 * w, 1.8);
+      }
+    }
     const down = p.fall > 0.5;
     // the ground fades in and out over a hundredth of a second, or its edge would click
     const groundFade = 1 - Math.exp(-dt / 0.007),

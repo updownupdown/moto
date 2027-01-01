@@ -238,6 +238,13 @@ function view(g) {
   );
   line(
     g,
+    'eye',
+    'Apex look-ahead',
+    seg('apexCam', SWITCH),
+    'Subtly pans the chase camera toward upcoming corners so you see exits earlier',
+  );
+  line(
+    g,
     'map',
     'Track map',
     seg('map', [

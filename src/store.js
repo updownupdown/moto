@@ -16,6 +16,7 @@ const KEY = 'moto.v1',
       vibStrength: 0.6, // 0.1..1 vibration intensity multiplier
       swap: false,
       cam: 0,
+      apexCam: true, // subtle chase-camera look-ahead toward upcoming corner apex
       line: 'auto',
       glow: 'normal', // how strongly the racing line shows
       units: 'kmh',

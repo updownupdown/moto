@@ -1793,22 +1793,16 @@ input[type='range'] {
 .tow.on {
   opacity: 1;
 }
-.pos.up {
-  animation: pu 0.9s;
-}
+.pos.up,
 .pos.down {
-  animation: pd 0.9s;
+  animation: pospop 0.35s ease-out;
 }
-@keyframes pu {
-  0%,
-  60% {
-    color: var(--good);
+@keyframes pospop {
+  0% {
+    transform: scale(1.14);
   }
-}
-@keyframes pd {
-  0%,
-  60% {
-    color: var(--hot);
+  100% {
+    transform: scale(1);
   }
 }
 .sheet .acts {
@@ -4393,5 +4387,32 @@ input[type='range'] {
   width: 13px;
   height: 13px;
 }
+
+/* Slim live continuous lap-delta pill tucked cleanly beneath the top timing box */
+#hud .ldel {
+  position: absolute;
+  top: 57px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: var(--carbon), rgba(14, 17, 23, 0.86);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 740;
+  font-style: italic;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.38);
+}
+#hud .ldel:empty {
+  display: none;
+}
+#hud:has(.ldel:not(:empty)):not(.still) .note {
+  top: 84px;
+}
+
 
 

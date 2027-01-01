@@ -46,7 +46,7 @@ export class Hud {
     // Broadcast Telemetry HUD: label-free top timing pill (no bottom red line), bottom compact telemetry pod with shift LEDs,
     // Style 3 vertical gas/brake precision rail + matching horizontal steering rail + mirrored peripheral grip strip
     el.innerHTML = `<div class="edge"></div>
-<div class="tc"><div class="row num"><div class="pos"></div><div class="lapn"></div><div class="lt"></div><div class="gapbox"><span class="dl"></span><span class="gv"></span><span class="best"></span></div></div></div>
+<div class="tc"><div class="row num"><div class="pos"></div><div class="lapn"></div><div class="lt"></div><div class="gapbox"><span class="dl"></span><span class="gv"></span><span class="best"></span></div></div></div><div class="ldel num"></div>
 <div class="bc"><div class="gr num"></div><div class="midpod"><div class="gau st"><svg width="144" height="16" viewBox="-72 -8 144 16"><path class="case" d="M-${SWAY} 0H${SWAY}"/><path class="tr" d="M-${SWAY} 0H${SWAY}"/><path class="v" pathLength="1" d="M0 0H-${SWAY}"/><path class="v" pathLength="1" d="M0 0H${SWAY}"/><path class="mid" d="M0 -4V4"/><path class="tick" d="M0 -7V-3"/><path class="now" d="M0 -5V5"/></svg></div><div class="leds">${leds}</div></div><div class="sp num"><span></span></div><div class="tyres"><i><b></b></i><i><b></b></i></div><div class="tow">Slipstream</div></div>
 <div class="pad st"><div class="rail st-rail"><div class="r-dz"></div><div class="r-fill fl"></div><div class="r-fill fr"></div><i class="r-end e0"></i><i class="r-tk t1"></i><i class="r-tk t2"></i><i class="r-tk t3"></i><i class="r-mid"></i><i class="r-tk t4"></i><i class="r-tk t5"></i><i class="r-tk t6"></i><i class="r-end e1"></i></div><div class="kn"></div></div>
 <div class="pad gb"><div class="rail gb-rail"><div class="r-gzone"></div><div class="r-bzone"></div><div class="r-dz"></div><div class="r-fill fg"></div><div class="r-fill fk"></div><i class="r-cap cg"></i><i class="r-tk t1"></i><i class="r-tk t2"></i><i class="r-tk t3"></i><i class="r-mid"></i><i class="r-tk t4"></i><i class="r-tk t5"></i><i class="r-tk t6"></i><i class="r-cap ck"></i></div><div class="kn"></div></div>
@@ -70,6 +70,7 @@ export class Hud {
       gv: q('.gv'),
       lt: q('.lt'),
       dl: q('.dl'),
+      ldel: q('.ldel'),
       gr: q('.gr'),
       sp: q('.sp span'),
       best: q('.best'),
@@ -151,6 +152,7 @@ export class Hud {
     // a race needs your place and the gap to the next bike; riding alone, the clock
     this.el.classList.toggle('duel', race.mode === 'race');
     this.dl.textContent = '';
+    this.ldel.textContent = '';
     this.dlT = 0;
     const first = !store.seen.coach;
     this.coach.classList.toggle('off', !first);
@@ -590,6 +592,21 @@ export class Hud {
       }
       const best = store.best[race.key()];
       this.html('best', best ? fmt(best.t, 2) : '');
+    }
+    // Live continuous lap-delta pill below top clock (session best trace in Race/Free/Trial, or ghost in Trial during sector flashes)
+    {
+      const ghostG = race.mode === 'trial' ? this.q?.ghostGap?.(race) : null,
+        hideDup = race.mode === 'trial' && ghostG != null && this.dlT <= 0.01,
+        liveG =
+          st || race.phase === 'grid' || m.done || m.lap < 1 || b.crashed || hideDup
+            ? null
+            : (ghostG ?? race.liveDelta?.());
+      this.html(
+        'ldel',
+        liveG != null && Math.abs(liveG) < 19.95
+          ? `<span class="${liveG <= 0 ? 'good' : 'bad'}">${gap(liveG)}</span>`
+          : '',
+      );
     }
   }
 }

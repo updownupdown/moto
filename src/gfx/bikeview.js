@@ -317,20 +317,23 @@ export class BikeView {
         s[q] = (s[q] || 0) + d * dt;
       };
     {
-      const h = b.crashed ? 0 : Math.sign(ph) * (Math.abs(ph) / 0.95) ** 0.8 + (b.phiT - ph) * 0.35,
+      const deltaPhi = b.phiT - ph,
+        flick = Math.sign(b.phiT) !== Math.sign(ph) && Math.abs(deltaPhi) > 0.14 ? 0.72 : 0.42,
+        h = b.crashed ? 0 : Math.sign(ph) * (Math.abs(ph) / 0.95) ** 0.8 + deltaPhi * flick,
         // out of a corner the rider stands the bike up and stays hung off beside it
         lift =
           !b.crashed && b.thr > 0.4 && Math.abs(ph) > 0.12 && Math.abs(b.phiT) < Math.abs(ph) ? Math.sign(ph) * 0.22 * b.thr : 0,
         // hard on the brakes and still upright: off the seat already, on the side of the corner to come
         set = b.brk > 0.3 && b.vx > 18 && b.legHint && Math.abs(ph) < 0.5 ? b.legHint * 0.48 : 0;
-      spring('hang', one(h + lift), 11);
-      spring('hip', one(set && Math.abs(h) < 0.62 ? set : h * 1.06 + lift), 7.5);
-      s.rise = k(s.rise || 0, Math.min(0.05, Math.abs(s.vhip) * 0.016), 12); // changing sides, the weight goes through the pegs
+      spring('hang', one(h + lift), 11.5);
+      spring('hip', one(set && Math.abs(h) < 0.62 ? set : h * 1.08 + lift), 8.8);
+      s.rise = k(s.rise || 0, Math.min(0.065, Math.abs(s.vhip) * 0.02), 13); // changing sides, the weight pops through the pegs
     }
     const str =
-      b.vx > 42 && Math.abs(ph) < 0.35 && b.brk < 0.05 ? 1 : b.vx > 25 && b.thr > 0.6 && Math.abs(ph) < 0.3 ? 0.6 : 0.12;
-    s.tuck = k(s.tuck, str, 3.2);
-    s.brake = k(s.brake, b.brk > 0.15 ? Math.min(1, 0.4 + b.brk) : 0, 6);
+        b.vx > 42 && Math.abs(ph) < 0.35 && b.brk < 0.05 ? 1 : b.vx > 25 && b.thr > 0.6 && Math.abs(ph) < 0.3 ? 0.6 : 0.12,
+      airPop = b.vx > 58 && b.brk > 0.35 && !b.crashed; // MotoGP air-brake pop out of the bubble above ~210 km/h
+    s.tuck = k(s.tuck, airPop ? 0 : str, airPop ? 11.5 : 3.2);
+    s.brake = k(s.brake, b.brk > 0.15 ? Math.min(1, 0.42 + b.brk) : 0, airPop ? 11 : 6);
     const side = Math.sign(b.phiT || ph) || 1;
     // how far the tail hangs out, outwards positive; a big slide brings the inside foot off its peg
     const out = b.crashed || b.vx < 7 ? 0 : -Math.atan2(b.vy || 0, b.vx) * side;
@@ -340,7 +343,7 @@ export class BikeView {
     s.leg = k(s.leg, legT, drift ? 9 : 4.5);
     if (legT) this.legSide = drift ? side : Math.sign(b.legHint);
     s.stand = k(s.stand || 0, b.vx < 2.6 && !b.crashed ? 1 : 0, b.vx < 2.6 ? 6 : 3.2);
-    s.look = k(s.look, b.lookYaw || 0, 5);
+    s.look = k(s.look, b.lookYaw || 0, 5.5);
     s.cheer = k(s.cheer || 0, b.cheer && Math.abs(ph) < 0.5 && b.brk < 0.1 ? 1 : 0, 3.5);
     // hard on the gas with the front wheel skimming the road, the bars shake
     {

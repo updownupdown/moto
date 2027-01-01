@@ -361,7 +361,15 @@ export class Race {
       this.helping = J.brk > (I.brk || 0) * (b.a.deep || 1) + 0.05;
     } else this.helping = false;
     b.legHint = b.brk > 0.4 ? sign(this.track.lerp(this.track.kl, b.p.s + 60 + b.vx)) : 0;
-    b.lookYaw = clamp(this.track.lerp(this.track.k, b.p.s + 12 + b.vx * 0.5) * 26, -0.6, 0.6);
+    let sideLook = 0;
+    if (!b.crashed && abs(b.phi) < 0.22 && b.vx > 18 && this.mode === 'race') {
+      for (const o of this.riders)
+        if (!o.me && !o.b.crashed && abs(o.prog - me.prog) < 2.8 && abs(o.b.p.d - b.p.d) < 3.4) {
+          sideLook = sign(o.b.p.d - b.p.d) * 0.34;
+          break;
+        }
+    }
+    b.lookYaw = clamp(this.track.lerp(this.track.k, b.p.s + 12 + b.vx * 0.5) * 26 + sideLook, -0.68, 0.68);
     if (go) {
       for (let i = 0; i < n; i++) b.step(STEP, J);
       b.post(dt);
@@ -392,7 +400,8 @@ export class Race {
         if (rem) q.step(STEP, c);
         q.post(dt);
         q.legHint = q.brk > 0.4 ? sign(this.track.lerp(this.track.kl, q.p.s + 60 + q.vx)) : 0;
-        q.lookYaw = clamp(this.track.lerp(this.track.k, q.p.s + 12 + q.vx * 0.5) * 26, -0.6, 0.6);
+        const glance = r.glanceT > 0 ? (r.glanceSide || 1) * 0.78 * min(1, r.glanceT * 4) : 0;
+        q.lookYaw = clamp(this.track.lerp(this.track.k, q.p.s + 12 + q.vx * 0.5) * 26 + glance, -0.82, 0.82);
       }
     if (!go) return;
     if (this.mixed) this.sky(dt);
@@ -470,6 +479,20 @@ export class Race {
     r.prog = r.prog0 + q.dist;
     const lap = floor(r.prog / L) + 1;
     const sec = clamp(floor(((r.prog - (lap - 1) * L) / L) * 3), 0, 2);
+    // #2: record 120-bin distance-indexed lap trace for continuous live delta across Race, Trial, and Free Ride
+    if (r.me && r.lap >= 1 && r.lap === lap && !r.done && !q.crashed && L > 1) {
+      const tr = (this.curTrace ||= new Float32Array(120).fill(-1)),
+        bin = clamp(floor(((r.prog - (r.lap - 1) * L) / L) * 120), 0, 119),
+        elap = this.t - r.lapStart;
+      if (this.curBin == null || bin < this.curBin) {
+        tr[bin] = elap;
+      } else if (bin > this.curBin) {
+        const prevT = tr[this.curBin] >= 0 ? tr[this.curBin] : 0;
+        for (let k = this.curBin + 1; k <= bin; k++)
+          tr[k] = prevT + ((elap - prevT) * (k - this.curBin)) / (bin - this.curBin);
+      } else if (tr[bin] < 0) tr[bin] = elap;
+      this.curBin = bin;
+    }
     if (r.me && r.lap === lap && sec !== r.sec && lap > 0) {
       if (sec > r.sec) {
         const T = this.t - r.lapStart;
@@ -486,6 +509,11 @@ export class Race {
         const T = now - r.lapStart;
         r.laps.push(T);
         const clean = !r.dirty;
+        if (r.me && this.curTrace && (!this.bestTrace || T < this.bestTraceT) && (clean || this.mode === 'race') && !r.again) {
+          this.curTrace[119] = T;
+          this.bestTrace = new Float32Array(this.curTrace);
+          this.bestTraceT = T;
+        }
         if (T < r.best) r.best = T;
         if (this.mode === 'race' && T < this.quick && !(r.me && r.again)) {
           this.quick = T;
@@ -511,12 +539,30 @@ export class Race {
       r.sec = 0;
       r.sect = [];
       r.dirty = r.again = false;
+      if (r.me) {
+        if (this.curTrace) this.curTrace.fill(-1);
+        this.curBin = -1;
+      }
       if (r.me && this.mode === 'trial') this.rec = { t: 0, a: [], s0: now };
     }
     if (r.me && abs(q.p.d) > this.track.hw + 1.6 && !q.crashed) {
       if (!r.dirty && r.lap > 0 && this.mode === 'trial') this.emit('dirty');
       r.dirty = r.ever = true;
     }
+  }
+  // continuous lap delta (seconds ahead < 0, behind > 0) against your fastest session lap
+  liveDelta() {
+    const bt = this.bestTrace,
+      m = this.me,
+      L = this.track.len;
+    if (!bt || !m || m.lap < 1 || m.done || m.b.crashed || L <= 1) return null;
+    const u = clamp((m.prog - (m.lap - 1) * L) / L, 0, 0.999) * 119,
+      i = floor(u),
+      a = bt[i],
+      b = bt[min(119, i + 1)];
+    if (a < 0 || b < 0) return null;
+    const ref = a + (b - a) * (u - i);
+    return this.t - m.lapStart - ref;
   }
   // track limits on Pro and Elite: running wide onto the paved run-off is noted, the fourth time costs three seconds
   limits(dt) {
@@ -659,15 +705,19 @@ export class Race {
       r.cool = max(0.66, r.cool - dt * 0.05);
       p.pace *= r.cool;
     }
-    // everyone gets it wrong now and then: too deep into a corner, or over the limit
+    // #8: visible rival pressure tells — front-tyre lock-up smoke on late braking, and periodic shoulder-glances on straights
+    q.lockSmoke = max(0, (q.lockSmoke || 0) - dt * 1.8);
+    r.glanceT = max(0, (r.glanceT || 0) - dt);
     if (r.err > 0) {
       r.err -= dt;
       p.pace *= 1.0 + 0.1 * min(1, r.err);
       r.hold = max(r.hold, 0.2);
+      if (q.brk > 0.35 && q.vx > 18) q.lockSmoke = max(q.lockSmoke, 0.85);
       const o = sign(t.lerp(t.kl, q.p.s + 20)) || 1;
       p.offset += (-o * 3.4 - p.offset) * min(1, dt * 1.2);
       if (r.err <= 0) p.offset *= 0.5;
     } else if (q.brk > 0.5 && q.vx > 30) {
+      if (r.press > 0.5 && q.brk > 0.78 && random() < dt * 2.4) q.lockSmoke = max(q.lockSmoke, 0.78);
       if (!r.zone) {
         r.zone = 1;
         const wild = (0.5 + this.wet + near2(this, r) * 0.8) * r.way.slips,
@@ -676,13 +726,19 @@ export class Race {
         if (this.t > 12 && u < 0.0012 * wild) {
           r.fall = 0.9 + random() * 0.8;
         } else if (this.t > 12 && u < 0.012 * wild + crack) {
-          if (random() < 0.62) r.err = 2.2;
-          else r.slip = 9; // this time it is the exit
+          if (random() < 0.62) {
+            r.err = 2.2;
+            q.lockSmoke = 0.95;
+          } else r.slip = 9; // this time it is the exit
           r.press *= 0.3;
         }
       }
     } else if (q.brk < 0.1 && q.vx > 45) r.zone = 0;
     r.press = clamp(r.press + (near2(this, r) ? dt / 9 : -dt / 9), 0, 1);
+    if (r.press > 0.32 && abs(q.phi) < 0.22 && q.vx > 30 && r.glanceT <= 0 && random() < dt * 0.55) {
+      r.glanceT = 0.55;
+      r.glanceSide = sign(me.b.p.d - q.p.d) || 1;
+    }
     r.fight = max(0, r.fight - dt);
     // too much gas too soon: the rear steps out, and the drive is gone for a moment
     if (r.slip > 0) {
@@ -816,7 +872,7 @@ export class Race {
           p.offset = astray(t, ahead.b) + side * 2;
           p.haste = 1;
           r.hold = 3.2;
-        } else if (!near && near2(this, r) && random() < nerve.cover * (how === 'guard' ? 2.2 : 0.8)) {
+        } else if (!near && near2(this, r) && random() < nerve.cover * (how === 'guard' ? 2.2 : 0.8) * (1 + r.press * 0.85)) {
           r.cover = 1.4;
           p.offset = side * t.hw * 0.38 - ln * 0.6;
           r.hold = 1.4;

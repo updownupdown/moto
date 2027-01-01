@@ -183,9 +183,9 @@ export class Contacts {
     }
   }
 }
-// the light a burst of flame throws on the road: a few soft warm patches, drawn only while one is lit
+// Road light pools: warm orange burst under exhaust flames, and soft ruby-red brake-light reflections on wet/night tarmac
 export class Glow {
-  constructor(n = 3) {
+  constructor(n = 10) {
     this.g = new T.Group();
     const geo = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
     this.p = Array.from({ length: n }, () => {
@@ -198,11 +198,11 @@ export class Glow {
           polygonOffset: true,
           polygonOffsetFactor: -6,
           polygonOffsetUnits: -18,
-          uniforms: { uK: { value: 0 } },
+          uniforms: { uK: { value: 0 }, uCol: { value: new T.Vector3(1, 0.42, 0.13) } },
           vertexShader:
             'varying vec2 v; void main(){ v=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
           fragmentShader:
-            'precision mediump float; uniform float uK; varying vec2 v; void main(){ float r=max(0.,1.-dot(v,v)); gl_FragColor=vec4(vec3(1.,.42,.13)*r*r*uK,1.); }',
+            'precision mediump float; uniform float uK; uniform vec3 uCol; varying vec2 v; void main(){ float r=max(0.,1.-dot(v,v)); gl_FragColor=vec4(uCol*r*r*uK,1.); }',
         }),
       );
       m.visible = false;
@@ -211,15 +211,17 @@ export class Glow {
       return m;
     });
   }
-  // a patch for one frame. k: how bright
-  at(i, x, y, z, psi, slope, k) {
+  // a patch for one frame. k: brightness, col: optional [r,g,b], sx/sz: optional size
+  at(i, x, y, z, psi, slope, k, col = null, sx = 0.6, sz = 0.42) {
     const m = this.p[i];
     if (!m) return;
     m.visible = true;
     m.position.set(x, y + 0.015, z);
     m.rotation.set(0, -psi, Math.atan(slope || 0), 'YZX');
-    m.scale.set(0.6, 1, 0.42);
+    m.scale.set(sx, 1, sz);
     m.material.uniforms.uK.value = k;
+    if (col) m.material.uniforms.uCol.value.set(col[0], col[1], col[2]);
+    else m.material.uniforms.uCol.value.set(1, 0.42, 0.13);
   }
   clear() {
     for (const m of this.p) m.visible = false;
