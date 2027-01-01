@@ -1100,25 +1100,6 @@ export class World {
       C.updateProjectionMatrix();
     }
   }
-  // one sharp still of the current view
-  photo() {
-    const w = innerWidth,
-      h = innerHeight;
-    this.r.setPixelRatio(Math.min(4, 2400 / w));
-    this.r.setSize(w, h, false);
-    this.px = h * this.r.getPixelRatio();
-    this.r.render(this.scene, this.cam);
-    return new Promise(ok => {
-      this.r.domElement.toBlob(
-        b => {
-          this.resize();
-          ok(b);
-        },
-        'image/jpeg',
-        0.93,
-      );
-    });
-  }
   // Keeps the picture smooth: sharpness steps down when frames are missed, creeps back up when there is room, and remembers what
   // this phone can hold. Works from missed frames, not averages, so a 90 Hz screen gets even pacing too.
   // `cap` is the time between pictures when their number is limited, or 0.

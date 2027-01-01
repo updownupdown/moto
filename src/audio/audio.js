@@ -6,6 +6,7 @@ export class Sound {
   constructor() {
     this.ok = false;
     this.vol = 1;
+    this.envVol = 1;
     this.riv = [];
     this.voices = 2; // how many bikes around you have an engine of their own; the rest share one
     this.late = 0; // how often the phone couldn't make the sound in time
@@ -304,6 +305,9 @@ export class Sound {
     this.vol = v;
     if (this.master && !this.out) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);
   }
+  setEnvVolume(v) {
+    this.envVol = v;
+  }
   // `after`: how long to wait before the sound is put to sleep, once nothing is heard any more
   pause(p, after = 90) {
     if (!this.ctx || (!p && this.out)) return;
@@ -407,7 +411,7 @@ export class Sound {
     const gear = b.shiftT > 0 ? b.shiftDir : 0;
     if (gear && gear !== this.gear) this.ride.port.postMessage(gear < 0 ? 'shift-' : 'shift+');
     this.gear = gear;
-    S(this.rideG.gain, 0.5, 0.05); // well behind the engine
+    S(this.rideG.gain, 0.5 * (this.envVol ?? 1), 0.05); // well behind the engine, user-adjustable balance
     // a bike on its side cuts its own engine
     S(this.engG.gain, env.engine === false || b.crashed ? 0 : env.onboard ? 0.8 : 0.7, b.crashed ? 0.28 : 0.03);
     S(this.engLP.frequency, env.onboard ? 7200 : 9800);

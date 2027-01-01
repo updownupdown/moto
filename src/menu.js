@@ -330,9 +330,60 @@ function plan(st, k) {
   if (sea) note([`Forecast: ${SKY[wx()]}`, standing(sea)].filter(Boolean).join('. '));
   else note('');
 
-  const cards = () => {
-    const list = sea ? sea.cal.map(track) : TRACKS,
-      at = strip.scrollLeft,
+  const FAST_IDS = new Set(['mugello', 'spa', 'monza', 'silverstone', 'sepang', 'suzuka', 'ricard', 'shanghai', 'lusail', 'cota', 'watkinsglen', 'istanbul']);
+  let filt = 'all';
+  const filtered = () => {
+      if (sea) return sea.cal.map(track);
+      const wxSuf = { wet: '.wet', mixed: '.mix' }[wx()] || '',
+        rk = rank(S.level, machine());
+      const out = TRACKS.filter(t => {
+        if (filt === 'nomedal') return !store.best[`${t.id}.${rk}${wxSuf}`]?.m;
+        if (filt === 'fast') return FAST_IDS.has(t.id);
+        if (filt === 'tech') return !FAST_IDS.has(t.id);
+        return true;
+      });
+      return out.length ? out : TRACKS;
+    },
+    pickTrack = (id, scroll = false) => {
+      const was = choice();
+      S.track = id;
+      save();
+      if (choice() !== was) air.lastChild.replaceChildren(skies());
+      fresh();
+      backdrop();
+      if (scroll) {
+        const cur = strip.querySelector('.tk.on');
+        if (cur) strip.scrollTo({ left: Math.max(0, cur.offsetLeft - strip.offsetLeft - 60), behavior: 'smooth' });
+      }
+    };
+  let tools = null;
+  if (!sea) {
+    const chips = [
+      ['all', 'All'],
+      ...(k === 'free' ? [] : [['nomedal', 'No medal']]),
+      ['fast', 'Fast'],
+      ['tech', 'Technical'],
+    ];
+    tools = el(
+      `<div class="tk-tools"><div class="tk-filts">${chips.map(([id, lbl]) => `<button type="button" data-f="${id}" class="${id === filt ? 'on' : ''}">${lbl}</button>`).join('')}</div><button type="button" class="tk-rnd" aria-label="Random circuit">${sign('again')}<span>Random</span></button></div>`,
+    );
+    for (const btn of tools.querySelectorAll('[data-f]'))
+      btn.onclick = () => {
+        filt = btn.dataset.f;
+        for (const x of tools.querySelectorAll('[data-f]')) x.classList.toggle('on', x === btn);
+        cards(true);
+      };
+    tools.querySelector('.tk-rnd').onclick = () => {
+      const pool = filtered(),
+        choices = pool.length > 1 ? pool.filter(t => t.id !== S.track) : pool,
+        pick = choices[(Math.random() * choices.length) | 0];
+      if (pick) pickTrack(pick.id, true);
+    };
+  }
+
+  const cards = (resetScroll = false) => {
+    const list = filtered(),
+      at = resetScroll ? 0 : strip.scrollLeft,
       first = !strip.firstChild;
     strip.innerHTML = '';
     let now = null;
@@ -348,14 +399,7 @@ function plan(st, k) {
         if (t.id === id) {
           await settled(true);
           if (c.isConnected && world.id === id) circuit(world.track, machine(), ride);
-        } else if (!sea) {
-          const was = choice();
-          S.track = t.id;
-          save();
-          if (choice() !== was) air.lastChild.replaceChildren(skies());
-          fresh();
-          backdrop();
-        }
+        } else if (!sea) pickTrack(t.id, false);
       };
       strip.append(c);
       if (t.id === id) now = c;
@@ -367,7 +411,11 @@ function plan(st, k) {
     else strip.scrollLeft = at;
   };
   const foot = el('<div class="foot"></div>');
-  foot.append(strip, go);
+  if (tools) {
+    const wrap = el('<div class="tk-wrap"></div>');
+    wrap.append(tools, strip);
+    foot.append(wrap, go);
+  } else foot.append(strip, go);
   st.append(rows, foot);
   fresh();
 }

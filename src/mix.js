@@ -67,19 +67,6 @@ export function sounds(dt) {
       }
     }
   near.sort((a, q) => a.d - q.d);
-  // the crowd comes from where the stand is: from ahead at first, then from the side as you go by
-  let cr = 0,
-    at = 0;
-  for (const t of G.race.track.stands || []) {
-    const len = G.race.track.len;
-    let q = t.s - b.p.s;
-    q -= Math.round(q / len) * len;
-    const k = 1 - Math.abs(q) / 160;
-    if (k > cr) {
-      cr = k;
-      at = (0.8 * Math.sign(t.d) * 30) / Math.hypot(30, q);
-    }
-  }
   // in the rain you ride in the spray of the bikes ahead
   let mist = 0;
   for (const r of near) {
@@ -91,8 +78,8 @@ export function sounds(dt) {
   snd.update(b, {
     kind: voice(G.race.me, G.race.spec),
     rivals: near,
-    crowd: cr,
-    crowdAt: at,
+    crowd: 0,
+    crowdAt: 0,
     mist: world.wet * Math.min(1, mist),
     onboard: S.cam >= 2,
     face: [-0.55, -0.55, 0.25, 0.65][S.cam] ?? -0.55,

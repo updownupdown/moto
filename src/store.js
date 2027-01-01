@@ -12,12 +12,13 @@ const KEY = 'moto.v1',
       sens: 1, // steering with a thumb
       gsens: 1, // gas and brake with a thumb
       vol: 0.9,
+      envVol: 1, // 0..1.5 balance for tyres, brakes, kerbs and wind vs engine
       vib: true,
       vibStrength: 0.6, // 0.1..1 vibration intensity multiplier
       swap: false,
       cam: 0,
       apexCam: 'on', // chase-camera look-ahead toward upcoming corners: 'off', 'partial', or 'on'
-      crashHint: true, // show crash cause feedback banner after a fall
+      crashHint: true, // show riding and crash tips during rides
       line: 'brake', // 'off', 'brake' (braking zones only), or 'on' (full racing line)
       glow: 'normal', // how strongly the racing line shows
       units: 'kmh',
@@ -34,6 +35,7 @@ const KEY = 'moto.v1',
       ctrlStyle: 'rails', // 'rails' rounded-rectangle precision rails or 'classic' floating circles
       railSpan: 1, // 0.75..1.35 scale for steering rail width and gas/brake rail height
       deadzone: 0.06, // 0..0.15 center deadzone for steering and gas/brake
+      steerCurve: 'smooth', // 'linear' (1.0), 'smooth' (1.3), or 'progressive' (1.65)
       hapticTick: true, // subtle haptic tick when crossing neutral, full lock, or grip ceiling
       reach: 'low', // how high above the corner a thumb rests
       gauge: true, // bars that show gas, brake and lean
@@ -42,6 +44,7 @@ const KEY = 'moto.v1',
       aRoad: 'off',
       aSlide: 'on',
       aTc: 'low',
+      earlyRewind: true, // offer rewind anytime buffer is ready in Races & Time Trial
       quali: true,
       engine: 0,
       cls: '1000',

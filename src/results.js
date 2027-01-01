@@ -203,7 +203,12 @@ export function results() {
     subLine = `${hrName} · ${LEVELS[G.race.level]?.name || G.race.level} · ${G.race.laps} lap${G.race.laps === 1 ? '' : 's'}`,
     cleanTxt = G.falls === 0 && !me.pen ? 'Clean race · 0 falls' : `${G.falls} fall${G.falls === 1 ? '' : 's'}${me.pen ? ` · +${me.pen}s pen` : ''}`,
     medalTag = P === 1 ? '<i class="rmed gold">GOLD</i>' : P === 2 ? '<i class="rmed silver">SILVER</i>' : P === 3 ? '<i class="rmed bronze">BRONZE</i>' : '';
-  const extraHtml = stats.replace(/^<br>/, '');
+  const extraHtml = stats.replace(/^<br>/, ''),
+    lapsHtml = me.laps?.length
+      ? `<div class="rlaps">${me.laps
+          .map((t, i) => `<span class="num${Math.abs(t - me.best) < 0.005 ? ' best' : ''}"><i>L${i + 1}</i>${fmt(t, 2)}</span>`)
+          .join('')}</div>`
+      : '';
   const v = el(
       `<div class="veil end"><div class="sheet res bt-res">
         <div class="rhead">
@@ -225,6 +230,7 @@ export function results() {
               <div><small>Passes</small><b class="num">${st?.up || 0}</b></div>
               <div><small>Rewinds</small><b class="num">${G.back?.used || 0}</b></div>
             </div>
+            ${lapsHtml}
             ${extraHtml ? `<div class="rnotes">${extraHtml}</div>` : ''}
             <div class="rclean"><span>${cleanTxt}</span>${medalTag}</div>
           </div>

@@ -99,11 +99,12 @@ export async function start(intro = 0, show = false) {
     G.race.coach = trial && !D && !free ? new Coach(G.race) : null;
     G.race.study = !solo && !D ? new Coach(G.race) : null; // says nothing during a race, only afterwards
     G.tape = new Tape(G.race);
-    G.back = free
-      ? new Rewind(G.race, Infinity, 60)
-      : G.race.mode === 'race' && !D
-        ? new Rewind(G.race, LEVELS[S.level].back)
-        : null;
+    G.back =
+      free || (trial && !D && !quali)
+        ? new Rewind(G.race, Infinity, 60)
+        : G.race.mode === 'race' && !D
+          ? new Rewind(G.race, LEVELS[S.level].back)
+          : null;
     world.setRace(G.race);
     const gh = solo && !D && !free ? chase() : null;
     if (solo) world.setGhost(gh);
@@ -118,7 +119,7 @@ export async function start(intro = 0, show = false) {
     G.causes = {};
     hud.show(true);
     hold(true);
-    hud.begin(G.race, input);
+    hud.begin(G.race, input, (trial && !free && !quali) || !!D);
     layout();
     if (gh?.medal) hud.say('', `The ${MEDALS[gh.medal].toLowerCase()} ghost laps in ${fmt(gh.t, 2)}`, 4);
     if (G.show) hud.say(S.lean || S.pitch ? 'Watch the phone' : 'Watch the thumbs', 'Tap the screen when you want to try', 4);

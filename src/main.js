@@ -321,7 +321,9 @@ function tick(now) {
     if (G.mode === 'ride') {
       G.tape?.push();
       G.back?.push();
-      hud.offer(G.back?.offered ? G.back.left : 0, G.free && !!G.back?.ready);
+      const ready = !!G.back?.ready,
+        offer = G.back && (S.earlyRewind ? ready : G.back.offered);
+      hud.offer(offer ? G.back.left : 0, G.free && ready);
     }
     if (G.race.events.length) events();
     if (G.mode === 'ride') {
@@ -383,7 +385,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' || e.code === 'KeyP') G.paused ? pause(false) : pause(true);
   if (e.code === 'KeyC' && G.mode === 'ride') hud.camB.click();
   if (e.code === 'KeyM' && G.mode === 'ride') hud.mapB.click();
-  if (e.code === 'KeyR' && (G.free || G.back?.offered)) rewind();
+  if (e.code === 'KeyR' && G.back && (G.free || S.earlyRewind ? G.back.ready : G.back.offered)) rewind();
   if (e.code === 'Enter' && G.mode === 'orbit') $('.go')?.click();
 });
 addEventListener('popstate', () => {

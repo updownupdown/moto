@@ -5,7 +5,7 @@ import { Hud } from './hud.js';
 import { Sound } from './audio/audio.js';
 import { store, save } from './store.js';
 import { $ } from './ui.js';
-import { pause, rewind } from './session.js';
+import { pause, rewind, start } from './session.js';
 
 export const G = {
   race: null,
@@ -33,6 +33,9 @@ export const world = new World($('#gl')),
 export const hud = new Hud($('#hud'), {
   pause: () => pause(true),
   back: () => rewind(),
+  retry: () => {
+    if (G.mode === 'ride' && !G.paused && !G.busy) start();
+  },
   cam: () => {
     S.cam = (S.cam + 1) % CAMS.length;
     if (G.race?.me) G.race.me.swapped = G.race.t > 1;
@@ -47,6 +50,7 @@ export const hud = new Hud($('#hud'), {
   },
 });
 snd.vol = S.vol;
+snd.envVol = S.envVol ?? 1;
 hud.q = world;
 
 // The phone's back gesture pauses the ride. The entry has to be added on a tap, or Chrome skips it and leaves the game.

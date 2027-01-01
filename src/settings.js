@@ -115,7 +115,7 @@ function controls(g) {
     cpMeta = prev.querySelector('.cp-meta'),
     drawPreview = () => {
       const rails = S.ctrlStyle === 'rails',
-        span = S.railSpan || 1,
+        rh = input.railHalf,
         dz = Math.max(0, Math.min(0.18, S.deadzone ?? 0.06)),
         gdz = Math.max(0.02, dz * 1.15),
         rise = { low: 0, mid: 7, high: 14 }[S.reach] || 0;
@@ -123,12 +123,12 @@ function controls(g) {
       cpScr.classList.toggle('swap', !!S.swap);
       cpSt.classList.toggle('tilt', !!S.lean);
       cpGb.classList.toggle('tilt', !!S.pitch);
-      cpSt.style.setProperty('--pw', `${Math.round(58 * span)}px`);
-      cpGb.style.setProperty('--ph', `${Math.round(44 * span)}px`);
+      cpSt.style.setProperty('--pw', `${Math.round(Math.max(34, Math.min(92, rh.x * 0.8)))}px`);
+      cpGb.style.setProperty('--ph', `${Math.round(Math.max(30, Math.min(62, rh.y * 0.58)))}px`);
       cpSt.style.setProperty('--pdz', `${(dz * 100).toFixed(1)}%`);
       cpGb.style.setProperty('--pgdz', `${(gdz * 100).toFixed(1)}%`);
       cpScr.style.setProperty('--py', `${rise}px`);
-      cpMeta.textContent = `${rails ? `Rails · ${Math.round(span * 100)}%` : 'Classic'} · ${dz < 0.005 ? 'No deadzone' : `DZ ${Math.round(dz * 100)}%`} · ${S.reach[0].toUpperCase()}${S.reach.slice(1)}`;
+      cpMeta.textContent = `${rails ? `Rails · ${Math.round((S.railSpan || 1) * 100)}%` : 'Classic'} · ${dz < 0.005 ? 'No deadzone' : `DZ ${Math.round(dz * 100)}%`} · ${S.reach[0].toUpperCase()}${S.reach.slice(1)}`;
     };
   const syncRails = () => {
     const isRails = S.ctrlStyle === 'rails';
@@ -176,6 +176,17 @@ function controls(g) {
   );
   line(
     g,
+    'bars',
+    'Steering curve',
+    seg('steerCurve', [
+      ['linear', 'Linear'],
+      ['smooth', 'Smooth'],
+      ['progressive', 'Progressive'],
+    ]),
+    'Fine control near straight vs quick flicks',
+  );
+  line(
+    g,
     'buzz',
     'Control haptic ticks',
     seg('hapticTick', SWITCH),
@@ -217,8 +228,13 @@ function controls(g) {
     far.classList.add('dim'); // it keeps its place, so nothing moves when tilt goes on
     far.querySelector('input').disabled = true;
   }
-  line(g, 'thumb', 'Steering sensitivity', range('sens', 0.6, 1.6, layout, 0.05, v => `${Math.round(v * 100)}%`), 'Higher means a shorter thumb slide');
-  line(g, 'pedals', 'Gas sensitivity', range('gsens', 0.6, 3, layout, 0.05, v => `${Math.round(v * 100)}%`), 'For gas and brake thumb slides');
+  const syncSens = () => {
+    hud.syncStyle?.(input);
+    layout();
+    drawPreview();
+  };
+  line(g, 'thumb', 'Steering sensitivity', range('sens', 0.6, 1.6, syncSens, 0.05, v => `${Math.round(v * 100)}%`), 'Higher means a shorter thumb slide');
+  line(g, 'pedals', 'Gas sensitivity', range('gsens', 0.6, 3, syncSens, 0.05, v => `${Math.round(v * 100)}%`), 'For gas and brake thumb slides');
   const startRow = line(
     g,
     'aim',
@@ -389,6 +405,13 @@ function racing(g) {
   );
   line(
     g,
+    'back',
+    'Early rewind',
+    seg('earlyRewind', SWITCH),
+    'Offer rewind anytime before a crash',
+  );
+  line(
+    g,
     'ghost',
     'Time trial ghost',
     seg(
@@ -414,6 +437,13 @@ function phone(g) {
     'Volume',
     range('vol', 0, 1, () => snd.setVolume(S.vol), 0.05, v => `${Math.round(v * 100)}%`),
     'Everything you hear',
+  );
+  line(
+    g,
+    'grip',
+    'Tyres and wind',
+    range('envVol', 0, 1.5, () => snd.setEnvVolume(S.envVol), 0.05, v => `${Math.round(v * 100)}%`),
+    'Tyre scrub, brakes, kerbs and wind vs engine',
   );
   const syncVib = () => {
     const off = !S.vib;
@@ -459,6 +489,42 @@ function phone(g) {
     ]),
     'Shown while you ride',
   );
+  const bak = el('<div class="bak-btns"><button type="button" class="btn">Export</button><button type="button" class="btn">Import</button><input type="file" accept="application/json,.json" hidden></div>'),
+    [expB, impB, fileIn] = bak.children,
+    bakRow = line(g, 'year', 'Save backup', bak, 'Export or restore progress and ghosts'),
+    bakMsg = bakRow.querySelector('small');
+  expB.onclick = () => {
+    const data = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k === 'moto.v1' || k?.startsWith('moto.ghost.')) data[k] = localStorage.getItem(k);
+    }
+    const blob = new Blob([JSON.stringify({ app: 'moto', v: 1, data })], { type: 'application/json' }),
+      a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `moto-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    bakMsg.textContent = 'Backup downloaded';
+  };
+  impB.onclick = () => fileIn.click();
+  fileIn.onchange = async () => {
+    const f = fileIn.files?.[0];
+    fileIn.value = '';
+    if (!f) return;
+    try {
+      const parsed = JSON.parse(await f.text());
+      if (parsed?.app !== 'moto' || !parsed.data?.['moto.v1']) throw 0;
+      JSON.parse(parsed.data['moto.v1']);
+      for (const k of Object.keys(localStorage)) if (k === 'moto.v1' || k.startsWith('moto.ghost.')) localStorage.removeItem(k);
+      for (const [k, val] of Object.entries(parsed.data))
+        if ((k === 'moto.v1' || k.startsWith('moto.ghost.')) && typeof val === 'string') localStorage.setItem(k, val);
+      bakMsg.textContent = 'Restored — reloading…';
+      setTimeout(() => location.reload(), 350);
+    } catch {
+      bakMsg.textContent = 'Not a valid Moto backup file';
+    }
+  };
 }
 
 export function settings(tab, done) {

@@ -61,15 +61,19 @@ export class Input {
   get travel() {
     const span = store.set.railSpan || 1,
       rails = store.set.ctrlStyle === 'rails';
+    if (rails) return this.railHalf;
     return {
-      x: ((rails ? 72 : 66) * span) / store.set.sens,
-      y: ((rails || store.set.slider ? 76 : 66) * span) / store.set.gsens,
+      x: (66 * span) / store.set.sens,
+      y: ((store.set.slider ? 76 : 66) * span) / store.set.gsens,
     };
   }
-  // visual half-span of the precision rails in CSS pixels (scales directly with railSpan)
+  // visual half-span of the precision rails in CSS pixels — matches exact 1:1 thumb travel in Rails mode
   get railHalf() {
     const span = store.set.railSpan || 1;
-    return { x: Math.round(72 * span), y: Math.round(76 * span) };
+    return {
+      x: Math.round(clamp((72 * span) / (store.set.sens || 1), 38, 128)),
+      y: Math.round(clamp((76 * span) / (store.set.gsens || 1), 38, 128)),
+    };
   }
   // Where a thumb rests, close to the corner: `side` is 0 for steering, 1 for gas and brake. Full brake still has to fit under it, clear of the
   // strip along the edge that belongs to the phone
@@ -184,8 +188,9 @@ export class Input {
     if (this.L) {
       const u = clamp((this.L.x - this.L.x0) / (this.L.tx || t.x), -1, 1),
         a = Math.abs(u),
-        prev = this._sz;
-      s = a < dz ? 0 : Math.sign(u) * Math.pow((a - dz) / (1 - dz), 1.3);
+        prev = this._sz,
+        exp = { linear: 1, smooth: 1.3, progressive: 1.65 }[store.set.steerCurve] || 1.3;
+      s = a < dz ? 0 : Math.sign(u) * Math.pow((a - dz) / (1 - dz), exp);
       // Hysteretic zone detection so riding near center or lock gives one clean subtle detent, never chatter
       let sz;
       if (prev === 0 && a < dz + 0.035) sz = 0;

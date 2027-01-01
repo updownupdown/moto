@@ -17,13 +17,20 @@ export function records() {
     cls = store.set.cls,
     sheet = null;
   const laps = g => {
-    const list = el('<div class="times2"></div>'),
+    const mph = store.set.units === 'mph',
+      statsBar = el('<div class="rec-stats"></div>'),
+      list = el('<div class="times2"></div>'),
       two = el('<div class="filters"></div>'),
       fill = () => {
+        let med = 0;
         list.innerHTML = TRACKS.map(t => {
           const b = store.best[`${t.id}.${rank(lv, cls)}`];
+          if (b?.m) med++;
           return `<button type="button" data-t="${t.id}" class="${b ? '' : 'none'}">${outline(t)}<b>${t.name}</b><span class="num">${b ? fmt(b.t, 2) : 'No time'}</span>${b?.m ? medal(b.m) : '<i></i>'}<em class="go-arr">›</em></button>`;
         }).join('');
+        const dist = Math.round((store.km || 0) * (mph ? 0.621371 : 1)),
+          lBest = store.launch?.[cls];
+        statsBar.innerHTML = `<div><small>Ridden</small><b class="num">${dist.toLocaleString()} ${mph ? 'mi' : 'km'}</b></div><div><small>Medals (${cls}cc)</small><b class="num">${med}/${TRACKS.length}</b></div><div><small>Best ${mph ? '0–62' : '0–100'} (${cls}cc)</small><b class="num">${lBest ? `${lBest.toFixed(2)} s` : '–'}</b></div>`;
         for (const btn of list.querySelectorAll('button'))
           btn.onclick = () => {
             S.mode = 'trial';
@@ -61,7 +68,7 @@ export function records() {
       ),
     );
     fill();
-    g.append(two, list);
+    g.append(statsBar, two, list);
   };
   // what is left to do comes first
   const miles = g =>

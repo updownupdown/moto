@@ -22,6 +22,7 @@ export const ICON = {
   pause:
     '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="3.6" height="14" rx="1"/><rect x="13.9" y="5" width="3.6" height="14" rx="1"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.500 12a7.500 7.500 0 1 0 2.400-5.500L4 9.200M4 4.500v4.700h4.700"/></svg>',
+  retry: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19.500 12a7.500 7.500 0 1 1-2.400-5.500L20 9.200M20 4.500v4.700h-4.700"/></svg>',
   cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="7" width="12.5" height="10" rx="2"/><path d="m15.500 10.500 5-2.700v8.400l-5-2.700"/></svg>',
   full: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
 };
@@ -55,15 +56,19 @@ export class Hud {
     this.pauseB = $(`<button id="pauseb" class="ic" aria-label="Pause">${ICON.pause}</button>`);
     this.camB = $(`<button id="camb" class="ic" aria-label="Change camera">${ICON.cam}</button>`);
     this.mapB = $(`<button id="mapb" aria-label="Toggle track map"></button>`);
+    this.retryB = $(`<button id="retryb" class="ic" aria-label="Restart" hidden>${ICON.retry}</button>`);
     this.backB = $(`<button id="backb" aria-label="Rewind" hidden>${ICON.back}<small class="num"></small></button>`);
     this.backB.addEventListener('pointerdown', e => {
       e.preventDefault();
       on.back();
     });
-    el.append(this.pauseB, this.camB, this.mapB, this.backB);
+    const tr = $('<div class="tr-acts"></div>');
+    tr.append(this.retryB, this.backB, this.pauseB);
+    el.append(this.camB, this.mapB, tr);
     this.pauseB.onclick = on.pause;
     this.camB.onclick = on.cam;
     this.mapB.onclick = on.map;
+    this.retryB.onclick = on.retry;
     const q = s => el.querySelector(s);
     Object.assign(this, {
       pos: q('.pos'),
@@ -144,10 +149,11 @@ export class Hud {
   show(v) {
     this.el.hidden = !v;
   }
-  begin(race, input) {
+  begin(race, input, canRetry = false) {
     this.race = race;
     this.t = {};
     this.ty.hidden = race.level === 'rookie';
+    this.retryB.hidden = !canRetry;
     this.syncStyle(input);
     this.place(input);
     this.el.classList.toggle('bare', !store.set.gauge);
@@ -343,13 +349,13 @@ export class Hud {
     this.mail = this.mail.filter(m => m.till > now);
     if (this.mail.length) this.tell(this.mail.shift());
   }
-  // show the rewind button with the count, or hide it with 0. On a free ride a compact icon stays top-right under camera
+  // show the rewind button with the count, or hide it with 0. Unlimited rewind (Free Ride / Time Trial) uses the compact square icon
   offer(n, stay = false) {
     const k = `${n}${stay}`;
     if (this.offered === k) return;
     this.offered = k;
     this.backB.hidden = !n && !stay;
-    this.backB.classList.toggle('mini', !n);
+    this.backB.classList.toggle('mini', !n || n >= 99);
     this.backB.lastChild.textContent = n && n < 99 ? String(n) : '';
   }
   delta(d) {
@@ -358,7 +364,30 @@ export class Hud {
     this.dlT = 3.2;
   }
   update(dt, race, input) {
-    // Thirty times a second is all a gauge needs, and on a phone each change costs a layout and a paint of its own
+    // Update thumb knob positions at full frame rate (compositor-only transforms) so the white circle stays glued 1:1 under your thumb
+    const rails = store.set.ctrlStyle === 'rails',
+      rh = input.railHalf,
+      tr = input.travel,
+      cl = (v, l) => Math.max(-l, Math.min(l, v));
+    const pad = (el, p, rest, knob, kx, ky) => {
+      const q = rails ? rest : p || rest,
+        on = p ? (knob ? 'on' : 'on tilt') : `on rest${knob ? '' : ' tilt'}`;
+      if (on !== el._on) {
+        el.classList.remove('on', 'rest', 'tilt');
+        el.classList.add(...(el._on = on).split(' '));
+      }
+      move(el, `translate(${q.x0}px,${q.y0}px)`);
+      move(el.lastChild, `translate(${kx.toFixed(1)}px,${ky.toFixed(1)}px)`);
+    };
+    const stKx = input.L ? cl(input.L.x - input.L.x0, rails ? rh.x : tr.x) : 0,
+      gbKy = input.R
+        ? rails
+          ? cl(input.R.y - input.R.y0, rh.y)
+          : Math.max(-tr.y, Math.min(input.R.dn || tr.y, input.R.y - input.R.y0))
+        : 0;
+    pad(this.st, input.L, input.rest(0), rails ? !store.set.lean : !!input.L, stKx, 0);
+    pad(this.gb, input.R, input.slot, rails ? !store.set.pitch : !!input.R || (store.set.slider && !store.set.pitch), 0, gbKy);
+    // Thirty times a second is all the numeric gauges need, and on a phone each text write costs layout/paint
     this.fn = (this.fn || 0) + 1;
     this.due = (this.due || 0) + dt;
     if (dt && this.due < 0.031) return;
@@ -377,38 +406,7 @@ export class Hud {
       this.t.lit = 1;
       this.setLights(race.lights);
     }
-    // a knob goes where its thumb is, and waits in the rail (or near the corner in Classic) when there is none
-    const rails = store.set.ctrlStyle === 'rails',
-      rh = input.railHalf;
-    const pad = (el, p, rest, knob, kx, ky) => {
-      const q = rails ? rest : p || rest,
-        on = p ? (knob ? 'on' : 'on tilt') : `on rest${knob ? '' : ' tilt'}`;
-      if (on !== el._on) {
-        el.classList.remove('on', 'rest', 'tilt');
-        el.classList.add(...(el._on = on).split(' '));
-      }
-      move(el, `translate(${q.x0}px,${q.y0}px)`);
-      move(el.lastChild, `translate(${kx.toFixed(1)}px,${ky.toFixed(1)}px)`);
-    };
-    const o = input.o || {},
-      tr = input.travel,
-      cl = (v, l) => Math.max(-l, Math.min(l, v));
-    const stKx = rails
-        ? input.L
-          ? cl(((input.L.x - input.L.x0) / (input.L.tx || tr.x)) * rh.x, rh.x)
-          : 0
-        : input.L
-          ? cl(input.L.x - input.L.x0, tr.x)
-          : 0,
-      gbKy = rails
-        ? input.R
-          ? cl(((input.R.y - input.R.y0) / (input.R.y > input.R.y0 ? input.R.dn || tr.y : tr.y)) * rh.y, rh.y)
-          : 0
-        : input.R
-          ? Math.max(-tr.y, Math.min(input.R.dn || tr.y, input.R.y - input.R.y0))
-          : 0;
-    pad(this.st, input.L, input.rest(0), rails ? !store.set.lean : !!input.L, stKx, 0);
-    pad(this.gb, input.R, input.slot, rails ? !store.set.pitch : !!input.R || (store.set.slider && !store.set.pitch), 0, gbKy);
+    const o = input.o || {};
     // a demonstration of tilting: a small phone, held the way yours would be
     {
       const p = input.pose,

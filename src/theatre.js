@@ -35,7 +35,7 @@ export function replay() {
     ];
   let cam = 0;
   const v = el(
-      `<div class="rep"><div class="drag"></div><div class="who"><button aria-label="Previous rider">‹</button><span></span><button aria-label="Next rider">›</button></div><button class="pill best">Highlights</button><div class="at"></div><div class="cap"></div><div class="tel"><div class="ped"><i class="k"><b></b></i><i class="g"><b></b></i></div><div><b class="num"></b><small></small><span class="num"></span></div></div><div class="ctl"><button class="ic" aria-label="Pause">${ICON.pause}</button><button class="pill num">1×</button><div class="tl2"><svg preserveAspectRatio="none" viewBox="0 0 1000 10"></svg><input type="range" min="0" max="${L}" step=".1" value="0" aria-label="Position in the race"></div><span class="num tm"></span><button class="pill cam">Auto</button><button class="pill shot">Photo</button><button class="pill hot">Done</button></div></div>`,
+      `<div class="rep"><div class="drag"></div><div class="who"><button aria-label="Previous rider">‹</button><span></span><button aria-label="Next rider">›</button></div><button class="pill best">Highlights</button><div class="at"></div><div class="cap"></div><div class="tel"><div class="ped"><i class="k"><b></b></i><i class="g"><b></b></i></div><div><b class="num"></b><small></small><span class="num"></span></div></div><div class="ctl"><button class="ic" aria-label="Pause">${ICON.pause}</button><button class="pill num">1×</button><div class="tl2"><svg preserveAspectRatio="none" viewBox="0 0 1000 10"></svg><input type="range" min="0" max="${L}" step=".1" value="0" aria-label="Position in the race"></div><span class="num tm"></span><button class="pill cam">Auto</button><button class="pill hot">Done</button></div></div>`,
     ),
     q = x => v.querySelector(x),
     w = q('.who'),
@@ -46,7 +46,6 @@ export function replay() {
   const setPlay = on => {
       play = on;
       c.children[0].innerHTML = play ? ICON.pause : ICON.play;
-      if (on) q('.shot').textContent = 'Photo';
     },
     setCam = i => {
       cam = i;
@@ -95,31 +94,6 @@ export function replay() {
       }
     };
   }
-  q('.shot').onclick = async e => {
-    const B = e.currentTarget;
-    if (play || B.textContent === 'Photo') {
-      setPlay(false);
-      if (G.rep.shot !== 'free') setCam(names.length - 1);
-      B.textContent = 'Save';
-      return;
-    }
-    const blob = await world.photo();
-    if (!blob) return;
-    const f = new File([blob], `moto-${G.race.track.id}.jpg`, { type: 'image/jpeg' });
-    try {
-      if (navigator.canShare?.({ files: [f] }) && matchMedia('(pointer:coarse)').matches) {
-        await navigator.share({ files: [f] });
-        return;
-      }
-    } catch {
-      return;
-    }
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = f.name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  };
   // highlights: the start, the passes, the falls and the finish, one after the other and slowed down at the instant itself
   const fin = G.race.me.done ? G.race.me.time - (G.race.me.pen || 0) - (G.tape.t0 || 0) : Infinity,
     M = moments(G.tape, fin),
@@ -187,8 +161,8 @@ export function replay() {
   };
   c.children[1].onclick = () => {
     if (reel >= 0) cut(-1);
-    G.rep.rate = { 1: 0.4, 0.4: 2, 2: 1 }[G.rep.rate];
-    c.children[1].textContent = { 1: '1×', 0.4: 'Slow', 2: '2×' }[G.rep.rate];
+    G.rep.rate = { 1: 0.5, 0.5: 0.25, 0.25: 2, 2: 1 }[G.rep.rate] ?? 1;
+    c.children[1].textContent = { 1: '1×', 0.5: '0.5×', 0.25: '0.25×', 2: '2×' }[G.rep.rate];
   };
   q('.cam').onclick = () => setCam((cam + 1) % names.length);
   q('.pill.hot').onclick = () => {
