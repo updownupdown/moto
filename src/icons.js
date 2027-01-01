@@ -60,3 +60,88 @@ const LINES = {
   flat: 'M3 15h18M7 15V9h10v6M12 3v3M10 4.500l2 2 2-2',
 };
 export const sign = k => `<svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><path d="${LINES[k]}"/></svg>`;
+
+// Crisp inline SVG country flags (24x16) for makes and circuits, so they render identically on Android, Linux, macOS and Windows.
+const FLAGS = {
+  IT: '<rect width="8" height="16" fill="#009246"/><rect x="8" width="8" height="16" fill="#f7f7f7"/><rect x="16" width="8" height="16" fill="#ce2b37"/>',
+  JP: '<rect width="24" height="16" fill="#f7f7f7"/><circle cx="12" cy="8" r="4.6" fill="#bc002d"/>',
+  AT: '<rect width="24" height="5.34" fill="#ed2939"/><rect y="5.34" width="24" height="5.32" fill="#f7f7f7"/><rect y="10.66" width="24" height="5.34" fill="#ed2939"/>',
+  ES: '<rect width="24" height="4" fill="#c60b1e"/><rect y="4" width="24" height="8" fill="#ffc400"/><rect y="12" width="24" height="4" fill="#c60b1e"/><rect x="5.6" y="6.2" width="2.8" height="3.6" rx=".7" fill="#ad1519"/>',
+  US: '<rect width="24" height="16" fill="#f7f7f7"/><path d="M0 1h24M0 3.5h24M0 6h24M0 8.5h24M0 11h24M0 13.5h24M0 15.5h24" stroke="#b22234" stroke-width="1.3"/><rect width="10.6" height="8.6" fill="#3c3b6e"/><path d="M2 2.2h1m2.3 0h1m2.3 0h1M3.2 4.3h1m2.3 0h1M2 6.4h1m2.3 0h1m2.3 0h1" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/>',
+  PT: '<rect width="9.6" height="16" fill="#006600"/><rect x="9.6" width="14.4" height="16" fill="#da291c"/><circle cx="9.6" cy="8" r="3" fill="#ffce00"/><rect x="8.3" y="6.6" width="2.6" height="2.8" rx=".6" fill="#da291c"/><rect x="8.9" y="7.2" width="1.4" height="1.6" fill="#f7f7f7"/>',
+  BR: '<rect width="24" height="16" fill="#009c3b"/><polygon points="12,2.1 21.4,8 12,13.9 2.6,8" fill="#ffdf00"/><circle cx="12" cy="8" r="3.4" fill="#002776"/><path d="M8.8 7.5a7 7 0 0 1 6.4 1.2" fill="none" stroke="#fff" stroke-width=".9"/>',
+  TR: '<rect width="24" height="16" fill="#e30a17"/><circle cx="10.2" cy="8" r="4" fill="#fff"/><circle cx="11.4" cy="8" r="3.2" fill="#e30a17"/><polygon points="15.2,6.2 15.8,7.6 17.3,7.6 16.1,8.5 16.5,9.9 15.2,9 13.9,9.9 14.3,8.5 13.1,7.6 14.6,7.6" fill="#fff"/>',
+  ZA: '<rect width="24" height="8" fill="#e03c31"/><rect y="8" width="24" height="8" fill="#001489"/><path d="M0 1.4L9.4 8 0 14.6M9.4 8H24" fill="none" stroke="#fff" stroke-width="4.4"/><path d="M0 1.4L9.4 8 0 14.6M9.4 8H24" fill="none" stroke="#007749" stroke-width="2.7"/><polygon points="0,3.2 6.8,8 0,12.8" fill="#ffb81c"/><polygon points="0,4.5 5,8 0,11.5" fill="#111"/>',
+  QA: '<rect width="24" height="16" fill="#8a1538"/><polygon points="0,0 7.2,0 9.4,1.3 7.2,2.7 9.4,4 7.2,5.3 9.4,6.7 7.2,8 9.4,9.3 7.2,10.7 9.4,12 7.2,13.3 9.4,14.7 7.2,16 0,16" fill="#f7f7f7"/>',
+  FR: '<rect width="8" height="16" fill="#002395"/><rect x="8" width="8" height="16" fill="#f7f7f7"/><rect x="16" width="8" height="16" fill="#ed2939"/>',
+  CA: '<rect width="6" height="16" fill="#d80621"/><rect x="6" width="12" height="16" fill="#f7f7f7"/><rect x="18" width="6" height="16" fill="#d80621"/><path d="M12 3.4l1 2.4 1.6-.6-.6 2.2 1.6.4-.8 1.2.4 1-2.5-.3v2.5h-1.4V9.7l-2.5.3.4-1-.8-1.2 1.6-.4-.6-2.2 1.6.6z" fill="#d80621"/>',
+  DE: '<rect width="24" height="5.34" fill="#18181b"/><rect y="5.34" width="24" height="5.32" fill="#dd0000"/><rect y="10.66" width="24" height="5.34" fill="#ffce00"/>',
+  GB: '<rect width="24" height="16" fill="#012169"/><path d="M0 0l24 16M24 0L0 16" stroke="#fff" stroke-width="3.2"/><path d="M0 0l24 16M24 0L0 16" stroke="#c8102e" stroke-width="1.4"/><path d="M12 0v16M0 8h24" stroke="#fff" stroke-width="4.4"/><path d="M12 0v16M0 8h24" stroke="#c8102e" stroke-width="2.4"/>',
+  BE: '<rect width="8" height="16" fill="#18181b"/><rect x="8" width="8" height="16" fill="#fdda24"/><rect x="16" width="8" height="16" fill="#ef3340"/>',
+  NL: '<rect width="24" height="5.34" fill="#ae1c28"/><rect y="5.34" width="24" height="5.32" fill="#f7f7f7"/><rect y="10.66" width="24" height="5.34" fill="#21468b"/>',
+  MY: '<rect width="24" height="16" fill="#f7f7f7"/><path d="M0 1h24M0 3.3h24M0 5.6h24M0 7.9h24M0 10.2h24M0 12.5h24M0 14.8h24" stroke="#cc0001" stroke-width="1.2"/><rect width="12" height="9" fill="#010066"/><circle cx="5.4" cy="4.5" r="2.7" fill="#ffcc00"/><circle cx="6.4" cy="4.5" r="2.2" fill="#010066"/><circle cx="8.3" cy="4.5" r="1.1" fill="#ffcc00"/>',
+  CN: '<rect width="24" height="16" fill="#de2910"/><polygon points="4.8,2.2 5.4,4.2 7.5,4.2 5.8,5.4 6.4,7.4 4.8,6.2 3.2,7.4 3.8,5.4 2.1,4.2 4.2,4.2" fill="#ffde00"/><circle cx="9.6" cy="2.6" r=".8" fill="#ffde00"/><circle cx="11.2" cy="4.3" r=".8" fill="#ffde00"/><circle cx="11.2" cy="6.6" r=".8" fill="#ffde00"/><circle cx="9.6" cy="8.3" r=".8" fill="#ffde00"/>',
+};
+const COUNTRY_MAP = {
+  italy: 'IT',
+  japan: 'JP',
+  austria: 'AT',
+  spain: 'ES',
+  usa: 'US',
+  portugal: 'PT',
+  brazil: 'BR',
+  'türkiye': 'TR',
+  turkey: 'TR',
+  'south africa': 'ZA',
+  qatar: 'QA',
+  france: 'FR',
+  canada: 'CA',
+  germany: 'DE',
+  england: 'GB',
+  uk: 'GB',
+  belgium: 'BE',
+  netherlands: 'NL',
+  malaysia: 'MY',
+  china: 'CN',
+};
+export const flagCode = place => {
+  if (!place) return '';
+  const up = place.trim().toUpperCase();
+  if (FLAGS[up]) return up;
+  const tail = place.split(',').pop().trim().toLowerCase();
+  if (COUNTRY_MAP[tail]) return COUNTRY_MAP[tail];
+  for (const k in COUNTRY_MAP) if (tail.includes(k)) return COUNTRY_MAP[k];
+  return '';
+};
+export const flag = (place, cls = '') => {
+  const c = flagCode(place);
+  if (!c) return '';
+  return `<svg class="flg${cls ? ` ${cls}` : ''}" viewBox="0 0 24 16" aria-hidden="true">${FLAGS[c]}</svg>`;
+};
+
+// Sleek sportbike side-profile silhouettes for the three Garage classes
+export const bikeSilhouette = cls => {
+  const wing =
+    cls === '1000'
+      ? '<path d="M40.5 14.2l5.8-1.4-1.5 2.4-4.3.7z" fill="var(--hot2)"/>'
+      : cls === '765'
+        ? '<path d="M40.8 14.8l3.2-.6-.8 1.5-2.4.4z" fill="currentColor" opacity=".55"/>'
+        : '';
+  const belly =
+    cls === '250'
+      ? 'M18 19l9-7.5 11.5-.8 6.5 4.5-3.2 4.8-13.5 1.8z'
+      : 'M15.5 18.5L26 10.5l13.5-1.2 8.2 5.2-2.8 5.6-15.5 2.1z';
+  return `<svg class="bsil bsil-${cls}" viewBox="0 0 60 30" aria-hidden="true">
+    <circle cx="13.5" cy="21.5" r="6.2" fill="none" stroke="currentColor" stroke-width="2.4"/>
+    <circle cx="13.5" cy="21.5" r="2.1" fill="currentColor" opacity=".45"/>
+    <circle cx="46.5" cy="21.5" r="6.2" fill="none" stroke="currentColor" stroke-width="2.4"/>
+    <circle cx="46.5" cy="21.5" r="2.1" fill="currentColor" opacity=".45"/>
+    <path d="M13.5 21.5l11-2.5 12-7.5 4.2-4.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    <path d="M46.5 21.5L39.5 8.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="${belly}" fill="currentColor" opacity=".88"/>
+    <path d="M7.5 12.2l11.5 1.6 3.5 2.4-7.5-.4z" fill="currentColor" opacity=".75"/>
+    <path d="M39 8.2c2.8.4 5.2 1.8 6.4 4l-4.2-.8z" fill="currentColor" opacity=".38"/>
+    ${wing}
+  </svg>`;
+};
+

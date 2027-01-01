@@ -5,7 +5,7 @@ import { store, save } from './store.js';
 import { MAKES, mine } from './makes.js';
 import { owned, price } from './miles.js';
 import { PAINTS } from './gfx/teams.js';
-import { sign } from './icons.js';
+import { sign, flag, bikeSilhouette } from './icons.js';
 import { el, seg, step, line, page } from './ui.js';
 
 // Every adjustment has five settings, from -2 to 2, and 0 is how the bike arrives.
@@ -152,34 +152,74 @@ export function garage(now, done) {
         cell('Side to side', f.flip, std.flip, 2, 's', false);
     };
   const bike = g => {
-    const cl = seg(
-        '_cl',
-        Object.values(CLASSES).map(c => [c.id, c.id]),
-        x => {
-          own().cls = x;
-          save();
-          load();
-          count();
-          why();
-          now();
-        },
-        base.id,
-      ),
-      row = line(g, 'speed', 'Class', cl, ' '),
-      why = () => {
-        row.querySelector('small').textContent = fixed() ? 'A season is ridden on one class' : CLASSES[base.id].blurb;
+    const locked = fixed();
+    const clsHead = el(
+      `<div class="gsec-head"><b>Class</b><span>${locked ? `${sign('lock')} Season class locked` : 'Engine size & power'}</span></div>`,
+    );
+    const clsGrid = el('<div class="cls-grid"></div>');
+    const CLS_META = {
+      250: { tag: 'Single', pct: 24, top: mph ? '150 mph' : '240 km/h' },
+      765: { tag: 'Triple', pct: 54, top: mph ? '185 mph' : '295 km/h' },
+      1000: { tag: 'Prototype', pct: 100, top: mph ? '218 mph' : '350 km/h' },
+    };
+    const markCls = () =>
+      [...clsGrid.children].forEach(b => {
+        const on = b.dataset.c === base.id;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', on);
+      });
+    for (const c of Object.values(CLASSES)) {
+      const m = CLS_META[c.id] || { tag: '', pct: 50, top: '' };
+      const b = el(
+        `<button class="cls-card" data-c="${c.id}" ${locked ? 'disabled' : ''}>
+          <div class="cls-top"><strong>${c.id}<small>cc</small></strong><em>${m.tag}</em></div>
+          <div class="cls-mid">${bikeSilhouette(c.id)}<div class="cls-spec"><b class="num">${c.hp} <i>HP</i></b><span class="num">${m.top}</span></div></div>
+          <div class="cls-bar"><i style="width:${m.pct}%"></i></div>
+        </button>`,
+      );
+      b.onclick = () => {
+        if (locked) return;
+        own().cls = c.id;
+        save();
+        load();
+        markCls();
+        count();
+        now();
       };
-    why();
-    cl.classList.toggle('off', fixed());
+      clsGrid.append(b);
+    }
+    if (locked) clsGrid.classList.add('off');
+    markCls();
+
+    const mkHead = el('<div class="gsec-head"><b>Factory</b><span>Chassis, aero &amp; engine character</span></div>');
     const list = el('<div class="picks"></div>'),
       mark = () =>
         [...list.children].forEach(b => {
-          b.classList.toggle('on', b.dataset.k === mine());
-          b.setAttribute('aria-pressed', b.dataset.k === mine());
+          const on = b.dataset.k === mine();
+          b.classList.toggle('on', on);
+          b.setAttribute('aria-pressed', on);
         });
-    for (const k in MAKES) {
+    const pips = n => `<span class="pips">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'f' : ''}"></i>`).join('')}</span>`;
+    const keys = Object.keys(MAKES);
+    keys.forEach((k, idx) => {
       const M = MAKES[k],
-        b = el(`<button data-k="${k}"><b>${M.name}</b><i>${M.from}</i><small>${M.what}</small></button>`);
+        st = M.stats || { pwr: 3, agi: 3, brk: 3 },
+        wide = idx === keys.length - 1 && keys.length % 2 === 1 ? ' mk-wide' : '',
+        b = el(
+          `<button class="mk-card${wide}" data-k="${k}" style="--mk:${M.color || 'var(--hot)'}">
+            <div class="mk-head">
+              ${flag(M.code || M.from, 'flg-md')}
+              <div class="mk-id"><b>${M.name}</b><i>${M.from}</i></div>
+              <em class="mk-eng">${M.engine}</em>
+            </div>
+            <div class="mk-bars">
+              <div><span>PWR</span>${pips(st.pwr)}</div>
+              <div><span>AGI</span>${pips(st.agi)}</div>
+              <div><span>BRK</span>${pips(st.brk)}</div>
+            </div>
+            <small>${M.what}</small>
+          </button>`,
+        );
       b.onclick = () => {
         store.make = k;
         save();
@@ -188,10 +228,10 @@ export function garage(now, done) {
         now();
       };
       list.append(b);
-    }
+    });
     mark();
     count();
-    g.append(figs, list);
+    g.append(clsHead, clsGrid, figs, mkHead, list);
   };
   const parts = g => {
     g.append(figs);

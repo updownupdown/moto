@@ -12,7 +12,7 @@ import { records } from './records.js';
 import { circuit } from './circuit.js';
 import { garage, setup } from './garage.js';
 import { MAKES, mine } from './makes.js';
-import { sign } from './icons.js';
+import { sign, flag } from './icons.js';
 import { el, seg, step, ord, MEDALS, medal, outline, lay } from './ui.js';
 import { start } from './session.js';
 import { settings } from './settings.js';
@@ -74,13 +74,11 @@ export async function menu() {
 function shop() {
   const own = () => (S.mode === 'season' && store.season ? store.season.cls || '1000' : S.cls);
   m.classList.add('away');
-  world.aside = 1;
   backdrop(0, { cls: own() });
   garage(
     look => backdrop(60, { cls: own(), look: look ?? store.team ?? 0 }),
     () => {
       m.classList.remove('away');
-      world.aside = 0;
       backdrop(0);
       if (front) home(false);
       else details(false);
@@ -158,7 +156,7 @@ function home(open = true) {
     sky = SKIES.find(x => x[0] === wx())[2],
     sub = `${lv}${curK === 'race' || curK === 'season' ? ` · ${many(S.laps, 'lap')}` : ''} · ${sky}`,
     card = el(
-      `<button class="curcard">${outline(t)}<span><b>${t.name}</b><small>${sub}</small>${best ? `<em class="num">${fmt(best.t, 2)}</em>` : ''}</span></button>`,
+      `<button class="curcard">${outline(t)}<span><b class="cc-name">${flag(t.place, 'flg-sm')}<span>${t.name}</span></b><small>${sub}</small>${best ? `<em class="num">${fmt(best.t, 2)}</em>` : ''}</span></button>`,
     );
   card.onclick = () => details();
   const [a] = summary(),
@@ -308,8 +306,9 @@ function plan(st, k) {
     tyre = ty;
   }
   const own = Object.values(setup(machine())).some(x => x),
+    mk = MAKES[mine()],
     b = el(
-      `<button class="ride"><b>${MAKES[mine()].name} ${machine()}</b><small>${own ? 'Your setup' : ''}</small>${sign('prev')}</button>`,
+      `<button class="ride">${flag(mk.code || mk.from, 'flg-sm')}<b>${mk.name} ${machine()}</b><small>${own ? 'Your setup' : ''}</small>${sign('prev')}</button>`,
     );
   b.onclick = shop;
   rows.append(line('Bike', b, ...(tyre ? [tyre] : [])), blurb);
@@ -327,7 +326,7 @@ function plan(st, k) {
         b = store.best[`${t.id}.${rank(S.level, machine())}${{ wet: '.wet', mixed: '.mix' }[wx()] || ''}`],
         sky = sea && SKIES.find(s => s[0] === sea.wx[i])[2],
         c = el(
-          `<button class="tk ${t.id === id ? 'on info' : ''} ${sea && i < sea.round ? 'past' : ''} ${t.name.length > 12 ? 'long' : ''}">${outline(t)}<span><b>${t.name}</b><small>${sea ? `Round ${i + 1}` : `${t.place.split(',').pop().trim()}, ${(t.len / 1000).toFixed(1)} km`}</small><small class="num">${sea ? (i < sea.round ? 'Ridden' : sky) : b && k !== 'free' ? (b.m ? medal(b.m) : '') + fmt(b.t, 2) : k === 'free' ? '' : 'No time yet'}</small></span></button>`,
+          `<button class="tk ${t.id === id ? 'on info' : ''} ${sea && i < sea.round ? 'past' : ''} ${t.name.length > 12 ? 'long' : ''}">${outline(t)}<span><b>${t.name}</b><small class="tk-loc">${flag(t.place, 'flg-xs')}<em>${sea ? `Round ${i + 1}` : `${t.place.split(',').pop().trim()}, ${(t.len / 1000).toFixed(1)} km`}</em></small><small class="num">${sea ? (i < sea.round ? 'Ridden' : sky) : b && k !== 'free' ? (b.m ? medal(b.m) : '') + fmt(b.t, 2) : k === 'free' ? '' : 'No time yet'}</small></span></button>`,
         );
       // the chosen circuit opens its own page
       c.onclick = async () => {
@@ -372,7 +371,7 @@ function tasks(st, k) {
         const b = store.dares[dareKey(d, S.level)],
           t = track(d.track),
           c = el(
-            `<button class="${i === S.dare ? 'on' : ''}">${sch ? `<i class="n num">${i - 99}</i>` : outline(t)}<span><b>${bare(d)}</b><small>${t.name}${d.cls ? `, on the ${d.cls}` : ''}</small></span><em class="num">${b ? (d.race ? ord(b.x) : score(d, b.x, mph())) : ''}</em>${b?.m ? medal(b.m) : '<i></i>'}</button>`,
+            `<button class="${i === S.dare ? 'on' : ''}">${sch ? `<i class="n num">${i - 99}</i>` : outline(t)}<span><b>${bare(d)}</b><small class="tk-loc">${flag(t.place, 'flg-xs')}<em>${t.name}${d.cls ? `, on the ${d.cls}` : ''}</em></small></span><em class="num">${b ? (d.race ? ord(b.x) : score(d, b.x, mph())) : ''}</em>${b?.m ? medal(b.m) : '<i></i>'}</button>`,
           );
         c.onclick = () => {
           if (i === S.dare) return;

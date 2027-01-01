@@ -13,6 +13,7 @@ const KEY = 'moto.v1',
       gsens: 1, // gas and brake with a thumb
       vol: 0.9,
       vib: true,
+      vibStrength: 0.6, // 0.1..1 vibration intensity multiplier
       swap: false,
       cam: 0,
       line: 'auto',

@@ -58,7 +58,7 @@ function events() {
       snd.cheer(0.7);
       hud.setLights(0);
       setTimeout(() => hud.setLights(-1), 500);
-      buzz(60);
+      buzz([16, 28, 26], 3);
     } else if (t === 'lap') lapDone(d);
     else if (t === 'sector') {
       if (d.d != null && !G.free && !G.race.stretch && !G.race.coach) hud.delta(d.d, `Sector ${d.i}`);
@@ -83,14 +83,14 @@ function events() {
       if (d.n) hud.say('', `Track limits, warning ${d.n} of 3`, 2);
       else {
         hud.say('3 second penalty', 'Too many times over the track limits', 3.2);
-        buzz(60);
+        buzz([20, 28, 20], 2);
       }
     } else if (t === 'dirty') G.race.stretch || G.free || hud.say('', 'Off track, this lap won’t count', 1.8);
     else if (t === 'dived')
       teach('door', 3, 'Inside pass', 'Cover the inside before the corner, or let them run wide and cut back', 3);
     else if (t === 'touch') {
       snd.hit('bike', d.k * 0.8, d.x);
-      buzz(25);
+      buzz(14, 2);
     } else if (t === 'back') {
       world.snap = true;
       if (d) hud.say('', 'Back on track', 1.6);
@@ -126,18 +126,18 @@ let wasSurf = 0,
 
 function feel(b, dt) {
   if (b.surf !== wasSurf) {
-    if (b.surf >= 3) buzz(40);
+    if (b.surf >= 3) buzz(18, 1);
     wasSurf = b.surf;
   }
-  // each gear goes in with a small knock
+  // distinct shift feel: crisp single snap on upshift, subtle blip-clunk double-tap on downshift
   if (b.gear !== wasGear) {
-    if (b.vx > 6 && !b.crashed) buzz(7);
+    if (b.vx > 6 && !b.crashed) buzz(b.gear > wasGear ? 6 : [4, 24, 6], 2);
     wasGear = b.gear;
   }
-  // through the phone: kerbs rumble, and a sliding tyre pulses harder the further it goes
+  // through the phone: kerbs rumble gently, and a sliding tyre pulses harder the further it goes
   if (b.time > pulse || b.time < pulse - 1) {
     const slide = b.crashed || b.vx < 8 ? 0 : Math.max(b.usedR - 1, b.usedF - 0.96, (b.snatch - 0.15) * 0.5);
-    if (slide > 0.04) buzz(Math.round(10 + Math.min(1, slide * 2) * 22));
+    if (slide > 0.04) buzz(Math.round(5 + Math.min(1, slide * 2) * 10), 0);
     else if (
       !b.crashed &&
       b.vx > 14 &&
@@ -145,20 +145,21 @@ function feel(b, dt) {
       Math.max(b.usedF - 0.88, b.usedR - 0.94) > 0 &&
       ++faint % 3 === 0
     )
-      buzz(8); // a light, slow tick: nearly at the limit
-    else if (b.surf === 1 && b.vx > 6) buzz(9);
-    pulse = b.time + 0.1;
+      buzz(4, 0); // a whisper-light tick: nearly at the limit
+    else if (b.surf === 1 && b.vx > 6) buzz(5, 0);
+    pulse = b.time + 0.115;
   }
-  // the mark on each gauge can be felt: one firm tick as the thumb goes past it, so the eyes can stay on the road
+  // the mark on each gauge can be felt: tight double-chatter on front brake snatch, crisp single tap on rear drive limit
   const past = b.crashed || b.vx < 10 ? 0 : b.snatch > 0.12 ? 1 : b.greed > 0.15 ? 2 : 0;
   if (past !== wasPast) {
-    if (past) buzz(16);
+    if (past === 1) buzz([5, 18, 5], 2);
+    else if (past === 2) buzz(8, 2);
     wasPast = past;
   }
   // tilting, the middle between gas and brake can be felt as well: a light tick on the way through
   const side = input.tipping ? Math.sign(input.thr - input.brk) : 0;
   if (side !== wasSide) {
-    if (!side && input.tipping && b.vx > 6 && !b.crashed) buzz(6);
+    if (!side && input.tipping && b.vx > 6 && !b.crashed) buzz(4, 2);
     wasSide = side;
   }
   // a grabbed brake: the front chatters because the weight has not arrived yet
@@ -220,7 +221,7 @@ function feel(b, dt) {
   }
   if (b.wallHit > 2) {
     snd.hit('wall', b.wallHit / 13, 0.55 * Math.sign(b.p.d));
-    buzz(80);
+    buzz(38, 3);
   }
   const cr = !!b.crashed;
   if (cr && !wasCrash) {
@@ -231,7 +232,7 @@ function feel(b, dt) {
       ({ highside: 1, over: 1, wall: 0.9, tangle: 0.85, loop: 0.8 }[b.crashed] || 0.55) *
         (0.6 + 0.4 * Math.min(1, (b.cv || 0) / 45)),
     );
-    buzz([120, 40, 60]);
+    buzz([55, 35, 32], 3);
     const gas = b.spun > 0.12,
       brake = b.held > 0.2;
     if (/side|spin/.test(b.crashed)) {
@@ -346,7 +347,7 @@ function tick(now) {
         const k = G.race.stretch.tick();
         if (k === 'go') {
           if (!G.race.dare.lesson) hud.say('Go', '', 0.9);
-          if (!G.show) buzz(30);
+          if (!G.show) buzz(14, 2);
         } else if (k) dareDone(k);
         const h = !G.race.stretch.done && G.race.stretch.hint?.();
         if (h && !G.show) hud.say(h[1], h[2], 2.8);

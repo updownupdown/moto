@@ -316,7 +316,7 @@ export function rewind() {
   if (G.mode !== 'ride' || G.paused || !G.back?.start()) return;
   snd.quiet();
   snd.rush();
-  buzz(20);
+  buzz(10, 2);
   hud.offer(0);
   hud.say('', '');
   hud.fade.classList.remove('on');
@@ -364,7 +364,7 @@ export function lapDone({ t, n, clean, rec: tr, again }) {
     3.4,
     true,
   );
-  if (rec) buzz([30, 40, 30]);
+  if (rec) buzz([14, 28, 18], 2);
   {
     const got = check({ race: G.race, me: G.race.me, ghost: chased, tracks: TRACKS });
     save();

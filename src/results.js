@@ -299,7 +299,7 @@ export function dareDone(k) {
   }
   if (ok) {
     check({ race: G.race, me: G.race.me });
-    buzz(m ? [30, 40, 30] : 30);
+    buzz(m ? [14, 28, 18] : 14, 2);
     if (m) snd.cheer(m / 3);
   }
   const R = G.race;

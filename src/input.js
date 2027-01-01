@@ -165,11 +165,11 @@ export class Input {
   up(e) {
     if (this.L?.id === e.pointerId) {
       this.L = null;
-      this._sz = 0;
+      this._sz = undefined;
     }
     if (this.R?.id === e.pointerId) {
       this.R = null;
-      this._gz = 0;
+      this._gz = undefined;
     }
   }
   read(dt) {
@@ -177,31 +177,40 @@ export class Input {
     const t = this.travel,
       k = this.key,
       dz = clamp(store.set.deadzone ?? 0.06, 0, 0.18),
-      gdz = Math.max(0.02, dz * 1.15);
+      gdz = Math.max(0.025, dz * 1.15);
     let s = 0,
       th = 0,
       br = 0;
     if (this.L) {
       const u = clamp((this.L.x - this.L.x0) / (this.L.tx || t.x), -1, 1),
-        a = Math.abs(u);
+        a = Math.abs(u),
+        prev = this._sz;
       s = a < dz ? 0 : Math.sign(u) * Math.pow((a - dz) / (1 - dz), 1.3);
-      // Optional crisp haptic tick when crossing center neutral or reaching full lock
-      const sz = a < dz ? 0 : a >= 0.97 ? Math.sign(u) * 2 : Math.sign(u);
-      if (this._sz !== undefined && sz !== this._sz && this.L.id !== -1) {
-        if (sz === 0 || (this._sz !== 0 && Math.sign(sz) !== Math.sign(this._sz))) tickBuzz(7);
-        else if (Math.abs(sz) === 2) tickBuzz(11);
+      // Hysteretic zone detection so riding near center or lock gives one clean subtle detent, never chatter
+      let sz;
+      if (prev === 0 && a < dz + 0.035) sz = 0;
+      else if (Math.abs(prev) === 2 && Math.sign(u) === Math.sign(prev) && a > 0.89) sz = prev;
+      else sz = a < dz ? 0 : a >= 0.96 ? Math.sign(u) * 2 : Math.sign(u);
+      if (prev !== undefined && sz !== prev && this.L.id !== -1) {
+        if (sz === 0 || (prev !== 0 && Math.sign(sz) !== Math.sign(prev))) tickBuzz(4, 2);
+        else if (Math.abs(sz) === 2) tickBuzz(7, 2);
       }
       this._sz = sz;
     }
     if (this.R) {
       const q = this.R.y0 - this.R.y,
-        u = clamp(q / (q < 0 ? this.R.dn || t.y : t.y), -1, 1);
+        u = clamp(q / (q < 0 ? this.R.dn || t.y : t.y), -1, 1),
+        a = Math.abs(u),
+        prev = this._gz;
       if (u > gdz) th = Math.pow((u - gdz) / (1 - gdz), 1.12);
       else if (u < -gdz) br = Math.pow((-u - gdz) / (1 - gdz), 1.15);
-      const gz = Math.abs(u) <= gdz ? 0 : Math.abs(u) >= 0.97 ? Math.sign(u) * 2 : Math.sign(u);
-      if (this._gz !== undefined && gz !== this._gz && this.R.id !== -1) {
-        if (gz === 0 || (this._gz !== 0 && Math.sign(gz) !== Math.sign(this._gz))) tickBuzz(7);
-        else if (Math.abs(gz) === 2) tickBuzz(11);
+      let gz;
+      if (prev === 0 && a < gdz + 0.035) gz = 0;
+      else if (Math.abs(prev) === 2 && Math.sign(u) === Math.sign(prev) && a > 0.89) gz = prev;
+      else gz = a <= gdz ? 0 : a >= 0.96 ? Math.sign(u) * 2 : Math.sign(u);
+      if (prev !== undefined && gz !== prev && this.R.id !== -1) {
+        if (gz === 0 || (prev !== 0 && Math.sign(gz) !== Math.sign(prev))) tickBuzz(5, 2);
+        else if (Math.abs(gz) === 2) tickBuzz(7, 2);
       }
       this._gz = gz;
     } else if (this.tipping) {
@@ -268,19 +277,42 @@ export class Input {
 }
 // some phones ask before they share how they are held; the answer has to follow a tap
 export const askTilt = () => window.DeviceOrientationEvent?.requestPermission?.().catch(() => {});
-export const buzz = p => {
-  if (store.set.vib && navigator.vibrate)
-    try {
-      navigator.vibrate(p);
-    } catch {}
+
+// Priority-aware, intensity-scaled haptics: shorter pulses stay crisp on linear actuators,
+// and background road/tyre rumbles never mask higher-priority shift, detent or limit cues.
+let busyUntil = 0,
+  busyPrio = 0,
+  lastTick = 0;
+const scaleVib = (p, strength) => {
+  const k = 0.4 + 0.6 * clamp(strength, 0.1, 1);
+  const one = ms => (ms <= 0 ? 0 : Math.max(3, Math.round(ms * k)));
+  return Array.isArray(p) ? p.map((v, i) => (i % 2 === 0 ? one(v) : v)) : one(p);
 };
-let lastTick = 0;
-export const tickBuzz = (ms = 8) => {
-  if (!store.set.hapticTick || !navigator.vibrate) return;
+const totalMs = p => (Array.isArray(p) ? p.reduce((a, b) => a + b, 0) : p);
+const emitVib = (p, prio, force = false) => {
+  if (!navigator.vibrate) return;
+  const strength = store.set.vibStrength ?? 0.6;
+  if (strength <= 0) return;
   const now = performance.now();
-  if (now - lastTick < 48) return;
-  lastTick = now;
+  if (!force && now < busyUntil && prio < busyPrio) return;
+  const scaled = scaleVib(p, strength);
+  busyUntil = now + totalMs(scaled) + (prio >= 2 ? 20 : 8);
+  busyPrio = prio;
   try {
-    navigator.vibrate(ms);
+    navigator.vibrate(scaled);
   } catch {}
+};
+export const buzz = (p, prio = 1) => {
+  if (store.set.vib) emitVib(p, prio);
+};
+export const tickBuzz = (p = 4, prio = 2) => {
+  if (!store.set.hapticTick || !store.set.vib) return;
+  const now = performance.now();
+  if (now - lastTick < 42) return;
+  lastTick = now;
+  emitVib(p, prio);
+};
+export const previewBuzz = () => {
+  if (!store.set.vib) return;
+  emitVib([5, 28, 8], 3, true);
 };

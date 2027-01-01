@@ -419,12 +419,12 @@ input:focus-visible {
   transform: scale(0.975);
   border-color: var(--border-hi);
 }
-.curcard svg {
+.curcard > svg {
   width: 56px;
   height: 56px;
   overflow: visible;
 }
-.curcard path {
+.curcard > svg path {
   fill: none;
   stroke: #ffffff;
   stroke-width: 4;
@@ -525,11 +525,11 @@ input:focus-visible {
 }
 .ride {
   display: grid;
-  grid-template-columns: auto 1fr 18px;
+  grid-template-columns: auto auto 1fr 18px;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   height: 38px;
-  padding: 0 10px 0 14px;
+  padding: 0 10px 0 12px;
   border-radius: var(--box);
   text-align: left;
 }
@@ -588,18 +588,18 @@ input:focus-visible {
 .tasks .on {
   background: rgba(243, 241, 236, 0.1);
 }
-.tasks svg {
+.tasks button > svg {
   width: 32px;
   height: 32px;
   overflow: visible;
 }
-.tasks path {
+.tasks button > svg path {
   fill: none;
   stroke: var(--dim);
   stroke-width: 4;
   stroke-linejoin: round;
 }
-.tasks .on path {
+.tasks .on > svg path {
   stroke: var(--ink);
 }
 .tasks .n {
@@ -773,18 +773,18 @@ input:focus-visible {
   background: rgba(30, 33, 39, 0.92);
   box-shadow: inset 0 0 0 1.5px var(--hot);
 }
-.tk svg {
+.tk > svg {
   width: 52px;
   height: 52px;
   overflow: visible;
 }
-.tk path {
+.tk > svg path {
   fill: none;
   stroke: var(--dim);
   stroke-width: 3.2;
   stroke-linejoin: round;
 }
-.tk.on path {
+.tk.on > svg path {
   stroke: var(--ink);
 }
 .tk b {
@@ -1085,17 +1085,14 @@ input:focus-visible {
   color: var(--dim);
   font-size: 14px;
 }
-/* the garage leaves room for the bike beside it */
+/* Larger centered garage modal for visual class & factory browsing */
 .sheet.garage {
-  width: min(620px, 100%);
-  justify-self: start;
-  grid-template-columns: 138px 1fr;
-}
-.veil:has(> .garage) {
-  background: linear-gradient(90deg, rgba(8, 9, 11, 0.62) 50%, rgba(8, 9, 11, 0) 88%);
+  width: min(860px, 100%);
+  justify-self: center;
+  grid-template-columns: 144px 1fr;
 }
 .garage .line {
-  grid-template-columns: 24px 1fr 178px;
+  grid-template-columns: 24px 1fr 192px;
 }
 .figs {
   display: grid;
@@ -3989,10 +3986,6 @@ input[type='range'] {
 .veil {
   z-index: 12;
 }
-.veil:has(> .garage) {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
 .fps:empty {
   display: none;
 }
@@ -4013,3 +4006,335 @@ input[type='range'] {
 .bt-res tr.me td + td {
   box-shadow: none;
 }
+
+/* Inline SVG country flags (brands & circuits) */
+.flg {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  border-radius: 2.5px;
+  box-shadow: 0 0 0 0.75px rgba(255, 255, 255, 0.24), 0 1px 3px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+.flg-xs {
+  width: 15px;
+  height: 10px;
+  border-radius: 2px;
+}
+.flg-sm {
+  width: 18px;
+  height: 12px;
+}
+.flg-md {
+  width: 26px;
+  height: 17px;
+  border-radius: 3px;
+}
+.cc-name {
+  display: flex !important;
+  align-items: center;
+  gap: 7px;
+}
+.cc-name > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tk-loc {
+  display: flex !important;
+  align-items: center;
+  gap: 5px;
+}
+.tk-loc em {
+  font-style: normal;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tk {
+  flex: 0 0 202px;
+}
+
+/* Visual Garage: Class & Factory cards */
+.gsec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 4px 0 6px;
+}
+.gsec-head b {
+  font-size: 12px;
+  font-weight: 760;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.gsec-head span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--dim);
+}
+.gsec-head .sign {
+  width: 13px;
+  height: 13px;
+}
+.cls-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.cls-grid.off {
+  opacity: 0.52;
+  pointer-events: none;
+}
+.cls-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 9px 11px 8px;
+  border-radius: var(--box);
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--border);
+  text-align: left;
+  transition: background 0.14s, border-color 0.14s, transform 0.1s;
+}
+.cls-card:active {
+  transform: scale(0.98);
+}
+.cls-card.on {
+  background: linear-gradient(155deg, rgba(232, 50, 35, 0.18), rgba(255, 255, 255, 0.05));
+  border-color: var(--hot2);
+  box-shadow: 0 0 0 1px rgba(232, 50, 35, 0.4), 0 6px 18px rgba(232, 50, 35, 0.14);
+}
+.cls-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+.cls-top strong {
+  font-size: 22px;
+  font-weight: 800;
+  font-style: italic;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.cls-top strong small {
+  font-size: 11px;
+  font-weight: 600;
+  font-style: normal;
+  color: var(--dim);
+  margin-left: 2px;
+}
+.cls-top em {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--dim);
+}
+.cls-card.on .cls-top em {
+  background: rgba(232, 50, 35, 0.28);
+  color: #fff;
+}
+.cls-mid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bsil {
+  width: 58px;
+  height: 28px;
+  color: rgba(243, 241, 236, 0.68);
+  flex: none;
+}
+.cls-card.on .bsil {
+  color: #ffffff;
+}
+.cls-spec {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.15;
+}
+.cls-spec b {
+  font-size: 14px;
+  font-weight: 740;
+  color: var(--ink);
+}
+.cls-spec b i {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--dim);
+}
+.cls-spec span {
+  font-size: 11px;
+  color: var(--dim);
+}
+.cls-bar {
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.cls-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: rgba(243, 241, 236, 0.52);
+}
+.cls-card.on .cls-bar i {
+  background: linear-gradient(90deg, var(--hot), #ff7a45);
+}
+
+.garage .figs {
+  margin: 0 0 11px;
+}
+.garage .picks {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.garage .picks .mk-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  padding: 9px 12px 9px 14px;
+  border-radius: var(--box);
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--border);
+  text-align: left;
+  overflow: hidden;
+  transition: background 0.14s, border-color 0.14s, transform 0.1s;
+}
+.garage .picks .mk-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3.5px;
+  background: var(--mk, var(--hot));
+  opacity: 0.72;
+}
+.garage .picks .mk-card:active {
+  transform: scale(0.985);
+}
+.garage .picks .mk-card.on {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--mk, var(--hot)) 18%, transparent), rgba(255, 255, 255, 0.06));
+  border-color: var(--mk, var(--hot2));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--mk, var(--hot)) 45%, transparent), 0 6px 16px rgba(0, 0, 0, 0.28);
+}
+.garage .picks .mk-card.on::before {
+  opacity: 1;
+  width: 4.5px;
+}
+.garage .picks .mk-wide {
+  grid-column: 1 / -1;
+}
+.mk-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.mk-id {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.15;
+}
+.mk-id b {
+  font-size: 16.5px;
+  font-weight: 740;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.mk-id i {
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mk-eng {
+  flex: none;
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(243, 241, 236, 0.85);
+}
+.mk-bars {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.mk-bars > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.mk-bars span {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--dim);
+  min-width: 24px;
+}
+.pips {
+  display: flex;
+  gap: 2.5px;
+  flex: 1;
+}
+.pips i {
+  display: block;
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.pips i.f {
+  background: var(--mk, var(--hot));
+  opacity: 0.88;
+}
+.mk-card.on .pips i.f {
+  opacity: 1;
+}
+.garage .picks .mk-card small {
+  grid-column: auto;
+  font-size: 12px;
+  line-height: 1.25;
+  color: var(--dim);
+}
+@media (max-width: 680px) {
+  .garage .picks {
+    grid-template-columns: 1fr;
+  }
+  .garage .picks .mk-wide {
+    grid-column: auto;
+  }
+}
+

@@ -4,7 +4,7 @@ import { CAMS } from './world.js';
 import { LEVELS } from './bike.js';
 import { save } from './store.js';
 import { el, seg, line, page } from './ui.js';
-import { askTilt } from './input.js';
+import { askTilt, previewBuzz } from './input.js';
 import { chase } from './session.js';
 import { BUILD, label, newest, update, look } from './version.js';
 
@@ -125,7 +125,7 @@ function controls(g) {
     'buzz',
     'Control haptic ticks',
     seg('hapticTick', SWITCH),
-    'Subtle tick when crossing center neutral, full lock, or traction ceiling',
+    'Subtle tick when centering steering or throttle/brake, and at full lock',
   );
   // tilt needs the phone to say how it is held, and some don't
   const WAY = [
@@ -313,7 +313,29 @@ function phone(g) {
     range('vol', 0, 1, () => snd.setVolume(S.vol), 0.05, v => `${Math.round(v * 100)}%`),
     'Everything you hear',
   );
-  line(g, 'buzz', 'Vibration', seg('vib', SWITCH), 'Kerbs, slides and the limit of the tyres');
+  const syncVib = () => {
+    const off = !S.vib;
+    vStr.classList.toggle('dim', off);
+    vStr.querySelector('input').disabled = off;
+  };
+  line(
+    g,
+    'buzz',
+    'Vibration',
+    seg('vib', SWITCH, () => {
+      syncVib();
+      if (S.vib) previewBuzz();
+    }),
+    'Gear shifts, neutral detents, kerbs and tyre limits',
+  );
+  const vStr = line(
+    g,
+    'sliders',
+    'Vibration intensity',
+    range('vibStrength', 0.1, 1, () => previewBuzz(), 0.1, v => `${Math.round(v * 100)}%`),
+    'How strong each shift, detent and tyre pulse feels',
+  );
+  syncVib();
   line(
     g,
     'battery',
