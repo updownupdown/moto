@@ -316,11 +316,11 @@ input:focus-visible {
 }
 .kinds button {
   display: grid;
-  grid-template-columns: 36px 1fr auto;
+  grid-template-columns: 24px 1fr auto;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
   min-height: 46px;
-  padding: 0 14px 0 12px;
+  padding: 0 14px 0 14px;
   text-align: left;
   border-radius: var(--box);
   background: var(--carbon), rgba(15, 18, 25, 0.84);
@@ -341,22 +341,22 @@ input:focus-visible {
 .kinds .kic {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  width: 24px;
+  height: 24px;
+  background: none;
+  border: 0;
+  border-radius: 0;
 }
 .kinds button.on .kic {
-  background: rgba(232, 50, 35, 0.2);
-  border-color: rgba(255, 74, 54, 0.45);
+  background: none;
+  border: 0;
 }
 .kinds button.on .kic .sign {
   stroke: var(--hot2);
 }
 .kinds .sign {
-  width: 19px;
-  height: 19px;
+  width: 20px;
+  height: 20px;
 }
 .kinds .karr {
   font-size: 20px;
@@ -471,7 +471,9 @@ input:focus-visible {
   stroke-width: 2.2;
 }
 .back b {
-  font-size: 25px;
+  font-size: 23px;
+  text-transform: none;
+  letter-spacing: 0.015em;
 }
 .race,
 .trial,
@@ -3657,7 +3659,14 @@ input[type='range'] {
   flex: 1;
   height: 40px;
   padding: 0 10px;
+  gap: 6px;
   font-size: 14px;
+  white-space: nowrap;
+}
+.putils .btn.util .sign {
+  width: 16px;
+  height: 16px;
+  flex: none;
 }
 .putils .btn[hidden] {
   display: none;

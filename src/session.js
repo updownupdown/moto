@@ -195,10 +195,10 @@ export function pause(p) {
           <div class="pleft">
             <div class="qrows"></div>
             <div class="putils">
-              <button class="btn util" data-a="replay"${hasReplay ? '' : ' hidden'}>Replay</button>
-              <button class="btn util" data-a="study"${laps ? '' : ' hidden'}>Study lap</button>
-              <button class="btn util" data-a="settings">Settings</button>
-              <button class="btn util" data-a="quit">Quit</button>
+              <button class="btn util" data-a="quit">${sign('door')}<span>Quit</span></button>
+              <button class="btn util" data-a="study"${laps ? '' : ' hidden'}>${sign('study')}<span>Study lap</span></button>
+              <button class="btn util" data-a="settings">${sign('sliders')}<span>Settings</span></button>
+              <button class="btn util" data-a="replay"${hasReplay ? '' : ' hidden'}>${sign('film')}<span>Replay</span></button>
             </div>
           </div>
           <div class="pright">

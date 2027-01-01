@@ -112,7 +112,7 @@ function controls(g) {
       ],
       syncRails,
     ),
-    'Slotted rounded rails with clear edges and grip limit, or floating circles',
+    'Slotted rails with clear edges, or circles',
   );
   const spanRow = line(
     g,
@@ -122,21 +122,21 @@ function controls(g) {
       hud.syncStyle?.(input);
       layout();
     }, 0.05, v => `${Math.round(v * 100)}%`),
-    'Adjust steering rail width and gas/brake rail height for your thumb',
+    'Size of steering and gas/brake rails',
   );
   line(
     g,
     'aim',
     'Center deadzone',
     range('deadzone', 0, 0.15, () => hud.syncStyle?.(input), 0.01, v => (v < 0.005 ? 'Off' : `${Math.round(v * 100)}%`)),
-    'Neutral band in the middle for straight-line stability and coasting',
+    'Neutral band in the center',
   );
   line(
     g,
     'buzz',
     'Control haptic ticks',
     seg('hapticTick', SWITCH),
-    'Subtle tick when centering steering or throttle/brake, and at full lock',
+    'Subtle tick at center and full lock',
   );
   // tilt needs the phone to say how it is held, and some don't
   const WAY = [
@@ -154,10 +154,10 @@ function controls(g) {
       why.textContent = 'For steering and for gas';
       setTimeout(() => {
         if (input.tilt.lay === null && (S.lean || S.pitch))
-          why.textContent = "This phone isn't saying how it is held, so the thumbs still work";
+          why.textContent = "Phone tilt unavailable; thumbs still work";
       }, 1200);
     };
-  line(g, 'tilt', 'Steering', seg('lean', WAY, tilted), 'With tilt, hold the phone level to ride straight and turn it to lean');
+  line(g, 'tilt', 'Steering', seg('lean', WAY, tilted), 'Hold level to go straight, turn to lean');
   line(
     g,
     'nod',
@@ -166,15 +166,15 @@ function controls(g) {
       tilted();
       input.level(1.5);
     }),
-    'With tilt, tip the top away for gas and towards you to brake',
+    'Tip top away for gas, towards you to brake',
   );
   const far = line(g, 'sliders', 'Tilt sensitivity', range('tsens', 0.5, 1.8, null, 0.05, v => `${Math.round(v * 100)}%`), 'For steering and for gas');
   if (!(S.lean || S.pitch)) {
     far.classList.add('dim'); // it keeps its place, so nothing moves when tilt goes on
     far.querySelector('input').disabled = true;
   }
-  line(g, 'thumb', 'Steering sensitivity', range('sens', 0.6, 1.6, layout, 0.05, v => `${Math.round(v * 100)}%`), 'For the thumb: more means a shorter slide');
-  line(g, 'pedals', 'Gas sensitivity', range('gsens', 0.6, 3, layout, 0.05, v => `${Math.round(v * 100)}%`), 'For the thumb, and for braking too');
+  line(g, 'thumb', 'Steering sensitivity', range('sens', 0.6, 1.6, layout, 0.05, v => `${Math.round(v * 100)}%`), 'Higher means a shorter thumb slide');
+  line(g, 'pedals', 'Gas sensitivity', range('gsens', 0.6, 3, layout, 0.05, v => `${Math.round(v * 100)}%`), 'For gas and brake thumb slides');
   const startRow = line(
     g,
     'aim',
@@ -183,14 +183,14 @@ function controls(g) {
       [false, 'Anywhere'],
       [true, 'Fixed slider'],
     ]),
-    'In Classic mode: wherever the thumb lands, or fixed near the corner',
+    'Classic mode: where thumb lands, or fixed',
   );
   const HIGH = [
     ['low', 'Low'],
     ['mid', 'Middle'],
     ['high', 'High'],
   ];
-  line(g, 'reach', 'Thumb height', seg('reach', HIGH, layout), 'How far above the corner the controls sit');
+  line(g, 'reach', 'Thumb height', seg('reach', HIGH, layout), 'How high above the bottom controls sit');
   const SIDE = [
     [false, 'Left'],
     [true, 'Right'],
@@ -223,7 +223,7 @@ function view(g) {
     'cam',
     'Camera',
     seg('cam', cams, () => (world.snap = true)),
-    'The camera button changes it while you ride',
+    'Tap camera button to cycle while riding',
   );
   line(
     g,
@@ -240,8 +240,12 @@ function view(g) {
     g,
     'eye',
     'Apex look-ahead',
-    seg('apexCam', SWITCH),
-    'Subtly pans the chase camera toward upcoming corners so you see exits earlier',
+    seg('apexCam', [
+      ['off', 'Off'],
+      ['partial', 'Partial'],
+      ['on', 'On'],
+    ]),
+    'Pans chase camera toward upcoming corners',
   );
   line(
     g,
@@ -251,7 +255,7 @@ function view(g) {
       ['ribbon', 'Ahead'],
       ['full', 'Full circuit'],
     ]),
-    'The road ribbon ahead, or the whole circuit flat overhead',
+    'Road ahead, or full overhead circuit',
   );
   line(
     g,
@@ -266,7 +270,7 @@ function view(g) {
       ],
       () => world.setGrade(S.grade),
     ),
-    'Broadcast clarity, subtle 35mm film warmth, or tuned per time of day, night and rain',
+    'Broadcast, 35mm film, or tuned by hour',
   );
   line(
     g,
@@ -275,7 +279,7 @@ function view(g) {
     seg('line', AUTO, () => {
       if (G.race) G.race.line = S.line === 'auto' ? LEVELS[G.race.level].line : S.line === 'on' ? 2 : 0;
     }),
-    'Arrows on the road that turn red where you should brake',
+    'Markers on road that turn red to brake',
   );
   line(
     g,
@@ -286,10 +290,11 @@ function view(g) {
       ['normal', 'Normal'],
       ['bright', 'Bright'],
     ]),
-    'How clearly the arrows show',
+    'How clearly the line shows',
   );
   const bare = () => hud.el.classList.toggle('bare', !S.gauge);
   line(g, 'arcs', 'Gauges', seg('gauge', SWITCH, bare), 'Bars that show your gas, brake and lean');
+  line(g, 'help', 'Crash feedback', seg('crashHint', SWITCH), 'Show why you fell after a crash');
   line(
     g,
     'speed',
@@ -320,7 +325,7 @@ function racing(g) {
     ),
     'The rider you chase around the lap',
   );
-  line(g, 'watch', 'Season qualifying', seg('quali', SWITCH), 'One flying lap sets your place on the grid');
+  line(g, 'watch', 'Season qualifying', seg('quali', SWITCH), 'One flying lap sets your grid spot');
 }
 
 function phone(g) {
@@ -344,14 +349,14 @@ function phone(g) {
       syncVib();
       if (S.vib) previewBuzz();
     }),
-    'Gear shifts, neutral detents, kerbs and tyre limits',
+    'Shifts, detents, kerbs and tyre limits',
   );
   const vStr = line(
     g,
     'sliders',
     'Vibration intensity',
     range('vibStrength', 0.1, 1, () => previewBuzz(), 0.1, v => `${Math.round(v * 100)}%`),
-    'How strong each shift, detent and tyre pulse feels',
+    'Strength of shift, detent and tyre pulses',
   );
   syncVib();
   line(
@@ -363,7 +368,7 @@ function phone(g) {
       [60, '60'],
       [0, 'All it can'],
     ]),
-    'Fewer keeps the phone cooler and the battery fuller',
+    'Lower keeps the phone cooler',
   );
   line(
     g,

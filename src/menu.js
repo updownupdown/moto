@@ -20,11 +20,11 @@ import { scene, backdrop, settled, on } from './scene.js';
 
 const KINDS = {
     race: ['flag', 'Race'],
-    trial: ['watch', 'Time trial'],
-    free: ['road', 'Free ride'],
+    trial: ['watch', 'Time Trial'],
+    free: ['road', 'Free Ride'],
     season: ['cup', 'Season'],
     dare: ['aim', 'Challenges'],
-    school: ['cap', 'Riding school'],
+    school: ['cap', 'Riding School'],
   },
   SKIES = [
     ['dawn', 'mist', 'Morning'],

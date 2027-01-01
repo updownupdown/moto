@@ -891,11 +891,15 @@ export class World {
       s = sin(m.yaw),
       lk = b.lookYaw || 0;
     if (mode < 2) {
-      // #3: Optional Apex Look-Ahead subtly anticipates upcoming corner curvature ~35m ahead so exits read earlier
-      const apex =
-        store.set.apexCam && !b.crashed && b.p?.s != null
-          ? clamp(tr.lerp(tr.kl, b.p.s + clamp(v * 0.85, 22, 52)) * 13.5, -0.24, 0.24) * clamp(v / 20, 0, 1)
-          : 0;
+      // #3: Optional Apex Look-Ahead ('off' / 'partial' / 'on') anticipates upcoming corner curvature so exits read earlier
+      const apexAmt =
+          store.set.apexCam === 'partial' ? 0.5 : store.set.apexCam && store.set.apexCam !== 'off' ? 1 : 0,
+        apex =
+          apexAmt && !b.crashed && b.p?.s != null
+            ? clamp(tr.lerp(tr.kl, b.p.s + clamp(v * 0.85, 22, 52)) * 13.5, -0.24, 0.24) *
+              clamp(v / 20, 0, 1) *
+              apexAmt
+            : 0;
       const D = (mode ? 5 : 3.5) + (m.ax - m.nudge) * 0.3 - w * 0.2,
         H = (mode ? 2.05 : 1.62) - w * w * (mode ? 0.3 : 0.14) * max(0, 1 - abs(b.phi) * 2.5); // nearer the road on a fast straight, where it rushes by
       m.lat = lerp(m.lat || 0, b.crashed ? 0 : sin(b.phi) * 0.38 - apex * 0.42, k(5.5));

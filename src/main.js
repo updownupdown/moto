@@ -252,7 +252,7 @@ function feel(b, dt) {
       wall: ['Into the barrier', 'Brake earlier'],
       tangle: ['Tangled', 'Leave room under braking'],
     }[b.crashed] || ['Down', ''];
-    hud.say(why[0], why[1], 2.8);
+    if (S.crashHint) hud.say(why[0], why[1], 2.8);
   }
   if (cr && b.crashT > 2.75) hud.fade.classList.add('on');
   wasCrash = cr;

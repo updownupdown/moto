@@ -139,12 +139,12 @@ void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float d=vG.x,s=v
       float w=edge(e-.2,.1+fd), pave=.75*uWet*(uTrap>.5?1.-edge(e-3.2,fd):1.-edge(e-ro+5.,fd))*trp; a=mix(a,o,w); gloss=mix(gloss,pave,w); } }
   a*=mix(1.,kerb?.8:.5,uWet*min(1.,gloss*1.5)); c=a*(uNight>.5?uSunCol*L+vI*dim(L):vI);
   if(gloss>.02){ // what the road gives back: mineral-sparkle sheen towards sun/lamps, and grain-broken sky reflections that turn glassy in puddles
-    float ag=mix(.36+1.38*spark+max(stRel,0.)*.85,.72+.52*grit,uWet);
-    float h=max(uNight>.5?(t.x*uSun.x+t.z*uSun.z)*1.7:t.x*uSun.x-t.y*uSun.y+t.z*uSun.z,0.), h2=h*h, h8=h2*h2; h8*=h8; float h64=h8*h8; h64*=h64; h64*=h64; c+=gloss*uSunCol*L*vS.z*(1.-uRain)*(1.+.65*uNight)*(h8*.040+h64*.22)*ag;
-    float fr=1.+t.y; fr=max(fr,0.); fr*=fr*fr; float pud=uWet*wetp, dryBrk=mix(.48+.96*grit,1.,uWet);
-    float k=gloss*((fr*.32+.022)*dryBrk*mix(1.,.42,uNight*(1.-uWet))+uWet*(.09+.48*fr)+pud*(.20+.24*fr));
-    c+=gloss*uSunCol*L*uWet*uNight*(.035+h8*.18+h64*.24)*(.35+str+pud)*(.65+.55*grit);
-    vec3 m=mix(mix(uHor,uFogSun,uNight>.5?0.:h),uMid,min(1.,-t.y*4.)); m*=1.-.55*uWet*(1.-uNight)*(1.-smoothstep(.015,.075,-t.y)); c=mix(c,m,min(k,.92)); }
+    float ag=mix(.42+1.50*spark+max(stRel,0.)*.95,.76+.54*grit,uWet);
+    float h=max(uNight>.5?(t.x*uSun.x+t.z*uSun.z)*1.7:t.x*uSun.x-t.y*uSun.y+t.z*uSun.z,0.), h2=h*h, h8=h2*h2; h8*=h8; float h64=h8*h8; h64*=h64; h64*=h64; c+=gloss*uSunCol*L*vS.z*(1.-uRain)*(1.+.65*uNight)*(h8*.065+h64*.30)*ag;
+    float fr=1.+t.y; fr=max(fr,0.); fr*=fr*fr; float pud=uWet*wetp, dryBrk=mix(.54+1.02*grit,1.,uWet);
+    float k=gloss*((fr*.42+.034)*dryBrk*mix(1.,.52,uNight*(1.-uWet))+uWet*(.11+.52*fr)+pud*(.22+.24*fr));
+    c+=gloss*uSunCol*L*uWet*uNight*(.042+h8*.20+h64*.28)*(.35+str+pud)*(.65+.55*grit);
+    vec3 m=mix(mix(uHor,uFogSun,uNight>.5?0.:h),uMid,min(1.,-t.y*4.)); m*=1.-.55*uWet*(1.-uNight)*(1.-smoothstep(.015,.075,-t.y)); c=mix(c,m,min(k,.94)); }
   c=mix(c,vF.rgb,vF.a);
   gl_FragColor=vec4(c,1.); ${OUT} }`;
 

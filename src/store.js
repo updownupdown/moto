@@ -16,7 +16,8 @@ const KEY = 'moto.v1',
       vibStrength: 0.6, // 0.1..1 vibration intensity multiplier
       swap: false,
       cam: 0,
-      apexCam: true, // subtle chase-camera look-ahead toward upcoming corner apex
+      apexCam: 'on', // chase-camera look-ahead toward upcoming corners: 'off', 'partial', or 'on'
+      crashHint: true, // show crash cause feedback banner after a fall
       line: 'auto',
       glow: 'normal', // how strongly the racing line shows
       units: 'kmh',
@@ -72,6 +73,8 @@ try {
   if (r.set?.sens && r.set.gsens === undefined) d.set.gsens = r.set.slider ? 1 : Math.sqrt(r.set.sens);
   // there used to be other looks: a phone that comes from one of them finds its sharpness anew, and what they saved is forgotten
   if (r.set && r.set.look !== 'dust') d.scale = 1;
+  // migrate legacy boolean apexCam to 3-way 'off' | 'partial' | 'on'
+  if (typeof d.set.apexCam === 'boolean') d.set.apexCam = d.set.apexCam ? 'on' : 'off';
   for (const k of ['look', 'gfx', 'tell', 'guide', 'touch', 'tone', 'rub', 'ears', 'gears']) delete d.set[k];
   delete d.lite;
   delete d.press;

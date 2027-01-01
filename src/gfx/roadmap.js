@@ -60,7 +60,7 @@ function buildFull(track) {
     cz = (minZ + maxZ) / 2,
     span = Math.max(maxX - minX, maxZ - minZ, 1),
     sc = 2 / span,
-    step = Math.max(1, Math.floor(n / 200)),
+    step = Math.max(1, Math.floor(n / 360)),
     idx = [];
   for (let i = 0; i < n; i += step) idx.push(i);
   const m = idx.length,
@@ -114,8 +114,8 @@ function buildFull(track) {
   }
   tg.setAttribute('aM', new T.BufferAttribute(tp, 4));
   tg.setIndex([0, 1, 2, 1, 3, 2]);
-  // Subtle half-thickness dark outline (0.0095 around 0.025 white road) so track stays crisp over sky without heavy borders
-  return { cx, cz, sc, w: (maxX - minX) * sc, h: (maxZ - minZ) * sc, edge: mkLoop(0.0345), road: mkLoop(0.025), start: tg };
+  // Subtle anti-aliased dark outline around crisp white circuit loop so track reads smoothly over sky at mobile DPR
+  return { cx, cz, sc, w: (maxX - minX) * sc, h: (maxZ - minZ) * sc, edge: mkLoop(0.038), road: mkLoop(0.026), start: tg };
 }
 
 export class RoadMap {
@@ -144,16 +144,27 @@ export class RoadMap {
         fragmentShader:
           'precision highp float; varying vec2 v; void main(){ float e=1.-abs(v.y); gl_FragColor=vec4(1.,1.,1.,smoothstep(0.,fwidth(v.y)*1.2,e)*v.x*.82); }',
       }),
-      // which way you point
+      // analytical SDF player dart: identical crisp black fill with white border on both ribbon and full maps
       me = new T.ShaderMaterial({
         ...FLAT,
-        uniforms: { uB: { value: new T.Vector4() }, uA: { value: 1 }, uCol: { value: new T.Vector3(0.08, 0.075, 0.08) } },
+        uniforms: { uB: { value: new T.Vector4() }, uA: { value: 1 } },
         vertexShader:
-          'uniform vec4 uB; uniform float uA; void main(){ vec2 p=position.xy; p=vec2(p.x*uB.z+p.y*uB.w,p.y*uB.z-p.x*uB.w)*.042; gl_Position=vec4(uB.x+p.x/uA,uB.y+p.y,0.,1.); }',
-        fragmentShader: 'uniform vec3 uCol; void main(){ gl_FragColor=vec4(uCol,1.); }',
+          'uniform vec4 uB; uniform float uA; varying vec2 vP; void main(){ vP=position.xy; vec2 p=vec2(vP.x*uB.z+vP.y*uB.w,vP.y*uB.z-vP.x*uB.w)*.044; gl_Position=vec4(uB.x+p.x/uA,uB.y+p.y,0.,1.); }',
+        fragmentShader: `precision highp float; varying vec2 vP;
+float sdSeg(vec2 p,vec2 a,vec2 b){ vec2 pa=p-a,ba=b-a; return length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.,1.)); }
+void main(){
+  vec2 p=vec2(abs(vP.x),vP.y), v0=vec2(0.,1.12), v1=vec2(.80,-.86), v2=vec2(0.,-.42);
+  float d=min(sdSeg(p,v0,v1),sdSeg(p,v1,v2));
+  vec2 n1=normalize(vec2(2.00,.80)), n2=normalize(vec2(-.44,-.80));
+  float sd=(dot(p-v0,n1)<0.&&dot(p-v1,n2)<0.?-1.:1.)*d;
+  float fw=max(fwidth(sd),.002)*1.2, bw=.24;
+  float fillM=smoothstep(fw,-fw,sd), outM=smoothstep(bw+fw,bw-fw,sd);
+  if(outM<.01) discard;
+  gl_FragColor=vec4(mix(vec3(1.),vec3(.05,.055,.07),fillM),outM);
+}`,
       }),
       arrow = new T.BufferGeometry()
-        .setAttribute('position', new T.Float32BufferAttribute([0, 1.25, 0, -0.85, -0.95, 0, 0, -0.45, 0, 0.85, -0.95, 0], 3))
+        .setAttribute('position', new T.Float32BufferAttribute([-1.55, -1.55, 0, 1.55, -1.55, 0, 1.55, 1.55, 0, -1.55, 1.55, 0], 3))
         .setIndex([0, 1, 2, 0, 2, 3]);
     this.u = me.uniforms;
     this.g = new T.Group();
@@ -167,7 +178,7 @@ export class RoadMap {
       o.renderOrder = 200 + i;
       this.ribbon.add(o);
     });
-    // Flat overhead circuit map group (box-free, crisp subtle black outline, checkerboard start/finish)
+    // Flat overhead circuit map group (box-free, fwidth anti-aliased outline & road, checkerboard start/finish)
     const F = (this.F = buildFull(track));
     this.full = new T.Group();
     const uO = { uOff: { value: new T.Vector4(0, 0, 1, 1) } },
@@ -177,19 +188,20 @@ export class RoadMap {
           ...FLAT,
           uniforms: { ...uO, uC: { value: new T.Vector4(...col, a) } },
           vertexShader: fVert,
-          fragmentShader: 'precision mediump float; uniform vec4 uC; void main(){ gl_FragColor=uC; }',
+          fragmentShader:
+            'precision highp float; uniform vec4 uC; varying vec2 v; void main(){ float fw=max(fwidth(v.y),.001)*1.3; float e=smoothstep(0.,fw,1.-abs(v.y)); gl_FragColor=vec4(uC.rgb,uC.a*e); }',
         }),
       chkMat = new T.ShaderMaterial({
         ...FLAT,
         uniforms: { ...uO },
         vertexShader: fVert,
         fragmentShader:
-          'precision mediump float; varying vec2 v; void main(){ float b=step(.08,v.x)*step(v.x,.92)*step(.06,v.y)*step(v.y,.94); float ck=mod(floor(v.x*2.)+floor(v.y*4.),2.); gl_FragColor=vec4(vec3(mix(.05,mix(.06,.98,ck),b)),.98); }',
+          'precision highp float; varying vec2 v; void main(){ vec2 fw=max(fwidth(v),vec2(.001)); float ea=smoothstep(0.,fw.x*1.2,v.x)*smoothstep(0.,fw.x*1.2,1.-v.x)*smoothstep(0.,fw.y*1.2,v.y)*smoothstep(0.,fw.y*1.2,1.-v.y); float b=smoothstep(.08-fw.x,.08+fw.x,v.x)*smoothstep(.08-fw.x,.08+fw.x,1.-v.x)*smoothstep(.06-fw.y,.06+fw.y,v.y)*smoothstep(.06-fw.y,.06+fw.y,1.-v.y); float ck=mod(floor(v.x*2.)+floor(v.y*4.),2.); gl_FragColor=vec4(vec3(mix(.05,mix(.06,.98,ck),b)),.98*ea); }',
       });
     this.fOff = uO.uOff;
     [
       [F.edge, fMat([0.04, 0.05, 0.07], 0.84)],
-      [F.road, fMat([1, 1, 1], 0.94)],
+      [F.road, fMat([1, 1, 1], 0.96)],
       [F.start, chkMat],
     ].forEach(([g, m], i) => {
       const o = new T.Mesh(g, m);
@@ -205,11 +217,13 @@ export class RoadMap {
       dg,
       new T.ShaderMaterial({
         ...FLAT,
-        uniforms: { uOff: uO.uOff },
-        vertexShader: 'uniform vec4 uOff; void main(){ gl_Position=vec4(uOff.x+position.x*uOff.z,uOff.y+position.y*uOff.w,0.,1.); gl_PointSize=7.; }',
-        fragmentShader: 'precision mediump float; void main(){ float r=length(gl_PointCoord-.5); if(r>.5) discard; gl_FragColor=r>.34?vec4(.04,.05,.07,.9):vec4(.28,.66,1.,.96); }',
+        uniforms: { uOff: uO.uOff, uPt: { value: 9 } },
+        vertexShader: 'uniform vec4 uOff; uniform float uPt; void main(){ gl_Position=vec4(uOff.x+position.x*uOff.z,uOff.y+position.y*uOff.w,0.,1.); gl_PointSize=uPt; }',
+        fragmentShader:
+          'precision highp float; void main(){ float r=length(gl_PointCoord-.5), fw=max(fwidth(r),.04)*1.3; float outA=smoothstep(.5,.5-fw,r); if(outA<.01) discard; float inM=smoothstep(.34+fw,.34-fw,r); gl_FragColor=vec4(mix(vec3(.04,.05,.07),vec3(.28,.66,1.),inM),mix(.92,.98,inM)*outA); }',
       }),
     );
+    this.uPt = this.dots.material.uniforms.uPt;
     this.dots.frustumCulled = false;
     this.dots.renderOrder = 203;
     this.full.add(this.dots);
@@ -240,7 +254,7 @@ export class RoadMap {
         cx = leftNDC + sx * (F.w * 0.5 + 0.045),
         cy = topNDC - sy * (F.h * 0.5 + 0.045);
       this.fOff.value.set(cx, cy, sx, sy);
-      this.u.uCol.value.set(1, 0.27, 0.2);
+      this.uPt.value = Math.max(7, Math.min(14, (h / 412) * 8.5));
       const px = cx + (b.x - F.cx) * F.sc * sx,
         py = cy - (b.z - F.cz) * F.sc * sy;
       this.u.uB.value.set(px, py, -Math.sin(b.psi), Math.cos(b.psi));
@@ -262,7 +276,6 @@ export class RoadMap {
       }
       return;
     }
-    this.u.uCol.value.set(0.08, 0.075, 0.08);
     const { t } = this,
       p = this.a.array,
       n = t.n,
