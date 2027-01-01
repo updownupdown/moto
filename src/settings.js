@@ -8,29 +8,36 @@ import { askTilt, previewBuzz } from './input.js';
 import { chase } from './session.js';
 import { BUILD, label, newest, update, look } from './version.js';
 
-// riding help chosen by hand wins over the level's own
-const pick = (k, on, off) => (S[k] === 'on' ? on : S[k] === 'off' ? off : {});
+// Riding assists are completely independent of AI Difficulty (no 'By level' coupling)
 export const help = () => ({
-  ...pick('aRoad', { guard: 0.9 }, { guard: 0 }),
-  ...pick('aBrake', { brake: 1, snatch: 0 }, { brake: 0 }),
-  ...pick('aSteer', { steer: 0.55 }, { steer: 0 }),
-  ...pick(
-    'aSlide',
-    { corner: 1, kick: 0.15, hold: 0.5, slip: 0.6, save: 1700, cap: 0.97 },
-    { corner: 0, kick: 0.85, hold: 1.15, slip: 1.35, save: 900, cap: 1.03 },
-  ),
-  ...{ high: { tc: 1.7, greed: 0.1 }, low: { tc: 0.6 }, off: { tc: 0, greed: 0 } }[S.aTc],
+  guard: S.aRoad === 'on' ? 0.9 : 0,
+  ...(S.aBrake === 'on' ? { brake: 1, snatch: 0 } : { brake: 0, snatch: 0.45 }),
+  steer: S.aSteer === 'on' ? 0.55 : 0,
+  ...(S.aSlide === 'on'
+    ? { corner: 0.65, kick: 0.25, hold: 0.6, slip: 0.75, save: 1700, cap: 0.98 }
+    : { corner: 0.1, kick: 0.85, hold: 1.15, slip: 1.35, save: 900, cap: 1.03 }),
+  ...({ high: { tc: 1.7, greed: 0.1 }, low: { tc: 0.75, greed: 0.25 }, off: { tc: 0, greed: 0.42 } }[S.aTc] || {
+    tc: 0.75,
+    greed: 0.25,
+  }),
 });
-// Human-readable summary of active riding assists, reflecting custom overrides from Settings -> Riding help
+const DIFF_BLURB = {
+  rookie: 'Relaxed AI pace · 5 rewinds',
+  club: 'Competitive club AI · 3 rewinds',
+  pro: 'Fast, aggressive AI · 1 rewind',
+  elite: 'Relentless pro AI · no rewinds',
+};
+// Summary of AI Difficulty + active standalone Assists
 export function assistsSummary(level = S.level) {
-  const custom = [];
-  if (S.aRoad !== 'auto') custom.push(`Road nudge ${S.aRoad}`);
-  if (S.aBrake !== 'auto') custom.push(`Braking ${S.aBrake}`);
-  if (S.aSteer !== 'auto') custom.push(`Steering ${S.aSteer}`);
-  if (S.aSlide !== 'auto') custom.push(`Slide help ${S.aSlide}`);
-  if (S.aTc !== 'auto') custom.push(`TC ${S.aTc}`);
-  const base = LEVELS[level]?.blurb || '';
-  return custom.length ? { custom: true, text: `${custom.join(' · ')} (${LEVELS[level]?.name || level} base)` } : { custom: false, text: base };
+  const on = [];
+  if (S.aRoad === 'on') on.push('Road nudge');
+  if (S.aBrake === 'on') on.push('Braking');
+  if (S.aSteer === 'on') on.push('Steering');
+  if (S.aSlide === 'on') on.push('Slide help');
+  if (S.aTc !== 'off') on.push(`TC ${S.aTc}`);
+  const diff = DIFF_BLURB[level] || '';
+  const aids = on.length ? `Assists: ${on.join(' · ')}` : 'Assists: Off';
+  return { custom: false, text: `${diff} — ${aids}` };
 }
 // put a change to work on the bike being ridden
 const refit = () => {
@@ -66,11 +73,10 @@ async function version(p) {
   }
 }
 
-// Everywhere: less or off on the left, more or on to the right, and what follows the level last
-const AUTO = [
+// Everywhere: less or off on the left, more or on to the right
+const ON_OFF = [
     ['off', 'Off'],
     ['on', 'On'],
-    ['auto', 'By level'],
   ],
   SWITCH = [
     [false, 'Off'],
@@ -206,14 +212,13 @@ function helping(g) {
     ['bars', 'aSteer', 'Steering help', 'Leans a little towards the best line'],
     ['slide', 'aSlide', 'Slide help', 'The bike runs wide before it falls'],
   ])
-    line(g, i, t, seg(k, AUTO, refit), why);
+    line(g, i, t, seg(k, ON_OFF, refit), why);
   const TC = [
     ['off', 'Off'],
     ['low', 'Low'],
     ['high', 'High'],
-    ['auto', 'By level'],
   ];
-  line(g, 'grip', 'Traction control', seg('aTc', TC, refit), 'Holds the gas back when the rear wheel spins');
+  line(g, 'grip', 'Traction control', seg('aTc', TC, refit), 'Holds the gas back when the rear spins');
 }
 
 function view(g) {
@@ -276,9 +281,17 @@ function view(g) {
     g,
     'line',
     'Racing line',
-    seg('line', AUTO, () => {
-      if (G.race) G.race.line = S.line === 'auto' ? LEVELS[G.race.level].line : S.line === 'on' ? 2 : 0;
-    }),
+    seg(
+      'line',
+      [
+        ['off', 'Off'],
+        ['brake', 'Braking'],
+        ['on', 'Full'],
+      ],
+      () => {
+        if (G.race) G.race.line = S.line === 'on' ? 2 : S.line === 'brake' ? 1 : 0;
+      },
+    ),
     'Markers on road that turn red to brake',
   );
   line(
@@ -308,6 +321,16 @@ function view(g) {
 }
 
 function racing(g) {
+  line(
+    g,
+    'flag',
+    'AI difficulty',
+    seg(
+      'level',
+      Object.entries(LEVELS).map(([k, l]) => [k, l.name]),
+    ),
+    'Rival pace, racecraft and rewinds',
+  );
   line(
     g,
     'ghost',
@@ -387,9 +410,9 @@ export function settings(tab, done) {
     'Settings',
     [
       ['pedals', 'Controls', controls, 'How you steer, brake and give gas'],
-      ['help', 'Riding help', helping, 'By level follows Rookie, Club, Pro or Elite'],
+      ['help', 'Assists', helping, 'Independent of AI difficulty'],
       ['cam', 'View', view, 'What you see while you ride'],
-      ['flag', 'Racing', racing, 'Who you chase, and how a season runs'],
+      ['flag', 'Racing', racing, 'AI difficulty, ghosts and seasons'],
       ['phone', 'Phone', phone, 'Volume, vibration, battery and speed'],
     ],
     { tab, done, foot: '<p class="ver"><span></span><b></b><button class="lnk" hidden>Update</button></p>' },

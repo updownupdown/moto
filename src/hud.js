@@ -32,7 +32,7 @@ const move = (e, v) => {
   if (e._m !== v) e.style.transform = e._m = v;
 };
 const PULL = 74, // pixels from rest to full gas or full brake
-  SWAY = 66; // lean bar half-width inside bottom telemetry pod
+  SWAY = 48; // lean bar half-width (25% narrower, floating cleanly above steering controls)
 // attributes, like move() below: written only when they change
 const put = (e, k, v) => {
   if (e['_' + k] !== v) e.setAttribute(k, (e['_' + k] = v));
@@ -42,12 +42,12 @@ const fill = (e, v) => put(e, 'stroke-dasharray', `${v < 0.012 ? 0 : v.toFixed(2
 export class Hud {
   constructor(el, on) {
     this.el = el;
-    const leds = Array.from({ length: N_LEDS }, (_, i) => `<i class="${i < 6 ? 'lg' : i < 10 ? 'la' : 'lr'}"></i>`).join('');
-    // Broadcast Telemetry HUD: label-free top timing pill (no bottom red line), bottom compact telemetry pod with shift LEDs,
-    // Style 3 vertical gas/brake precision rail + matching horizontal steering rail + mirrored peripheral grip strip
+    // Plain-black translucent racing HUD: flush top timing bar, flush compact bottom pod (gear, continuous RPM bar, speed+unit, 3-zone tyres),
+    // floating lean bar above steering controls, precision touch rails, top-left camera, top-right rewind + pause
     el.innerHTML = `<div class="edge"></div>
 <div class="tc"><div class="row num"><div class="pos"></div><div class="lapn"></div><div class="lt"></div><div class="gapbox"><span class="dl"></span><span class="gv"></span><span class="best"></span></div></div></div><div class="ldel num"></div>
-<div class="bc"><div class="gr num"></div><div class="midpod"><div class="gau st"><svg width="144" height="16" viewBox="-72 -8 144 16"><path class="case" d="M-${SWAY} 0H${SWAY}"/><path class="tr" d="M-${SWAY} 0H${SWAY}"/><path class="v" pathLength="1" d="M0 0H-${SWAY}"/><path class="v" pathLength="1" d="M0 0H${SWAY}"/><path class="mid" d="M0 -4V4"/><path class="tick" d="M0 -7V-3"/><path class="now" d="M0 -5V5"/></svg></div><div class="leds">${leds}</div></div><div class="sp num"><span></span></div><div class="tyres"><i><b></b></i><i><b></b></i></div><div class="tow">Slipstream</div></div>
+<div class="bc"><div class="gr num"></div><div class="rpm"><i></i></div><div class="sp num"><span></span><small class="unit"></small></div><div class="tyres"><i><b></b><u></u></i><i><b></b><u></u></i></div><div class="tow">Slipstream</div></div>
+<div class="gau st"><svg width="108" height="16" viewBox="-54 -8 108 16"><path class="case" d="M-${SWAY} 0H${SWAY}"/><path class="tr" d="M-${SWAY} 0H${SWAY}"/><path class="v" pathLength="1" d="M0 0H-${SWAY}"/><path class="v" pathLength="1" d="M0 0H${SWAY}"/><path class="mid" d="M0 -4V4"/><path class="tick" d="M0 -7V-3"/><path class="now" d="M0 -5V5"/></svg></div>
 <div class="pad st"><div class="rail st-rail"><div class="r-dz"></div><div class="r-fill fl"></div><div class="r-fill fr"></div><i class="r-end e0"></i><i class="r-tk t1"></i><i class="r-tk t2"></i><i class="r-tk t3"></i><i class="r-mid"></i><i class="r-tk t4"></i><i class="r-tk t5"></i><i class="r-tk t6"></i><i class="r-end e1"></i></div><div class="kn"></div></div>
 <div class="pad gb"><div class="rail gb-rail"><div class="r-gzone"></div><div class="r-bzone"></div><div class="r-dz"></div><div class="r-fill fg"></div><div class="r-fill fk"></div><i class="r-cap cg"></i><i class="r-tk t1"></i><i class="r-tk t2"></i><i class="r-tk t3"></i><i class="r-mid"></i><i class="r-tk t4"></i><i class="r-tk t5"></i><i class="r-tk t6"></i><i class="r-cap ck"></i></div><div class="kn"></div></div>
 <div class="gau gb"><svg width="40" height="180" viewBox="-20 -90 40 180"><path class="tr" d="M0 -${PULL}V${PULL}"/><path class="zone" d="M0 0"/><path class="a g" pathLength="1" d="M0 0V-${PULL}"/><path class="v g" pathLength="1" d="M0 0V-${PULL}"/><path class="a k" pathLength="1" d="M0 0V${PULL}"/><path class="v k" pathLength="1" d="M0 0V${PULL}"/><path class="mid" d="M-7 0H7"/><path class="lim g" d="M-10 0H10"/><path class="lim k" d="M-10 0H10"/></svg></div>
@@ -73,11 +73,13 @@ export class Hud {
       ldel: q('.ldel'),
       gr: q('.gr'),
       sp: q('.sp span'),
+      spU: q('.sp .unit'),
       best: q('.best'),
       tow: q('.tow'),
       ty: q('.tyres'),
       tyB: [...el.querySelectorAll('.tyres b')],
-      leds: [...el.querySelectorAll('.leds i')],
+      rpm: q('.rpm'),
+      rpmBar: q('.rpm i'),
       fps: q('.fps'),
       lights: q('.lights'),
       note: q('.note'),
@@ -172,16 +174,17 @@ export class Hud {
     this.zone = race.mode === 'race' && race.level !== 'rookie' ? z : null;
     put(this.band, 'd', `M0 ${-z.from * PULL}V${-z.to * PULL}`);
   }
-  // gas and brake stand beside the thumb that works them, towards the middle of the screen, a good way off from where the hand lies
+  // gas and brake stand beside the thumb that works them, and the lean bar floats cleanly above the steering controls
   place(input) {
     this.syncStyle(input);
+    const rails = store.set.ctrlStyle === 'rails';
     {
       const { x0, y0 } = input.rest(0);
       move(this.phone, `translate(${Math.max(8, x0 - 50)}px,${y0 - 34}px)`);
+      move(this.stB, `translate(${x0}px,${y0 - (rails ? 44 : 62)}px)`);
     }
     const { x0, y0 } = input.rest(1),
       { b } = input.inset,
-      rails = store.set.ctrlStyle === 'rails',
       off = rails ? 48 : 122;
     this.gx = x0 + (store.set.swap ? 1 : -1) * off;
     this.gy = rails ? y0 : Math.min(y0, input.h - b - PULL - 14);
@@ -489,17 +492,19 @@ export class Hud {
       }
     }
     this.txt('sp', String(Math.round(b.vx * (mph ? 2.23694 : 3.6))));
+    this.txt('spU', mph ? 'mph' : 'km/h');
     this.txt('gr', race.phase === 'grid' ? 'N' : String(b.gear));
-    // Live RPM shift LEDs (55%..98% of redline)
+    // Continuous color-changing RPM bar (25% narrower than prior LED strip, green -> amber -> red -> redline flash)
     {
       const red = b.spec?.redline || 14500,
-        f = Math.max(0, Math.min(1, (b.rpm / red - 0.52) / 0.46)),
-        lit = Math.round(f * N_LEDS),
-        flash = b.rpm > red * 0.965 && Math.floor(now * 16) % 2 === 0;
-      const lk = `${lit}${flash ? 'f' : ''}`;
-      if (this.t.leds !== lk) {
-        this.t.leds = lk;
-        for (let i = 0; i < N_LEDS; i++) this.leds[i].classList.toggle('on', flash ? true : i < lit);
+        f = Math.max(0, Math.min(1, (b.rpm / red - 0.35) / 0.63)),
+        pct = `${(f * 100).toFixed(1)}%`,
+        flash = b.rpm > red * 0.965 && Math.floor(now * 16) % 2 === 0,
+        zone = flash ? 'flash' : f > 0.82 ? 'red' : f > 0.56 ? 'amber' : 'green';
+      if (this.t.rpmW !== pct) this.rpmBar.style.width = this.t.rpmW = pct;
+      if (this.t.rpmZ !== zone) {
+        this.t.rpmZ = zone;
+        this.rpm.dataset.z = zone;
       }
     }
     {

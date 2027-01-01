@@ -18,7 +18,7 @@ const KEY = 'moto.v1',
       cam: 0,
       apexCam: 'on', // chase-camera look-ahead toward upcoming corners: 'off', 'partial', or 'on'
       crashHint: true, // show crash cause feedback banner after a fall
-      line: 'auto',
+      line: 'brake', // 'off', 'brake' (braking zones only), or 'on' (full racing line)
       glow: 'normal', // how strongly the racing line shows
       units: 'kmh',
       weather: 'dry',
@@ -37,11 +37,11 @@ const KEY = 'moto.v1',
       hapticTick: true, // subtle haptic tick when crossing neutral, full lock, or grip ceiling
       reach: 'low', // how high above the corner a thumb rests
       gauge: true, // bars that show gas, brake and lean
-      aBrake: 'auto',
-      aSteer: 'auto',
-      aRoad: 'auto',
-      aSlide: 'auto',
-      aTc: 'auto',
+      aBrake: 'off',
+      aSteer: 'off',
+      aRoad: 'off',
+      aSlide: 'on',
+      aTc: 'low',
       quali: true,
       engine: 0,
       cls: '1000',
@@ -75,6 +75,14 @@ try {
   if (r.set && r.set.look !== 'dust') d.scale = 1;
   // migrate legacy boolean apexCam to 3-way 'off' | 'partial' | 'on'
   if (typeof d.set.apexCam === 'boolean') d.set.apexCam = d.set.apexCam ? 'on' : 'off';
+  // decouple assists from Difficulty: migrate any saved 'auto' assists once using prior level
+  const lv = d.set.level || 'club';
+  if (d.set.aRoad === 'auto') d.set.aRoad = lv === 'rookie' ? 'on' : 'off';
+  if (d.set.aBrake === 'auto') d.set.aBrake = lv === 'rookie' ? 'on' : 'off';
+  if (d.set.aSteer === 'auto') d.set.aSteer = lv === 'rookie' ? 'on' : 'off';
+  if (d.set.aSlide === 'auto') d.set.aSlide = lv === 'rookie' || lv === 'club' ? 'on' : 'off';
+  if (d.set.aTc === 'auto') d.set.aTc = lv === 'rookie' ? 'high' : lv === 'elite' ? 'off' : 'low';
+  if (d.set.line === 'auto') d.set.line = lv === 'rookie' || lv === 'club' ? 'on' : lv === 'pro' ? 'brake' : 'off';
   for (const k of ['look', 'gfx', 'tell', 'guide', 'touch', 'tone', 'rub', 'ears', 'gears']) delete d.set[k];
   delete d.lite;
   delete d.press;

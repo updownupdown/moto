@@ -99,7 +99,7 @@ export const layout = () => {
       rails = S.ctrlStyle === 'rails',
       rh = input.railHalf;
     world.map.insetL = input.inset.l;
-    world.map.floor = input.rest(leftSide).y0 - (leftSide ? (rails ? rh.y + 42 : 122) : rails ? 52 : 92);
+    world.map.floor = input.rest(leftSide).y0 - (leftSide ? (rails ? rh.y + 42 : 122) : rails ? 76 : 102);
   }
 };
 export async function fade(fn) {

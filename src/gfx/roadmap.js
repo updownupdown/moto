@@ -243,14 +243,15 @@ void main(){
     this.full.visible = full;
     if (full) {
       const F = this.F,
-        gapPx = 12,
-        // 2x larger box-free overhead map anchored with equal gap on left (plus safe-area inset) and top
-        availH = Math.max(0.24, Math.min(0.42, ((this.floor - gapPx - 14) / Math.max(1, h)) * 0.92)),
-        box = Math.min(availH, 0.27 * asp),
+        gapTop = 12,
+        gapLeft = 64, // clears top-left 42px camera button (12px + 42px + 10px)
+        // 2x larger box-free overhead map anchored beside top-left camera button
+        availH = Math.max(0.24, Math.min(0.42, ((this.floor - gapTop - 14) / Math.max(1, h)) * 0.92)),
+        box = Math.min(availH, 0.25 * asp),
         sx = box / asp,
         sy = box,
-        leftNDC = -1 + (2 * (gapPx + (this.insetL || 0))) / Math.max(1, w),
-        topNDC = 1 - (2 * gapPx) / Math.max(1, h),
+        leftNDC = -1 + (2 * (gapLeft + (this.insetL || 0))) / Math.max(1, w),
+        topNDC = 1 - (2 * gapTop) / Math.max(1, h),
         cx = leftNDC + sx * (F.w * 0.5 + 0.045),
         cy = topNDC - sy * (F.h * 0.5 + 0.045);
       this.fOff.value.set(cx, cy, sx, sy);

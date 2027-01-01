@@ -145,7 +145,7 @@ function home(open = true) {
   for (const k in KINDS) {
     const active = k === curK,
       b = el(
-        `<button class="${active ? 'on' : ''} ${k === 'school' && fresh ? 'new' : ''}"><i class="kic">${sign(KINDS[k][0])}</i><span><b>${KINDS[k][1]}</b><small>${say[k]}</small></span><i class="karr">›</i></button>`,
+        `<button class="${active ? 'on' : ''} ${k === 'school' && fresh ? 'new' : ''}"><i class="kic">${sign(KINDS[k][0])}</i><span><b>${KINDS[k][1]}</b></span><i class="karr">›</i></button>`,
       );
     b.onclick = () => choose(k);
     list.append(b);
@@ -211,15 +211,14 @@ function details(open = true) {
 function plan(st, k) {
   const sea = k === 'season' ? season() : null,
     rows = el('<div class="opts"></div>'),
-    lvlBar = el('<div class="lvl-bar"><p class="lvl-desc"></p><button class="lvl-tune" type="button">' + sign('sliders') + '<span>Customize</span></button></div>'),
+    lvlBar = el('<div class="lvl-bar"><p class="lvl-desc"></p><button class="lvl-tune" type="button">' + sign('sliders') + '<span>Assists</span></button></div>'),
     lvlDesc = lvlBar.querySelector('.lvl-desc'),
     blurb = el('<p class="blurb"></p>'),
     strip = el('<div class="tracks"></div>'),
     goals = el('<div class="goals"></div>'),
     go = goBtn('', ''),
     syncAssists = () => {
-      const a = assistsSummary(S.level);
-      lvlDesc.innerHTML = a.custom ? `<em class="lvl-tag">Custom</em>${a.text}` : a.text;
+      lvlDesc.textContent = assistsSummary(S.level).text;
     },
     note = t => {
       blurb.textContent = t || '';
@@ -245,7 +244,7 @@ function plan(st, k) {
   on.scene = () => st.contains(goals) && aims();
   rows.append(
     line(
-      'Level',
+      'Difficulty',
       levels(() => {
         syncAssists();
         fresh();

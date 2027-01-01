@@ -199,25 +199,25 @@ export function garage(now, done) {
           b.classList.toggle('on', on);
           b.setAttribute('aria-pressed', on);
         });
-    const pips = n => `<span class="pips">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'f' : ''}"></i>`).join('')}</span>`;
-    const keys = Object.keys(MAKES);
-    keys.forEach((k, idx) => {
+    const bar = n => `<span class="mbar"><i style="width:${(n / 5) * 100}%"></i></span>`;
+    Object.keys(MAKES).forEach(k => {
       const M = MAKES[k],
         st = M.stats || { pwr: 3, agi: 3, brk: 3 },
-        wide = idx === keys.length - 1 && keys.length % 2 === 1 ? ' mk-wide' : '',
         b = el(
-          `<button class="mk-card${wide}" data-k="${k}" style="--mk:${M.color || 'var(--hot)'}">
-            <div class="mk-head">
-              ${flag(M.code || M.from, 'flg-md')}
-              <div class="mk-id"><b>${M.name}</b><i>${M.from}</i></div>
-              <em class="mk-eng">${M.engine}</em>
+          `<button class="mk-card" data-k="${k}" style="--mk:${M.color || 'var(--hot)'}">
+            <div class="mk-left">
+              <div class="mk-head">
+                ${flag(M.code || M.from, 'flg-md')}
+                <div class="mk-id"><b>${M.name}</b><i>${M.from}</i></div>
+                <em class="mk-eng">${M.engine}</em>
+              </div>
+              <small>${M.what}</small>
             </div>
             <div class="mk-bars">
-              <div><span>PWR</span>${pips(st.pwr)}</div>
-              <div><span>AGI</span>${pips(st.agi)}</div>
-              <div><span>BRK</span>${pips(st.brk)}</div>
+              <div><span>PWR</span>${bar(st.pwr)}</div>
+              <div><span>AGI</span>${bar(st.agi)}</div>
+              <div><span>BRK</span>${bar(st.brk)}</div>
             </div>
-            <small>${M.what}</small>
           </button>`,
         );
       b.onclick = () => {

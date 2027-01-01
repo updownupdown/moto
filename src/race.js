@@ -235,7 +235,7 @@ export class Race {
       this.goAt = this.lightAt + 5 * 0.62 + 0.7 + random() * 1.3;
     }
     this.rec = null;
-    this.line = store.set.line === 'auto' ? A.line : store.set.line === 'on' ? 2 : 0;
+    this.line = store.set.line === 'on' ? 2 : store.set.line === 'brake' ? 1 : 0;
     this.advice = new Advice(this);
   }
   emit(t, d) {
@@ -676,13 +676,14 @@ export class Race {
       p = r.pilot,
       t = this.track,
       me = this.me;
+    const racing = !me.done && !me.b.crashed && me.b.vx > 8;
     const band = this.level === 'elite' ? 0.0 : this.level === 'pro' ? 0.014 : this.level === 'club' ? 0.035 : 0.05;
-    let lead = me.done ? 0 : clamp((me.prog - r.prog) / 500, -1, 1) * band;
+    let lead = racing ? clamp((me.prog - r.prog) / 500, -1, 1) * band : 0;
     const run = clamp(r.prog / (this.laps * t.len), 0, 1); // share of the race ridden
     // The three strongest get away early and come back to you as the race goes on, so that it is settled near the end and not in the
     // first corners. How far they can stretch their pace is limited, and on Elite they don't.
     const push = PUSH[this.level];
-    if (r.star !== undefined && push && !me.done && this.mode === 'race' && this.t > 6) {
+    if (r.star !== undefined && push && racing && this.mode === 'race' && this.t > 6) {
       const c = run < 0.3 ? min(1, run / 0.12) : 1 - (run - 0.3) / 0.5,
         want = STARS[r.star] * min(1, this.laps / 3) * max(c, -0.3);
       lead = clamp((me.prog + want - r.prog) / 110, -0.6, 1) * push;
@@ -776,15 +777,16 @@ export class Race {
         const la = q.p.d - o.b.p.d;
         if (abs(ds) < 2.9 && abs(la) < (o.me ? 1.75 : 1.35) && this.t > (o.me ? 2 : 4)) {
           p.offset += (sign(la) || 1) * dt * (o.me ? 5 : 2.2);
-          if (o.me && ds > 0.6 && abs(la) < 1.1) p.limit = min(p.limit, o.b.vx - 1.5);
+          if (o.me && ds > 0.6 && abs(la) < 1.1 && o.b.vx > 4) p.limit = min(p.limit, o.b.vx - 1.5);
           r.hold = max(r.hold, 0.4);
         }
-        if (ds > 0.2 && ds < 6 + q.vx * 0.55 && ds < nd && abs(o.b.p.d - q.p.d) < 3) {
+        if (ds > 0.2 && ds < max(16, 6 + q.vx * 0.55) && ds < nd && abs(o.b.p.d - q.p.d) < 3) {
           nd = ds;
           near = o;
         }
       }
-    if (this.t < 7) {
+    const stalled = near && near.b.vx < 4 && (this.t > 0.15 || q.vx > 1.5);
+    if (this.t < 7 && !stalled) {
       p.offset = clamp(q.p.d - ln, -9, 9) * (this.t < 3.2 ? 1 : 0.985 ** (this.t * 2));
       if (this.t < 0.6) p.offT = p.offset;
     }
@@ -792,20 +794,32 @@ export class Race {
       const o = near.b,
         cl = q.vx - o.vx,
         lat = r.dive > 0 && near === r.prey ? abs(astray(t, o) - astray(t, q)) : abs(o.p.d - q.p.d);
-      if (r.hold <= 0 && (cl > 0.4 || nd < 9) && nd < 5 + max(3, cl) * 2.2) {
-        const k = t.lerp(t.kl, q.p.s + 30 + q.vx * 0.5),
-          lim = t.hw - 0.9,
-          a = o.p.d - 1.75,
-          c = o.p.d + 1.75;
-        let ca = abs(a - ln) + (a < -lim ? 9 : 0) + k * 60 + abs(a - q.p.d) * 0.4,
-          cc = abs(c - ln) + (c > lim ? 9 : 0) - k * 60 + abs(c - q.p.d) * 0.4;
-        p.offset = (ca < cc ? a : c) - ln;
-        r.hold = 1.5 + random();
+      if (stalled) {
+        // Steer decisively around a stalled/stopped bike (e.g. player sitting on grid) without clipping or parking behind it
+        const lim = t.hw - 1.1,
+          a = o.p.d - 2.6,
+          c = o.p.d + 2.6,
+          pickD = a < -lim ? c : c > lim ? a : abs(a - q.p.d) < abs(c - q.p.d) ? a : c;
+        p.offset = clamp(pickD, -lim, lim) - ln;
+        p.offT = p.offset;
+        if (abs(o.p.d - q.p.d) < 1.8 && nd < 6.5) p.limit = min(p.limit, max(6, nd * 2.2));
+        r.hold = max(r.hold, 1.6);
+      } else {
+        if (r.hold <= 0 && (cl > 0.4 || nd < 9) && nd < 5 + max(3, cl) * 2.2) {
+          const k = t.lerp(t.kl, q.p.s + 30 + q.vx * 0.5),
+            lim = t.hw - 0.9,
+            a = o.p.d - 1.75,
+            c = o.p.d + 1.75;
+          let ca = abs(a - ln) + (a < -lim ? 9 : 0) + k * 60 + abs(a - q.p.d) * 0.4,
+            cc = abs(c - ln) + (c > lim ? 9 : 0) - k * 60 + abs(c - q.p.d) * 0.4;
+          p.offset = (ca < cc ? a : c) - ln;
+          r.hold = 1.5 + random();
+        }
+        const bold = r.dive > 0 && near === r.prey, // on the way past there is less air between the two
+          room = bold ? (near.me ? 3.3 : 2.7) : near.me ? 4.6 : 3.4;
+        if (lat < (bold ? (near.me ? 1.2 : 0.95) : near.me ? 1.3 : 0.95) && nd < room + 1.6 + max(0, cl) * (near.me ? 1.35 : 1.1))
+          p.limit = o.vx + (nd - room) * 1.1;
       }
-      const bold = r.dive > 0 && near === r.prey, // on the way past there is less air between the two
-        room = bold ? (near.me ? 3.3 : 2.7) : near.me ? 4.6 : 3.4;
-      if (lat < (bold ? (near.me ? 1.2 : 0.95) : near.me ? 1.3 : 0.95) && nd < room + 1.6 + max(0, cl) * (near.me ? 1.35 : 1.1))
-        p.limit = o.vx + (nd - room) * 1.1;
     } else if (r.hold <= 0 && this.t > 7) {
       p.offset += (r.base - p.offset) * min(1, dt * 0.7);
     }
