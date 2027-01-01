@@ -61,17 +61,29 @@ void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float d=vG.x,s=v
   bool land=kind>2.5, paint=!land&&kind>1.5, kerb=!land&&!paint&&kind>.5;
   // Consistent world-space UVs for tarmac, grass, sand, and land so textures never rotate or seam in curves (kerbs stay block-aligned)
   vec2 uv=kerb?vec2(d,s):vW.xz;
-  float q=kerb||paint?.55:e>.05||land?.42:1.1;
-  // Single-tap hardware-anisotropic motion gradient along true world travel direction (eliminates close-vs-far UV switch ring & saves a texture tap)
+  float q=kerb||paint?.55:e>.05||land?.38:.86;
+  // Single-tap hardware-anisotropic motion gradient + aperiodic 39° rotated macro octave (1:2.68 ratio) to eliminate repeating tile grids
   vec2 p=uv*q, gdx=dFdx(uv)*q, gdy=dFdy(uv)*q;
   if(!kerb&&uMove>1.&&D<85.){
     float sh=min(.42,uMove*.0055*q/(1.+D*.04));
     vec2 mv=uWay.xy*sh;
     if(dot(gdx,gdx)>dot(gdy,gdy)) gdx+=mv*(dot(gdx,mv)>=0.?1.:-1.); else gdy+=mv*(dot(gdy,mv)>=0.?1.:-1.);
   }
-  vec3 tr=D<115.?mix(vec3(.5),textureGrad(uTurf,p,gdx,gdy).rgb,(1.-smoothstep(65.,115.,D))*(1.-.50*uWet)):vec3(.5);
+  vec3 tr=vec3(.5);
+  if(D<108.){
+    vec3 tr1=textureGrad(uTurf,p,gdx,gdy).rgb;
+    if(!kerb&&D<96.){
+      vec2 uv2=vec2(uv.x*.777-uv.y*.629,uv.x*.629+uv.y*.777)*q*.373+vec2(.37,.71);
+      vec2 gdx2=vec2(gdx.x*.777-gdx.y*.629,gdx.x*.629+gdx.y*.777)*.373;
+      vec2 gdy2=vec2(gdy.x*.777-gdy.y*.629,gdy.x*.629+gdy.y*.777)*.373;
+      vec3 tr2=textureGrad(uTurf,uv2,gdx2,gdy2).rgb;
+      float bm=clamp(smoothstep(7.,42.,D)*.56+.20+(vPool-.5)*.26,.12,.84);
+      tr1=mix(tr1,tr2,bm);
+    }
+    tr=mix(vec3(.5),tr1,(1.-smoothstep(48.,108.,D))*(1.-.50*uWet));
+  }
   float tf=tr.r;
-  if(!land&&D<160.){ vec4 z=texture2D(uNoi,vec2(d*.9,s*.0045)); str=z.b; mark=z.r; }
+  if(!land&&D<160.){ vec4 z=texture2D(uNoi,vec2(d*.28+vPool*.35,s*.0045)); str=z.b; mark=z.r; }
   // grass: green, with sweeps of gold where the light catches it, world-space patchy dry clumps (zero curve twist), and mown bands across
   vec3 g=vec3(0.); if(e>-.25||(land&&uLandM<.5)){ float to=max(t.x*uSun.x+t.z*uSun.z,0.)*(1.-uRain)*(1.-uNight); to*=to; float mow=land?.5:mix(edge(sin(s*.2618),fs*.27),.5,clamp(fs*.09,0.,1.)), w0=smoothstep(.38,.72,vPool*.75+vS.x*.25+.14*to)*(1.-.75*uRain)*uVerd.w;
   g=mix(mix(uG1,uG2,.35)*vec3(.93,.87,.90),mix(uG2*vec3(1.0,.94,.66),uFogCol*vec3(.37,.335,.13),.30),w0)*(.58+1.06*tf)*(.88+.24*mow)*(1.+.6*to*w0);
@@ -80,7 +92,7 @@ void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float d=vG.x,s=v
   // G channel: 20,200 Voronoi asphalt stones; B channel: chipped paint & concrete grime; screen-space micro-bump damped smoothly at speed
   float grit=clamp((tr.g-.5)*1.62+.5,0.,1.), spark=grit*grit, chip=clamp((tr.b-.5)*1.55+.5,0.,1.);
   float stRel=D<32.?clamp((tr.g-.5)*.34-dFdy(tr.g)*2.8,-.18,.26)*(1.-smoothstep(10.,32.,D))*(1.-uRain*.55)/(1.+uMove*.03):0.;
-  if(land) a=uLandM>.5?uLand*(.68+.58*grit):g;
+  if(land) a=uLandM>.5?uLand*(.68+.58*grit)*(.86+.28*vPool):g;
   else if(paint) a=vec3(.64)*(.62+.58*grit)*(.78+.28*chip);
   else if(kerb){ float kp=sin(s*2.51327), kb=mix(edge(kp,fs*2.6),.5,clamp(fs*.55,0.,1.)); a=mix(uK1,uK2,kb);
     // weathered concrete kerb blocks: chipped paint revealing raw grey aggregate, dark mortar joints, apex rubber scuffing, and outer soil dust
@@ -96,7 +108,7 @@ void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float d=vG.x,s=v
     a=mix(a,vec3(.055,.052,.050),clamp(kRub*.82,0.,.74));
     a=mix(a,vec3(.24,.18,.11)*(.72+.44*grit)*(1.-.35*uWet),smoothstep(.88,1.25,vK.y)*(.38+.42*(1.-chip)));
     gloss=(.05+.46*uWet)*(.50+.72*grit); wetp=.25; }
-  else { float dl=d-vG.z, hard=smoothstep(.30,.85,vG.w), x=dl*dl, rub=(exp(-x*.417)*mix(.6,.9,hard)+.25/(1.+x*.12+x*x*.008))*(.45+1.1*str); a=uAsph*uCalm*.86*(.40+1.12*grit+stRel*.55)*(.88+.24*str);
+  else { float dl=d-vG.z, hard=smoothstep(.30,.85,vG.w), x=dl*dl, rub=(exp(-x*.417)*mix(.6,.9,hard)+.25/(1.+x*.12+x*x*.008))*(.45+1.1*str); a=uAsph*uCalm*.86*(.46+1.00*grit+stRel*.55)*(.88+.24*str)*(.93+.14*vPool);
     // laid in lengths, and mended here and there: far enough apart to be seen going by at full speed, skipped past 140m where sub-pixel
     if(D<140.){ float sl=s*.0588, c0=floor(sl), f=sl-c0, h1=fract(sin(c0*91.7)*437.5), h2=fract(h1*37.3), so=.014+fs*.05+uMove*.0007, fd2=fd+.05; vec2 pc=abs(vec2(f-.5,d-(h2-.5)*1.5*uHW))-vec2(.16+.2*h2,.9+2.3*h1);
       float pt=(1.-edge(pc.x,so))*(1.-edge(pc.y,fd2))*step(.42,h1), seam=1.-smoothstep(so*.6,so*1.7,abs(f-.5-.3*(h1-.5))); float far=1.-smoothstep(.25,.9,fs*.0588*2.); a*=1.+((h1-.5)*.28-pt*.34-seam*.50)*far;
@@ -119,7 +131,7 @@ void main(){ vec3 t=vW-cameraPosition; float D=length(t); t/=D; float d=vG.x,s=v
       vec3 dirt=mix(vec3(.20,.15,.09),vec3(.29,.23,.15),smoothstep(.64,.94,grit)*.55+.25*vPool)*(.70+.56*grit+stRel*.30)*(1.-.38*uWet);
       dirt*=1.-.30*exp(-max(e-kEnd,0.)*4.8);
       o=mix(o,dirt,clamp(dMask*(.70+.32*(1.-tf)),0.,.90));
-      if(uTrap>.5){ o=mix(o,uRun*uCalm*(.56+.78*grit),1.-edge(e-3.2,fd)); o=mix(o,uGrav*(.42+1.02*grit+stRel*.3)*(1.-.38*uWet),edge(e-6.,.3+fd)*(1.-edge(e-ro+2.2,.4+fd))); } else { vec3 r2=uRun*uCalm*(.56+.78*grit); if(uStr>.5){ float ph=fract(e/9.); r2=mix(r2,uS1,step(4.,e)*step(.12,ph)*step(ph,.42)); r2=mix(r2,uS2,step(4.,e)*step(.55,ph)*step(ph,.85)); } o=mix(r2,o,edge(e-ro+5.,fd)); }
+      if(uTrap>.5){ o=mix(o,uRun*uCalm*(.56+.78*grit)*(.92+.16*vPool),1.-edge(e-3.2,fd)); o=mix(o,uGrav*(.46+.94*grit+stRel*.3)*(.84+.32*vPool)*(1.-.38*uWet),edge(e-6.,.3+fd)*(1.-edge(e-ro+2.2,.4+fd))); } else { vec3 r2=uRun*uCalm*(.56+.78*grit)*(.92+.16*vPool); if(uStr>.5){ float ph=fract(e/9.); r2=mix(r2,uS1,step(4.,e)*step(.12,ph)*step(ph,.42)); r2=mix(r2,uS2,step(4.,e)*step(.55,ph)*step(ph,.85)); } o=mix(r2,o,edge(e-ro+5.,fd)); }
       o=mix(g,o,trp);
       // natural circuits show ragged dirt-to-grass outside the kerb instead of flat CG green; striped modern run-offs keep subtle turf strip
       if(vK.y>.02&&uStr<.5) o=mix(o,dirt,clamp(dMask*(.74+.30*(1.-tf)),0.,.90)*(1.-trp*.55));

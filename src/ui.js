@@ -89,7 +89,7 @@ export const beside = (v, shut) => {
 // One frame for everything with parts: its name and the parts down the left, and on the right the part that is open, a row for each thing in it.
 // tabs: [sign, name, fill(body), a line about it]
 const seen = {};
-export function page(title, tabs, { cls = '', done, foot = '' } = {}) {
+export function page(title, tabs, { cls = '', done, foot = '', tab } = {}) {
   const v = el(
       `<div class="veil wide"><div class="sheet page ${cls}"><nav><h2>${title}</h2><div role="tablist">${tabs.map(([i, n]) => `<button role="tab">${sign(i)}${n}</button>`).join('')}</div>${foot}</nav><section><header><div><h3></h3><p></p></div><button class="btn hot">Done</button></header><div class="body"></div></section></div></div>`,
     ),
@@ -115,7 +115,7 @@ export function page(title, tabs, { cls = '', done, foot = '' } = {}) {
   T.forEach((b, i) => (b.onclick = () => show(i)));
   v.querySelector('header .btn').onclick = shut;
   beside(v, shut);
-  show(Math.min(seen[title] || 0, tabs.length - 1));
+  show(Math.min(tab ?? seen[title] ?? 0, tabs.length - 1));
   lay(v, shut);
   return { v, show };
 }

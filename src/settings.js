@@ -21,6 +21,17 @@ export const help = () => ({
   ),
   ...{ high: { tc: 1.7, greed: 0.1 }, low: { tc: 0.6 }, off: { tc: 0, greed: 0 } }[S.aTc],
 });
+// Human-readable summary of active riding assists, reflecting custom overrides from Settings -> Riding help
+export function assistsSummary(level = S.level) {
+  const custom = [];
+  if (S.aRoad !== 'auto') custom.push(`Road nudge ${S.aRoad}`);
+  if (S.aBrake !== 'auto') custom.push(`Braking ${S.aBrake}`);
+  if (S.aSteer !== 'auto') custom.push(`Steering ${S.aSteer}`);
+  if (S.aSlide !== 'auto') custom.push(`Slide help ${S.aSlide}`);
+  if (S.aTc !== 'auto') custom.push(`TC ${S.aTc}`);
+  const base = LEVELS[level]?.blurb || '';
+  return custom.length ? { custom: true, text: `${custom.join(' · ')} (${LEVELS[level]?.name || level} base)` } : { custom: false, text: base };
+}
 // put a change to work on the bike being ridden
 const refit = () => {
   const b = G.race?.me?.b;
@@ -359,7 +370,7 @@ function phone(g) {
   );
 }
 
-export function settings() {
+export function settings(tab, done) {
   const { v } = page(
     'Settings',
     [
@@ -369,7 +380,7 @@ export function settings() {
       ['flag', 'Racing', racing, 'Who you chase, and how a season runs'],
       ['phone', 'Phone', phone, 'Volume, vibration, battery and speed'],
     ],
-    { foot: '<p class="ver"><span></span><b></b><button class="lnk" hidden>Update</button></p>' },
+    { tab, done, foot: '<p class="ver"><span></span><b></b><button class="lnk" hidden>Update</button></p>' },
   );
   version(v.querySelector('.ver'));
 }

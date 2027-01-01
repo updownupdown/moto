@@ -1,6 +1,6 @@
 // All sound: engines, brakes, tyres, surface, crashes and crowd. Nothing is sampled; no music.
 import { params } from './params.js';
-import { knock, KINDS, Babble } from './knocks.js';
+import { knock, KINDS } from './knocks.js';
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 export class Sound {
   constructor() {
@@ -171,10 +171,6 @@ export class Sound {
     rv.gain.value = 0.25;
     this.rideG.connect(rv);
     rv.connect(this.verbIn);
-    this.crowd = this.noise('bandpass', 640, 0.6);
-    // a hiss at first, until the voices are ready
-    const talk = new Babble(c.sampleRate);
-    this.crowdLfo = 0;
     for (let i = 0; i < 2; i++) {
       const e = this.engine(true),
         g = c.createGain(),
@@ -241,18 +237,11 @@ export class Sound {
         b.copyToChannel(o, 0);
         (this.knocks[k] ||= []).push(b);
         if (todo.length) next(make);
-        else next(voices);
       },
-      voices = () => {
-        if (talk.more()) return next(voices);
-        const b = c.createBuffer(2, talk.n, c.sampleRate);
-        for (const ch of [0, 1]) b.copyToChannel(talk.ear[ch], ch);
-        this.crowd.swap(b);
-      },
-      next = f => (ctx ? f() : setTimeout(f, f === voices ? 25 : 40));
+      next = f => (ctx ? f() : setTimeout(f, 40));
     make();
     // tone controls that move once a block and not once a sample cost far less and sound the same
-    for (const n of [this.engLP, this.crowd.b, this.pack.f, ...this.side.map(s => s.f), ...this.riv.map(q => q.f)])
+    for (const n of [this.engLP, this.pack.f, ...this.side.map(s => s.f), ...this.riv.map(q => q.f)])
       for (const k of ['frequency', 'Q', 'gain', 'detune'])
         try {
           n[k].automationRate = 'k-rate';
@@ -429,14 +418,7 @@ export class Sound {
       S(q.g.gain, clamp(1.9 / (3 + d * 0.55), 0.02, 0.42) * (env.engine === false ? 0 : 1), 0.08);
     });
     S(this.roof.g.gain, (env.engine === false ? 0 : 0.26) * (env.roof || 0), 0.04);
-    S(this.verbIn.gain, (env.onboard ? 0.07 : 0.11) + 0.09 * (env.walls || 0) + 0.12 * Math.min(1, env.crowd || 0), 0.25);
-    this.crowdLfo += 0.016;
-    this.joy = Math.max(0, (this.joy || 0) - 0.0028);
-    const near = Math.max(env.crowd || 0, this.joy * 0.6);
-    S(this.crowd.g.gain, near * (0.24 + 0.08 * Math.sin(this.crowdLfo * 1.7) + this.joy * 0.5), 0.3);
-    S(this.crowd.b.frequency, 640 + this.joy * 420, 0.4);
-    if (this.crowd.p) S(this.crowd.p.pan, env.crowdAt || 0, 0.08);
-    if (near > 0.35 && Math.random() < 0.0022 + this.joy * 0.012) this.horn(near);
+    S(this.verbIn.gain, (env.onboard ? 0.07 : 0.11) + 0.09 * (env.walls || 0), 0.25);
     // The nearest rivals get their own voice updated every frame for smooth Doppler & panning during overtakes.
     const near3 = env.rivals || [],
       nv = this.voices,
@@ -543,12 +525,12 @@ export class Sound {
   }
   quiet(t = 0.08) {
     if (!this.ok) return;
-    for (const n of [this.engG, this.rideG, this.crowd.g, this.pack.g, this.roof.g, ...this.side.map(s => s.g), ...this.riv.map(r => r.g)])
+    for (const n of [this.engG, this.rideG, this.pack.g, this.roof.g, ...this.side.map(s => s.g), ...this.riv.map(r => r.g)])
       this.set(n.gain, 0, t);
     for (const n of [this.eng, this.ride, this.pack.e, ...this.riv.map(r => r.e)]) n.port.postMessage('rest');
     for (const q of this.riv) q.id = -1;
     this.pack.on = false;
-    // a horn has its next notes planned already, and a blow its echo
+    // a blow has its echo
     const now = this.ctx.currentTime;
     for (const { g, src } of this.live) {
       g.gain.cancelScheduledValues(now);
@@ -563,10 +545,8 @@ export class Sound {
     this.live.add(q);
     src[0].onended = () => this.live.delete(q);
   }
-  // the crowd reacts: a win, a podium, a crash in front of the stands
-  cheer(k = 1) {
-    this.joy = Math.max(this.joy || 0, k);
-  }
+  // crowd noise disabled
+  cheer() {}
   // a fan's air horn somewhere in the stands
   horn(k = 1) {
     if (!this.ok || this.out || this.ctx.currentTime < (this.hornT || 0)) return;

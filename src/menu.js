@@ -15,7 +15,7 @@ import { MAKES, mine } from './makes.js';
 import { sign, flag } from './icons.js';
 import { el, seg, step, ord, MEDALS, medal, outline, lay } from './ui.js';
 import { start } from './session.js';
-import { settings } from './settings.js';
+import { settings, assistsSummary } from './settings.js';
 import { scene, backdrop, settled, on } from './scene.js';
 
 const KINDS = {
@@ -62,7 +62,7 @@ export async function menu() {
     `<div class="menu"><div class="top"><div class="lead"></div><div class="pills"><button id="shop">${sign('bike')}Garage</button><button id="rec">${sign('cup')}Records</button><button id="cfg">${sign('sliders')}Settings</button><button id="fs" class="ic" aria-label="Full screen">${ICON.full}</button></div></div><div class="stage"></div></div>`,
   );
   m.querySelector('#shop').onclick = shop;
-  m.querySelector('#cfg').onclick = () => settings();
+  m.querySelector('#cfg').onclick = () => settings(undefined, () => !front && details(false));
   m.querySelector('#rec').onclick = () => records();
   m.querySelector('#fs').onclick = () => immersive(true);
   if (!document.documentElement.requestFullscreen) m.querySelector('#fs').remove();
@@ -211,13 +211,21 @@ function details(open = true) {
 function plan(st, k) {
   const sea = k === 'season' ? season() : null,
     rows = el('<div class="opts"></div>'),
+    lvlBar = el('<div class="lvl-bar"><p class="lvl-desc"></p><button class="lvl-tune" type="button">' + sign('sliders') + '<span>Customize</span></button></div>'),
+    lvlDesc = lvlBar.querySelector('.lvl-desc'),
     blurb = el('<p class="blurb"></p>'),
     strip = el('<div class="tracks"></div>'),
     goals = el('<div class="goals"></div>'),
     go = goBtn('', ''),
+    syncAssists = () => {
+      const a = assistsSummary(S.level);
+      lvlDesc.innerHTML = a.custom ? `<em class="lvl-tag">Custom</em>${a.text}` : a.text;
+    },
     note = t => {
-      blurb.textContent = t || LEVELS[S.level].blurb;
+      blurb.textContent = t || '';
+      blurb.hidden = !blurb.textContent;
     };
+  lvlBar.querySelector('.lvl-tune').onclick = () => settings(1, () => fresh());
   let tyre = null;
   const fresh = () => {
     const [a, b] = summary(),
@@ -225,6 +233,7 @@ function plan(st, k) {
     sm[0].textContent = a.split(', ').pop();
     sm[1].textContent = b;
     if (tyre) tyre.classList.toggle('gone', S.level === 'rookie' || wx() === 'wet' || wx() === 'mixed');
+    syncAssists();
     aims();
     cards();
   };
@@ -238,10 +247,11 @@ function plan(st, k) {
     line(
       'Level',
       levels(() => {
-        note();
+        syncAssists();
         fresh();
       }),
     ),
+    lvlBar,
   );
   // a circuit that races under lights remembers its own choice
   const skies = () =>
@@ -313,7 +323,7 @@ function plan(st, k) {
   b.onclick = shop;
   rows.append(line('Bike', b, ...(tyre ? [tyre] : [])), blurb);
   if (sea) note([`Forecast: ${SKY[wx()]}`, standing(sea)].filter(Boolean).join('. '));
-  else note();
+  else note('');
 
   const cards = () => {
     const list = sea ? sea.cal.map(track) : TRACKS,

@@ -144,7 +144,7 @@ const SURFP = [
   { mu: 0.97, rr: 0, b: 0.5 },
   { mu: 0.93, rr: 0, b: 0.12 },
   { mu: 0.52, rr: 1.0, b: 0.7 },
-  { mu: 0.56, rr: 5.2, b: 1 },
+  { mu: 0.56, rr: 4.5, b: 1 },
 ];
 
 export class Bike {
@@ -336,8 +336,11 @@ export class Bike {
     this.brk = ease(this.brk, inp.brk, inp.lean === undefined ? 9 : 3.6, 12); // rivals squeeze it on, a thumb may snatch it
     const thr = this.brk > 0.05 ? min(this.thr, max(0, 1 - this.brk * 3)) : this.thr;
     // --- requested lean
+    const off = this.surf >= SURF.GRASS;
     let lm =
-      LEAN * clamp((v - 1.5) / 13, 0, 1) * (this.surf >= SURF.GRASS ? 0.42 : 1) * (this.wet < 1 ? 0.55 + 0.45 * this.wet : 1);
+      LEAN *
+      (off ? clamp((v - 0.6) / 7.5, 0.14, 1) * 0.62 : clamp((v - 1.5) / 13, 0, 1)) *
+      (this.wet < 1 ? 0.55 + 0.45 * this.wet : 1);
     if (A.cap && inp.lean === undefined)
       lm = min(
         lm,
@@ -354,6 +357,7 @@ export class Bike {
       );
     // tyres can't brake hard and corner hard at once: a forgiving bike gives up some lean by itself, and more once the tail is out
     if (A.corner) lm -= A.corner * (0.15 * this.brk + 0.3 * clamp((abs(this.vy) / v - 0.11) * 5, 0, 1));
+    lm = max(off ? 0.14 : 0.04, lm);
     this.most = lm;
     this.nudge = 0;
     let want = inp.lean !== undefined ? clamp(inp.lean, -lm, lm) : clamp(inp.steer, -1, 1) * lm;
@@ -476,7 +480,12 @@ export class Bike {
     // turning into a slide may push the front past its peak for a moment; that is a catch, not a loss of grip
     const asks = abs(want_aF / AP + cam),
       aFt = clamp(want_aF + (rBal - this.r) * clamp(9 / vs, 0.06, 0.5), (-3 - cam) * AP, (3 - cam) * AP);
-    const dT = clamp(aF0 + aFt, -0.55, 0.55) * low;
+    // At low speeds (especially recovering in sand/grass), riders turn the handlebars directly rather than waiting for high-speed lean
+    const bar =
+      inp.lean === undefined
+        ? clamp(inp.steer, -1, 1) * (off ? 0.46 : 0.3) * clamp(1 - v / (off ? 14 : 9), 0, 1) * clamp(v / 1.2, 0, 1)
+        : 0;
+    const dT = clamp((aF0 + aFt) * low + bar, -0.58, 0.58);
     this.delta += clamp(dT - this.delta, -7 * dt, 7 * dt);
     const dl = this.delta,
       aF = dl - aF0;
@@ -646,8 +655,9 @@ export class Bike {
     this.vy += (ay - this.r * this.vx) * dt;
     this.r += ((S.lf * (Fyf * cos(dl) + Fxf * sin(dl)) - S.lr * Fyr + Mz) / S.Iz) * dt;
     this.fx = Fxr + Fxf;
-    if (v < 4) {
-      const f = exp(-dt * (4 - v) * 6);
+    const kLim = off ? 7.5 : 4;
+    if (v < kLim) {
+      const f = exp(-dt * (kLim - v) * (off ? 3.5 : 6));
       this.vy *= f;
       this.r = this.r * f + ((1 - f) * v * tan(dl)) / L;
     }
