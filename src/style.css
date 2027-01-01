@@ -3000,9 +3000,9 @@ input[type='range'] {
    RACE HUD — BROADCAST TELEMETRY (LABEL-FREE, NO RED LINE UNDER TOP BAR)
    ========================================================================== */
 #hud {
-  --hud-bg: rgba(0, 0, 0, 0.54);
-  --hud-bd: rgba(255, 255, 255, 0.14);
-  --hud-sh: 0 4px 16px rgba(0, 0, 0, 0.34);
+  --hud-bg: rgba(0, 0, 0, 0.56);
+  --hud-bd: rgba(255, 255, 255, 0.16);
+  --hud-sh: 0 6px 18px rgba(0, 0, 0, 0.36);
 }
 #hud,
 #hud * {
@@ -3019,18 +3019,17 @@ input[type='range'] {
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum' 1;
 }
-/* Top-center timing bar: flush to top edge, rounded only on bottom corners, plain translucent black */
+/* Detached Option 2 top timing pill: plain translucent black, rounded all around, zero red border accents */
 #hud .tc {
   position: absolute;
-  top: 0;
+  top: 10px;
   left: 50%;
   transform: translateX(-50%);
   width: auto;
   margin-left: 0;
-  border-radius: 0 0 11px 11px;
+  border-radius: 10px;
   background: var(--hud-bg);
   border: 1px solid var(--hud-bd);
-  border-top: 0;
   box-shadow: var(--hud-sh);
   overflow: hidden;
 }
@@ -3039,8 +3038,8 @@ input[type='range'] {
   align-items: stretch;
   gap: 0;
   white-space: nowrap;
-  height: 38px;
-  line-height: 38px;
+  height: 36px;
+  line-height: 36px;
   font-size: 15px;
   font-weight: 660;
 }
@@ -3049,20 +3048,20 @@ input[type='range'] {
   align-items: baseline;
   justify-content: center;
   flex: none;
-  width: 72px;
+  width: 70px;
   padding: 0 8px;
   background: transparent;
   color: #ffffff;
-  border-right: 1px solid var(--hud-bd);
-  font-size: 21px;
+  border-right: 1px solid rgba(255, 255, 255, 0.13);
+  font-size: 20px;
   font-weight: 760;
   font-style: italic;
-  line-height: 38px;
+  line-height: 36px;
 }
 #hud .pos sup {
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.68);
+  color: rgba(255, 255, 255, 0.64);
   opacity: 1;
   margin-left: 1px;
 }
@@ -3071,20 +3070,20 @@ input[type='range'] {
   align-items: baseline;
   justify-content: center;
   flex: none;
-  width: 56px;
+  width: 52px;
   padding: 0 6px;
-  font-size: 17px;
+  font-size: 16.5px;
   font-weight: 700;
   font-style: italic;
   color: var(--ink);
-  border-right: 1px solid var(--hud-bd);
+  border-right: 1px solid rgba(255, 255, 255, 0.13);
   text-align: center;
 }
 #hud .lapn:empty {
   display: none;
 }
 #hud .lapn small {
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 560;
   color: var(--dim);
   opacity: 1;
@@ -3095,9 +3094,9 @@ input[type='range'] {
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 96px;
+  width: 92px;
   padding: 0 8px;
-  font-size: 18.5px;
+  font-size: 18px;
   font-weight: 720;
   font-style: italic;
   color: #ffffff;
@@ -3108,10 +3107,10 @@ input[type='range'] {
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 74px;
+  width: 70px;
   padding: 0 8px;
-  border-left: 1px solid var(--hud-bd);
-  font-size: 16px;
+  border-left: 1px solid rgba(255, 255, 255, 0.13);
+  font-size: 15.5px;
   font-weight: 700;
   font-style: italic;
 }
@@ -3136,13 +3135,13 @@ input[type='range'] {
   color: var(--hot2);
 }
 
-/* Corner action buttons: Camera top-left, Pause top-right, Rewind directly left of Pause */
+/* Corner action buttons: Camera top-left, Pause top-right, Rewind left of Pause — neutral borders, no red accents */
 #pauseb,
 #camb {
   position: absolute;
-  top: 12px;
-  width: 42px;
-  height: 42px;
+  top: 10px;
+  width: 40px;
+  height: 40px;
   pointer-events: auto;
   border-radius: 10px;
   background: var(--hud-bg);
@@ -3159,22 +3158,21 @@ input[type='range'] {
 }
 #backb {
   position: absolute;
-  top: 12px;
-  right: calc(62px + var(--sr));
+  top: 10px;
+  right: calc(60px + var(--sr));
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 42px;
-  min-width: 56px;
+  height: 40px;
+  min-width: 54px;
   padding: 0 11px 0 9px;
   border-radius: 10px;
   background: var(--hud-bg);
   border: 1px solid var(--hud-bd);
-  border-left: 2.5px solid var(--hot2);
   box-shadow: var(--hud-sh);
   font-weight: 720;
-  font-size: 15.5px;
+  font-size: 15px;
   color: #ffffff;
   pointer-events: auto;
   touch-action: none;
@@ -3182,10 +3180,10 @@ input[type='range'] {
 #backb svg {
   width: 19px;
   height: 19px;
-  color: var(--hot2);
+  color: #ffffff;
 }
 #backb small {
-  font-size: 15.5px;
+  font-size: 15px;
   font-weight: 720;
   opacity: 1;
 }
@@ -3193,13 +3191,12 @@ input[type='range'] {
   display: none;
 }
 #backb.mini {
-  width: 42px;
-  min-width: 42px;
+  width: 40px;
+  min-width: 40px;
   padding: 0;
-  border-left: 1px solid var(--hud-bd);
 }
 .fps {
-  top: 60px;
+  top: 56px;
   right: calc(12px + var(--sr));
   padding: 2px 7px;
   border-radius: 6px;
@@ -3207,23 +3204,35 @@ input[type='range'] {
   font-size: 11.5px;
 }
 
-/* Bottom-center Telemetry Pod: flush to bottom edge, rounded only on top corners, compact without lean gauge */
+/* Detached Option 4 Stacked Ultra-Narrow Bottom Telemetry Pod */
 #hud .bc {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  bottom: 0;
+  bottom: calc(10px + var(--sb));
   width: auto;
-  height: calc(44px + var(--sb));
-  padding: 0 14px var(--sb);
+  height: 52px;
+  padding: 6px 14px 5px;
   display: inline-flex;
   align-items: center;
-  gap: 11px;
-  border-radius: 11px 11px 0 0;
+  gap: 12px;
+  border-radius: 12px;
   background: var(--hud-bg);
   border: 1px solid var(--hud-bd);
-  border-bottom: 0;
   box-shadow: var(--hud-sh);
+}
+#hud .b-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+}
+#hud .b-nums {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  line-height: 1;
 }
 #hud .gr,
 #hud .sp {
@@ -3236,19 +3245,22 @@ input[type='range'] {
 }
 #hud .gr {
   flex: none;
-  width: 22px;
+  width: 28px;
+  padding-right: 8px;
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
   text-align: center;
-  font-size: 25px;
+  font-size: 24px;
   font-weight: 760;
   font-style: italic;
-  color: var(--hot2);
+  color: #ffffff;
 }
+/* 30% narrower continuous color-changing RPM bar (67px vs previous 96px) */
 #hud .rpm {
   flex: none;
-  width: 96px;
-  height: 8px;
+  width: 67px;
+  height: 6px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.15);
   overflow: hidden;
 }
 #hud .rpm i {
@@ -3281,89 +3293,97 @@ input[type='range'] {
   justify-content: flex-end;
   gap: 3px;
   flex: none;
-  width: 84px;
+  width: 78px;
   color: #ffffff;
 }
 #hud .sp span {
   display: inline-block;
-  width: 52px;
+  width: 48px;
   text-align: right;
-  font-size: 25px;
+  font-size: 24px;
   font-weight: 760;
   font-style: italic;
 }
 #hud .sp .unit {
-  width: 28px;
+  width: 26px;
   text-align: left;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 400;
   font-style: normal;
   letter-spacing: 0.01em;
-  color: rgba(255, 255, 255, 0.66);
+  color: rgba(255, 255, 255, 0.64);
 }
-/* Floating Lean Bar centered cleanly above the steering controls (25% narrower) */
+/* Bare throttle-matched horizontal Lean Bar floating directly above the steering controls */
 #hud .gau.st {
   position: absolute;
   left: 0;
   top: 0;
   bottom: auto;
-  width: 120px;
-  height: 22px;
-  margin-left: -60px;
-  margin-top: -11px;
-  padding: 3px 6px;
-  border-radius: 99px;
-  background: var(--hud-bg);
-  border: 1px solid var(--hud-bd);
-  box-shadow: var(--hud-sh);
+  width: 132px;
+  height: 24px;
+  margin-left: -66px;
+  margin-top: -12px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
   opacity: 1;
   pointer-events: none;
 }
 #hud .gau.st svg {
   position: static;
   display: block;
-  width: 108px;
-  height: 16px;
-}
-#hud .gau.st .case {
-  stroke: rgba(0, 0, 0, 0.45);
-  stroke-width: 7;
+  width: 132px;
+  height: 24px;
 }
 #hud .gau.st .tr {
-  stroke: rgba(255, 255, 255, 0.16);
+  stroke: var(--hud-bg);
+  stroke-width: 10;
+  stroke-linecap: round;
+}
+#hud .gau.st .a {
+  stroke: rgba(244, 183, 64, 0.34);
   stroke-width: 5.5;
+  stroke-linecap: round;
 }
 #hud .gau.st .v {
-  stroke: var(--hot2);
+  stroke: #f4b740;
   stroke-width: 5.5;
+  stroke-linecap: round;
+}
+#hud .gau.st.held .v {
+  stroke: var(--aid);
 }
 #hud .gau.st .mid {
-  stroke: rgba(255, 255, 255, 0.55);
-  stroke-width: 1.5;
+  stroke: rgba(255, 255, 255, 0.72);
+  stroke-width: 1.6;
 }
 #hud .gau.st .now {
   stroke: var(--now);
-  stroke-width: 2.8;
+  stroke-width: 2.2;
+  stroke-linecap: round;
 }
+/* Slightly larger 3-zone white-lined tyres with no compound colour bar */
 #hud .tyres {
   position: static;
   right: auto;
   bottom: auto;
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding-left: 10px;
-  border-left: 1px solid var(--hud-bd);
+  gap: 6px;
+  padding-left: 11px;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
   opacity: 1;
 }
 #hud .tyres[data-t] {
-  border-left: 2px solid var(--cp);
-  padding-left: 8px;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  padding-left: 11px;
 }
 #hud .tyres i {
   position: relative;
-  width: 13px;
-  height: 24px;
+  width: 16px;
+  height: 28px;
   border-radius: 5px;
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.28);
@@ -3374,7 +3394,7 @@ input[type='range'] {
   --r: #2dd27d;
   opacity: 0.94;
 }
-/* Crisp white Left / Middle / Right contact-zone lines so tyres read as tyres, not a pause icon */
+/* Crisp white Left / Middle / Right contact-zone lines so tyres read clearly as tyres */
 #hud .tyres u {
   position: absolute;
   inset: 1px 0;
@@ -3385,22 +3405,22 @@ input[type='range'] {
       90deg,
       transparent 0%,
       transparent 30%,
-      rgba(255, 255, 255, 0.78) 30%,
-      rgba(255, 255, 255, 0.78) 37%,
-      transparent 37%,
-      transparent 63%,
-      rgba(255, 255, 255, 0.78) 63%,
-      rgba(255, 255, 255, 0.78) 70%,
+      rgba(255, 255, 255, 0.8) 30%,
+      rgba(255, 255, 255, 0.8) 36%,
+      transparent 36%,
+      transparent 64%,
+      rgba(255, 255, 255, 0.8) 64%,
+      rgba(255, 255, 255, 0.8) 70%,
       transparent 70%
     );
 }
 #hud .tow {
   left: 50%;
-  bottom: calc(100% + 4px);
+  bottom: calc(100% + 5px);
   padding: 2px 8px;
-  border-radius: 5px;
+  border-radius: 99px;
   background: var(--hud-bg);
-  border: 1px solid rgba(45, 210, 125, 0.4);
+  border: 1px solid var(--hud-bd);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -3410,8 +3430,8 @@ input[type='range'] {
   visibility: hidden;
 }
 #hud .note {
-  top: 46px;
-  border-radius: 8px;
+  top: 52px;
+  border-radius: 10px;
   padding: 4px 12px;
   background: var(--hud-bg);
   border: 1px solid var(--hud-bd);
@@ -4484,22 +4504,22 @@ input[type='range'] {
   height: 13px;
 }
 
-/* Slim live continuous lap-delta pill tucked cleanly beneath the flush top timing box */
+/* Detached live continuous lap-delta capsule tucked cleanly beneath the floating top timing pill */
 #hud .ldel {
   position: absolute;
-  top: 43px;
+  top: 52px;
   left: 50%;
   transform: translateX(-50%);
   min-width: 64px;
   text-align: center;
-  padding: 2px 10px;
-  border-radius: 6px;
+  padding: 1px 10px;
+  border-radius: 99px;
   background: var(--hud-bg);
   border: 1px solid var(--hud-bd);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 740;
   font-style: italic;
-  line-height: 1.25;
+  line-height: 1.3;
   letter-spacing: 0.02em;
   white-space: nowrap;
   pointer-events: none;
@@ -4509,7 +4529,7 @@ input[type='range'] {
   display: none;
 }
 #hud:has(.ldel:not(:empty)):not(.still) .note {
-  top: 72px;
+  top: 80px;
 }
 
 

@@ -125,13 +125,7 @@ export async function start(intro = 0, show = false) {
     else if (D) hud.say(D.name, D.about, G.race.lightAt ? G.race.lightAt - 0.3 : 3.2);
     if (sea && !quali && !G.race.gamble)
       hud.say(`Round ${sea.round + 1} of ${sea.cal.length}`, stakes(sea), G.race.lightAt - 0.3);
-    if (!solo && !sea && !D && store.km && intro > 1 && !G.race.gamble) {
-      // meet whoever starts just ahead, or behind from pole
-      const me = G.race.me.id,
-        o = G.race.riders[me ? me - 1 : 1];
-      if (o) hud.say(`${o.team.name} starts just ${me ? 'ahead' : 'behind'}`, o.way.line, G.race.lightAt - 0.2);
-    }
-    if (S.pitch && !G.show && !store.seen.pitch) {
+    if (S.pitch && S.crashHint && !G.show && !store.seen.pitch) {
       store.seen.pitch = 1;
       hud.say('Tip the phone away for gas', 'Towards you to brake', 4, true);
     }
@@ -302,7 +296,6 @@ function gamble() {
   for (const b of v.querySelectorAll('.btn'))
     b.onclick = () => {
       G.race.shoe(G.race.me, b.dataset.t);
-      hud.ty.dataset.t = G.race.dot(G.race.me) || '';
       v.remove();
       G.hold = false;
       input.on = true;
@@ -377,10 +370,11 @@ export function lapDone({ t, n, clean, rec: tr, again }) {
   }
   if (G.race.coach) {
     const tip = G.race.coach.lap(t);
-    if (tip)
+    if (tip && S.crashHint)
       setTimeout(
         () =>
           G.mode === 'ride' &&
+          S.crashHint &&
           G.race.coach?.tip === tip &&
           hud.say('', `Most time to gain: ${cornerAt(G.race.track, tip.s) || 'the marked corner'}`, 2.6, true),
         3700,

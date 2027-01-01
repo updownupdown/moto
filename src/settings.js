@@ -307,7 +307,7 @@ function view(g) {
   );
   const bare = () => hud.el.classList.toggle('bare', !S.gauge);
   line(g, 'arcs', 'Gauges', seg('gauge', SWITCH, bare), 'Bars that show your gas, brake and lean');
-  line(g, 'help', 'Crash feedback', seg('crashHint', SWITCH), 'Show why you fell after a crash');
+  line(g, 'help', 'Riding tips', seg('crashHint', SWITCH), 'Start, save, corner and crash tips');
   line(
     g,
     'speed',

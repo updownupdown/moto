@@ -31,6 +31,7 @@ function launched({ t, spin, gas }) {
         : gas < z.from
           ? 'Hold a little more gas at the lights'
           : '';
+  if (!S.crashHint) return;
   if (!fix || !teach('start', 4, spin > 0.2 ? 'Wheelspin' : 'Slow away', fix, 2.2))
     hud.flag(best ? `${text}, your best` : text, best || t < z.par);
 }
@@ -38,6 +39,7 @@ function launched({ t, spin, gas }) {
 // A teaching tip: shown a few times in all, once a ride, and never on the heels of the last one.
 let taught = -99;
 function teach(key, times, title, text, secs = 2.4) {
+  if (!S.crashHint) return false;
   const n = store.seen[key] || 0,
     now = performance.now() / 1000;
   const told = (G.race.taught ||= new Set());
@@ -72,13 +74,10 @@ function events() {
     else if (t === 'cold') {
       const side = d > 0 ? 'right' : 'left';
       teach('cold', 3, `Cold ${side} side`, `Few ${side}-handers lately, so lean in gently`);
-    } else if (t === 'worn') hud.say('', `Your ${d ? 'rear' : 'front'} tyre is going off`, 2.4, true);
-    else if (t === 'down') {
-      const at = cornerAt(G.race.track, d.b.p.s);
-      hud.flag(`${d.team.name} is down${at ? ` at ${at}` : d.prog > G.race.me.prog ? ' ahead' : ''}`);
+    } else if (t === 'worn') {
+      if (S.crashHint) hud.say('', `Your ${d ? 'rear' : 'front'} tyre is going off`, 2.4, true);
     } else if (t === 'quick') {
       if (d.r.me) setTimeout(() => G.mode === 'ride' && hud.flag('Fastest lap of the race', 1), 900);
-      else if (!G.race.me.done) hud.flag(`Fastest lap: ${d.r.team.name} ${fmt(d.t, 2)}`);
     } else if (t === 'limits') {
       if (d.n) hud.say('', `Track limits, warning ${d.n} of 3`, 2);
       else {
@@ -86,8 +85,6 @@ function events() {
         buzz([20, 28, 20], 2);
       }
     } else if (t === 'dirty') G.race.stretch || G.free || hud.say('', 'Off track, this lap won’t count', 1.8);
-    else if (t === 'dived')
-      teach('door', 3, 'Inside pass', 'Cover the inside before the corner, or let them run wide and cut back', 3);
     else if (t === 'touch') {
       snd.hit('bike', d.k * 0.8, d.x);
       buzz(14, 2);
@@ -212,7 +209,7 @@ function feel(b, dt) {
       // praise that comes every few seconds means nothing
       if (wild > 0.55 && !b.crashed && G.race.t - (G.race.caught ?? -99) > 20) {
         G.race.caught = G.race.t;
-        hud.flag('Caught it', 1);
+        if (S.crashHint) hud.flag('Caught it', 1);
       }
       wild = 0;
       told = false;
@@ -334,7 +331,7 @@ function tick(now) {
         const w = G.race.coach?.tick(),
           turn = G.race.coach?.turn();
         if (turn) hud.delta(turn[1], turn[0]);
-        if (w) {
+        if (w && S.crashHint) {
           const at = cornerAt(G.race.track, G.race.coach.tip.s);
           hud.say(
             '',

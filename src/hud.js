@@ -32,7 +32,7 @@ const move = (e, v) => {
   if (e._m !== v) e.style.transform = e._m = v;
 };
 const PULL = 74, // pixels from rest to full gas or full brake
-  SWAY = 48; // lean bar half-width (25% narrower, floating cleanly above steering controls)
+  SWAY = 54; // lean bar half-width, styled to match the vertical throttle/brake peripheral gauge
 // attributes, like move() below: written only when they change
 const put = (e, k, v) => {
   if (e['_' + k] !== v) e.setAttribute(k, (e['_' + k] = v));
@@ -42,12 +42,11 @@ const fill = (e, v) => put(e, 'stroke-dasharray', `${v < 0.012 ? 0 : v.toFixed(2
 export class Hud {
   constructor(el, on) {
     this.el = el;
-    // Plain-black translucent racing HUD: flush top timing bar, flush compact bottom pod (gear, continuous RPM bar, speed+unit, 3-zone tyres),
-    // floating lean bar above steering controls, precision touch rails, top-left camera, top-right rewind + pause
+    // Detached plain translucent black HUD (Option 2 floating pills + Option 4 stacked narrow bottom pod + throttle-matched lean bar)
     el.innerHTML = `<div class="edge"></div>
 <div class="tc"><div class="row num"><div class="pos"></div><div class="lapn"></div><div class="lt"></div><div class="gapbox"><span class="dl"></span><span class="gv"></span><span class="best"></span></div></div></div><div class="ldel num"></div>
-<div class="bc"><div class="gr num"></div><div class="rpm"><i></i></div><div class="sp num"><span></span><small class="unit"></small></div><div class="tyres"><i><b></b><u></u></i><i><b></b><u></u></i></div><div class="tow">Slipstream</div></div>
-<div class="gau st"><svg width="108" height="16" viewBox="-54 -8 108 16"><path class="case" d="M-${SWAY} 0H${SWAY}"/><path class="tr" d="M-${SWAY} 0H${SWAY}"/><path class="v" pathLength="1" d="M0 0H-${SWAY}"/><path class="v" pathLength="1" d="M0 0H${SWAY}"/><path class="mid" d="M0 -4V4"/><path class="tick" d="M0 -7V-3"/><path class="now" d="M0 -5V5"/></svg></div>
+<div class="bc"><div class="b-main"><div class="rpm"><i></i></div><div class="b-nums"><div class="gr num"></div><div class="sp num"><span></span><small class="unit"></small></div></div></div><div class="tyres"><i><b></b><u></u></i><i><b></b><u></u></i></div><div class="tow">Slipstream</div></div>
+<div class="gau st"><svg width="132" height="24" viewBox="-66 -12 132 24"><path class="tr" d="M-${SWAY} 0H${SWAY}"/><path class="a" pathLength="1" d="M0 0H-${SWAY}"/><path class="a" pathLength="1" d="M0 0H${SWAY}"/><path class="v" pathLength="1" d="M0 0H-${SWAY}"/><path class="v" pathLength="1" d="M0 0H${SWAY}"/><path class="mid" d="M0 -7V7"/><path class="now" d="M0 -7.5V7.5"/></svg></div>
 <div class="pad st"><div class="rail st-rail"><div class="r-dz"></div><div class="r-fill fl"></div><div class="r-fill fr"></div><i class="r-end e0"></i><i class="r-tk t1"></i><i class="r-tk t2"></i><i class="r-tk t3"></i><i class="r-mid"></i><i class="r-tk t4"></i><i class="r-tk t5"></i><i class="r-tk t6"></i><i class="r-end e1"></i></div><div class="kn"></div></div>
 <div class="pad gb"><div class="rail gb-rail"><div class="r-gzone"></div><div class="r-bzone"></div><div class="r-dz"></div><div class="r-fill fg"></div><div class="r-fill fk"></div><i class="r-cap cg"></i><i class="r-tk t1"></i><i class="r-tk t2"></i><i class="r-tk t3"></i><i class="r-mid"></i><i class="r-tk t4"></i><i class="r-tk t5"></i><i class="r-tk t6"></i><i class="r-cap ck"></i></div><div class="kn"></div></div>
 <div class="gau gb"><svg width="40" height="180" viewBox="-20 -90 40 180"><path class="tr" d="M0 -${PULL}V${PULL}"/><path class="zone" d="M0 0"/><path class="a g" pathLength="1" d="M0 0V-${PULL}"/><path class="v g" pathLength="1" d="M0 0V-${PULL}"/><path class="a k" pathLength="1" d="M0 0V${PULL}"/><path class="v k" pathLength="1" d="M0 0V${PULL}"/><path class="mid" d="M-7 0H7"/><path class="lim g" d="M-10 0H10"/><path class="lim k" d="M-10 0H10"/></svg></div>
@@ -102,8 +101,8 @@ export class Hud {
       limB: q('.gau.gb .lim.k'),
       limG: q('.gau.gb .lim.g'),
       band: q('.gau.gb .zone'),
+      leanA: [...el.querySelectorAll('.gau.st .a')],
       leanV: [...el.querySelectorAll('.gau.st .v')],
-      leanQ: q('.gau.st .tick'),
       leanD: q('.gau.st .now'),
     });
     this.t = {};
@@ -147,7 +146,6 @@ export class Hud {
     this.race = race;
     this.t = {};
     this.ty.hidden = race.level === 'rookie';
-    this.ty.dataset.t = race.dot(race.me) || '';
     this.syncStyle(input);
     this.place(input);
     this.el.classList.toggle('bare', !store.set.gauge);
@@ -181,7 +179,7 @@ export class Hud {
     {
       const { x0, y0 } = input.rest(0);
       move(this.phone, `translate(${Math.max(8, x0 - 50)}px,${y0 - 34}px)`);
-      move(this.stB, `translate(${x0}px,${y0 - (rails ? 44 : 62)}px)`);
+      move(this.stB, `translate(${x0}px,${y0 - (rails ? 40 : 60)}px)`);
     }
     const { x0, y0 } = input.rest(1),
       { b } = input.inset,
@@ -268,14 +266,16 @@ export class Hud {
       this.t.gbMode = gbMode;
       this.gb.dataset.act = gbMode;
     }
-    // how far the bike leans, and a mark at the lean the thumb asks for
+    // how far the bike leans, and the requested lean ghost — matching the vertical throttle/brake gauge
     const lm = 1.12,
       of = v => Math.max(-1, Math.min(1, v / lm)),
-      lean = of(b.phi);
+      lean = of(b.phi),
+      req = of(b.phiT);
+    fill(this.leanA[0], -req);
+    fill(this.leanA[1], req);
     fill(this.leanV[0], -lean);
     fill(this.leanV[1], lean);
     shift(this.leanD, lean * SWAY, 0);
-    shift(this.leanQ, of(b.phiT) * SWAY, 0);
     const nudge = !down && go && (b.nudge || 0) > 0.12;
     if (nudge !== this.t.ng) {
       this.t.ng = nudge;
