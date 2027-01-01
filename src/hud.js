@@ -494,7 +494,7 @@ export class Hud {
     this.txt('sp', String(Math.round(b.vx * (mph ? 2.23694 : 3.6))));
     this.txt('spU', mph ? 'mph' : 'km/h');
     this.txt('gr', race.phase === 'grid' ? 'N' : String(b.gear));
-    // Continuous color-changing RPM bar (25% narrower than prior LED strip, green -> amber -> red -> redline flash)
+    // Continuous color-changing RPM bar spanning the stacked Gear + Speed block (green -> amber -> red -> redline flash)
     {
       const red = b.spec?.redline || 14500,
         f = Math.max(0, Math.min(1, (b.rpm / red - 0.35) / 0.63)),
@@ -556,13 +556,7 @@ export class Hud {
       const o = race.order,
         P = m.pos;
       if (this.t.P !== P) {
-        const was = this.t.P;
         this.t.P = P;
-        if (was && race.phase !== 'grid') {
-          this.pos.classList.remove('up', 'down');
-          void this.pos.offsetWidth;
-          this.pos.classList.add(P < was ? 'up' : 'down');
-        }
         // Label-free position: "3/12" (no "P")
         this.pos.innerHTML = `${P}<sup>/${o.length}</sup>`;
       }

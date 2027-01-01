@@ -1795,18 +1795,6 @@ input[type='range'] {
 .tow.on {
   opacity: 1;
 }
-.pos.up,
-.pos.down {
-  animation: pospop 0.35s ease-out;
-}
-@keyframes pospop {
-  0% {
-    transform: scale(1.14);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
 .sheet .acts {
   position: sticky;
   bottom: -16px;
@@ -3224,7 +3212,7 @@ input[type='range'] {
 #hud .b-main {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
   justify-content: center;
   gap: 4px;
 }
@@ -3254,10 +3242,10 @@ input[type='range'] {
   font-style: italic;
   color: #ffffff;
 }
-/* 30% narrower continuous color-changing RPM bar (67px vs previous 96px) */
+/* Full-width continuous color-changing RPM bar spanning the stacked Gear + Speed row */
 #hud .rpm {
   flex: none;
-  width: 67px;
+  width: 100%;
   height: 6px;
   border-radius: 99px;
   background: rgba(255, 255, 255, 0.15);
