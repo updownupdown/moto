@@ -98,6 +98,38 @@ const range = (k, a, b, on, step = 0.05, fmtVal = null) => {
 };
 
 function controls(g) {
+  const prev = el(
+    `<div class="ctrl-prev" aria-hidden="true">
+      <div class="cp-screen">
+        <div class="cp-hud"><i></i><u></u></div>
+        <div class="cp-st"><div class="cp-dz"></div><i class="cp-mid"></i><b class="cp-kn"></b><span>Steer</span></div>
+        <div class="cp-gb"><div class="cp-gz"></div><div class="cp-bz"></div><div class="cp-dz"></div><i class="cp-mid"></i><b class="cp-kn"></b><span>Gas/Brk</span></div>
+        <div class="cp-meta num"></div>
+      </div>
+    </div>`,
+  );
+  g.append(prev);
+  const cpScr = prev.querySelector('.cp-screen'),
+    cpSt = prev.querySelector('.cp-st'),
+    cpGb = prev.querySelector('.cp-gb'),
+    cpMeta = prev.querySelector('.cp-meta'),
+    drawPreview = () => {
+      const rails = S.ctrlStyle === 'rails',
+        span = S.railSpan || 1,
+        dz = Math.max(0, Math.min(0.18, S.deadzone ?? 0.06)),
+        gdz = Math.max(0.02, dz * 1.15),
+        rise = { low: 0, mid: 7, high: 14 }[S.reach] || 0;
+      cpScr.classList.toggle('classic', !rails);
+      cpScr.classList.toggle('swap', !!S.swap);
+      cpSt.classList.toggle('tilt', !!S.lean);
+      cpGb.classList.toggle('tilt', !!S.pitch);
+      cpSt.style.setProperty('--pw', `${Math.round(58 * span)}px`);
+      cpGb.style.setProperty('--ph', `${Math.round(44 * span)}px`);
+      cpSt.style.setProperty('--pdz', `${(dz * 100).toFixed(1)}%`);
+      cpGb.style.setProperty('--pgdz', `${(gdz * 100).toFixed(1)}%`);
+      cpScr.style.setProperty('--py', `${rise}px`);
+      cpMeta.textContent = `${rails ? `Rails · ${Math.round(span * 100)}%` : 'Classic'} · ${dz < 0.005 ? 'No deadzone' : `DZ ${Math.round(dz * 100)}%`} · ${S.reach[0].toUpperCase()}${S.reach.slice(1)}`;
+    };
   const syncRails = () => {
     const isRails = S.ctrlStyle === 'rails';
     spanRow.classList.toggle('dim', !isRails);
@@ -105,6 +137,7 @@ function controls(g) {
     startRow.classList.toggle('dim', isRails);
     hud.syncStyle?.(input);
     layout();
+    drawPreview();
   };
   line(
     g,
@@ -127,6 +160,7 @@ function controls(g) {
     range('railSpan', 0.75, 1.35, () => {
       hud.syncStyle?.(input);
       layout();
+      drawPreview();
     }, 0.05, v => `${Math.round(v * 100)}%`),
     'Size of steering and gas/brake rails',
   );
@@ -134,7 +168,10 @@ function controls(g) {
     g,
     'aim',
     'Center deadzone',
-    range('deadzone', 0, 0.15, () => hud.syncStyle?.(input), 0.01, v => (v < 0.005 ? 'Off' : `${Math.round(v * 100)}%`)),
+    range('deadzone', 0, 0.15, () => {
+      hud.syncStyle?.(input);
+      drawPreview();
+    }, 0.01, v => (v < 0.005 ? 'Off' : `${Math.round(v * 100)}%`)),
     'Neutral band in the center',
   );
   line(
@@ -154,6 +191,7 @@ function controls(g) {
       far.classList.toggle('dim', off);
       far.querySelector('input').disabled = off;
       input.tilt.forget();
+      drawPreview();
       if (off) return;
       askTilt();
       const why = far.querySelector('small');
@@ -196,12 +234,30 @@ function controls(g) {
     ['mid', 'Middle'],
     ['high', 'High'],
   ];
-  line(g, 'reach', 'Thumb height', seg('reach', HIGH, layout), 'How high above the bottom controls sit');
+  line(
+    g,
+    'reach',
+    'Thumb height',
+    seg('reach', HIGH, () => {
+      layout();
+      drawPreview();
+    }),
+    'How high above the bottom controls sit',
+  );
   const SIDE = [
     [false, 'Left'],
     [true, 'Right'],
   ];
-  line(g, 'swap', 'Steering side', seg('swap', SIDE, layout), 'Gas and brake take the other side');
+  line(
+    g,
+    'swap',
+    'Steering side',
+    seg('swap', SIDE, () => {
+      layout();
+      drawPreview();
+    }),
+    'Gas and brake take the other side',
+  );
   syncRails();
 }
 

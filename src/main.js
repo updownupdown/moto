@@ -382,6 +382,7 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('keydown', e => {
   if (e.code === 'Escape' || e.code === 'KeyP') G.paused ? pause(false) : pause(true);
   if (e.code === 'KeyC' && G.mode === 'ride') hud.camB.click();
+  if (e.code === 'KeyM' && G.mode === 'ride') hud.mapB.click();
   if (e.code === 'KeyR' && (G.free || G.back?.offered)) rewind();
   if (e.code === 'Enter' && G.mode === 'orbit') $('.go')?.click();
 });

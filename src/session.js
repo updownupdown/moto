@@ -164,6 +164,7 @@ export function lesson(id) {
 
 export function pause(p) {
   if (G.mode !== 'ride' || (p && (G.paused || ui.firstChild))) return;
+  const was = G.paused;
   G.paused = p;
   input.on = !p;
   if (p) {
@@ -212,11 +213,18 @@ export function pause(p) {
         qr.append(d);
       };
     qrow(
-      'Track map',
-      seg('map', [
-        ['ribbon', 'Ahead'],
-        ['full', 'Full circuit'],
-      ]),
+      'Racing line',
+      seg(
+        'line',
+        [
+          ['off', 'Off'],
+          ['brake', 'Braking'],
+          ['on', 'Full'],
+        ],
+        () => {
+          if (G.race) G.race.line = S.line === 'on' ? 2 : S.line === 'brake' ? 1 : 0;
+        },
+      ),
     );
     qrow(
       'Colour grade',
@@ -282,6 +290,7 @@ export function pause(p) {
     ui.innerHTML = '';
     snd.pause(false);
     G.last = 0;
+    if (was && G.race?.phase === 'go' && !G.race.me.crashed && G.race.me.b.vx > 8) G.slow = Math.min(G.slow, 0.35);
   }
 }
 

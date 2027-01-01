@@ -72,7 +72,9 @@ export async function menu() {
 }
 
 function shop() {
-  const own = () => (S.mode === 'season' && store.season ? store.season.cls || '1000' : S.cls);
+  const own = () => (S.mode === 'season' && store.season ? store.season.cls || '1000' : S.cls),
+    tid = where(),
+    t = track(tid);
   m.classList.add('away');
   backdrop(0, { cls: own() });
   garage(
@@ -83,6 +85,7 @@ function shop() {
       if (front) home(false);
       else details(false);
     },
+    t ? { id: t.id, name: t.name } : null,
   );
 }
 
@@ -225,13 +228,15 @@ function plan(st, k) {
       blurb.hidden = !blurb.textContent;
     };
   lvlBar.querySelector('.lvl-tune').onclick = () => settings(1, () => fresh());
-  let tyre = null;
+  let tyre = null,
+    rideTag = null;
   const fresh = () => {
     const [a, b] = summary(),
       sm = go.querySelectorAll('small');
     sm[0].textContent = a.split(', ').pop();
     sm[1].textContent = b;
     if (tyre) tyre.classList.toggle('gone', S.level === 'rookie' || wx() === 'wet' || wx() === 'mixed');
+    if (rideTag) rideTag.textContent = Object.values(setup(machine(), where())).some(x => x) ? 'Your setup' : '';
     syncAssists();
     aims();
     cards();
@@ -314,11 +319,12 @@ function plan(st, k) {
     rows.append(line(k === 'race' ? 'Race' : 'Length', ...set));
     tyre = ty;
   }
-  const own = Object.values(setup(machine())).some(x => x),
+  const own = () => Object.values(setup(machine(), where())).some(x => x),
     mk = MAKES[mine()],
     b = el(
-      `<button class="ride">${flag(mk.code || mk.from, 'flg-sm')}<b>${mk.name} ${machine()}</b><small>${own ? 'Your setup' : ''}</small>${sign('prev')}</button>`,
+      `<button class="ride">${flag(mk.code || mk.from, 'flg-sm')}<b>${mk.name} ${machine()}</b><small>${own() ? 'Your setup' : ''}</small>${sign('prev')}</button>`,
     );
+  rideTag = b.querySelector('small');
   b.onclick = shop;
   rows.append(line('Bike', b, ...(tyre ? [tyre] : [])), blurb);
   if (sea) note([`Forecast: ${SKY[wx()]}`, standing(sea)].filter(Boolean).join('. '));

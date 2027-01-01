@@ -40,6 +40,11 @@ export const hud = new Hud($('#hud'), {
     save();
     hud.say('', CAMS[S.cam], 1);
   },
+  map: () => {
+    S.map = S.map === 'full' ? 'ribbon' : 'full';
+    save();
+    hud.say('', S.map === 'full' ? 'Full circuit' : 'Ahead', 0.9);
+  },
 });
 snd.vol = S.vol;
 hud.q = world;
@@ -94,12 +99,14 @@ export function hold(fresh) {
 // the road map stands above the gauge of the thumb on its side
 export const layout = () => {
   hud.place(input);
+  const leftSide = S.swap ? 1 : 0,
+    rails = S.ctrlStyle === 'rails',
+    rh = input.railHalf,
+    floor = input.rest(leftSide).y0 - (leftSide ? (rails ? rh.y + 42 : 122) : rails ? 76 : 102);
+  hud.el.style.setProperty('--map-h', `${Math.max(72, Math.min(156, Math.round(floor - 22)))}px`);
   if (world.map) {
-    const leftSide = S.swap ? 1 : 0,
-      rails = S.ctrlStyle === 'rails',
-      rh = input.railHalf;
     world.map.insetL = input.inset.l;
-    world.map.floor = input.rest(leftSide).y0 - (leftSide ? (rails ? rh.y + 42 : 122) : rails ? 76 : 102);
+    world.map.floor = floor;
   }
 };
 export async function fade(fn) {

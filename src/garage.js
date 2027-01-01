@@ -58,7 +58,15 @@ export const PARTS = [
   },
 ];
 const SIGN = { gears: 'gears', wing: 'slide', ride: 'reach', bias: 'half', ebrake: 'brake' };
-export const setup = cls => store.setup[cls] || {};
+export const PRESETS = [
+  ['tight', 'Tight', { gears: -2, wing: 1, ride: 1, bias: 1, ebrake: 1 }],
+  ['balanced', 'Balanced', {}],
+  ['fast', 'High speed', { gears: 2, wing: -1, ride: -1, bias: -1, ebrake: -1 }],
+];
+export const setup = (cls, trackId) =>
+  trackId && Object.prototype.hasOwnProperty.call(store.setup, `${trackId}.${cls}`)
+    ? store.setup[`${trackId}.${cls}`] || {}
+    : store.setup[cls] || {};
 export const tuned = (spec, set, make) => {
   let s = make ? { ...spec, ...MAKES[make].fit(spec) } : spec;
   for (const p of PARTS) if (set[p.id] && (!p.only || p.only(spec))) s = { ...s, ...p.fit(s, set[p.id]) };
@@ -121,17 +129,26 @@ const own = () => (store.set.mode === 'season' && store.season) || store.set,
   fixed = () => own() !== store.set && (store.season.round > 0 || !!store.season.grid);
 
 // `now` puts a change on the bike in the picture beside the page
-export function garage(now, done) {
+export function garage(now, done, trackInfo = null) {
   const mph = store.set.units === 'mph';
   let std,
     set,
     base,
     late = 0;
-  const load = () => {
-    base = CLASSES[own().cls || '1000'];
-    set = store.setup[base.id] = { ...setup(base.id) };
-    std = figures(base);
-  };
+  const setupKey = () => (trackInfo?.id ? `${trackInfo.id}.${base.id}` : base.id),
+    persist = () => {
+      const k = setupKey(),
+        any = PARTS.some(p => (!p.only || p.only(base)) && set[p.id]);
+      if (any) store.setup[k] = { ...set };
+      else if (trackInfo?.id && store.setup[base.id] && Object.values(store.setup[base.id]).some(x => x)) store.setup[k] = {};
+      else delete store.setup[k];
+      save();
+    },
+    load = () => {
+      base = CLASSES[own().cls || '1000'];
+      set = { ...setup(base.id, trackInfo?.id) };
+      std = figures(base);
+    };
   load();
   // what the bike can do, against the standard one of its class
   const figs = el('<div class="figs"></div>'),
@@ -234,13 +251,33 @@ export function garage(now, done) {
     g.append(clsHead, clsGrid, figs, mkHead, list);
   };
   const parts = g => {
-    g.append(figs);
+    const scope = trackInfo?.name ? `<b>${trackInfo.name}</b><span>Saved per circuit · ${base.id}cc</span>` : `<b>${base.id}cc setup</b><span>Each change is a trade</span>`,
+      bar = el(`<div class="setup-bar"><div class="setup-who">${scope}</div><div class="seg" role="group">${PRESETS.map(([id, label]) => `<button type="button" data-p="${id}">${label}</button>`).join('')}</div></div>`),
+      pBtns = [...bar.querySelectorAll('[data-p]')],
+      activeParts = PARTS.filter(p => !p.only || p.only(base)),
+      markPresets = () => {
+        for (const b of pBtns) {
+          const [, , vals] = PRESETS.find(x => x[0] === b.dataset.p),
+            on = activeParts.every(p => (set[p.id] || 0) === (vals[p.id] || 0));
+          b.classList.toggle('on', on);
+          b.setAttribute('aria-pressed', on);
+        }
+      };
+    for (const b of pBtns)
+      b.onclick = () => {
+        const [, , vals] = PRESETS.find(x => x[0] === b.dataset.p);
+        for (const k in set) delete set[k];
+        for (const p of activeParts) if (vals[p.id]) set[p.id] = vals[p.id];
+        persist();
+        show(1);
+      };
+    g.append(bar, figs);
     const reset = el('<button class="btn">Back to standard</button>'),
       tidy = () => {
-        reset.disabled = !PARTS.some(p => set[p.id]);
+        reset.disabled = !activeParts.some(p => set[p.id]);
+        markPresets();
       };
-    for (const p of PARTS) {
-      if (p.only && !p.only(base)) continue;
+    for (const p of activeParts) {
       const say = () => {
           const k = set[p.id] || 0;
           r.querySelector('small').textContent = k < 0 ? p.less : k > 0 ? p.more : p.what;
@@ -253,6 +290,7 @@ export function garage(now, done) {
             () => set[p.id] || 0,
             d => {
               set[p.id] = Math.max(-2, Math.min(2, (set[p.id] || 0) + d));
+              persist();
               say();
               count();
               tidy();
@@ -265,7 +303,7 @@ export function garage(now, done) {
     }
     reset.onclick = () => {
       for (const k in set) delete set[k];
-      save();
+      persist();
       show(1);
     };
     g.append(reset);

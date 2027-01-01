@@ -168,8 +168,10 @@ export function results() {
     stats += `<br>Most to gain: ${top.text.replace(' here', '').toLowerCase()} ${at ? `at ${at}` : `in turn ${G.race.track.data.corners.findIndex(c => c.s === top.s) + 1}`} <button class="lnk">Practise it</button>`;
   }
   if (got.paint.length) stats += `<br><em>New paint: ${got.paint.join(' and ')}</em>`;
-  let next = 'Race again',
-    nextSub = G.race.track.name,
+  const curIdx = TRACKS.findIndex(t => t.id === G.race.track.id),
+    nextTrack = !G.champ && !G.race.dare && curIdx >= 0 ? TRACKS[(curIdx + 1) % TRACKS.length] : null;
+  let next = nextTrack ? 'Next circuit' : 'Race again',
+    nextSub = nextTrack ? nextTrack.name : G.race.track.name,
     champBadge = '';
   if (G.champ) {
     const s = store.season,
@@ -245,8 +247,13 @@ export function results() {
     ridden = G.race;
   if (lnk) lnk.onclick = () => (learn ? lesson(learn) : drill(ridden.track, top.s, ridden.wet > 0.5, ridden.spec.id));
   act('next').onclick = () => {
-    if (!G.champ) return start();
-    G.champ && store.season.round >= store.season.cal.length ? standings() : start(1.6);
+    if (G.champ) return store.season.round >= store.season.cal.length ? standings() : start(1.6);
+    if (nextTrack) {
+      S.track = nextTrack.id;
+      save();
+      return start(1.6);
+    }
+    start();
   };
   const sheet = () => {
     if (!G.race || G.race.me !== me || v.isConnected || (G.mode !== 'tv' && G.mode !== 'podium')) return;

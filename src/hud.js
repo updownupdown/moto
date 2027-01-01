@@ -54,14 +54,16 @@ export class Hud {
 <div class="coach off"><div><svg viewBox="0 0 92 40" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round"><circle cx="46" cy="20" r="11"/><path d="M27 20H7m6-6-6 6 6 6M65 20h20m-6-6 6 6-6 6"/></svg><span></span></div><div><svg viewBox="0 0 92 92" fill="none" stroke="#f3f1ec" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" style="width:70px"><circle cx="46" cy="46" r="11"/><path d="M46 27V7m-6 6 6-6 6 6M46 65v20m-6-6 6 6 6-6"/></svg><span></span></div></div><div class="fade"></div>`;
     this.pauseB = $(`<button id="pauseb" class="ic" aria-label="Pause">${ICON.pause}</button>`);
     this.camB = $(`<button id="camb" class="ic" aria-label="Change camera">${ICON.cam}</button>`);
+    this.mapB = $(`<button id="mapb" aria-label="Toggle track map"></button>`);
     this.backB = $(`<button id="backb" aria-label="Rewind" hidden>${ICON.back}<small class="num"></small></button>`);
     this.backB.addEventListener('pointerdown', e => {
       e.preventDefault();
       on.back();
     });
-    el.append(this.pauseB, this.camB, this.backB);
+    el.append(this.pauseB, this.camB, this.mapB, this.backB);
     this.pauseB.onclick = on.pause;
     this.camB.onclick = on.cam;
+    this.mapB.onclick = on.map;
     const q = s => el.querySelector(s);
     Object.assign(this, {
       pos: q('.pos'),

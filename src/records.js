@@ -1,5 +1,6 @@
 // Best laps, medals and milestones in one place.
-import { store, fmt, rank } from './store.js';
+import { store, save, fmt, rank } from './store.js';
+import { S, snd, guard, immersive } from './game.js';
 import { CLASSES } from './classes.js';
 import { LEVELS } from './bike.js';
 import { MILES, label } from './miles.js';
@@ -7,20 +8,37 @@ import { TRACKS } from './calendar.js';
 import { way } from './field.js';
 import { lineup } from './gfx/teams.js';
 import { el, seg, tile, medal, ord, outline, page } from './ui.js';
+import { start } from './session.js';
 const tick = '<svg viewBox="0 0 12 12"><path d="M2.500 6.300 5 8.800l4.500-5.600"/></svg>';
 
 export function records() {
   const done = MILES.filter(m => store.miles[m[0]]).length;
   let lv = store.set.level,
-    cls = store.set.cls;
+    cls = store.set.cls,
+    sheet = null;
   const laps = g => {
     const list = el('<div class="times2"></div>'),
       two = el('<div class="filters"></div>'),
       fill = () => {
         list.innerHTML = TRACKS.map(t => {
           const b = store.best[`${t.id}.${rank(lv, cls)}`];
-          return `<div class="${b ? '' : 'none'}">${outline(t)}<b>${t.name}</b><span class="num">${b ? fmt(b.t, 2) : 'No time'}</span>${b?.m ? medal(b.m) : '<i></i>'}</div>`;
+          return `<button type="button" data-t="${t.id}" class="${b ? '' : 'none'}">${outline(t)}<b>${t.name}</b><span class="num">${b ? fmt(b.t, 2) : 'No time'}</span>${b?.m ? medal(b.m) : '<i></i>'}<em class="go-arr">›</em></button>`;
         }).join('');
+        for (const btn of list.querySelectorAll('button'))
+          btn.onclick = () => {
+            S.mode = 'trial';
+            S.track = btn.dataset.t;
+            S.level = lv;
+            S.cls = cls;
+            if (S.weather === 'mixed') S.weather = 'dry';
+            if (S.lit === 'mixed') S.lit = 'night';
+            save();
+            sheet?.remove();
+            snd.init();
+            guard();
+            immersive();
+            start(1.2);
+          };
       };
     two.append(
       seg(
@@ -78,10 +96,10 @@ export function records() {
       .slice(0, 12)
       .forEach(x => g.append(x));
   };
-  page('Records', [
-    ['watch', 'Best laps', laps, 'Your fastest time on every circuit'],
+  sheet = page('Records', [
+    ['watch', 'Best laps', laps, 'Tap any circuit to ride a time trial'],
     ['cup', 'Milestones', miles, `${done} of ${MILES.length} reached`],
     ['person', 'Rivals', riders, 'Races you finished ahead of them, and behind'],
     ['year', 'Seasons', past, 'How each one ended'],
-  ]);
+  ]).v;
 }
